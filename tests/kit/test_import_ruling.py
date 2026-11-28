@@ -214,3 +214,56 @@ def test_req037_the_conductor_file_and_the_adr_name_the_ruling():
     adr = next((ROOT / "docs" / "adr").glob("0824-*.md")).read_text(encoding="utf-8")
     assert "- Status: " in adr and '"Maintainer answer: Q-1935-2 accept the imports"' in adr
     assert "`check_pr_body` is a member" in adr  # Q-1972-2, answered on #1985
+
+
+# --- brief #2096 answer 4 (ADR-0871): a standing ruling ends -----------------------------------
+
+ENDING = ACCEPTED.replace(
+    "- Date: 2026-11-26\n", "- Date: 2026-11-26\n- Ends: 2026-12-31\n- Root cause: #12\n"
+)
+
+
+def test_req004_2096_a_ruling_is_in_force_until_its_end_date(tmp_path):
+    """REQ-004: before and on `Ends:` in force, after it not; the two readers follow it."""
+    from datetime import date
+
+    from rules import imports_withdrawn, ruling_in_force
+
+    root = tree(tmp_path, ENDING)
+    assert ruling_in_force(root, "ADR-0824", date(2026, 12, 30)) is True
+    assert ruling_in_force(root, "ADR-0824", date(2026, 12, 31)) is True
+    assert ruling_in_force(root, "ADR-0824", date(2027, 1, 1)) is False
+    assert imports_withdrawn(root, date(2027, 1, 1)) is True
+    assert imports_withdrawn(root, date(2026, 12, 1)) is False
+
+
+def test_req004_2096_a_withdraws_or_supersedes_ends_the_ruling(tmp_path):
+    """REQ-004: an Accepted ADR that withdraws or supersedes it."""
+    from datetime import date
+
+    from rules import ruling_in_force
+
+    for field in ("Withdraws", "Supersedes"):
+        root = tree(tmp_path / field, ACCEPTED)
+        (root / "docs" / "adr" / "0901-invented.md").write_text(
+            f"- Status: Accepted\n- {field}: ADR-0824\n", encoding="utf-8"
+        )
+        assert ruling_in_force(root, "ADR-0824", date(2026, 12, 1)) is False
+        (root / "docs" / "adr" / "0901-invented.md").write_text(
+            f"- Status: Proposed\n- {field}: ADR-0824\n", encoding="utf-8"
+        )
+        assert ruling_in_force(root, "ADR-0824", date(2026, 12, 1)) is True
+
+
+def test_req004_2096_a_final_record_keeps_the_ruling_in_force(tmp_path, monkeypatch):
+    """REQ-004: the Proposed file a Final record accepts is in force (ADR-0824 on main)."""
+    from datetime import date
+
+    import rules
+
+    root = tree(tmp_path, PROPOSED)
+    assert rules.ruling_in_force(root, "ADR-0824", date(2026, 12, 1)) is False
+    monkeypatch.setattr(rules, "accepted_by_final", lambda _root, _ref: {"0824"}, raising=False)
+    assert rules.ruling_in_force(root, "ADR-0824", date(2026, 12, 1)) is True
+    assert rules.imports_withdrawn(root, date(2026, 12, 1)) is False
+    assert rules.imports_withdrawn(ROOT) is False  # on main a Final record accepts ADR-0824

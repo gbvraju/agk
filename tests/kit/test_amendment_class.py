@@ -383,3 +383,55 @@ def test_req066_2002_the_digest_reads_each_item_whole(tmp_path):
     closing = text.replace("No other rule changes.", "Rule 7 changes too.")
     assert ca.items_digest(closing) == ca.items_digest(text)
     assert "Rule 7" not in "".join(body for _, body in ca.items(closing))
+
+
+# --- brief #2096 answer 5 (ADR-0871): each amendment states its approach -----------------------
+
+APPROACH = (
+    "\n## Approach\n\nFollows: a declared field read by the one check\n"
+    "Lasting because: one reader holds the rule\n"
+    "Rejected: a second check (two readers drift); a free-text note (not checked)\n"
+)
+
+
+def approach_root(tmp_path: Path, text: str) -> tuple[Path, str]:
+    root = project(tmp_path)
+    path = f"docs/runs/proposed-spec-amendments-{ca.FIRST_APPROACH}.md"
+    (root / "docs" / "runs").mkdir(parents=True, exist_ok=True)
+    (root / path).write_text(text, encoding="utf-8")
+    return root, path
+
+
+def test_req004_2096_an_amendment_with_its_approach_passes(tmp_path):
+    """REQ-004: the three lines under `## Approach`."""
+    root, path = approach_root(tmp_path, amendment(CORRECTION) + APPROACH)
+    assert ca.added_problems(root, [(ca.FIRST_APPROACH, path)]) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("", "## Approach"),
+        (APPROACH.replace("Follows: a declared field read by the one check\n", ""), "Follows:"),
+        (APPROACH.replace("Lasting because: one reader holds the rule\n", ""), "Lasting because:"),
+        (APPROACH.split("Rejected:")[0], "Rejected:"),
+        (APPROACH.split("Rejected:")[0] + "Rejected: none\n", "Rejected:"),
+        (APPROACH.split("Rejected:")[0] + "Rejected: a second check\n", "Rejected:"),
+    ],
+)
+def test_req004_2096_a_missing_approach_line_fails_naming_it(tmp_path, text, line):
+    """REQ-004: names the file, the line and ADR-0871, never the text."""
+    root, path = approach_root(tmp_path, amendment(CORRECTION) + text)
+    found = ca.added_problems(root, [(ca.FIRST_APPROACH, path)])
+    assert len(found) == 1
+    assert path in found[0] and line in found[0] and "ADR-0871" in found[0]
+    assert "two readers" not in found[0]
+
+
+def test_req004_2096_an_earlier_amendment_and_a_briefs_quoted_items_are_not_asked(tmp_path):
+    """REQ-004: from `FIRST_APPROACH` on only; `file_problems` (a brief's items) is unchanged."""
+    root, _ = approach_root(tmp_path, "")
+    path = "docs/runs/proposed-spec-amendments-263.md"
+    (root / path).write_text(amendment(CORRECTION), encoding="utf-8")
+    assert ca.added_problems(root, [(263, path)]) == []
+    assert ca.file_problems("brief", amendment(CORRECTION), root) == []
