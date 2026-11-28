@@ -20,7 +20,7 @@ numbered or bulleted line outside the front matter and fenced code. With `--chec
 counts with `config/rule-budget.txt` and exits 1 on any difference, naming the file. `size_ruling`
 states the owner's standing size ruling (ADR-0583 ruling 1); `budget_ruling` accepts a file's rise
 only as a move, neither total rising, since ruling 2 ended (ADR-0874). `ceiling_problems` and
-`page_problems` hold the totals and the one-page roles that tests/kit/test_rule_budget.py names.
+`page_problems` hold the totals and the one-page roles that the kit's budget test names.
 `size --pr N` (GET only) prints the one size line of ruling 1 from `size_count` (changed lines, the
 records a brief requires left out, ADR-0749) and `size_guide`, and `records: <n> lines not counted`.
 `imports <script>` (a file read only, ADR-0824) reads every import of one `scripts/agk/` file and
