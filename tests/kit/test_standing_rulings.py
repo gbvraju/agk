@@ -103,8 +103,8 @@ def test_req037_the_conductor_file_and_the_adrs_carry_the_rulings():
     adr = next((ROOT / "docs" / "adr").glob("0583-*.md")).read_text(encoding="utf-8")
     assert "- Status: " in adr and '"Go ahead"' in adr
     diet = next((ROOT / "docs" / "adr").glob("0874-*.md")).read_text(encoding="utf-8")
-    lines = diet.splitlines()
-    assert not any(ln.startswith("- Withdraws:") for ln in lines) and "Ruling 2 of ADR-0583 ends" in diet
+    assert not any(ln.startswith("- Withdraws:") for ln in diet.splitlines())
+    assert "Ruling 2 of ADR-0583 ends" in diet
 
 
 # --- brief #1788 (ADR-0749): one count, one guide, one line ------------------------------------

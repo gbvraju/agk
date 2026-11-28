@@ -331,7 +331,7 @@ def budget_totals(root: Path) -> tuple[int, int]:
 def ceiling_problems(root: Path, ceiling: tuple[int, int]) -> list[str]:
     """Each total over CEILING (the budget only goes down) or under it (lower it), ADR-0874."""
     problems = []
-    for name, value, cap in zip(("words", "rule lines"), budget_totals(root), ceiling):
+    for name, value, cap in zip(("words", "rule lines"), budget_totals(root), ceiling, strict=True):
         if value > cap:
             problems.append(
                 f"rule budget: {value} {name}, ceiling {cap}; the budget only goes down ({DIET})"
