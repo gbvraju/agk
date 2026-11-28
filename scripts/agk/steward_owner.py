@@ -307,7 +307,7 @@ def chat_form(sentence: str, packet: str) -> str:
 def packet_refusal(root: Path, sentence: str, packet: str | None, paste: list[str]) -> str | None:
     """Fix list items 2 and 3: the `--packet` file is one block, checked as a whole, and its lines
     to paste are exactly PASTE, the lines that close this ask."""
-    if not (packet or "").strip():
+    if packet is None or not packet.strip():
         return (
             f"refused: an owner ask carries its decision packet (setting: --packet, {PACKET_RULE})"
         )
