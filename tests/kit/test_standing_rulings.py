@@ -3,9 +3,9 @@
 Ruling 1: a pull request whose changed lines (tests excluded) are at most three times its brief's
 size guide (300 when the brief gives none), and whose latest verdict names no finding, is accepted
 with the line `Size: <n> of <guide>, accepted by standing ruling (ADR-0583)`; otherwise the owner
-is asked. Ruling 2: an instruction file's word count may rise by at most ten percent over its
-`config/rule-budget.txt` baseline when its rule lines do not rise, with the body line
-`Rule budget: <file> <old> to <new> words, standing ruling (ADR-0583)`; otherwise asked. No network.
+is asked. Ruling 2 ended (brief #2099, ADR-0874): a file's line rises without an owner question only
+when neither total of the rule budget rises (a move), with the body line
+`Rule budget: <file> <old> to <new> words, moved (ADR-0874)`; otherwise asked. No network.
 """
 
 from __future__ import annotations
@@ -41,31 +41,69 @@ def test_req037_a_brief_with_no_size_guide_uses_300():
     assert size_ruling(901, None, 0) is None
 
 
-def test_req037_a_rule_budget_raise_of_eight_percent_with_no_new_rule_passes():
-    """REQ-037: 1000 to 1080 words, rule lines unchanged, gives the body line."""
+BEFORE = (15000, 190)  # invented totals of the rule budget
+
+
+def test_req037_an_eight_percent_rise_with_no_new_rule_is_now_asked():
+    """REQ-037: ruling 2 ended (ADR-0874): 1000 to 1080 words that raise the totals is asked."""
     from rules import budget_ruling
 
-    assert budget_ruling(".claude/agents/x.md", 1000, 1080, 12, 12) == (
-        "Rule budget: .claude/agents/x.md 1000 to 1080 words, standing ruling (ADR-0583)"
+    after = (BEFORE[0] + 80, BEFORE[1])
+    assert budget_ruling(".claude/agents/x.md", 1000, 1080, 12, 12, BEFORE, after) is None
+
+
+def test_req037_a_move_with_both_totals_unchanged_gives_the_move_line():
+    """REQ-037: words that left another instruction file in the same pull request are a move."""
+    from rules import budget_ruling
+
+    assert budget_ruling(".claude/agents/x.md", 1000, 1080, 12, 13, BEFORE, BEFORE) == (
+        "Rule budget: .claude/agents/x.md 1000 to 1080 words, moved (ADR-0874)"
     )
-    assert budget_ruling(".claude/agents/x.md", 1000, 1100, 12, 11) is not None
+    lower = (BEFORE[0] - 5, BEFORE[1] - 1)
+    assert budget_ruling(".claude/agents/x.md", 1000, 1300, 12, 12, BEFORE, lower) is not None
 
 
-def test_req037_twelve_percent_or_one_new_rule_line_is_asked():
-    """REQ-037: 1000 to 1120 words, or one rule line more, is asked as today."""
+def test_req037_a_rise_of_either_total_is_asked():
+    """REQ-037: one more word or one more rule line in the totals leaves the owner's question."""
     from rules import budget_ruling
 
-    assert budget_ruling(".claude/agents/x.md", 1000, 1120, 12, 12) is None
-    assert budget_ruling(".claude/agents/x.md", 1000, 1010, 12, 13) is None
+    words_up = (BEFORE[0] + 1, BEFORE[1])
+    rules_up = (BEFORE[0] - 100, BEFORE[1] + 1)
+    assert budget_ruling(".claude/agents/x.md", 1000, 1010, 12, 12, BEFORE, words_up) is None
+    assert budget_ruling(".claude/agents/x.md", 1000, 1000, 12, 13, BEFORE, rules_up) is None
 
 
-def test_req037_the_conductor_file_and_the_adr_carry_both_rulings():
-    """REQ-037: the conductor's verdict steps name both lines; the ADR quotes the owner."""
+def test_req037_no_kit_script_returns_a_standing_ruling_line_for_a_rise():
+    """REQ-037: the class stays closed (ADR-0874 decision 2): no rule-budget line names ADR-0583."""
+    for path in sorted((ROOT / "scripts" / "agk").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        assert "words, standing ruling" not in text, path.name
+
+
+def test_req037_an_adr_without_withdraws_keeps_ruling_1(tmp_path):
+    """REQ-037: ADR-0874 ends ruling 2 by name, with no `- Withdraws:` line, so size stands."""
+    from rules import size_withdrawn
+
+    adr = tmp_path / "docs" / "adr"
+    adr.mkdir(parents=True)
+    (adr / "0583-two-rulings.md").write_text("# ADR-0583\n\n- Status: Accepted\n", encoding="utf-8")
+    (adr / "0874-the-diet.md").write_text(
+        "# ADR-0874\n\n- Status: Accepted\n\nRuling 2 of ADR-0583 ends.\n", encoding="utf-8"
+    )
+    assert size_withdrawn(tmp_path) is False
+    assert size_withdrawn(ROOT) is False
+
+
+def test_req037_the_conductor_file_and_the_adrs_carry_the_rulings():
+    """REQ-037: the conductor names the size ruling and the move line; the ADRs quote the owner."""
     conductor = (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     assert "accepted by standing ruling (ADR-0583)" in conductor
-    assert "standing ruling (ADR-0583)`" in conductor and "Rule budget: <file>" in conductor
+    assert "Rule budget: <file> <old> to <new> words, moved (ADR-0874)" in conductor
+    assert "words, standing ruling (ADR-0583)" not in conductor
     adr = next((ROOT / "docs" / "adr").glob("0583-*.md")).read_text(encoding="utf-8")
     assert "- Status: " in adr and '"Go ahead"' in adr
+    diet = next((ROOT / "docs" / "adr").glob("0874-*.md")).read_text(encoding="utf-8")
+    assert "- Withdraws:" not in diet and "Ruling 2 of ADR-0583 ends" in diet
 
 
 # --- brief #1788 (ADR-0749): one count, one guide, one line ------------------------------------
