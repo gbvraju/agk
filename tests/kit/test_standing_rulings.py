@@ -71,6 +71,8 @@ def test_req037_a_rise_of_either_total_is_asked():
     rules_up = (BEFORE[0] - 100, BEFORE[1] + 1)
     assert budget_ruling(".claude/agents/x.md", 1000, 1010, 12, 12, BEFORE, words_up) is None
     assert budget_ruling(".claude/agents/x.md", 1000, 1000, 12, 13, BEFORE, rules_up) is None
+    # a file whose line does not rise has nothing to rule on
+    assert budget_ruling(".claude/agents/x.md", 1000, 990, 12, 12, BEFORE, BEFORE) is None
 
 
 def test_req037_no_kit_script_returns_a_standing_ruling_line_for_a_rise():

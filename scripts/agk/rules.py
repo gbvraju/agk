@@ -205,7 +205,8 @@ def budget_problems(root: Path) -> list[str]:
     return problems
 
 
-STANDING = "ADR-0583"  # the owner's two standing rulings (brief #1385)
+# The owner's one standing ruling, size (brief #1385); ruling 2 ended (ADR-0874).
+STANDING = "ADR-0583"
 
 
 def size_ruling(changed: int, guide: int | None, findings: int) -> str | None:

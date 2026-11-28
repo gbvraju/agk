@@ -54,8 +54,8 @@ In a project, `config/rule-budget.txt` and the ceiling test are not installed (`
 for its own files by its own ADR, which its conductor reads as an owner ruling (`Q-S5-5`).
 
 Protected path classes changed: `scripts/agk/` (`rules.py`), `.claude/` (`agents/conductor.md`), `config/`
-(`rule-budget.txt`, `signals.toml`), `skills/` (`ground/SKILL.md`), `tests/kit/` (`test_standing_rulings.py`,
-`test_rule_budget.py`, `test_conductor_playbook_evidence.py`, `test_ground_skill.py`) and `docs/adr/` (this file).
+(`rule-budget.txt`, `signals.toml`), `skills/` (`ground/SKILL.md`) and `tests/kit/` (`test_standing_rulings.py`,
+`test_rule_budget.py`, `test_conductor_playbook_evidence.py`, `test_ground_skill.py`, `test_metrics_signals.py`).
 `agk.toml` is named by the brief's reservation; this pull request leaves it unchanged, as the changed tests already
 sit in its `[[testing.map]]` entries.
 
