@@ -910,7 +910,7 @@ only `agk.toml` (at `REF` when given) and calls no `gh`; a value other than `tru
 
 ## Removing the kit
 
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/uninstall.py" TARGET [--write] [--remove-docs] [--agreed PATH ...]
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/uninstall.py" TARGET [--write] [--remove-docs] [--agreed PATH ...] [--handover]
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/uninstall.py" TARGET --pause [--write]
 
 `/agk:uninstall` runs `scripts/agk/uninstall.py` from the plugin (or a kit checkout), never the copy in the repository, since
@@ -918,6 +918,19 @@ the removal deletes it. Without `--write` it is a dry run and writes nothing. Wi
 changes, makes one new branch (`agk-uninstall`, or `agk-pause` for `--pause`) and writes the change there, uncommitted: you
 review it, commit it, push it and open one pull request, which git can revert. The report lists the lines left in your own files that still name a removed kit path,
 settings to tidy by hand first, then records, which stay as written.
+
+What keeps working (brief #2039, ADR-0843; `scripts/agk/uninstall_handover.py`, called by `uninstall.py`): when `agk.mk`
+goes and `project.mk` stays, the `Makefile` is written to hold each `NAME ?= value` of `agk.mk` that `project.mk` uses, then
+`include project.mk`, so `make project-test` still runs; `pyproject.toml`'s pytest `pythonpath` and `testpaths` lose each
+entry that names a removed path. The report then prints, in order and read only: `breaks:` (kept lines that run or import a
+removed path, yours to fix), `notes:` (the other lines left), `keep:` (with `--remove-docs`, the documents a kept file
+outside `docs/` reads, never listed for removal), `names:` (the kit's names left in your code, such as `AGK_DEMO_PORT`, with
+a suggested name; never applied) and `check:` (the project's own test command, `project_tests` or `make project-test`,
+to run after the removal; the tool runs none). `--handover`, at the end of a project whose history you replace, prints no
+ADR skeleton and instead the hand-over: stop the sessions, a mirror backup, the ruleset (an admin's act), one fresh commit
+on `default_branch` pushed with `--force`, and one cleanup script in bash and PowerShell that deletes the other branches,
+the tags, the workflow runs and caches (not in local mode) and the kit's labels, and closes its issues. It is refused with
+`--pause` and in a personal sidecar, by the setting's name. Everything is printed and never run.
 
 - **Deleted:** every kit file whose content (CRLF read as LF) equals a copy that some release row of the kit's
   `kit/hashes.json` lists for its path, whatever release the project was installed at; `agk.toml` when it holds only the kit's

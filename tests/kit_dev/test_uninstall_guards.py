@@ -1,5 +1,5 @@
-"""Kit-only tests of what `uninstall.py` keeps working after the removal (brief #2039 answers 1 to 5,
-9 and 11; ADR-0843; REQ-009): the make targets, the pytest settings, the lines that break, the
+"""Kit-only tests of what `uninstall.py` keeps working after the removal (brief #2039 answers 1
+to 5, 9 and 11; ADR-0843; REQ-009): the make targets, the pytest settings, the lines that break, the
 docs the code reads, the project's own test command and the kit's names left in its code.
 
 The fixture kit of test_uninstall.py, with a released `Makefile` that loads `project.mk` and an
@@ -13,9 +13,8 @@ from pathlib import Path
 
 import pytest
 import test_uninstall
-from test_uninstall import AGK_TOML, init_target, make_kit, run
-
 import uninstall
+from test_uninstall import AGK_TOML, init_target, make_kit, run
 
 MAKEFILE = "PY ?= python3\n\ninclude agk.mk\n-include project.mk\n\ngovernance: agk-governance\n"
 AGK_MK = "PY ?= python3\nRUFF ?= ruff\n\nagk-governance:\n\t$(PY) scripts/agk/check_x.py\n"
@@ -43,7 +42,9 @@ def test_a_released_makefile_gives_way_to_one_that_loads_project_mk(tmp_path, ki
     assert code == 0, out
     assert "edit Makefile (keeps project.mk loadable: 1 settings carried: PY)" in out
     assert (target / "Makefile").read_text() == "PY ?= python3\ninclude project.mk\n"
-    made = subprocess.run(["make", "-n", "project-test"], cwd=target, capture_output=True, text=True)
+    made = subprocess.run(
+        ["make", "-n", "project-test"], cwd=target, capture_output=True, text=True, check=False
+    )
     assert made.returncode == 0, made.stderr
     assert made.stdout.strip() == "python3 -m pytest -q tests"
 
@@ -83,7 +84,8 @@ def test_pythonpath_loses_the_removed_entries_and_the_rest_stays(tmp_path, kit, 
     alone = PYPROJECT.replace('"scripts/agk", "src"', '"scripts/agk"')
     target = init_target(tmp_path / "b", **{"pyproject.toml": alone})
     assert run(capsys, target, "--write")[0] == 0
-    assert (target / "pyproject.toml").read_text() == alone.replace('pythonpath = ["scripts/agk"]\n', "")
+    gone = alone.replace('pythonpath = ["scripts/agk"]\n', "")
+    assert (target / "pyproject.toml").read_text() == gone
 
 
 LINES = {

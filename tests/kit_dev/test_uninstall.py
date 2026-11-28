@@ -629,7 +629,9 @@ def test_a_real_install_leaves_only_the_projects_own_files(
     # the template with its one handle set is what the kit wrote (brief #1892 answer 4, ADR-0786)
     assert "delete config/reviewers.yaml (unchanged kit file)" in out
     assert paths_of(out, "changed") == []
-    assert paths_of(out, "kept") == ["pyproject.toml"]
+    # brief #2039 answer 2 (ADR-0843): the template's pythonpath names the removed scripts/agk/
+    assert paths_of(out, "kept") == [] and "pyproject.toml" in paths_of(out, "edit")
+    assert "scripts/agk" not in (target / "pyproject.toml").read_text(encoding="utf-8")
     doctor = subprocess.run(
         [sys.executable, str(KIT_ROOT / "scripts" / "agk" / "doctor.py"), str(target)],
         capture_output=True,

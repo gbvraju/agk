@@ -11,9 +11,8 @@ import subprocess
 
 import pytest
 import test_uninstall
-from test_uninstall import AGK_TOML, KIT_ROOT, git, init_target, run
-
 import uninstall
+from test_uninstall import AGK_TOML, KIT_ROOT, git, init_target, run
 
 kit = test_uninstall.kit
 gh_log = test_uninstall.gh_log
@@ -170,3 +169,16 @@ def test_the_skill_names_the_plugins_copy_and_the_hand_over():
     text = (KIT_ROOT / "skills" / "uninstall" / "SKILL.md").read_text(encoding="utf-8")
     assert "never upgrade the project first" in text
     assert "`--handover`" in text and "show it whole" in text
+
+
+@pytest.mark.parametrize("form", ["legacy", "paused"])
+def test_a_legacy_install_and_a_paused_kit_get_the_same_hand_over(tmp_path, capsys, form):
+    """REQ-009: answer 8 (`[tool.agk]` in pyproject.toml: main; `paused = true`: no change)."""
+    if form == "legacy":
+        target = test_uninstall.legacy_target(tmp_path)
+    else:
+        target = init_target(tmp_path, **{"agk.toml": "paused = true\n" + TOML})
+    code, out = run(capsys, target, "--handover")
+    assert code == 0, out
+    assert steps(out) == ORDER
+    assert "git push --force origin main" in "\n".join(handover(out))
