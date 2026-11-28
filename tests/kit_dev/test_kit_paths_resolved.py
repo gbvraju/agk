@@ -98,6 +98,7 @@ ALLOWED: tuple[tuple[str, ...], ...] = (
     ("scripts/agk/steward_outbound.py", "kit_repo", FALLS_BACK),
     ("scripts/agk/steward_owner.py", "composed_standard", OWN),
     ("scripts/agk/uninstall.py", "makefile_item", INSTALLED),
+    ("scripts/agk/uninstall.py", "project_mk_items", INSTALLED),  # the target's own, as above
     ("scripts/agk/uninstall.py", "own_files", OWN),
     ("scripts/agk/wsl.py", "project_engines", INSTALLED),
 )
