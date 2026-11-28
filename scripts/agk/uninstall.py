@@ -10,7 +10,7 @@ no `gh`. A dry run is the default and writes nothing; `--write` makes one new br
 (`git switch -c`), writes the change there and commits nothing, so the person reviews it, commits
 it and opens one pull request, which git can revert.
 
-    python3 scripts/agk/uninstall.py TARGET [--write] [--remove-docs]
+    python3 scripts/agk/uninstall.py TARGET [--write] [--remove-docs] [--handover]
     python3 scripts/agk/uninstall.py TARGET --pause [--write]
 
 Removal (answer 2): every kit file whose bytes (CRLF read as LF) equal a copy that some release
@@ -32,6 +32,9 @@ kit path: settings to tidy by hand, then records to keep as written (brief #1443
 In a clean project (`[kit] layout = "plugin"`, SPEC-0071 rule 9, brief #1457, ADR-0615) it also
 removes `LICENSE-AGK`, the short `CLAUDE.md` and each record named with `--agreed PATH`, keeps the
 specs and decisions unless named, and prints, never runs, the history clean-up with its checklist.
+Brief #2039 (ADR-0843, `uninstall_handover.py`): a kept `project.mk` stays loadable, pytest entries
+that name a removed path go, and the report adds the groups of GROUPS, in order; `--handover`
+prints the fresh-history hand-over instead of the ADR skeleton.
 """
 
 from __future__ import annotations
@@ -49,11 +52,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import uninstall_handover as handover
 from adopt import MARKERS
 from common import (
     PERSONAL_KEYS,
     PERSONAL_TABLE,
     CheckError,
+    config_source,
     lf,
     matches,
     paused,
@@ -67,7 +72,7 @@ from reviewers import ReviewerError, parse, render_codeowners
 from config import KIT_SETTINGS, TABLE_KEYS
 
 USAGE = (
-    "usage: uninstall.py TARGET [--write] [--remove-docs] [--agreed PATH ...] | "
+    "usage: uninstall.py TARGET [--write] [--remove-docs] [--agreed PATH ...] [--handover] | "
     "uninstall.py TARGET --pause [--write]"
 )
 BRANCH = "agk-uninstall"
@@ -109,6 +114,10 @@ LABELS = (
     "agk-product-report",
 )
 RED_TITLE = "The default branch is red"  # session.RED_TITLE; a test keeps the two equal
+ISSUE_LABELS = ("agk-drift-audit", "agk-metrics", "agk-product-report")
+# Brief #2039 answer 11: the report's groups, one ordered tuple that `report` walks; a test keeps
+# every printed group in it and in this order.
+GROUPS = ("breaks", "notes", "keep", "names", "check", "hand-over")
 PLUGIN_COMMANDS = ("claude plugin uninstall agk@agk", "claude plugin marketplace remove agk")
 # The project's own work (answer 3), never deleted or edited; a kit TEMPLATE.md is not in it.
 OWN_FILES = ("docs/requirements.md", "docs/build-state.md", "constitution/vision.md")
@@ -149,6 +158,13 @@ class Plan:
     clean: bool = False
     history: list[str] = field(default_factory=list)
     shared: list[str] = field(default_factory=list)
+    breaks: list[tuple[str, int, str]] = field(default_factory=list)  # brief #2039
+    reads: dict[str, str] = field(default_factory=dict)
+    names: list[str] = field(default_factory=list)
+    settings: dict = field(default_factory=dict)
+    project_mk: str = ""
+    name: str = ""
+    origin: bool = True
 
     def of(self, action: str) -> list[Item]:
         return [i for i in self.items if i.action == action]
@@ -423,6 +439,65 @@ def makefile_item(target: Path, plan: Plan) -> None:
     plan.items.append(Item("Makefile", "edit", detail, content=like(raw, "".join(rest))))
 
 
+def text_of(target: Path, rel: str) -> str | None:
+    path = target / rel
+    if passes_symlink(target, rel) or not path.is_file():
+        return None
+    try:
+        return lf(path.read_bytes()).decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def project_mk_items(target: Path, plan: Plan) -> None:
+    """Brief #2039 answers 1 and 9: when agk.mk goes, a kept project.mk stays loadable."""
+    agk_mk, project = text_of(target, "agk.mk"), text_of(target, "project.mk")
+    if project is None or agk_mk is None or "agk.mk" not in {i.rel for i in plan.of("delete")}:
+        return
+    rest = [ln for ln in project.splitlines(keepends=True) if not INCLUDE.match(ln.rstrip("\n"))]
+    if "".join(rest) != project:
+        raw = (target / "project.mk").read_bytes()
+        project = "".join(rest)
+        detail = " (the kit's line `include agk.mk` removed)"
+        plan.items.append(Item("project.mk", "edit", detail, content=like(raw, project)))
+    now = next((i for i in plan.items if i.rel == "Makefile"), None)
+    kept = None if now is not None and now.action == "delete" else text_of(target, "Makefile")
+    if now is not None and now.action == "edit":
+        kept = lf(now.content or b"").decode("utf-8")
+    elif kept is None and (now is None or now.action != "delete"):
+        if os.path.lexists(target / "Makefile"):
+            return  # a symlink or a file not read as UTF-8: kept for the person, as main keeps it
+    new, names = handover.make_carry(agk_mk, project, kept)
+    if new is None:
+        return
+    detail = f" (keeps project.mk loadable: {len(names)} settings carried: {', '.join(names)})"
+    if now is not None:
+        plan.items.remove(now)
+        detail = detail[:-1] + "; " + now.detail.lstrip(" (") if now.action == "edit" else detail
+    plan.items.append(Item("Makefile", "edit", detail, content=new.encode("utf-8")))
+
+
+def pyproject_item(target: Path, plan: Plan, removed) -> None:
+    """Brief #2039 answer 2: pytest's pythonpath and testpaths lose each removed entry."""
+    at = next((n for n, i in enumerate(plan.items) if i.rel == "pyproject.toml"), None)
+    if at is None or plan.items[at].action not in ("kept", "edit"):
+        return
+    item = plan.items[at]
+    if item.action == "kept" and text_of(target, "pyproject.toml") is None:
+        return  # a symlink or an unreadable file stays as it is
+    raw = item.content if item.action == "edit" else (target / "pyproject.toml").read_bytes()
+    try:
+        new, keys = handover.pytest_paths(lf(raw or b"").decode("utf-8"), removed)
+    except (ValueError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        why = "its pytest settings may name removed paths and cannot be edited"
+        plan.items[at] = changed("pyproject.toml", plan.entries, why)
+        return
+    if keys:
+        note = f"pytest settings that name removed paths taken out: {', '.join(keys)}"
+        old = item.detail.strip(" ()") if item.action == "edit" else "the rest kept"
+        plan.items[at] = Item("pyproject.toml", "edit", f" ({note}; {old})", like(raw or b"", new))
+
+
 def own_files(target: Path) -> list[str]:
     found: list[str] = []
     for rel in OWN_FILES:
@@ -495,7 +570,11 @@ def build_plan(target: Path, kit_root: Path, agreed: tuple[str, ...] = ()) -> Pl
     listed = target / "config" / "protected-paths.txt"
     entries = read_list(listed.read_text(encoding="utf-8")) if listed.is_file() else []
     reader = Reader(target, kit_root)
-    plan = Plan(entries=entries)
+    plan = Plan(entries=entries, name=target.name)
+    try:  # read before the plan deletes agk.toml (brief #2039 answers 4, 6 and 8)
+        plan.settings = config_source(target)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plan.settings = {handover.UNREAD: True}  # unknown is never a default
     for rel in reader.paths():
         if own_work(rel):
             continue
@@ -526,6 +605,7 @@ def build_plan(target: Path, kit_root: Path, agreed: tuple[str, ...] = ()) -> Pl
             )
         )
     makefile_item(target, plan)
+    project_mk_items(target, plan)
     baseline = target / BASELINE
     if not passes_symlink(target, BASELINE.rstrip("/")) and baseline.is_dir():
         if any(p.is_file() for p in baseline.rglob("*")):
@@ -535,10 +615,28 @@ def build_plan(target: Path, kit_root: Path, agreed: tuple[str, ...] = ()) -> Pl
         clean_items(target, kit_root, reader, plan, agreed)
     elif agreed:
         raise Refusal("--agreed applies only in the clean layout (setting: layout)")
+    gone = {i.rel for i in plan.of("delete")}
+    empty, held = emptied(target, gone) if gone else (set(), set())
+    pyproject_item(target, plan, lambda word: names_removed(word, gone, empty, held))
     plan.items.sort(key=lambda i: i.rel)
     plan.own = own_files(target)
     plan.left, plan.skipped = leftovers(target, plan)
+    guards(target, plan)
     return plan
+
+
+def guards(target: Path, plan: Plan) -> None:
+    """Brief #2039 answers 2 to 5: read only; the kept code outside docs/ and the kit's items."""
+    gone = {i.rel for i in plan.of("delete")}
+    mine = tuple(i.rel for i in plan.items) + ("docs/",)
+    code = [(r, t) for r, t in kept_texts(target, plan) if t is not None and not r.startswith(mine)]
+    kept_py = {Path(r).stem for r, _ in code if r.endswith(".py")}
+    kept_py |= {Path(r).parent.name for r, _ in code if r.endswith("/__init__.py")}
+    stems = {Path(r).stem for r in gone if r.endswith(".py")} - kept_py
+    plan.breaks, plan.left = handover.breaks(plan.left, code, stems)
+    plan.reads = handover.readers(plan.own, code)
+    plan.names = handover.names_lines(code, {Path(r).name for r in gone})
+    plan.project_mk = text_of(target, "project.mk") or ""
 
 
 # --- the clean layout (SPEC-0071 rule 9, brief #1457, ADR-0615) -------------------------------
@@ -711,16 +809,11 @@ def names_removed(word: str, gone: set[str], empty: set[str], held: set[str]) ->
     return any("/".join(parts[:n]) in held for n in range(1, len(parts)))
 
 
-def leftovers(target: Path, plan: Plan) -> tuple[list[tuple[str, int, str]], int]:
-    """The lines of files kept that name a path the plan removes; read only (answer 3). The
-    removed files and `.git/` are never read; binary, large or unreadable files are only counted."""
+def kept_texts(target: Path, plan: Plan):
+    """(rel, text) of each file kept, as the plan leaves it; text None for a binary, large or
+    unreadable file. The removed files and `.git/` are never read."""
     gone = {i.rel for i in plan.of("delete")}
-    if not gone:
-        return [], 0
-    empty, held = emptied(target, gone)
     edited = {i.rel: i.content or b"" for i in plan.of("edit")}
-    found: list[tuple[str, int, str]] = []
-    skipped = 0
     for root, dirs, files in os.walk(target):
         dirs[:] = sorted(d for d in dirs if d not in (".git", "__pycache__"))
         for name in sorted(files):
@@ -734,13 +827,30 @@ def leftovers(target: Path, plan: Plan) -> tuple[list[tuple[str, int, str]], int
                 data = edited[rel] if rel in edited else path.read_bytes()
                 if len(data) > LEFT_BYTES or b"\0" in data[:8192]:
                     raise UnicodeError
-                text = data.decode("utf-8")
+                yield rel, data.decode("utf-8")
             except (UnicodeError, OSError):  # binary, large, or unreadable: counted only
-                skipped += 1
-                continue
-            for n, line in enumerate(text.splitlines(), 1):
-                if any(names_removed(w, gone, empty, held) for w in TOKEN.findall(line)):
-                    found.append((rel, n, line.strip()))
+                yield rel, None
+    for rel, data in edited.items():
+        if not (target / rel).exists():  # a file the plan writes new (brief #2039 answer 1)
+            yield rel, data.decode("utf-8", "replace")
+
+
+def leftovers(target: Path, plan: Plan) -> tuple[list[tuple[str, int, str]], int]:
+    """The lines of files kept that name a path the plan removes; read only (answer 3); binary,
+    large or unreadable files are only counted."""
+    gone = {i.rel for i in plan.of("delete")}
+    if not gone:
+        return [], 0
+    empty, held = emptied(target, gone)
+    found: list[tuple[str, int, str]] = []
+    skipped = 0
+    for rel, text in kept_texts(target, plan):
+        if text is None:
+            skipped += 1
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            if any(names_removed(w, gone, empty, held) for w in TOKEN.findall(line)):
+                found.append((rel, n, line.strip()))
     found.sort(key=lambda f: (f[0].startswith(RECORDS), not f[0].startswith(SETTINGS), f[0], f[1]))
     return found, skipped
 
@@ -817,7 +927,7 @@ def github_lines(kit_root: Path) -> list[str]:
         "pull requests are merged or closed",
         f"- labels: delete {', '.join(LABELS)}",
         f'- issues: close the issue "{RED_TITLE}" (label agk-brief) and the open issues labelled '
-        "agk-drift-audit, agk-metrics and agk-product-report",
+        f"{', '.join(ISSUE_LABELS[:-1])} and {ISSUE_LABELS[-1]}",
         "- plugin: on each machine, "
         + " and then ".join(f"`{c}`" for c in PLUGIN_COMMANDS)
         + " (verify)",
@@ -825,11 +935,19 @@ def github_lines(kit_root: Path) -> list[str]:
     ]
 
 
-def report(plan: Plan, kit_root: Path, write: bool, docs: bool) -> list[str]:
-    lines = [f"{i.action} {i.rel}{i.detail}" for i in plan.items]
-    lines += left_lines(plan)
+def report(
+    plan: Plan, kit_root: Path, write: bool, docs: bool, handing: bool = False
+) -> list[str]:
+    """The plan's lines, then the groups of GROUPS in order, each with the lines that follow it."""
+    body: dict[str, list[str]] = {name: [] for name in GROUPS}
+    tail: dict[str, list[str]] = {name: [] for name in GROUPS}
+    body["breaks"] = handover.breaks_lines(plan.breaks)
+    body["notes"] = ["notes: the lines below name a removed path and run nothing"]
+    body["notes"] += left_lines(plan)
+    lines = tail["keep"]
     if docs:
-        lines += [f"remove by hand: {rel}" for rel in plan.own]
+        body["keep"] = handover.keep_lines(plan.reads)
+        lines += [f"remove by hand: {rel}" for rel in plan.own if rel not in plan.reads]
         lines.append(
             "the tool never deletes the project's own documents: delete those you no longer want "
             "in your own change"
@@ -847,6 +965,8 @@ def report(plan: Plan, kit_root: Path, write: bool, docs: bool) -> list[str]:
             "kept: the project's own work (requirements, ADRs, specs, briefs, the vision, design "
             "documents, docs/runs/, tests); --remove-docs lists it"
         )
+    body["names"] = plan.names
+    lines = tail["names"]
     gone, edited, kept = len(plan.of("delete")), len(plan.of("edit")), len(plan.of("changed"))
     if not gone and not edited:
         lines.append(f"nothing to remove; {kept} changed kit files listed")
@@ -860,12 +980,32 @@ def report(plan: Plan, kit_root: Path, write: bool, docs: bool) -> list[str]:
             f"dry run: {gone} files would be deleted, {edited} edited; {kept} changed kit files "
             "listed; nothing was written"
         )
+    command = str(plan.settings.get("project_tests") or "")
+    unread = handover.UNREAD in plan.settings
+    body["check"] = handover.check_lines(command, plan.project_mk, unread)
+    lines = tail["check"]
     touched = [i.rel for i in plan.items if i.action in ("delete", "edit")]
-    lines += adr_skeleton("Remove agk from the project", protected_classes(touched, plan.entries))
+    if not handing:  # the history the ADR would sit in is replaced (Q-UH-1)
+        classes = protected_classes(touched, plan.entries)
+        lines += adr_skeleton("Remove agk from the project", classes)
     lines += github_lines(kit_root)
     if plan.clean:
         lines += history_lines(plan)
-    if write and (gone or edited):
+    if handing:
+        gh = {"stop": STOP_SESSIONS, "labels": LABELS, "issues": ISSUE_LABELS, "red": RED_TITLE}
+        gh["env"] = MERGE_ENVIRONMENT
+        body["hand-over"] = handover.lines(
+            plan.settings, ruleset_name(kit_root), plan.name, plan.origin, gh
+        )
+    lines = [f"{i.action} {i.rel}{i.detail}" for i in plan.items]
+    for name in GROUPS:
+        lines += body[name] + tail[name]
+    if write and (gone or edited) and handing:
+        lines.append(
+            f"next: review the change on the branch {BRANCH}, then follow the hand-over lines "
+            "above: the fresh commit replaces the history, so no pull request is opened"
+        )
+    elif write and (gone or edited):
         lines.append(
             f"next: review the change on the branch {BRANCH}, commit it, push it and open one "
             "pull request; git reverts it if you change your mind"
@@ -1017,15 +1157,19 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         agreed.append(args.pop(at + 1))
         args.pop(at)
-    flags = {"--write", "--remove-docs", "--pause"}
+    flags = {"--write", "--remove-docs", "--pause", "--handover"}
     rest = [a for a in args if a not in flags]
     if len(rest) != 1 or rest[0].startswith("-") or len(set(args) & flags) != len(args) - 1:
         print(USAGE, file=sys.stderr)
         return 2
     write, docs, pausing = "--write" in args, "--remove-docs" in args, "--pause" in args
+    handing = "--handover" in args
     if pausing and (docs or agreed):
         print(USAGE, file=sys.stderr)
         return 2
+    if pausing and handing:
+        print("refused: --handover does not go with --pause (setting: --handover)")
+        return 1
     try:
         problem = check_interpreter(tuple(sys.version_info[:3]))
         if problem:
@@ -1042,6 +1186,11 @@ def main(argv: list[str] | None = None) -> int:
         if pausing:
             return pause(target, write)
         plan = build_plan(target, kit_root, tuple(agreed))
+        if handing:
+            problem = handover.refusal(plan.settings)
+            if problem:
+                raise Refusal(problem)
+            plan.origin = "origin" in git(target, "remote").stdout.split()
         if write and (plan.of("delete") or plan.of("edit")):
             new_branch(target, BRANCH)
             apply(target, plan)
@@ -1054,7 +1203,7 @@ def main(argv: list[str] | None = None) -> int:
             "(path class: the target root)"
         )
         return 3
-    for line in report(plan, kit_root, write, docs):
+    for line in report(plan, kit_root, write, docs, handing):
         print(line)
     return 0
 

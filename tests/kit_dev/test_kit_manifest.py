@@ -21,6 +21,7 @@ KIT_ONLY = {
     "scripts/agk/changelog_fragments.py",
     "scripts/agk/upgrade.py",
     "scripts/agk/uninstall.py",
+    "scripts/agk/uninstall_handover.py",  # called by uninstall.py, kit-only as it (ADR-0843)
     "scripts/agk/intake.py",
     "scripts/agk/ruleset.py",
     "scripts/agk/playbook.py",
