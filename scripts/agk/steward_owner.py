@@ -143,6 +143,7 @@ from common import (  # noqa: E402
     utf8_output,
 )
 from session_plan import KIT_DEFECT_LABEL  # noqa: E402
+from steward_evidence import DOORS, ONE_WAY, TWO_WAY  # noqa: E402  (one list, ADR-0872)
 
 RULE = "SPEC-0059 rule 5"
 QID = re.compile(r"Q-\d+-\w+")
@@ -176,10 +177,6 @@ def question_problem(text: str) -> str | None:
 PACKET_RULE = "SPEC-0059 rule 5, ADR-0872"
 PARTS = ("Changes:", "Affects:", "Why now:", "A (recommended):", "B (industry standard):",
          "C (patch):", "Do nothing:", "Cost:", "Undo:", "If no answer:")  # fmt: skip
-ONE_WAY = frozenset({"approval", "protected", "policy", "redesign", "cost", "business", "scope",
-                     "date", "signoff", "reverses"})  # fmt: skip
-TWO_WAY = frozenset({"technical", "wording", "order", "default"})  # the policy only narrows it
-DOORS = "config/decision-doors.txt"
 DOOR = re.compile(r"two-way: (\w+) because \S.*")
 LINK = re.compile(r"https://\S+")
 COSTS = {
@@ -237,8 +234,10 @@ def packet_problems(text: str, kit: bool | None, doors=frozenset()) -> list[str]
     block = packet_block(text)
     if any(x.startswith(("```", ">")) for x in block):
         return [f"refused: the decision packet is the ask's own lines, not quoted ({PACKET_RULE})"]
+    labels = [name for x in block for name in PARTS if x.startswith(name)]
+    if twice := sorted({n for n in labels if labels.count(n) > 1}, key=PARTS.index):
+        return [f"refused: the decision packet holds the {twice[0]} part twice ({PACKET_RULE})"]
     parts = {name: x for x in block for name in PARTS if x.startswith(name)}
-    paste = [x for x in block if not x.startswith(PARTS)]
     out = []
     for name in PARTS:
         line = parts.get(name, "")
@@ -246,7 +245,7 @@ def packet_problems(text: str, kit: bool | None, doors=frozenset()) -> list[str]
             out.append(f"refused: the decision packet has no {name} part ({PACKET_RULE})")
         elif found := part_problem(name, line, doors):
             out.append(found)
-    if not paste:
+    if not paste_lines(block):
         out.append(f"refused: the decision packet has no line to paste ({PACKET_RULE})")
     affects = parts.get("Affects:", "")
     if kit is True and not (KIT_WORD.search(affects) and PROJECTS.search(affects)):
@@ -256,6 +255,11 @@ def packet_problems(text: str, kit: bool | None, doors=frozenset()) -> list[str]
     if kit is False and any(KIT_WORD.search(x) for x in parts.values()):
         out.append(KIT_ITEM)
     return out
+
+
+def paste_lines(block: list[str]) -> list[str]:
+    """The lines of a packet block that are no part: the lines the owner is to paste."""
+    return [x for x in block if not x.startswith(PARTS)]
 
 
 def packet_problem(text: str, kit: bool | None, doors=frozenset()) -> str | None:
@@ -270,9 +274,9 @@ def decision_doors(root: Path) -> tuple[frozenset, bool]:
 
     try:
         branch = launch.default_branch(root)
-    except CheckError:
+        text = show(root, f"origin/{branch}", DOORS)
+    except (CheckError, UnicodeDecodeError):  # a setting or a file that cannot be read
         return frozenset(), True
-    text = show(root, f"origin/{branch}", DOORS)
     if text is None:
         return frozenset(), False
     found = [DOOR.fullmatch(x) for x in read_list(text)]
@@ -300,12 +304,23 @@ def chat_form(sentence: str, packet: str) -> str:
     return "\n".join([sentence.strip(), *parts])
 
 
-def packet_refusal(root: Path, sentence: str, packet: str | None) -> str | None:
+def packet_refusal(root: Path, sentence: str, packet: str | None, paste: list[str]) -> str | None:
+    """Fix list items 2 and 3: the `--packet` file is one block, checked as a whole, and its lines
+    to paste are exactly PASTE, the lines that close this ask."""
     if not (packet or "").strip():
         return (
             f"refused: an owner ask carries its decision packet (setting: --packet, {PACKET_RULE})"
         )
-    return packet_check(root, f"{sentence}\n{packet}")
+    text = f"{sentence}\n{packet.strip()}"
+    if problem := packet_check(root, text):
+        return problem
+    block = packet_block(text)
+    rest = session.ZERO_WIDTH.sub("", packet).strip().splitlines()[len(block) :]
+    if any(x.strip() for x in rest):
+        return f"refused: the decision packet is one block (setting: --packet, {PACKET_RULE})"
+    if paste_lines(block) != paste:
+        return f"refused: the lines to paste close this ask (setting: --packet, {PACKET_RULE})"
+    return None
 
 
 def packet_command(root: Path, path: Path | None, template: bool) -> tuple[int, list[str]]:
@@ -356,9 +371,11 @@ def ask(
     sentence = text.strip()
     if problem := question_problem(sentence) or (None if QID.fullmatch(qid) else "refused: Q id"):
         return 2, [problem]
-    if problem := packet_refusal(root, sentence, packet):  # brief #2097: refused before any call
-        return 2, [problem]
-    packet = (packet or "").strip()
+    block = packet_block(f"{sentence}\n{(packet or '').strip()}")
+    closing = [x for x in paste_lines(block) if x.startswith(f"Maintainer answer: {qid} ")]
+    if problem := packet_refusal(root, sentence, packet, closing or [f"Maintainer answer: {qid}"]):
+        return 2, [problem]  # brief #2097: refused before any call
+    packet = "\n".join(block)  # only the checked block is posted and recorded
     line = f"Question: {qid} for the maintainers: {sentence}\n{packet}"
     code, said = steward.record(
         root, "Owner question", f"{qid} {sentence}\n{packet}", steward.gh_api
@@ -1038,9 +1055,10 @@ def ask_target(
     sentence = text.strip()
     if problem := question_problem(sentence) or (None if QID.fullmatch(qid) else "refused: Q id"):
         return 2, [problem]
-    if problem := packet_refusal(root, sentence, packet):  # brief #2097: refused before any call
-        return 2, [problem]
-    packet = (packet or "").strip()
+    wanted = line_file.read_text(encoding="utf-8").replace("\r\n", "\n").strip().splitlines()
+    if problem := packet_refusal(root, sentence, packet, [x.strip() for x in wanted]):
+        return 2, [problem]  # brief #2097: refused before any call; the paste is `--line`
+    packet = "\n".join(packet_block(f"{sentence}\n{(packet or '').strip()}"))
     personal = personal_table(root) is not None
     found = TARGET.fullmatch(target)
     number = int(found[1]) if found else None

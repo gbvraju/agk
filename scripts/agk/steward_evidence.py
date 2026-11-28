@@ -61,9 +61,13 @@ SOURCES = (
     "AGK rule or code",
 )
 OWNER_CLASSES = frozenset({"business", "scope", "date", "cost", "signoff"})
-CLASSES = OWNER_CLASSES | {"technical", "requirement", "wording", "order", "default"}
-POLICY_CLASSES = frozenset({"wording", "order", "default"})  # brief #2097: the policy's alone
-POLICY = "config/decision-doors.txt"  # read by steward_owner.decision_doors (ADR-0872)
+# brief #2097 (ADR-0872): the one-way and two-way doors, fixed in code; the policy only narrows
+# TWO_WAY, and `technical` is answered from evidence without it (SPEC-0059 rule 3)
+ONE_WAY = OWNER_CLASSES | {"approval", "protected", "policy", "redesign", "reverses"}
+TWO_WAY = frozenset({"technical", "wording", "order", "default"})
+POLICY_CLASSES = TWO_WAY - {"technical"}
+DOORS = "config/decision-doors.txt"  # read by steward_owner.decision_doors
+CLASSES = OWNER_CLASSES | TWO_WAY | {"requirement"}
 STAGES = (
     "start",
     "vision and discovery",
@@ -166,9 +170,9 @@ def settle(
     elif question.get("reverses"):
         reason = "it reverses an earlier owner decision"
     elif cls in POLICY_CLASSES and doors[1]:
-        reason = f"the decision policy is refused (setting: {POLICY})"
+        reason = f"the decision policy is refused (setting: {DOORS})"
     elif cls in POLICY_CLASSES and cls not in doors[0]:
-        reason = f"the decision policy does not name this class two-way (setting: {POLICY})"
+        reason = f"the decision policy does not name this class two-way (setting: {DOORS})"
     elif cls in warned:
         reason = "the owner overrode this class twice in seven days (rule 3)"
     elif building(stage) and cls == "requirement" and not any(f["source"] < 5 for f in findings):
@@ -200,8 +204,6 @@ def norm(text: object) -> str:
 
 
 def answer_body(found: dict) -> str:
-    from steward_owner import TWO_WAY
-
     undo = ""
     if found["class"] in TWO_WAY:  # brief #2097 answer 4: how the owner overrules it
         qid = found.get("qid") or "Q-<id>"

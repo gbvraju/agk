@@ -421,3 +421,14 @@ def test_req066_a_direct_maintainers_question_without_a_packet_is_denied(tmp_pat
     assert "Undo:" in found["permissionDecisionReason"]
     assert bash(root, body_file(root, f"{first}\n{PACKET}\n\nWho: AGK steward\n")) is None
     assert bash(root, body_file(root, "Question: Q-9-2 which target lints?\n")) is None
+
+
+def test_req066_fix_list_the_router_reading_of_a_maintainers_question_is_checked(tmp_path):
+    """REQ-066 AC5: fix list item 1 on 10f31c0: any first line the router reads as an owner question
+    (`Question: Q-` and `for the maintainers`) is checked, so a word between them slips nothing."""
+    root = project(tmp_path)
+    first = f"Question: Q-9-1 (urgent) for the maintainers: {SHORT}"
+    found = bash(root, body_file(root, f"{first}\n\nWho: AGK steward\n"))
+    assert found is not None and found["permissionDecision"] == "deny"
+    assert bash(root, body_file(root, f"{first}\n{PACKET}\n\nWho: AGK steward\n")) is None
+    assert bash(root, body_file(root, "A note for the maintainers: thanks.\n")) is None

@@ -440,6 +440,8 @@ def verdict_denial(command: object) -> str | None:
         problem = str(exc)
     except OSError:  # no `gh` to read the pull request with: the check did not accept the line
         problem = "the pull request cannot be read"
+    except Exception:  # noqa: BLE001 - fix list item 4: a check that cannot run denies
+        problem = "the line cannot be checked (setting: the conductor's form lines)"
     return f"conductor guard rule 6: {problem}" if problem else None
 
 

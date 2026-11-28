@@ -34,10 +34,14 @@ needs to decide and that easy-to-undo kinds the owner names leave the owner's li
    `Owner question:` entry carry the packet after the sentence. `conductor.line_problem` reads an `Owner needed:`
    with it, `full_problem` runs it before any read and, on an issue that is not a pull request (one read of the
    issue), the text check only; `conductor_guard.FORM_LINES` gains `Owner needed:`; the steward guard denies a
-   direct maintainers question with a packet problem. `steward_owner.py packet FILE` prints `packet: ok` or each
-   problem; `--template` prints the parts.
-4. Doors: `steward_owner.ONE_WAY` (approval, protected, policy, redesign, cost, business, scope, date, signoff,
-   reverses) and `TWO_WAY` (technical, wording, order, default) are fixed in code. The owner's policy is
+   direct maintainers question with a packet problem. `ask` posts and records only the checked block, refuses a
+   `--packet` file with lines after a blank line, and requires its lines to paste to be the ask's own closing
+   lines (`Maintainer answer: <Q> ...` for `ask`, exactly `--line` for `ask --target`); a part given twice is
+   refused. `steward_owner.py packet FILE` prints `packet: ok` or each problem; `--template` prints the parts.
+4. Doors: `ONE_WAY` (approval, protected, policy, redesign, cost, business, scope, date, signoff, reverses: the owner
+   classes and five more) and `TWO_WAY` (technical, wording, order, default) are fixed in code, once, in
+   `steward_evidence` beside `OWNER_CLASSES`, and read by `steward_owner`; the policy classes are `TWO_WAY` without
+   `technical`. The owner's policy is
    `config/decision-doors.txt`, lines `two-way: <class> because <reason>` with classes from `TWO_WAY` only, read by
    `steward_owner.decision_doors` from the default branch as last fetched (`common.show`), never the working tree;
    one bad line refuses the whole policy. `steward_evidence.settle` answers `wording`, `order` or `default` only when

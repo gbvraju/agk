@@ -63,7 +63,6 @@ WEEKLY = re.compile(r"<!-- agk-metrics (\d{4}-W\d{2}) -->")
 UNUSED = re.compile(r"^unused: (\S+) \((.+?)\): ", re.M)
 RECURRED = re.compile(r"^Recurred: (\d+) times; newest #(\d+)")  # brief #2095 (ADR-0870)
 TWO_WAY_MARK = "two-way; overrule with Maintainer answer: {} <your answer>"  # brief #2097
-ASK_FIRST = re.compile(r"Owner needed:|Question: Q-\S+ for the maintainers\b")
 ANSWER_FIRST = ("Maintainer answer:", "Approve:", "Correction:")
 FAST = timedelta(seconds=60)
 LISTED = "repos/{owner}/{repo}/issues?state=all&per_page=100&since={since}&page={page}"
@@ -205,11 +204,13 @@ def ask_lines(comments: list[dict] | None, day: str) -> list[str]:
     within 60 seconds of the one before; a figure not read is `unknown`. It blocks nothing."""
     if comments is None:
         return [f"Asks with a packet ({day}): unknown", f"Fast answers ({day}): unknown"]
+    from session import for_the_maintainers  # the router's reading of an owner question
     from steward_owner import packet_problem
 
     asks = [
-        c for c in comments if day_of(c) == day and ASK_FIRST.match(first(c.get("body") or ""))
-        if first(c["body"]).startswith("Owner needed:") or WHO in c["body"]
+        c for c in comments if day_of(c) == day
+        if first(c.get("body") or "").startswith("Owner needed:")
+        or (for_the_maintainers(first(c.get("body") or "")) and WHO in c["body"])
     ]  # fmt: skip
     packed = sum(1 for c in asks if packet_problem(c["body"], None) is None)
     said = sorted(

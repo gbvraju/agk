@@ -374,6 +374,8 @@ def test_req066_the_daily_list_marks_two_way_answers_counts_packets_and_fast_ans
         c(303, f"Owner needed: {SHORT}\n\nWho: AGK conductor\n", f"{DAY}T09:00:05Z"),
         c(304, f"Question: Q-8-2 for the maintainers: {SHORT}\n{PACKET}\n\n{WHO}\n",
           f"{DAY}T09:30:00Z"),
+        c(306, f"Question: Q-8-6 (urgent) for the maintainers: {SHORT}\n\n{WHO}\n",
+          f"{DAY}T09:35:00Z"),  # fix list item 1: the router reads it as an owner question
         c(305, "Question: Q-8-3 for the maintainers: builder's own\n\nWho: AGK builder\n",
           f"{DAY}T09:40:00Z"),
     ]  # fmt: skip
@@ -394,7 +396,7 @@ def test_req066_the_daily_list_marks_two_way_answers_counts_packets_and_fast_ans
         and x.endswith("two-way; overrule with Maintainer answer: Q-8-1 <your answer>")
         for x in lines
     ), lines
-    assert f"Asks with a packet ({DAY}): 2 of 3" in lines
+    assert f"Asks with a packet ({DAY}): 2 of 4" in lines
     assert f"Fast answers ({DAY}): 3 of 4 within 60 seconds of the one before" in lines
     assert f"Warning: answers came seconds apart on {DAY}: a sign of too many asks at once" in lines
     calm = daily.daily_text(date(2026, 11, 15), [date(2026, 11, 14)], [two, *asks], MEMORY, ISSUES)

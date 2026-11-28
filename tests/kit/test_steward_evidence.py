@@ -184,13 +184,16 @@ def git(root: Path, *args: str) -> None:
     )  # fmt: skip
 
 
-def policy(tmp_path: Path, committed: str | None, working: str | None = None) -> Path:
+def policy(tmp_path: Path, committed: str | bytes | None, working: str | None = None) -> Path:
     """A clone whose default branch as last fetched (`origin/main`) holds COMMITTED."""
     git(tmp_path, "init", "-q")
     (tmp_path / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
     if committed is not None:
         (tmp_path / "config").mkdir(exist_ok=True)
-        (tmp_path / DOORS).write_text(committed, encoding="utf-8")
+        if isinstance(committed, bytes):
+            (tmp_path / DOORS).write_bytes(committed)
+        else:
+            (tmp_path / DOORS).write_text(committed, encoding="utf-8")
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-qm", "x")
     git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -212,6 +215,7 @@ def policy(tmp_path: Path, committed: str | None, working: str | None = None) ->
         ("wording is two-way\n", None, (frozenset(), True)),
         (None, "two-way: wording because a local edit\n", (frozenset(), False)),
         ("two-way: order because x\n", "two-way: cost because y\n", (frozenset({"order"}), False)),
+        (b"two-way: wording because \xff\n", None, (frozenset(), True)),  # fix list item 4
     ],
 )  # fmt: skip
 def test_req066_the_decision_policy_is_read_from_the_default_branch(

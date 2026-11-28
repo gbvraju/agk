@@ -271,3 +271,20 @@ def test_req066_an_owner_ask_with_its_packet_is_allowed_on_a_pull_request_and_an
     text = f"Owner needed: {SHORT}\n{PACKET.replace(PACKET.splitlines()[1], kit)}\n"
     found = denial(owner_run(text, project, tmp, 9))
     assert found is not None and "setting: Affects:" in found["permissionDecisionReason"]
+
+
+def test_req066_fix_list_a_check_that_raises_denies(monkeypatch):
+    """REQ-066 AC3: fix list item 4 on 10f31c0: an exception other than a refusal or a missing `gh`
+    (a policy file that is not UTF-8) denies the post instead of crashing the hook."""
+    sys.path.insert(0, str(HOOK.parent))
+    import conductor
+    import conductor_guard
+
+    def broken(*args, **kwargs):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    monkeypatch.setattr(conductor, "full_problem", broken)
+    monkeypatch.setattr(conductor, "line_problem", broken)
+    words = f"{POST} -f body='Owner needed: {SHORT}'"
+    found = conductor_guard.verdict_denial(words)
+    assert found is not None and found.startswith(MARK) and "cannot be checked" in found

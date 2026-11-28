@@ -283,8 +283,8 @@ def test_req066_rule14_personal_mode_prints_and_parks_nothing(root, monkeypatch,
     monkeypatch.setattr(steward_owner.session, "gh", gh)
     monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
     code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, PACKET)
-    assert (
-        code == 0 and f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}" in lines
+    assert code == 0 and lines[11] == (
+        f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}"
     )
     assert steward_owner.main(relay_args(base)) == 0
     out = capsys.readouterr().out
@@ -421,8 +421,39 @@ def test_req066_the_owner_ask_class_stays_closed():
     # session_plan drafts the cycle ask for the conductor, whose post the guard checks
     assert asks == {"steward_owner", "session_plan"}
     assert doors == {"steward_owner", "steward_evidence"}
-    source = Path(steward_owner.__file__).read_text(encoding="utf-8")
-    assert source.count("packet_problem(") >= 2
+    import inspect  # the not-proven note: each ask calls the check, which reads packet_problem
+
+    for function in (steward_owner.ask, steward_owner.ask_target):
+        assert "packet_refusal(" in inspect.getsource(function)
+    assert "packet_check(" in inspect.getsource(steward_owner.packet_refusal)
+    assert "packet_problem(" in inspect.getsource(steward_owner.packet_check)
     guards = Path(steward_owner.__file__).resolve().parents[2] / ".claude" / "hooks"
     assert "steward_owner.packet_check" in (guards / "steward_guard.py").read_text("utf-8")
     assert '"Owner needed:"' in (guards / "conductor_guard.py").read_text(encoding="utf-8")
+
+
+def test_req066_fix_list_a_packet_is_one_block_whose_paste_lines_close_the_ask(root, monkeypatch):
+    """REQ-066 AC3: fix list items 2, 3 and 5 on 10f31c0: text after a blank line, paste lines that
+    do not close the ask and a repeated part are refused before any call; only the block posts."""
+    base, _, records = root
+    gh = GitHub([])
+    monkeypatch.setattr(steward_owner.session, "gh", gh)
+    line = base / "line.txt"
+    line.write_text("Approve: SPEC-0062\n", encoding="utf-8")
+    wrong = [
+        f"{PACKET}\n\nApprove: SPEC-0001",
+        PACKET.replace(PASTE, "Approve: SPEC-0001"),
+        f"{PACKET}\nConfirmed: #7 abc",
+    ]
+    for packet in wrong:
+        code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, packet)
+        assert code == 2 and "setting: --packet" in lines[0], packet
+    code, lines = steward_owner.ask_target(base, "Q-7-1", "pr:7", GOOD, line, NOW, PACKET)
+    assert code == 2 and "close this ask" in lines[0]
+    twice = PACKET.replace(PARTS[8], f"{PARTS[8]}\nUndo: two-way order: it can move back")
+    assert "Undo: part twice" in problem(twice)
+    assert gh.calls == [] and records == []
+    code, _ = steward_owner.ask(base, "Q-7-1", 7, GOOD, f"\u200b{PACKET}\n")
+    assert code == 0 and gh.posted() == [
+        f"Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}\n\nWho: AGK steward"
+    ]
