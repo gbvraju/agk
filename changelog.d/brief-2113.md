@@ -1,0 +1,1 @@
+- Tests: the transport comparison test serves one world for both transports, so a run that crosses a minute boundary no longer turns a pull request or the default branch red (brief #2113, ADR-0877)
