@@ -24,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from launch import BRANCH  # the one branch-name form, as `default_branch` is read there
 
 Texts = Iterable[tuple[str, str]]
+UNREAD = "agk.toml unreadable"  # a settings key no TOML can hold: the settings were not read
+UNREAD_LINE = "agk.toml is not readable TOML, so {} could not be read"
+SAFE = re.compile(r"[^A-Za-z0-9._-]")
 MAX = 40
 MAKE_SET = re.compile(r"^([A-Za-z_]\w*)\s*\?=")
 MAKE_DEF = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\?|::|:|\+)?=")
@@ -173,9 +176,11 @@ def names_lines(texts: Texts, paths: set[str]) -> list[str]:
     ]
 
 
-def check_lines(command: str, project_mk: str) -> list[str]:
+def check_lines(command: str, project_mk: str, unread: bool = False) -> list[str]:
     """Answer 4: the project's own test command, printed and never run (`Q-UH-2`)."""
     tail = " after the removal (the tool runs nothing of the project)"
+    if unread and not PROJECT_TEST.search(project_mk):
+        return [f"check: {UNREAD_LINE.format('project_tests')}; run the project's own tests{tail}"]
     if command.strip():
         return [f"check: run {command.strip()}{tail}; from project_tests of agk.toml"]
     if PROJECT_TEST.search(project_mk):
@@ -194,11 +199,15 @@ def branch_of(settings: dict) -> str:
     return name
 
 
+def branch_or_unread(settings: dict) -> str:
+    return "<default branch>" if UNREAD in settings else branch_of(settings)
+
+
 def refusal(settings: dict) -> str | None:
     if "personal" in settings:
         return "--handover does not apply to a personal sidecar (setting: personal)"
     try:
-        branch_of(settings)
+        branch_or_unread(settings)
     except ValueError as exc:
         return str(exc)
     return None
@@ -221,8 +230,9 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
         f"{heads} | awk '{{print $2}}' | grep -vx 'refs/heads/{branch}' "
         "| xargs -r -n 20 git push origin --delete",
         f"{tags} | awk '{{print $2}}' | xargs -r -n 20 git push origin --delete",
-        f'while ids=$({runs}) && [ -n "$ids" ]; do for id in $ids; do '
-        'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id"; done; done',
+        f'while ids=$({runs}) && [ -n "$ids" ]; do n=0; for id in $ids; do '
+        'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id" && n=$((n + 1)); done; '
+        '[ "$n" -gt 0 ] || break; done',  # a pass that deletes nothing ends the loop
         "gh cache delete --all",
         f"{red_q} | xargs -r -n 1 gh issue close",
         f"for l in {quoted(issues)}; do {by}\"$l\" --json number --jq '.[].number' "
@@ -235,8 +245,9 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
     pwsh = [
         f"$r = @({heads} | {split} | Where-Object {{ $_ -ne 'refs/heads/{branch}' }}); {each}",
         f"$r = @({tags} | {split}); {each}",
-        f"do {{ $ids = @({runs}); foreach ($id in $ids) {{ "
-        'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id" } } while ($ids.Count -gt 0)',
+        f"do {{ $ids = @({runs}); $n = 0; foreach ($id in $ids) {{ "
+        'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id"; if ($LASTEXITCODE -eq 0) '
+        "{ $n++ } } } while ($ids.Count -gt 0 -and $n -gt 0)",
         "gh cache delete --all",
         f"{red_q} | ForEach-Object {{ gh issue close $_ }}",
         f"foreach ($l in @({', '.join(repr(x) for x in issues)})) {{ {by}$l --json number "
@@ -250,22 +261,28 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
 
 def lines(settings: dict, ruleset: str, name: str, origin: bool, gh: dict) -> list[str]:
     """Answer 6: the hand-over, in order, printed and never run; no ADR skeleton (`Q-UH-1`)."""
-    branch, local = branch_of(settings), settings.get("execution") == "local"
+    branch, local = branch_or_unread(settings), settings.get("execution") == "local"
+    unread = [f"hand-over: {UNREAD_LINE.format('default_branch')}; put its name for "
+              "<default branch> below"] if UNREAD in settings else []
     ruleset_line = (
         '3. ruleset: skip (execution = "local": no ruleset and no environment)'
         if local
-        else f"3. ruleset: an admin's act: delete or relax the ruleset {ruleset} and the `merge` "
-        "environment (Settings), or push to a new repository instead"
+        else f"3. ruleset: an admin's act: delete or relax the ruleset {ruleset} and the "
+        f"`{gh['env']}` environment (Settings), or push to a new repository instead"
     )
     bash, pwsh = script(branch, local, gh["labels"], gh["issues"], gh["red"])
     return [
         "hand-over: printed, never run; each line is the person's act; the history is replaced, "
         "so no ADR skeleton",
+        *unread,
         f"1. sessions: {gh['stop']}",
-        f'2. backup: git clone --mirror "$(git remote get-url origin)" ../{name}-history.git '
-        "(outside the work tree)",
+        f"2. backup: git clone --mirror \"$(git remote get-url origin)\" "
+        f"'../{SAFE.sub('-', name)}-history.git' (outside the work tree)",
         ruleset_line,
-        f"4. fresh commit: one commit on {branch}: git checkout --orphan agk-handover; git add -A; "
+        f"4. fresh commit: one commit on {branch}: git checkout --orphan agk-handover; "
+        "git status --short --ignored (review it: the removal took the kit's .gitignore lines out, "
+        "so put back in .gitignore every file that must not be committed, such as .env and "
+        ".claude/settings.local.json, before the next command); git add -A; "
         f'git commit -m "Initial commit"; git branch -M {branch}; git push --force origin {branch}',
         f"5. check: git log --oneline origin/{branch} shows one commit",
         "6. cleanup: one script in two forms; run one from the work tree with gh signed in",

@@ -464,6 +464,9 @@ def project_mk_items(target: Path, plan: Plan) -> None:
     kept = None if now is not None and now.action == "delete" else text_of(target, "Makefile")
     if now is not None and now.action == "edit":
         kept = lf(now.content or b"").decode("utf-8")
+    elif kept is None and (now is None or now.action != "delete"):
+        if os.path.lexists(target / "Makefile"):
+            return  # a symlink or a file not read as UTF-8: kept for the person, as main keeps it
     new, names = handover.make_carry(agk_mk, project, kept)
     if new is None:
         return
@@ -480,6 +483,8 @@ def pyproject_item(target: Path, plan: Plan, removed) -> None:
     if at is None or plan.items[at].action not in ("kept", "edit"):
         return
     item = plan.items[at]
+    if item.action == "kept" and text_of(target, "pyproject.toml") is None:
+        return  # a symlink or an unreadable file stays as it is
     raw = item.content if item.action == "edit" else (target / "pyproject.toml").read_bytes()
     try:
         new, keys = handover.pytest_paths(lf(raw or b"").decode("utf-8"), removed)
@@ -569,7 +574,7 @@ def build_plan(target: Path, kit_root: Path, agreed: tuple[str, ...] = ()) -> Pl
     try:  # read before the plan deletes agk.toml (brief #2039 answers 4, 6 and 8)
         plan.settings = config_source(target)
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        plan.settings = {}
+        plan.settings = {handover.UNREAD: True}  # unknown is never a default
     for rel in reader.paths():
         if own_work(rel):
             continue
@@ -922,7 +927,7 @@ def github_lines(kit_root: Path) -> list[str]:
         "pull requests are merged or closed",
         f"- labels: delete {', '.join(LABELS)}",
         f'- issues: close the issue "{RED_TITLE}" (label agk-brief) and the open issues labelled '
-        "agk-drift-audit, agk-metrics and agk-product-report",
+        f"{', '.join(ISSUE_LABELS[:-1])} and {ISSUE_LABELS[-1]}",
         "- plugin: on each machine, "
         + " and then ".join(f"`{c}`" for c in PLUGIN_COMMANDS)
         + " (verify)",
@@ -976,7 +981,8 @@ def report(
             "listed; nothing was written"
         )
     command = str(plan.settings.get("project_tests") or "")
-    body["check"] = handover.check_lines(command, plan.project_mk)
+    unread = handover.UNREAD in plan.settings
+    body["check"] = handover.check_lines(command, plan.project_mk, unread)
     lines = tail["check"]
     touched = [i.rel for i in plan.items if i.action in ("delete", "edit")]
     if not handing:  # the history the ADR would sit in is replaced (Q-UH-1)
@@ -987,13 +993,19 @@ def report(
         lines += history_lines(plan)
     if handing:
         gh = {"stop": STOP_SESSIONS, "labels": LABELS, "issues": ISSUE_LABELS, "red": RED_TITLE}
+        gh["env"] = MERGE_ENVIRONMENT
         body["hand-over"] = handover.lines(
             plan.settings, ruleset_name(kit_root), plan.name, plan.origin, gh
         )
     lines = [f"{i.action} {i.rel}{i.detail}" for i in plan.items]
     for name in GROUPS:
         lines += body[name] + tail[name]
-    if write and (gone or edited):
+    if write and (gone or edited) and handing:
+        lines.append(
+            f"next: review the change on the branch {BRANCH}, then follow the hand-over lines "
+            "above: the fresh commit replaces the history, so no pull request is opened"
+        )
+    elif write and (gone or edited):
         lines.append(
             f"next: review the change on the branch {BRANCH}, commit it, push it and open one "
             "pull request; git reverts it if you change your mind"

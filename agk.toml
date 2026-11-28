@@ -1462,7 +1462,10 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/uninstall_handover.py"
-tests = ["tests/kit_dev/test_uninstall_guards.py", "tests/kit_dev/test_uninstall_handover.py"]
+tests = [
+  "tests/kit_dev/test_uninstall_guards.py", "tests/kit_dev/test_uninstall_handover.py",
+  "tests/kit_dev/test_uninstall.py",
+]
 [[testing.map]]
 code = "scripts/agk/upgrade.py"
 tests = [

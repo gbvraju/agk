@@ -31,10 +31,12 @@ tag, run and cache clean-up) took about three hours by hand.
    never applied (`Q-UH-3`); `check:` the project's test command, printed, never run (`Q-UH-2`).
 4. **`--handover`** prints no ADR skeleton (`Q-UH-1`) and instead, printed and never run, in order: stop the sessions,
    a mirror backup, the ruleset and `merge` environment (skipped in local mode), one fresh commit on `default_branch`
-   pushed with `--force` and its log check, and one cleanup script in bash and PowerShell (other branches and tags in
-   groups of 20, workflow runs and caches except in local mode, the issues closed, then the labels deleted). It is
-   refused with `--pause`, in a personal sidecar (`personal`) and with a `default_branch` outside the branch form.
-   `uninstall_handover.py` holds these helpers and is kit-only, as `uninstall.py`.
+   pushed with `--force` after a `git status --short --ignored` review (the kit's `.gitignore` lines leave with the
+   removal) and its log check, and one cleanup script in bash and PowerShell (other branches and tags in groups of
+   20, workflow runs until a pass deletes none and caches except in local mode, the issues closed, then the labels
+   deleted). An unreadable `agk.toml` is said, never read as the defaults. It is refused with `--pause`, in a
+   personal sidecar (`personal`) and with a `default_branch` outside the branch form. `uninstall_handover.py` holds
+   these helpers and is kit-only, as `uninstall.py`.
 5. **The skill** runs the plugin's copy at any installed version and never upgrades the project first.
 
 ## Consequences

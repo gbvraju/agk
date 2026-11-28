@@ -42,7 +42,9 @@ def test_the_hand_over_is_printed_in_order_and_no_adr_skeleton(tmp_path, capsys,
     assert code == 0, out
     assert steps(out) == ORDER
     text = "\n".join(handover(out))
-    assert 'git clone --mirror "$(git remote get-url origin)" ../target-history.git' in text
+    assert 'git clone --mirror "$(git remote get-url origin)" \'../target-history.git\'' in text
+    review = text.index("git status --short --ignored")
+    assert review < text.index("git add -A") and ".env" in text[review : text.index("git add -A")]
     assert 'delete or relax the ruleset "agk default branch"' in text
     assert "the `merge` environment" in text and "or push to a new repository instead" in text
     for piece in (
@@ -182,3 +184,29 @@ def test_a_legacy_install_and_a_paused_kit_get_the_same_hand_over(tmp_path, caps
     assert code == 0, out
     assert steps(out) == ORDER
     assert "git push --force origin main" in "\n".join(handover(out))
+
+
+def test_a_folder_name_cannot_break_the_backup_line_and_the_run_loops_end():
+    """REQ-009: fix list items 3 and 4 (a quoted, plain path; a pass deleting nothing ends)."""
+    gh = {"stop": "stop", "labels": ("agk:build",), "issues": ("agk-metrics",), "red": "red"}
+    gh["env"] = "merge"
+    lines = uninstall.handover.lines({}, '"r"', "my $(rm x) repo", True, gh)
+    backup = next(ln for ln in lines if ln.startswith("2. backup"))
+    assert "'../my---rm-x--repo-history.git'" in backup and "$(rm" not in backup
+    body = "\n".join(lines)
+    assert '[ "$n" -gt 0 ] || break' in body and "-and $n -gt 0" in body
+
+
+def test_an_unreadable_agk_toml_is_said_never_a_default(tmp_path, capsys):
+    """REQ-009: fix list item 5 (unknown is never a default; `--write` names the hand-over)."""
+    target = init_target(tmp_path, **{"agk.toml": TOML + "[broken\n"})
+    code, out = run(capsys, target, "--handover")
+    assert code == 0, out
+    text = "\n".join(handover(out))
+    assert "default_branch could not be read" in text and "origin main" not in text
+    assert "git push --force origin <default branch>" in text
+    assert any("project_tests could not be read" in ln for ln in out), out
+    code, out = run(capsys, init_target(tmp_path / "b"), "--handover", "--write")
+    assert code == 0, out
+    nxt = next(ln for ln in out if ln.startswith("next:"))
+    assert "hand-over" in nxt and "open one pull request" not in nxt

@@ -204,3 +204,32 @@ def test_every_printed_group_is_in_the_one_tuple_and_in_its_order(tmp_path, kit,
     firsts = [heads.index(g) for g in uninstall.GROUPS]
     lasts = [len(heads) - 1 - heads[::-1].index(g) for g in uninstall.GROUPS]
     assert all(lasts[i] < firsts[i + 1] for i in range(len(firsts) - 1)), out
+
+
+def test_a_makefile_that_is_a_symlink_or_not_utf8_is_kept_as_main_keeps_it(tmp_path, kit, capsys):
+    """REQ-009: fix list item 1 (no carry over a file kept for the person to decide)."""
+    target = init_target(tmp_path, **{"project.mk": PROJECT_MK})
+    (target / "Makefile").write_bytes(b"PY ?= python3\n# caf\xe9\n")
+    test_uninstall.commit(target)
+    code, out = run(capsys, target, "--write")
+    assert code == 0, out
+    assert (target / "Makefile").read_bytes() == b"PY ?= python3\n# caf\xe9\n"
+    assert "Makefile" not in test_uninstall.paths_of(out, "edit")
+    target = init_target(tmp_path / "b", **{"project.mk": PROJECT_MK, "mine.mk": "x:\n"})
+    (target / "Makefile").unlink()
+    (target / "Makefile").symlink_to("mine.mk")
+    test_uninstall.commit(target)
+    code, out = run(capsys, target, "--write")
+    assert code == 0, out
+    assert (target / "Makefile").is_symlink() and (target / "mine.mk").read_text() == "x:\n"
+
+
+def test_a_symlinked_pyproject_is_left_as_it_is(tmp_path, kit, capsys):
+    """REQ-009: fix list item 2 (no edit through or over a symlink)."""
+    target = init_target(tmp_path, **{"conf/py.toml": PYPROJECT})
+    (target / "pyproject.toml").symlink_to("conf/py.toml")
+    test_uninstall.commit(target)
+    code, out = run(capsys, target, "--write")
+    assert code == 0, out
+    assert (target / "pyproject.toml").is_symlink()
+    assert (target / "conf/py.toml").read_text() == PYPROJECT
