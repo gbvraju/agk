@@ -96,7 +96,9 @@ def test_req069_the_ask_pins_the_head_and_posts_only_todays_question(root):
     code, lines = ask(base, f"Maintainer answer: accept {HEAD}")
     assert code == 0 and lines[0] == f"ask the person: {ASK}"
     assert gh.calls[0][:2] == ("GET", f"repos/{REPO}/pulls/7")
-    assert gh.bodies == [f"Question: Q-7-1 for the maintainers: {ASK}\n\nWho: AGK steward"]
+    assert gh.bodies == [
+        f"Question: Q-7-1 for the maintainers: {ASK}\n{PACKET}\n\nWho: AGK steward"
+    ]
     kind, text = records[0]
     assert kind == "Owner question" and HEAD in text and LINK in text
 
@@ -251,7 +253,12 @@ def test_req069_the_forms_it_never_writes_and_a_wrong_head_are_refused_at_the_as
         code, lines = ask(base, line)
         assert code == 2 and "setting: --line" in lines[0], line
     code, lines = steward_owner.ask_target(
-        base, "Q-7-1", "spec:SPEC-0062", ASK, write(base, "l.txt", "Approve: SPEC-0062\n"), NOW,
+        base,
+        "Q-7-1",
+        "spec:SPEC-0062",
+        ASK,
+        write(base, "l.txt", "Approve: SPEC-0062\n"),
+        NOW,
         PACKET,
     )
     assert code == 2 and "--target" in lines[0]

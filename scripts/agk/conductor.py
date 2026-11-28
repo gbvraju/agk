@@ -2490,12 +2490,17 @@ def rerun(root, number: int, apply: bool) -> int:
     return 0
 
 
-def line_problem(body: str) -> str | None:
-    """The rule a `Verdict:`, `Final:` or `Correction:` comment breaks, read from its text alone."""
+def line_problem(body: str, root=None) -> str | None:
+    """The rule a `Verdict:`, `Final:`, `Correction:` or `Owner needed:` comment breaks, read from
+    its text alone; an `Owner needed:` carries its decision packet (brief #2097, ADR-0872)."""
     from route import ASKED  # route imports merge_cleared, which this module imports
 
     text = body.strip()
     first = text.splitlines()[0].strip() if text else ""
+    if first.startswith("Owner needed:"):
+        import steward_owner  # noqa: PLC0415 - read only for an owner ask
+
+        return steward_owner.packet_check(root, text)
     if first.startswith("Final:"):
         return NOT_FIX_LIST
     if first.startswith("Correction:"):
@@ -2556,6 +2561,11 @@ def full_problem(repo: str, number: int, body: str, root=None) -> str | None:
     `check-verdict --pr` and the guard run before a post, the reviewer's gate last (ADR-0528). A
     read that fails is a CheckError."""
     if body.strip().startswith("Owner needed:"):
+        if problem := line_problem(body, root):  # the packet first, before any read
+            return problem
+        issue = session.gh(f"repos/{repo}/issues/{number}")
+        if isinstance(issue, dict) and "pull_request" not in issue:
+            return None  # a plain issue: the text check only (brief #2097 answer 3)
         return (
             size_ask_problem(repo, number, body, root)
             or closing_problem(repo, number, body, root)

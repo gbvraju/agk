@@ -61,7 +61,9 @@ SOURCES = (
     "AGK rule or code",
 )
 OWNER_CLASSES = frozenset({"business", "scope", "date", "cost", "signoff"})
-CLASSES = OWNER_CLASSES | {"technical", "requirement"}
+CLASSES = OWNER_CLASSES | {"technical", "requirement", "wording", "order", "default"}
+POLICY_CLASSES = frozenset({"wording", "order", "default"})  # brief #2097: the policy's alone
+POLICY = "config/decision-doors.txt"  # read by steward_owner.decision_doors (ADR-0872)
 STAGES = (
     "start",
     "vision and discovery",
@@ -133,15 +135,21 @@ def one_line(text: object) -> str:
 
 
 def settle(
-    question: dict, stage: str, recheck: dict | None = None, warned: frozenset | set = frozenset()
+    question: dict,
+    stage: str,
+    recheck: dict | None = None,
+    warned: frozenset | set = frozenset(),
+    doors: tuple = (frozenset(), False),
 ) -> dict:
-    """Rule 3: the first source that answers wins; its negative cases and authority by stage."""
+    """Rule 3: the first source that answers wins; its negative cases and authority by stage.
+    DOORS is `steward_owner.decision_doors`: a policy class is the steward's only when it names
+    it (brief #2097 answer 4)."""
     question = checked(question)
     qid, cls, findings = question["id"], question["class"], question.get("findings", [])
     findings = sorted(findings, key=lambda f: f["source"])
     answers = {one_line(f["answer"]) for f in findings}
     out = {"to": "owner", "line": None, "recommendation": None, "evidence": None, "gap": False}
-    out["class"] = cls
+    out["class"], out["qid"] = cls, qid
     ranking = question.get("ranking")
     if len(answers) > 1 and isinstance(ranking, dict):
         findings = [f for f in findings if f["source"] == ranking.get("source")]
@@ -157,6 +165,10 @@ def settle(
         reason = "it changes scope, a date, a cost or what the customer signs off"
     elif question.get("reverses"):
         reason = "it reverses an earlier owner decision"
+    elif cls in POLICY_CLASSES and doors[1]:
+        reason = f"the decision policy is refused (setting: {POLICY})"
+    elif cls in POLICY_CLASSES and cls not in doors[0]:
+        reason = f"the decision policy does not name this class two-way (setting: {POLICY})"
     elif cls in warned:
         reason = "the owner overrode this class twice in seven days (rule 3)"
     elif building(stage) and cls == "requirement" and not any(f["source"] < 5 for f in findings):
@@ -188,7 +200,14 @@ def norm(text: object) -> str:
 
 
 def answer_body(found: dict) -> str:
-    return f"{found['line']}\nClass: {found['class']}\n\n{WHO}\n"
+    from steward_owner import TWO_WAY
+
+    undo = ""
+    if found["class"] in TWO_WAY:  # brief #2097 answer 4: how the owner overrules it
+        qid = found.get("qid") or "Q-<id>"
+        how = f"overrule with Maintainer answer: {qid} <your answer>"
+        undo = f"Undo: two-way {found['class']}: {how}\n"
+    return f"{found['line']}\nClass: {found['class']}\n{undo}\n{WHO}\n"
 
 
 def owner_lines(found: dict) -> list[str]:
@@ -215,10 +234,12 @@ def answer(
     """Rules 4, 13 and 18: one comment, only for a question the steward may answer."""
     from steward import load_cache
     from steward_daily import warned
+    from steward_owner import decision_doors
 
     now = datetime.combine(today, datetime.min.time(), UTC)
     classes = warned(load_cache(root).get("comments", []), now)  # the start's cache: no call
-    found = settle(question, stage_of(root, today, conductor_open(root, gh)), recheck, classes)
+    stage = stage_of(root, today, conductor_open(root, gh))
+    found = settle(question, stage, recheck, classes, decision_doors(root))
     if found["to"] != "answer":
         return 3, owner_lines(found)
     posted = gh(
@@ -499,7 +520,9 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(lines))
             return code
         stage = opts.stage or stage_of(root, today, conductor_open(root, gh_api))
-        found = settle(question, stage)
+        from steward_owner import decision_doors
+
+        found = settle(question, stage, doors=decision_doors(root))
         print(answer_body(found) if found["to"] == "answer" else "\n".join(owner_lines(found)))
         return 0 if found["to"] == "answer" else 3
     except Unreadable as exc:

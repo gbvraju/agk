@@ -62,6 +62,10 @@ COMMENTS = "repos/{owner}/{repo}/issues/comments?per_page=100&since={since}&page
 WEEKLY = re.compile(r"<!-- agk-metrics (\d{4}-W\d{2}) -->")
 UNUSED = re.compile(r"^unused: (\S+) \((.+?)\): ", re.M)
 RECURRED = re.compile(r"^Recurred: (\d+) times; newest #(\d+)")  # brief #2095 (ADR-0870)
+TWO_WAY_MARK = "two-way; overrule with Maintainer answer: {} <your answer>"  # brief #2097
+ASK_FIRST = re.compile(r"Owner needed:|Question: Q-\S+ for the maintainers\b")
+ANSWER_FIRST = ("Maintainer answer:", "Approve:", "Correction:")
+FAST = timedelta(seconds=60)
 LISTED = "repos/{owner}/{repo}/issues?state=all&per_page=100&since={since}&page={page}"
 
 
@@ -103,6 +107,7 @@ def steward_answers(comments: list[dict]) -> list[dict]:
                     "cls": cls[1] if cls else "unknown",
                     "number": number,
                     "created_at": item["created_at"],
+                    "two_way": "Undo: two-way" in item["body"],
                 }
             )
     return out
@@ -194,6 +199,35 @@ def recurred_lines(comments: list[dict] | None, day: str) -> list[str]:
     ] or [f"Root cause recurred ({day}): none"]
 
 
+def ask_lines(comments: list[dict] | None, day: str) -> list[str]:
+    """Brief #2097 answer 5: the owner asks of DAY that carry their packet (the conductor's
+    `Owner needed:` and the steward's maintainers questions), and the owner's answers that came
+    within 60 seconds of the one before; a figure not read is `unknown`. It blocks nothing."""
+    if comments is None:
+        return [f"Asks with a packet ({day}): unknown", f"Fast answers ({day}): unknown"]
+    from steward_owner import packet_problem
+
+    asks = [
+        c for c in comments if day_of(c) == day and ASK_FIRST.match(first(c.get("body") or ""))
+        if first(c["body"]).startswith("Owner needed:") or WHO in c["body"]
+    ]  # fmt: skip
+    packed = sum(1 for c in asks if packet_problem(c["body"], None) is None)
+    said = sorted(
+        (str(c.get("created_at", "")), day_of(c)) for c in comments
+        if first(c.get("body") or "").startswith(ANSWER_FIRST) and owners(c.get("body") or "")
+    )  # fmt: skip
+    when = [datetime.fromisoformat(t.replace("Z", "+00:00")) for t, _ in said]
+    mine = [i for i, (_, d) in enumerate(said) if d == day]
+    fast = sum(1 for i in mine if i and when[i] - when[i - 1] <= FAST)
+    out = [
+        f"Asks with a packet ({day}): {packed} of {len(asks)}",
+        f"Fast answers ({day}): {fast} of {len(mine)} within 60 seconds of the one before",
+    ]
+    if fast >= 3:
+        out.append(f"Warning: answers came seconds apart on {day}: a sign of too many asks at once")
+    return out
+
+
 def daily_text(
     today: date,
     days: list[date],
@@ -212,7 +246,7 @@ def daily_text(
         lines.append(f"Answers ({day}): {'unknown' if mine is None else len(mine)}")
         lines += [
             f"- {a['qid']} {a['answer']} (comment {a['id']} on #{a['number']}; evidence: "
-            f"{a['evidence']})"
+            f"{a['evidence']})" + (f"; {TWO_WAY_MARK.format(a['qid'])}" if a["two_way"] else "")
             for a in mine or []
         ]
         lines.append(f"Passes ({day}):")
@@ -251,6 +285,7 @@ def daily_text(
         share = "unknown" if over is None or mine is None else f"{len(over)}/{len(mine)}"
         lines.append(f"Override share ({day}): {share}")
         lines += recurred_lines(comments, day)
+        lines += ask_lines(comments, day)
     for cls in sorted(warned(memory, datetime.combine(today, datetime.min.time(), UTC))):
         lines.append(
             f"Warning: class {cls} overridden twice in seven days; it goes to the owner until a "

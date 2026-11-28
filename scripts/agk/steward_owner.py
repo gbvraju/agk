@@ -171,6 +171,156 @@ def question_problem(text: str) -> str | None:
     return None
 
 
+# --- the decision packet of an owner ask (brief #2097, ADR-0872) --------------------------------
+
+PACKET_RULE = "SPEC-0059 rule 5, ADR-0872"
+PARTS = ("Changes:", "Affects:", "Why now:", "A (recommended):", "B (industry standard):",
+         "C (patch):", "Do nothing:", "Cost:", "Undo:", "If no answer:")  # fmt: skip
+ONE_WAY = frozenset({"approval", "protected", "policy", "redesign", "cost", "business", "scope",
+                     "date", "signoff", "reverses"})  # fmt: skip
+TWO_WAY = frozenset({"technical", "wording", "order", "default"})  # the policy only narrows it
+DOORS = "config/decision-doors.txt"
+DOOR = re.compile(r"two-way: (\w+) because \S.*")
+LINK = re.compile(r"https://\S+")
+COSTS = {
+    "time": re.compile(r"\btime (?:\d[\d.,]*\s?(?:minutes?|hours?|days?|weeks?)|unknown)\b"),
+    "tokens": re.compile(r"\btokens (?:\d[\d.,]*\s?[kKmM]?|unknown)(?!\w)"),
+    "CI minutes": re.compile(r"\bCI minutes (?:\d[\d.,]*|unknown)(?!\w)"),
+}
+UNDO = re.compile(r"Undo: (one-way|two-way) (\w+): \S.*")
+KIT_WORD = re.compile(r"\bkit\b", re.IGNORECASE)
+PROJECTS = re.compile(r"\bprojects?\b", re.IGNORECASE)
+KIT_ITEM = "refused: a kit finding goes to the kit: steward_owner.py defect (setting: Affects:)"
+STEWARDS_DOOR = (
+    "refused: a two-way door of the decision policy: ask the steward as Question: for the "
+    f"maintainers (setting: {DOORS})"
+)
+
+
+def packet_block(text: str) -> list[str]:
+    """An ask's own lines after its first line, up to the first blank line (zero-width read as
+    nothing, ADR-0727); a fenced or quoted packet is not the ask's own."""
+    lines = session.ZERO_WIDTH.sub("", text.replace("\r\n", "\n")).strip().splitlines()[1:]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    end = next((i for i, x in enumerate(lines) if not x.strip()), len(lines))
+    return [x.strip() for x in lines[:end]]
+
+
+def part_problem(name: str, line: str, doors) -> str | None:
+    if len(line) > 100:
+        return f"refused: the {name} part is over 100 characters ({PACKET_RULE})"
+    if len(LINK.findall(line)) > 1:
+        return f"refused: the {name} part holds more than one link ({PACKET_RULE})"
+    if KIT_TERMS.search(LINK.sub("", line)):
+        return f"refused: the {name} part holds a kit term ({PACKET_RULE})"
+    if name == "Why now:" and not (
+        re.search(r"\bcause: \S", line) and (LINK.search(line) or re.search(r"\d", line))
+    ):
+        return f"refused: the {name} part gives a fact or a link and its cause: ({PACKET_RULE})"
+    if name == "Cost:" and (missing := [k for k, r in COSTS.items() if not r.search(line)]):
+        what = f"{missing[0]}: a number and unit, or unknown"
+        return f"refused: the {name} part names {what} ({PACKET_RULE})"
+    if name != "Undo:":
+        return None
+    found = UNDO.fullmatch(line)
+    if not found or found[2] not in ONE_WAY | TWO_WAY:
+        return f"refused: the {name} part is one-way or two-way, a kind and why ({PACKET_RULE})"
+    if found[1] == "two-way" and found[2] in ONE_WAY:
+        return f"refused: a one-way kind is marked two-way (setting: {name})"
+    return STEWARDS_DOOR if found[1] == "two-way" and found[2] in doors else None
+
+
+def packet_problems(text: str, kit: bool | None, doors=frozenset()) -> list[str]:
+    """Each part of the packet after an ask's first line (TEXT) that is missing or malformed,
+    naming the part, never its text; KIT is the scope (None reads no scope: the daily count)."""
+    block = packet_block(text)
+    if any(x.startswith(("```", ">")) for x in block):
+        return [f"refused: the decision packet is the ask's own lines, not quoted ({PACKET_RULE})"]
+    parts = {name: x for x in block for name in PARTS if x.startswith(name)}
+    paste = [x for x in block if not x.startswith(PARTS)]
+    out = []
+    for name in PARTS:
+        line = parts.get(name, "")
+        if not line[len(name) :].strip():
+            out.append(f"refused: the decision packet has no {name} part ({PACKET_RULE})")
+        elif found := part_problem(name, line, doors):
+            out.append(found)
+    if not paste:
+        out.append(f"refused: the decision packet has no line to paste ({PACKET_RULE})")
+    affects = parts.get("Affects:", "")
+    if kit is True and not (KIT_WORD.search(affects) and PROJECTS.search(affects)):
+        out.append(
+            f"refused: in the kit the Affects: part names the kit and projects ({PACKET_RULE})"
+        )
+    if kit is False and any(KIT_WORD.search(x) for x in parts.values()):
+        out.append(KIT_ITEM)
+    return out
+
+
+def packet_problem(text: str, kit: bool | None, doors=frozenset()) -> str | None:
+    found = packet_problems(text, kit, doors)
+    return found[0] if found else None
+
+
+def decision_doors(root: Path) -> tuple[frozenset, bool]:
+    """(the two-way classes of the owner's policy, refused), read from the default branch as last
+    fetched, never the working tree; absent or unread: none, and one bad line refuses it all."""
+    from common import read_list, show
+
+    try:
+        branch = launch.default_branch(root)
+    except CheckError:
+        return frozenset(), True
+    text = show(root, f"origin/{branch}", DOORS)
+    if text is None:
+        return frozenset(), False
+    found = [DOOR.fullmatch(x) for x in read_list(text)]
+    if any(m is None or m[1] in ONE_WAY or m[1] not in TWO_WAY for m in found):
+        return frozenset(), True
+    return frozenset(m[1] for m in found if m), False
+
+
+def packet_check(root: Path | None, text: str) -> str | None:
+    """`packet_problem` with the project's scope (`brief_study.is_kit`) and the owner's policy."""
+    import brief_study
+
+    if root is None:
+        try:
+            root = repo_root()
+        except CheckError:
+            root = Path.cwd()
+    return packet_problem(text, brief_study.is_kit(root), decision_doors(root)[0])
+
+
+def chat_form(sentence: str, packet: str) -> str:
+    """The sentence and its ten parts as the owner reads them in the chat; the lines to paste are
+    GitHub's forms (SPEC-0062 rule 5) and stay on GitHub."""
+    parts = [x for x in packet_block(f"{sentence}\n{packet}") if x.startswith(PARTS)]
+    return "\n".join([sentence.strip(), *parts])
+
+
+def packet_refusal(root: Path, sentence: str, packet: str | None) -> str | None:
+    if not (packet or "").strip():
+        return (
+            f"refused: an owner ask carries its decision packet (setting: --packet, {PACKET_RULE})"
+        )
+    return packet_check(root, f"{sentence}\n{packet}")
+
+
+def packet_command(root: Path, path: Path | None, template: bool) -> tuple[int, list[str]]:
+    """`packet FILE` (the parts and the lines to paste) or `packet --template`."""
+    import brief_study
+
+    if template:
+        return 0, [*PARTS, "<the line or lines to paste>"]
+    if path is None:
+        return 2, ["refused: packet takes FILE or --template (setting: packet)"]
+    text = "ask\n" + path.read_text(encoding="utf-8")
+    found = packet_problems(text, brief_study.is_kit(root), decision_doors(root)[0])
+    return (1, found) if found else (0, ["packet: ok"])
+
+
 def relay_body(qid: str, answer: str, words: str, at: str) -> str:
     return f'Maintainer answer: {qid} {answer}\nOwner said ({at}): "{words}"\n{OWNER_WHO}\n'
 
@@ -200,18 +350,26 @@ def tell(root: Path, conductor: str | None, number: int, qid: str) -> list[str]:
     return []
 
 
-def ask(root: Path, qid: str, number: int, text: str) -> tuple[int, list[str]]:
+def ask(
+    root: Path, qid: str, number: int, text: str, packet: str | None = None
+) -> tuple[int, list[str]]:
     sentence = text.strip()
     if problem := question_problem(sentence) or (None if QID.fullmatch(qid) else "refused: Q id"):
         return 2, [problem]
-    line = f"Question: {qid} for the maintainers: {sentence}"
-    code, said = steward.record(root, "Owner question", f"{qid} {sentence}", steward.gh_api)
+    if problem := packet_refusal(root, sentence, packet):  # brief #2097: refused before any call
+        return 2, [problem]
+    packet = (packet or "").strip()
+    line = f"Question: {qid} for the maintainers: {sentence}\n{packet}"
+    code, said = steward.record(
+        root, "Owner question", f"{qid} {sentence}\n{packet}", steward.gh_api
+    )
     if code:
         return code, said
+    shown = chat_form(sentence, packet).splitlines()[1:]
     if personal_table(root) is not None:
-        return 0, [f"ask the owner: {sentence}", f"post on #{number}: {line}", *said]
+        return 0, [f"ask the owner: {sentence}", *shown, f"post on #{number}: {line}", *said]
     post(session.repo_name(root), number, f"{line}\n\n{STEWARD_WHO}")
-    return 0, [f"ask the owner: {sentence}", f"asked on #{number}", *said]
+    return 0, [f"ask the owner: {sentence}", *shown, f"asked on #{number}", *said]
 
 
 def unpark(root: Path, repo: str, number: int, qid: str, conductor: str | None) -> list[str]:
@@ -873,12 +1031,16 @@ def steward_session(root: Path) -> str | None:
 
 
 def ask_target(
-    root: Path, qid: str, target: str, text: str, line_file: Path, now: datetime
-) -> tuple[int, list[str]]:
+    root: Path, qid: str, target: str, text: str, line_file: Path, now: datetime,
+    packet: str | None = None,
+) -> tuple[int, list[str]]:  # fmt: skip
     """Rule 13: one plain question about one pull request head, pinned and recorded."""
     sentence = text.strip()
     if problem := question_problem(sentence) or (None if QID.fullmatch(qid) else "refused: Q id"):
         return 2, [problem]
+    if problem := packet_refusal(root, sentence, packet):  # brief #2097: refused before any call
+        return 2, [problem]
+    packet = (packet or "").strip()
     personal = personal_table(root) is not None
     found = TARGET.fullmatch(target)
     number = int(found[1]) if found else None
@@ -906,7 +1068,9 @@ def ask_target(
     except CheckError as exc:
         return 2, [f"refused: {exc}"]
     pinned = f" (pinned {head} {link})" if head else ""
-    code, said = steward.record(root, "Owner question", f"{qid} {sentence}{pinned}", steward.gh_api)
+    code, said = steward.record(
+        root, "Owner question", f"{qid} {sentence}{pinned}\n{packet}", steward.gh_api
+    )
     if code:
         return code, said
     for old in asks:  # one open ask stands: the newer closes every older one
@@ -915,11 +1079,12 @@ def ask_target(
                  "head": head, "link": link, "question": sentence, "line": line,
                  "form": form, "at": steward.stamp(now), "open": True, "session": sid})  # fmt: skip
     save_asks(root, asks)
-    asked = f"Question: {qid} for the maintainers: {sentence}"
+    asked = f"Question: {qid} for the maintainers: {sentence}\n{packet}"
+    shown = chat_form(sentence, packet).splitlines()[1:]
     if personal or number is None:
-        return 0, [f"ask the person: {sentence}", f"post: {asked}", *said]
+        return 0, [f"ask the person: {sentence}", *shown, f"post: {asked}", *said]
     post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
-    return 0, [f"ask the person: {sentence}", f"asked on #{number}", *said]
+    return 0, [f"ask the person: {sentence}", *shown, f"asked on #{number}", *said]
 
 
 def age_limit(root: Path) -> timedelta:
@@ -1659,6 +1824,10 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--file", type=Path, required=True)
     a.add_argument("--target")  # brief #1690: with --line, one pinned pull request head
     a.add_argument("--line", type=Path)
+    a.add_argument("--packet", type=Path)  # brief #2097 (ADR-0872): refused without it
+    q = sub.add_parser("packet")
+    q.add_argument("file", type=Path, nargs="?")
+    q.add_argument("--template", action="store_true")
     y = sub.add_parser("approve")
     y.add_argument("--ask", required=True)
     y.add_argument("--said", type=Path, required=True)
@@ -1729,17 +1898,23 @@ def main(argv: list[str] | None = None) -> int:
         print(OUTSIDE_PROJECT)
         return 3
     try:
-        if opts.command == "ask" and (opts.target is None) != (opts.line is None):
+        packet = None
+        if opts.command == "ask" and opts.packet is not None:
+            packet = opts.packet.read_text(encoding="utf-8")
+        if opts.command == "packet":
+            code, lines = packet_command(root, opts.file, opts.template)
+        elif opts.command == "ask" and (opts.target is None) != (opts.line is None):
             code, lines = 2, ["refused: --target and --line go together (setting: --target)"]
         elif opts.command == "ask" and opts.target is not None:
             text = opts.file.read_text(encoding="utf-8")
             code, lines = ask_target(
-                root, opts.qid, opts.target, text, opts.line, datetime.now(UTC)
+                root, opts.qid, opts.target, text, opts.line, datetime.now(UTC), packet
             )
         elif opts.command == "ask" and opts.on is None:
             code, lines = 2, ["refused: --on or --target names where the question goes"]
         elif opts.command == "ask":
-            code, lines = ask(root, opts.qid, opts.on, opts.file.read_text(encoding="utf-8"))
+            text = opts.file.read_text(encoding="utf-8")
+            code, lines = ask(root, opts.qid, opts.on, text, packet)
         elif opts.command == "approve":
             code, lines = approve(root, opts.ask, opts.said, opts.at, opts.by, datetime.now(UTC))
         elif opts.command == "relay":

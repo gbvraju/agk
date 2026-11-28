@@ -7,6 +7,7 @@ only (example.com).
 
 from __future__ import annotations
 
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -51,7 +52,9 @@ PARTS = [
 ]
 PASTE = "Maintainer answer: Q-7-1 wait a week"
 PACKET = "\n".join([*PARTS, PASTE])
-KIT_PACKET = PACKET.replace(PARTS[1], "Affects: the kit: every owner ask is checked; projects: none")
+KIT_PACKET = PACKET.replace(
+    PARTS[1], "Affects: the kit: every owner ask is checked; projects: none"
+)
 
 
 def at(cid: int, login: str, body: str, minutes: float) -> dict:
@@ -272,7 +275,9 @@ def test_req066_rule14_personal_mode_prints_and_parks_nothing(root, monkeypatch,
     monkeypatch.setattr(steward_owner.session, "gh", gh)
     monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
     code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, PACKET)
-    assert code == 0 and f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}" in lines
+    assert (
+        code == 0 and f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}" in lines
+    )
     assert steward_owner.main(relay_args(base)) == 0
     out = capsys.readouterr().out
     assert 'Owner said (2026-11-15T12:40Z): "Wait a week, the totals matter."' in out
@@ -399,7 +404,7 @@ def test_req066_the_owner_ask_class_stays_closed():
     asks, doors = set(), set()
     for path in sorted(kit.glob("*.py")):
         text = path.read_text(encoding="utf-8")
-        if 'f"Question: {' in text and "for the maintainers" in text:
+        if re.search(r'f"Question: \{[^"\n]*\} for the maintainers', text):
             asks.add(path.name)
         if 'f"Owner needed:' in text:
             asks.add(path.name)
@@ -411,5 +416,5 @@ def test_req066_the_owner_ask_class_stays_closed():
     source = Path(steward_owner.__file__).read_text(encoding="utf-8")
     assert source.count("packet_problem(") >= 2
     guards = Path(steward_owner.__file__).resolve().parents[2] / ".claude" / "hooks"
-    assert "packet_problem" in (guards / "steward_guard.py").read_text(encoding="utf-8")
+    assert "steward_owner.packet_check" in (guards / "steward_guard.py").read_text("utf-8")
     assert '"Owner needed:"' in (guards / "conductor_guard.py").read_text(encoding="utf-8")

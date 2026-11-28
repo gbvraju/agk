@@ -228,15 +228,22 @@ def test_req066_a_two_way_class_is_the_stewards_only_when_the_policy_names_it():
     says how to overrule it; a refused policy and a planning requirement go to the owner."""
     found = ev.settle(question("wording", (WORDING,)), "build")
     assert found["to"] == "owner" and "setting: config/decision-doors.txt" in found["reason"]
-    found = ev.settle(question("wording", (WORDING,)), "build", doors=(frozenset({"wording"}), False))
+    found = ev.settle(
+        question("wording", (WORDING,)), "build", doors=(frozenset({"wording"}), False)
+    )
     assert found["to"] == "answer"
     assert ev.answer_body(found).splitlines()[2] == (
         "Undo: two-way wording: overrule with Maintainer answer: Q-7-1 <your answer>"
     )
     refused = ev.settle(question("order", (WORDING,)), "build", doors=(frozenset(), True))
-    assert refused["reason"] == "the decision policy is refused (setting: config/decision-doors.txt)"
+    assert (
+        refused["reason"] == "the decision policy is refused (setting: config/decision-doors.txt)"
+    )
     spec = {**SPEC, "answer": "weekly"}
     kept = ev.settle(question("default", (spec,)), "plan", doors=(frozenset({"default"}), False))
-    assert kept["to"] == "owner" and kept["reason"] == "a requirement question in planning goes to the owner"
+    assert (
+        kept["to"] == "owner"
+        and kept["reason"] == "a requirement question in planning goes to the owner"
+    )
     assert "Undo: two-way technical:" in ev.answer_body(ev.settle(question(), "plan"))
     assert {"wording", "order", "default"} <= ev.CLASSES

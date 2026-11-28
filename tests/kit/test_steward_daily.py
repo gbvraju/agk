@@ -365,27 +365,35 @@ def owner(cid, first, second):
 
 
 def test_req066_the_daily_list_marks_two_way_answers_counts_packets_and_fast_answers():
-    """REQ-066: brief #2097 answer 5, from the comments it already reads; it warns, blocks nothing."""
-    two = c(301, f"Answer: Q-8-1 say totals (evidence: x)\nClass: wording\n"
-                 f"Undo: two-way wording: overrule with Maintainer answer: Q-8-1 <your answer>\n\n{WHO}\n",
-            f"{DAY}T08:30:00Z")  # fmt: skip
+    """REQ-066: brief #2097 answer 5, from the comments it already reads; it blocks nothing."""
+    undo = "Undo: two-way wording: overrule with Maintainer answer: Q-8-1 <your answer>"
+    body = f"Answer: Q-8-1 say totals (evidence: x)\nClass: wording\n{undo}\n\n{WHO}\n"
+    two = c(301, body, f"{DAY}T08:30:00Z")
     asks = [
         c(302, f"Owner needed: {SHORT}\n{PACKET}\n\nWho: AGK conductor\n", f"{DAY}T09:00:00Z"),
         c(303, f"Owner needed: {SHORT}\n\nWho: AGK conductor\n", f"{DAY}T09:00:05Z"),
-        c(304, f"Question: Q-8-2 for the maintainers: {SHORT}\n{PACKET}\n\n{WHO}\n", f"{DAY}T09:30:00Z"),
-        c(305, "Question: Q-8-3 for the maintainers: builder's own\n\nWho: AGK builder\n", f"{DAY}T09:40:00Z"),
+        c(304, f"Question: Q-8-2 for the maintainers: {SHORT}\n{PACKET}\n\n{WHO}\n",
+          f"{DAY}T09:30:00Z"),
+        c(305, "Question: Q-8-3 for the maintainers: builder's own\n\nWho: AGK builder\n",
+          f"{DAY}T09:40:00Z"),
     ]  # fmt: skip
     fast = [
         owner(310, "Maintainer answer: Q-8-2 wait", 0),
         owner(311, "Approve: SPEC-0001", 20),
         owner(312, "Correction: Q-8-1 say sums", 50),
-        owner(313, "Maintainer answer: Q-8-4 go\nOwner said (2026-11-14T10:01Z): \"go\"\nWho: ProductOwner", 100),
+        owner(313, 'Maintainer answer: Q-8-4 go\nOwner said (2026-11-14T10:01Z): "go"\n'
+              "Who: ProductOwner", 100),
         c(314, "Maintainer answer: Q-8-5 go\n\nWho: AGK conductor\n", f"{DAY}T10:01:45Z"),
     ]  # fmt: skip
-    text = daily.daily_text(date(2026, 11, 15), [date(2026, 11, 14)], [two, *asks, *fast], MEMORY, ISSUES)
+    text = daily.daily_text(
+        date(2026, 11, 15), [date(2026, 11, 14)], [two, *asks, *fast], MEMORY, ISSUES
+    )
     lines = text.splitlines()
-    assert any(x.startswith("- Q-8-1 say totals") and x.endswith(
-        "two-way; overrule with Maintainer answer: Q-8-1 <your answer>") for x in lines), lines
+    assert any(
+        x.startswith("- Q-8-1 say totals")
+        and x.endswith("two-way; overrule with Maintainer answer: Q-8-1 <your answer>")
+        for x in lines
+    ), lines
     assert f"Asks with a packet ({DAY}): 2 of 3" in lines
     assert f"Fast answers ({DAY}): 3 of 4 within 60 seconds of the one before" in lines
     assert f"Warning: answers came seconds apart on {DAY}: a sign of too many asks at once" in lines
@@ -396,6 +404,8 @@ def test_req066_the_daily_list_marks_two_way_answers_counts_packets_and_fast_ans
 
 def test_req066_the_packet_and_fast_answer_counts_are_unknown_when_unread():
     """REQ-066: brief #2097 answer 5, a figure not read is `unknown`, never 0."""
-    lines = daily.daily_text(date(2026, 11, 15), [date(2026, 11, 14)], None, MEMORY, None).splitlines()
+    lines = daily.daily_text(
+        date(2026, 11, 15), [date(2026, 11, 14)], None, MEMORY, None
+    ).splitlines()
     assert f"Asks with a packet ({DAY}): unknown" in lines
     assert f"Fast answers ({DAY}): unknown" in lines

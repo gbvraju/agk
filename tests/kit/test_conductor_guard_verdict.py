@@ -221,7 +221,11 @@ def owner_run(text: str, project: Path, tmp: Path, number: int):
     gh = bin_dir / "gh"
     gh.write_text(OWNER_STUB, encoding="utf-8")
     gh.chmod(0o755)
-    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp)}
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "CLAUDE_PROJECT_DIR": str(project),
+        "TMPDIR": str(tmp),
+    }
     command = by_file(body_file(tmp, text), endpoint=f"repos/o/r/issues/{number}/comments")
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
@@ -265,6 +269,6 @@ def test_req066_an_owner_ask_with_its_packet_is_allowed_on_a_pull_request_and_an
     assert out.returncode == 0 and denial(out) is None, out.stdout
     assert calls(tmp) == ["repos/o/r/issues/7", "repos/o/r/issues/9", "repos/o/r/issues/7"]
     kit = "Affects: the kit: every owner ask is checked; projects: none"
-    found = denial(owner_run(f"Owner needed: {SHORT}\n{PACKET.replace(PACKET.splitlines()[1], kit)}\n",
-                             project, tmp, 9))  # fmt: skip
+    text = f"Owner needed: {SHORT}\n{PACKET.replace(PACKET.splitlines()[1], kit)}\n"
+    found = denial(owner_run(text, project, tmp, 9))
     assert found is not None and "setting: Affects:" in found["permissionDecisionReason"]
