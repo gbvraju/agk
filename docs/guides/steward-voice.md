@@ -73,6 +73,16 @@ steward is SPEC-0059's exactly, and it never changes `review_mode` itself.
   `engines.py stack-accept --option <X> --reason "<their reason>"`; the person types no line. In team mode the yes is a
   spec approver's (SPEC-0063).
 
+## The decision packet
+
+Brief #2097 (ADR-0872). Every owner ask, the steward's question and the conductor's `Owner needed:`, keeps its first
+line and carries these lines after it, one line each of at most 100 characters in plain words, then the line or
+lines to paste: `Changes:`, `Affects:`, `Why now:` (a measured fact or one link, and `cause:`), `A (recommended):`,
+`B (industry standard):`, `C (patch):`, `Do nothing:`, `Cost:` (`time`, `tokens`, `CI minutes`, each a number or
+`unknown`), `Undo: one-way|two-way <kind>: <why or how>` and `If no answer:`. `steward_owner.py packet --template`
+prints them and `packet FILE` checks a draft; `ask` refuses without `--packet FILE`, and the guards deny an ask
+without one before it posts. In the chat the person reads the sentence and the ten parts.
+
 ## One question, one yes
 
 SPEC-0062 rules 13 and 14 (ADR-0661, ADR-0704, brief #1692). With `review_mode = "solo"` an approval has one natural

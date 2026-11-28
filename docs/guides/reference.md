@@ -384,8 +384,9 @@ repository that this check refuses.
 
 ## Steward and the owner
 
-    python3 scripts/agk/steward_owner.py ask --qid Q --on N --file FILE
-    python3 scripts/agk/steward_owner.py ask --target pr:N --qid Q --file FILE --line FILE
+    python3 scripts/agk/steward_owner.py ask --qid Q --on N --file FILE --packet FILE
+    python3 scripts/agk/steward_owner.py ask --target pr:N --qid Q --file FILE --line FILE --packet FILE
+    python3 scripts/agk/steward_owner.py packet FILE | --template
     python3 scripts/agk/steward_owner.py approve --ask Q --said FILE --at TIME [--by LOGIN]
     python3 scripts/agk/steward_owner.py relay --qid Q --on N --answer TEXT --said FILE --at TIME [--conductor ID]
     python3 scripts/agk/steward_owner.py park --pr N [--conductor ID]
