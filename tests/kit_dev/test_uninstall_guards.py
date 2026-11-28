@@ -8,6 +8,7 @@ The fixture kit of test_uninstall.py, with a released `Makefile` that loads `pro
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -42,8 +43,14 @@ def test_a_released_makefile_gives_way_to_one_that_loads_project_mk(tmp_path, ki
     assert code == 0, out
     assert "edit Makefile (keeps project.mk loadable: 1 settings carried: PY)" in out
     assert (target / "Makefile").read_text() == "PY ?= python3\ninclude project.mk\n"
-    made = subprocess.run(
-        ["make", "-n", "project-test"], cwd=target, capture_output=True, text=True, check=False
+    env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS")}
+    made = subprocess.run(  # an outer make (CI runs the tests under one) prints nothing here
+        ["make", "--no-print-directory", "-n", "project-test"],
+        cwd=target,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
     )
     assert made.returncode == 0, made.stderr
     assert made.stdout.strip() == "python3 -m pytest -q tests"
