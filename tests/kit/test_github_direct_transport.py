@@ -498,7 +498,8 @@ def timed(out: tuple[int, str]) -> tuple[int, str]:
 def served_now(double, monkeypatch) -> World:
     """The world served with its ages counted from now, not from when the module loaded: a slow run
     must not carry a comment across a time window (the sweep's 15 minutes of HELD_MINUTES) between
-    the two transports' runs (brief #2105, the red main of c1162b7)."""
+    the two transports' runs (brief #2105, the red main of c1162b7), and the printed minute of
+    `until HH:MM UTC` must not change between them either (brief #2113): the caller serves once."""
     monkeypatch.setattr(budget, "NOW", datetime.now(UTC).replace(microsecond=0))
     world = World()
     world.serve(double)
@@ -515,14 +516,12 @@ def test_a_world_served_for_a_run_ages_from_that_run(served, monkeypatch):
     assert datetime.now(UTC) - report < timedelta(minutes=6)  # the fixture's 5 minutes, not 16
 
 
-@pytest.mark.parametrize("name", sorted(SWITCHED))
-def test_each_switched_command_prints_the_same_with_either_transport(served, monkeypatch, name):
-    """REQ-050"""
-    proj, double = served
+def compare_transports(proj, double, monkeypatch, name):
+    """One world for the test, then each transport run cold against it and compared."""
     script, *args = SWITCHED[name]
+    served_now(double, monkeypatch)  # one world: the same ages in both runs
     outs = {}
     for transport in ("gh", "direct"):
-        served_now(double, monkeypatch)  # both runs see the same ages, however slow the suite
         for item in double.cache.glob("*") if double.cache.exists() else []:
             item.unlink()  # each transport starts cold
         (double.dir / "direct.log").unlink(missing_ok=True)
@@ -536,3 +535,26 @@ def test_each_switched_command_prints_the_same_with_either_transport(served, mon
     for item in double.cache.glob("*"):
         assert PLANTED.encode() not in item.read_bytes()
     assert not re.search(r"Traceback", outs["direct"][0][1])
+
+
+@pytest.mark.parametrize("name", sorted(SWITCHED))
+def test_each_switched_command_prints_the_same_with_either_transport(served, monkeypatch, name):
+    """REQ-050"""
+    proj, double = served
+    compare_transports(proj, double, monkeypatch, name)
+
+
+def test_the_comparison_reads_the_clock_once_across_a_minute_boundary(served, monkeypatch):
+    """REQ-050: the clock reads 13:00:59, then 13:01:00; a test that read it per transport would
+    print `until HH:MM UTC` a minute apart in the two runs (the red of #2109 at 5c7fbf77)."""
+    proj, double = served
+    ticks = iter([datetime(2026, 11, 28, 13, 0, 59, tzinfo=UTC),
+                  datetime(2026, 11, 28, 13, 1, 0, tzinfo=UTC)])
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return next(ticks)
+
+    monkeypatch.setattr(sys.modules[__name__], "datetime", Clock)
+    compare_transports(proj, double, monkeypatch, "plan")
