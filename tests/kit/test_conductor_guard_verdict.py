@@ -262,9 +262,8 @@ def test_req066_an_owner_ask_with_its_packet_is_allowed_on_a_pull_request_and_an
     assert out.returncode == 0 and denial(out) is None, out.stdout
     out = owner_run(f"Owner needed: {SHORT}\n{PACKET}\n", project, tmp, 9)
     assert out.returncode == 0 and denial(out) is None, out.stdout
-    import session_plan
-
-    cycle = session_plan.cycle_wait(7, 8, [7, 8, 7])["owner"]  # answer 7: the kit's own cycle ask
+    # answer 7: the kit's own cycle ask (`cycle_wait`'s line), with the packet the conductor adds
+    cycle = "Owner needed: #7 and #8 wait on each other (Depends-on); remove one of: x"
     out = owner_run(f"{cycle}\n{on_pull}\n", project, tmp, 7)
     assert out.returncode == 0 and denial(out) is None, out.stdout
     assert calls(tmp) == ["repos/o/r/issues/7", "repos/o/r/issues/9", "repos/o/r/issues/7"]

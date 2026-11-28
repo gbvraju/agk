@@ -57,6 +57,14 @@ KIT_PACKET = PACKET.replace(
 )
 
 
+def packed(body: str, kit: bool = False) -> str:
+    """BODY, an ask whose first line is followed by its lines to paste, with the ten parts after
+    its first line (brief #2097): what every `Owner needed:` now carries."""
+    first, _, rest = body.partition("\n")
+    parts = KIT_PACKET.splitlines()[:-1] if kit else PARTS
+    return "\n".join([first, *parts, rest.lstrip("\n")])
+
+
 def at(cid: int, login: str, body: str, minutes: float) -> dict:
     when = (NOW - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"id": cid, "user": {"login": login}, "body": body, "created_at": when}
@@ -405,14 +413,14 @@ def test_req066_the_owner_ask_class_stays_closed():
     for path in sorted(kit.glob("*.py")):
         text = path.read_text(encoding="utf-8")
         if re.search(r'f"Question: \{[^"\n]*\} for the maintainers', text):
-            asks.add(path.name)
+            asks.add(path.stem)
         if 'f"Owner needed:' in text:
-            asks.add(path.name)
+            asks.add(path.stem)
         if "decision-doors.txt" in text or "ONE_WAY" in text:
-            doors.add(path.name)
+            doors.add(path.stem)
     # session_plan drafts the cycle ask for the conductor, whose post the guard checks
-    assert asks == {"steward_owner.py", "session_plan.py"}
-    assert doors == {"steward_owner.py", "steward_evidence.py"}
+    assert asks == {"steward_owner", "session_plan"}
+    assert doors == {"steward_owner", "steward_evidence"}
     source = Path(steward_owner.__file__).read_text(encoding="utf-8")
     assert source.count("packet_problem(") >= 2
     guards = Path(steward_owner.__file__).resolve().parents[2] / ".claude" / "hooks"

@@ -1258,7 +1258,9 @@ def test_req066_2002_full_problem_runs_the_filed_check_on_an_owner_ask(filed, mo
     root, _, _ = filed
     monkeypatch.setattr(conductor, "size_ask_problem", lambda *a: None)
     monkeypatch.setattr(conductor, "closing_problem", lambda *a: None)
-    assert conductor.full_problem(REPO, 16, ASK_254, root) == FILED_REFUSED
+    from test_steward_owner_question import packed  # brief #2097: an owner ask's packet
+
+    assert conductor.full_problem(REPO, 16, packed(ASK_254), root) == FILED_REFUSED
 
 
 def test_req066_2002_in_team_mode_only_the_approvers_own_answer_counts(filed):
