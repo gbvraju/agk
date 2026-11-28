@@ -1,0 +1,1 @@
+- Rule budget: ADR-0583 ruling 2 ends; a raised `config/rule-budget.txt` line needs no owner question only as a move, with neither total rising (`Rule budget: <file> <old> to <new> words, moved (ADR-0874)`); every other rise is asked. A project that keeps ruling 2 for its own files says so by its own ADR (brief #2099, ADR-0874)

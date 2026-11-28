@@ -18,7 +18,9 @@ four core files, every file under `.claude/agents/` and `config/review-checklist
 `budget` prints `<path> <words> <rule lines>` for each instruction file. A rule line is a
 numbered or bulleted line outside the front matter and fenced code. With `--check` it compares the
 counts with `config/rule-budget.txt` and exits 1 on any difference, naming the file. `size_ruling`
-and `budget_ruling` state the owner's two standing rulings (ADR-0583) for the conductor's verdicts.
+states the owner's standing size ruling (ADR-0583 ruling 1); `budget_ruling` accepts a file's rise
+only as a move, neither total rising, since ruling 2 ended (ADR-0874). `ceiling_problems` and
+`page_problems` hold the totals and the one-page roles that the kit's budget test names.
 `size --pr N` (GET only) prints the one size line of ruling 1 from `size_count` (changed lines, the
 records a brief requires left out, ADR-0749) and `size_guide`, and `records: <n> lines not counted`.
 `imports <script>` (a file read only, ADR-0824) reads every import of one `scripts/agk/` file and
@@ -203,7 +205,8 @@ def budget_problems(root: Path) -> list[str]:
     return problems
 
 
-STANDING = "ADR-0583"  # the owner's two standing rulings (brief #1385)
+# The owner's one standing ruling, size (brief #1385); ruling 2 ended (ADR-0874).
+STANDING = "ADR-0583"
 
 
 def size_ruling(changed: int, guide: int | None, findings: int) -> str | None:
@@ -296,12 +299,65 @@ def size_line(pull: dict, files: list | None, brief: str | None, verdict: str | 
     )
 
 
-def budget_ruling(rel: str, old: int, new: int, old_rules: int, new_rules: int) -> str | None:
-    """Ruling 2: words up to ten percent over the baseline with no new rule line need no ruling;
-    None means the owner is asked as before."""
-    if new_rules > old_rules or new * 10 > old * 11:
+DIET = "ADR-0874"  # ruling 2 of ADR-0583 ends; the budget only goes down (brief #2099)
+
+
+def budget_ruling(
+    rel: str,
+    old: int,
+    new: int,
+    old_rules: int,
+    new_rules: int,
+    before: tuple[int, int],
+    after: tuple[int, int],
+) -> str | None:
+    """A file's line that rises needs no ruling only as a move: neither total of the rule budget
+    (words, rule lines), BEFORE and AFTER the pull request, rises. None means the owner is asked
+    (ADR-0583 decision 3); ruling 2 ended (ADR-0874)."""
+    rose = new > old or new_rules > old_rules
+    if not rose or after[0] > before[0] or after[1] > before[1]:
         return None
-    return f"Rule budget: {rel} {old} to {new} words, standing ruling ({STANDING})"
+    return f"Rule budget: {rel} {old} to {new} words, moved ({DIET})"
+
+
+def budget_totals(root: Path) -> tuple[int, int]:
+    """(words, rule lines) of every instruction file, as `rules.py budget` prints them."""
+    words = rules = 0
+    for line in budget_lines(root):
+        _, w, r = line.rsplit(" ", 2)
+        words, rules = words + int(w), rules + int(r)
+    return words, rules
+
+
+def ceiling_problems(root: Path, ceiling: tuple[int, int]) -> list[str]:
+    """Each total over CEILING (the budget only goes down) or under it (lower it), ADR-0874."""
+    problems = []
+    for name, value, cap in zip(("words", "rule lines"), budget_totals(root), ceiling, strict=True):
+        if value > cap:
+            problems.append(
+                f"rule budget: {value} {name}, ceiling {cap}; the budget only goes down ({DIET})"
+            )
+        elif value < cap:
+            problems.append(
+                f"rule budget: {value} {name}, ceiling {cap}; "
+                "lower the ceiling in the same pull request"
+            )
+    return problems
+
+
+def page_problems(root: Path, roles: tuple[str, ...], limit: int) -> list[str]:
+    """Each role of ROLES whose `.claude/agents/<role>.md` is over LIMIT words (ADR-0874)."""
+    problems = []
+    for role in roles:
+        rel = f"{AGENTS}/{role}.md"
+        path = root / rel
+        if not path.is_file():
+            problems.append(f"{rel}: the file is gone; remove the role from ONE_PAGE")
+            continue
+        words = counts(path.read_text(encoding="utf-8"))[0]
+        if words > limit:
+            problems.append(f"{rel}: {words} words, one page is at most {limit} ({DIET})")
+    return problems
 
 
 # --- the standing import ruling (brief #1972, ADR-0824) -----------------------------------------

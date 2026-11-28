@@ -77,7 +77,7 @@ project, a row on a file the plugin's `kit/manifest.json` `verbatim` list holds 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/steward_evidence.py" triage --finding FINDING.json
 ```
 
-An empty sort: record the note of step 6 saying so; no brief, no pull request.
+An empty sort: record the note of step 7 saying so; no brief, no pull request.
 
 ## 4. Packet
 
@@ -114,7 +114,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rules.py" consolidate --apply --hash 
 When the default branch moved, `--apply` refuses the changed hash: run `--plan` again, and when a row no longer
 names its rule, post a `Question:` instead of applying. A dirty tree, or a `retire` whose check is missing, is refused.
 
-## 6. Re-measure
+## 6. Drift cases become tests
+
+Each drift case the grounding finds (a `dropped` tag, a repeated `Lesson:` note, an `EXPECTED` mismatch) becomes a
+test in the same cut pull request (ADR-0874): when a role's words and its guard disagree, a consistency case in
+`tests/kit/test_role_commands.py` (a form judged, or an `EXPECTED` entry with its Q- id until fixed); in the kit,
+when the drift shows in a product, one `evals/rubric.toml` criterion of the layer it harms with
+`source = "ADR-<the cut's ADR>"`. Evals are kit-only (SPEC-0077 rule 9): in a project the case becomes a test of its
+own, and a kit case goes to the kit as an `agk-kit-defect` issue.
+
+## 7. Re-measure
 
 After the merge, run `consolidate --plan` again and record the note (personal mode: in the sidecar):
 

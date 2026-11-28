@@ -172,3 +172,26 @@ def test_req037_no_kit_script_but_rules_py_writes_the_plan():
         if "rule-plan.txt" in p.read_text(encoding="utf-8")
     )
     assert namers == ["scripts/agk/rules.py"]
+
+
+def test_req037_each_drift_case_becomes_a_test_in_the_cut(tmp_path):
+    """Brief #2099 answer 6 (ADR-0874): the drift-case step names its two forms and its sources."""
+    skill = text()
+    head = "## 6. Drift cases become tests"
+    assert head in skill and skill.index(head) < skill.index("## 7. Re-measure")
+    step = skill.split(head, 1)[1].split("\n## ", 1)[0]
+    for name in ("`dropped`", "`Lesson:`", "`EXPECTED`", "tests/kit/test_role_commands.py"):
+        assert name in step, name
+    assert "evals/rubric.toml" in step and 'source = "ADR-' in step
+    assert "agk-kit-defect" in step and "SPEC-0077 rule 9" in step
+    assert "the note of step 7" in skill
+
+
+def test_req037_the_signal_of_the_cut_is_a_commit_row():
+    """Brief #2099 (ADR-0874): `rule-diet-cut` counts the cut pull requests merged."""
+    rows = tomllib.loads((ROOT / "config" / "signals.toml").read_text(encoding="utf-8"))["signal"]
+    row = next(r for r in rows if r["id"] == "rule-diet-cut")
+    assert (row["feature"], row["kind"]) == ("ADR-0874", "commit")
+    pattern = re.compile(row["pattern"])
+    assert pattern.search("Rule diet cut: the conductor's page (#2200)")
+    assert not pattern.search("A rule for the diet")

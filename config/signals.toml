@@ -75,3 +75,10 @@ feature = "ADR-0873"
 since = "2026-11-28"
 kind = "comment"
 pattern = '^Prevent: (done|brief|draft|kit-defect) '
+
+[[signal]]
+id = "rule-diet-cut"
+feature = "ADR-0874"
+since = "2026-11-28"
+kind = "commit"
+pattern = '(?i)rule diet cut'

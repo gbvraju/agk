@@ -172,3 +172,61 @@ def test_req037_budget_command_prints_counts_and_checks(tmp_path):
     baseline(root)
     checked = budget_call(root, "--check")
     assert checked.returncode == 0 and checked.stdout.strip() == "ok rule-budget"
+
+
+# --- the ceiling and one page per role (brief #2099, ADR-0874) --------------------------------
+
+# The totals of `rules.py budget` on the head that last changed them: (words, rule lines). Each cut
+# lowers it in the same pull request; raising it is a tests/kit/ change with an ADR (principle 11).
+CEILING = (15657, 194)
+# The roles already on one page (ADR-0874 decision 4, Q-S5-3); each cut adds its role.
+ONE_PAGE = ("builder", "drift-auditor", "personal-reviewer", "reviewer")
+PAGE_WORDS = 600
+
+
+def test_req037_totals_over_the_ceiling_fail_and_under_it_ask_to_lower_it(tmp_path):
+    """REQ-037: the budget only goes down (ADR-0874); a cut lowers the ceiling with it."""
+    from rules import budget_totals, ceiling_problems
+
+    root = layout(tmp_path)
+    words, rules = budget_totals(root)
+    assert (words, rules) == (9 * 5 + len(AGENT.split()), 2 * 5 + 2)
+    assert ceiling_problems(root, (words, rules)) == []
+    over = ceiling_problems(root, (words - 1, rules - 1))
+    assert len(over) == 2 and all("the budget only goes down (ADR-0874)" in p for p in over)
+    under = ceiling_problems(root, (words + 1, rules))
+    assert under == [
+        f"rule budget: {words} words, ceiling {words + 1}; "
+        "lower the ceiling in the same pull request"
+    ]
+
+
+def test_req037_this_repository_is_at_its_ceiling():
+    """REQ-037: the totals on this head equal CEILING."""
+    from rules import ceiling_problems
+
+    assert ceiling_problems(ROOT, CEILING) == []
+
+
+def test_req037_a_one_page_role_over_600_words_fails(tmp_path):
+    """REQ-037: a role on one page stays at most 600 words, as `rules.py budget` counts them."""
+    from rules import page_problems
+
+    root = layout(tmp_path)
+    agents = root / ".claude" / "agents"
+    (agents / "short.md").write_text("word " * 600, encoding="utf-8")
+    (agents / "long.md").write_text("word " * 601, encoding="utf-8")
+    assert page_problems(root, ("short",), PAGE_WORDS) == []
+    assert page_problems(root, ("short", "long"), PAGE_WORDS) == [
+        ".claude/agents/long.md: 601 words, one page is at most 600 (ADR-0874)"
+    ]
+    assert page_problems(root, ("gone",), PAGE_WORDS) == [
+        ".claude/agents/gone.md: the file is gone; remove the role from ONE_PAGE"
+    ]
+
+
+def test_req037_the_one_page_roles_of_this_repository_fit():
+    """REQ-037: builder, drift-auditor, personal-reviewer and reviewer are on one page."""
+    from rules import page_problems
+
+    assert page_problems(ROOT, ONE_PAGE, PAGE_WORDS) == []
