@@ -248,6 +248,9 @@ def installed(root: Path) -> list[str] | None:
     for key in ("verbatim", "experimental", "rendered", "templates"):
         value = data.get(key)
         paths += [str(v) for v in (value if isinstance(value, (list, dict)) else [])]
+    templates = data.get("templates")
+    if isinstance(templates, dict):  # the sources under kit/templates/ are installed too
+        paths += [str(v) for v in templates.values() if isinstance(v, str)]
     return paths
 
 

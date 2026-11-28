@@ -591,7 +591,7 @@ def test_req004_2096_the_index_groups_by_requirement_and_drops_the_superseded(re
     lines = proc.stdout.splitlines()
     assert lines[0] == "REQ-004 Accepted decisions are immutable except Status"
     assert "  ADR-0002 Title (Accepted)" in lines
-    assert "    changed in part by ADR-0003 (decision 1)" in lines
+    assert not any("changed in part" in ln for ln in lines)  # a waiting ADR changes nothing
     assert lines[-1] == "  ADR-0003 Title (waiting)"
     assert not any("ADR-0001 " in ln or "ADR-0004" in ln for ln in lines)
     assert index(repo, "--area", "REQ-004").stdout == proc.stdout
@@ -613,3 +613,79 @@ def test_req004_2096_every_mark_in_the_kit_pairs_up():
 
     root = Path(__file__).resolve().parents[2]
     assert mark_problems(records(root)) == []
+
+
+def test_req004_2096_a_plain_requirement_heading_is_an_area_with_no_title(repo):
+    """REQ-004 AC2: fix list item 1: a `### REQ-nnn` heading with no title is an area."""
+    repo.commit(
+        {
+            "docs/requirements.md": "# Requirements\n\n### REQ-101\n",
+            "docs/adr/0001-first.md": adr(),
+        },
+        "base",
+    )
+    repo.commit({"docs/adr/0001-first.md": adr().replace("REQ-004", "REQ-101")})
+    proc = index(repo, "--area", "REQ-101")
+    assert proc.returncode == 0
+    assert proc.stdout.splitlines() == ["REQ-101", "  ADR-0001 Title (Accepted)"]
+
+
+def test_req004_2096_only_a_decision_in_force_changes_another_in_the_index(repo):
+    """REQ-004 AC2: fix list item 2: a Rejected or waiting ADR's `Amends` is not shown."""
+    repo.commit(
+        {
+            "docs/requirements.md": REQS,
+            "docs/adr/0001-first.md": adr(),
+            "docs/adr/0002-x.md": adr("0002", extra="- Amends: ADR-0001 (decision 1)\n"),
+            "docs/adr/0003-y.md": adr("0003", status="Rejected", extra="- Amends: ADR-0001\n"),
+            "docs/adr/0004-z.md": adr("0004", status="Proposed", extra="- Amends: ADR-0001\n"),
+        },
+        "base",
+    )
+    lines = index(repo).stdout.splitlines()
+    assert [ln for ln in lines if "changed in part" in ln] == [
+        "    changed in part by ADR-0002 (decision 1)"
+    ]
+
+
+def test_req004_2096_a_change_verb_wrapped_onto_the_next_line_is_read(repo):
+    """REQ-004 AC2: fix list item 4: one hard wrap between the verb and the id."""
+    start(repo)
+    repo.commit(
+        {"docs/adr/0002-x.md": decided("0002", "1. This rule replaces the old\n   ADR-0001.")}
+    )
+    found = fails(repo)
+    assert len(found) == 1 and "ADR-0001" in found[0]
+
+
+def test_req004_2096_a_recorded_adr_marked_superseded_leaves_the_pending_list(repo, monkeypatch):
+    """REQ-004 AC2: not proven 1: a Proposed ADR a Final record accepts, once marked, is no flip."""
+    import check_adrs
+
+    repo.commit(
+        {
+            "docs/adr/0001-first.md": adr(status="Proposed"),
+            "docs/adr/0002-x.md": adr("0002", extra="- Supersedes: ADR-0001\n"),
+        },
+        "base",
+    )
+    monkeypatch.setattr(check_adrs, "verified_records", lambda *_a: {"0001"})
+    path = repo.root / "docs" / "adr" / "0001-first.md"
+    assert check_adrs.pending_paths(repo.root, [path]) == [path]
+    path.write_text(adr(status="Superseded by ADR-0002"), encoding="utf-8")
+    assert check_adrs.pending_paths(repo.root, [path]) == []
+
+
+def test_req004_2096_a_sidecar_without_a_base_fails_closed(repo):
+    """REQ-004 AC2: not proven 2: (c) needs a base; a sidecar refuses rather than skip it."""
+    repo.commit(
+        {
+            "agk.toml": '[personal]\nforge = "files"\n',
+            "docs/adr/0001-first.md": adr(),
+            "docs/adr/0002-x.md": decided("0002", "It replaces ADR-0001."),
+        }
+    )
+    repo.git("branch", "-m", "trunk")
+    proc = repo.run("check_adrs.py")
+    assert proc.returncode == 1
+    assert "SPEC-0041 rule 15: no base ref" in proc.stdout

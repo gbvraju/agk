@@ -504,3 +504,17 @@ def test_req004_2096_the_daily_list_carries_the_decision_lines(tmp_path):
     text = daily.daily_text(TODAY, [date(2026, 11, 27)], None, [], None, root=tmp_path)
     assert "Waiting decision: ADR-0100 (27 days): recommend accept" in text
     assert text.endswith(f"\n\n{WHO}\n")
+
+
+def test_req004_2096_a_kit_class_holds_the_template_sources(tmp_path):
+    """REQ-004: fix list item 4: `kit/` holds the `kit/templates/...` sources it installs."""
+    (tmp_path / "kit").mkdir()
+    (tmp_path / "kit" / "manifest.json").write_text(
+        '{"verbatim": ["scripts/agk/example.py"], '
+        '"templates": {"agk.toml": "kit/templates/agk.toml"}}',
+        encoding="utf-8",
+    )
+    adr_file(tmp_path, "0100", "2026-11-01", extra="Protected classes: `kit/`\n")
+    assert daily.decision_lines(tmp_path, TODAY)[0].startswith(
+        "Waiting decision: ADR-0100 (27 days; impact: kit and projects): "
+    )

@@ -11,7 +11,7 @@ Protected classes: `scripts/agk/`, `tests/kit/`, `kit/`, `config/`, `docs/adr/`
 
 ## Context
 
-Of 816 ADRs on main one says `Superseded` and 122 name a change verb beside another ADR without marking it, so a
+Of 830 ADRs on main at 11b3213 one says `Superseded` and 116 name a change verb beside another ADR without marking it, so a
 reader who wants what is decided about one area reads every file (brief #2096). Standing rulings carry no end date:
 ADR-0583's ruling 2 let the rule files grow from 4,239 to 11,693 words in a month. 43 Proposed ADRs older than seven
 days reach no one, and no amendment says which approach it follows. The owner agreed the six steps in the steward
@@ -27,7 +27,8 @@ chat on 2026-11-28.
    ADR-n does not name; (c) an ADR added against the merge base whose `## Decision` names another ADR after a change
    verb (`amend`, `supersede`, `replace`, `change`, `withdraw`, `narrow`, `widen`, `override`; `no`, `not` or
    `nothing` inside the phrase is no change) with no field naming it. A missing target, a self-reference, a second
-   superseder and an `Amends` of a Superseded ADR are refused naming the field. (a) and (b) read the tree; (c) needs
+   superseder and an `Amends` written after the supersession (the amending ADR numbered after the ADR that
+   superseded its target) are refused naming the field; an older `Amends` of a since-replaced ADR stays valid. (a) and (b) read the tree; (c) needs
    a base. `status_of` reads the long form as `Superseded`, so every reader of the status word is unchanged.
 2. `check_adrs.py --index [--area REQ-nnn]` prints, per `Requirements:` id with its title from
    `docs/requirements.md`, each ADR in force (`Accepted` or `accepted by record`), the `Amends` parts that name it,
@@ -35,8 +36,8 @@ chat on 2026-11-28.
    exits 0 and refuses an unknown `--area` naming the option. The builder's runtime file reads it before an ADR.
 3. `steward_daily.decision_lines(root, today)` adds to `Daily:` a `Waiting decision:` line for each Proposed ADR that
    no Final record accepts and whose `Date:` is more than 7 days old, the five oldest then `and <n> more`, each with a
-   mechanical recommendation and, in the kit, its impact (`kit and projects` when a protected class holds an
-   installed file, else `kit only`).
+   mechanical recommendation and, in the kit, its impact (`kit and projects` when a protected class holds a file
+   `kit/manifest.json` installs or one of its `kit/templates/` sources, else `kit only`).
 4. An ADR added against the base whose title or `Deciders:` names a standing ruling carries `- Ends: YYYY-MM-DD`, not
    before its `Date:`, and `- Root cause: #n`. `rules.ruling_in_force` reads a ruling as in force when its file is
    Accepted or a Final record accepts it, no Accepted ADR withdraws or supersedes it, and its `Ends:` is not past;
@@ -51,7 +52,7 @@ chat on 2026-11-28.
 ## Consequences
 
 A replaced decision cannot stay in force unmarked, and the check runs in every mode; agents read one printed index
-per area. The older 122 ADRs are not rewritten (Q-S2-4). No workflow, label, ruleset, required check, `agk.toml` or
+per area. The older 116 ADRs are not rewritten (Q-S2-4). No workflow, label, ruleset, required check, `agk.toml` or
 `governance_map.CHECKS` change; `kit/hashes.json` is left to the release.
 
 ## Residual

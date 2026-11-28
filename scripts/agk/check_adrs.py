@@ -65,6 +65,7 @@ from common import (
     final_records,
     git,
     merge_base,
+    parse_requirements,
     personal_table,
     repo_root,
     resolve_base,
@@ -89,7 +90,7 @@ PART_RE = re.compile(r"^ADR-(\d{4})(?: \(decision (\d+)\))?$")
 ISSUE_RE = re.compile(r"^#\d+$")
 CHANGE_RE = re.compile(
     r"(\b\w+\s+)?\b(amend|supersed|replac|chang|withdr[ae]w|narrow|widen|overrid)[a-z]*\b"
-    r"([^.\n]{0,40}?)\bADR-(\d{4})",
+    r"([^.\n]{0,40}?(?:\n[^.\n]{0,40}?)?)\bADR-(\d{4})",  # one hard wrap allowed
     re.IGNORECASE,
 )
 NEGATION = re.compile(r"\b(?:no|not|nothing)\b", re.IGNORECASE)
@@ -754,13 +755,13 @@ BAD_AREA = "--area names no requirement of docs/requirements.md; give one as REQ
 
 
 def requirement_titles(root: Path) -> dict[str, str]:
-    """REQ-nnn -> its title, from the `### REQ-nnn — title` headings of docs/requirements.md."""
+    """REQ-nnn -> its title ("" when it has none), each `### REQ-nnn` heading of
+    docs/requirements.md read as `common.parse_requirements` reads it."""
     try:
         text = (root / "docs" / "requirements.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return {}
-    found = re.finditer(r"^###\s+(REQ-\d{3})\s+\u2014\s*(.*?)\s*$", text, re.MULTILINE)
-    return {m.group(1): m.group(2) for m in found}
+    return {r["id"]: r["title"] or "" for r in parse_requirements(text)}
 
 
 def index_lines(root: Path, area: str | None = None) -> list[str]:
@@ -769,8 +770,12 @@ def index_lines(root: Path, area: str | None = None) -> list[str]:
     recs = records(root)
     recorded = accepted_by_final(root, "HEAD")
     titles = requirement_titles(root)
+
+    def in_force(r: dict) -> bool:
+        return r["status"] == "Accepted" or (r["status"] == "Proposed" and r["number"] in recorded)
+
     parts: dict[str, list[str]] = {}
-    for r in recs:
+    for r in filter(in_force, recs):  # a Rejected, Superseded or waiting ADR changes nothing
         for t, k in r["amends"]:
             parts.setdefault(t, []).append(f"{r['id']}" + (f" (decision {k})" if k else ""))
     areas = sorted({q for r in recs for q in r["requirements"]})
@@ -780,7 +785,7 @@ def index_lines(root: Path, area: str | None = None) -> list[str]:
         for r in recs:
             if req not in r["requirements"]:
                 continue
-            if r["status"] == "Accepted" or (r["status"] == "Proposed" and r["number"] in recorded):
+            if in_force(r):
                 how = "Accepted" if r["status"] == "Accepted" else "accepted by record"
                 live.append(f"  {r['id']} {r['title']} ({how})")
                 live += [f"    changed in part by {p}" for p in parts.get(r["number"], [])]
