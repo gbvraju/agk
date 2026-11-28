@@ -42,3 +42,9 @@ tag, run and cache clean-up) took about three hours by hand.
 A removal builds and tests on its first run, and what will break is named before the person commits. The tool still
 runs no `git push`, no `gh` and no network call, and changes no workflow, ruleset, required check, `agk.mk` or
 `governance_map.CHECKS`.
+
+## Residual
+
+The renames of `names:` are reported, never applied; an apply form is a later brief if the owner asks (`Q-UH-3`). The
+`breaks:` test is a pattern, not a parse: a kept line that runs a removed path in another form is a `notes:` line.
+GitHub keeps old commits behind closed pull requests until its support purges them; the tool cannot change that.

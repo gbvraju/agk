@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import tomllib
 from collections.abc import Callable, Iterable
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 from launch import BRANCH  # the one branch-name form, as `default_branch` is read there
 
@@ -209,8 +213,10 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
     runs = "gh api 'repos/{owner}/{repo}/actions/runs?per_page=100' --jq '.workflow_runs[].id'"
     heads = "git ls-remote --heads origin"
     tags = "git ls-remote --tags --refs origin"
-    red_q = f"gh issue list --state open --search '{red} in:title' --json number --jq '.[].number'"
-    by = "gh issue list --state open --label"
+    red_q = f"gh issue list --state open --label agk-brief --search '{red} in:title' --json number"
+    red_q += " --jq '.[].number'"
+    by = "gh issue list --state open --label agk-"  # the kit's own report issues, by label
+    issues = tuple(name.removeprefix("agk-") for name in issues)
     bash = [
         f"{heads} | awk '{{print $2}}' | grep -vx 'refs/heads/{branch}' "
         "| xargs -r -n 20 git push origin --delete",
@@ -219,7 +225,7 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
         'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id"; done; done',
         "gh cache delete --all",
         f"{red_q} | xargs -r -n 1 gh issue close",
-        f"for l in {quoted(issues)}; do {by} \"$l\" --json number --jq '.[].number' "
+        f"for l in {quoted(issues)}; do {by}\"$l\" --json number --jq '.[].number' "
         "| xargs -r -n 1 gh issue close; done",
         f'for l in {quoted(labels)}; do gh label delete "$l" --yes; done',
     ]
@@ -233,7 +239,7 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
         'gh api -X DELETE "repos/{owner}/{repo}/actions/runs/$id" } } while ($ids.Count -gt 0)',
         "gh cache delete --all",
         f"{red_q} | ForEach-Object {{ gh issue close $_ }}",
-        f"foreach ($l in @({', '.join(repr(x) for x in issues)})) {{ {by} $l --json number "
+        f"foreach ($l in @({', '.join(repr(x) for x in issues)})) {{ {by}$l --json number "
         "--jq '.[].number' | ForEach-Object { gh issue close $_ } }",
         f"foreach ($l in @({', '.join(repr(x) for x in labels)})) {{ gh label delete $l --yes }}",
     ]
