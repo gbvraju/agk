@@ -670,6 +670,7 @@ def test_req004_2096_a_recorded_adr_marked_superseded_leaves_the_pending_list(re
         "base",
     )
     monkeypatch.setattr(check_adrs, "verified_records", lambda *_a: {"0001"})
+    monkeypatch.setattr(check_adrs, "resolve_base", lambda *_a: None)  # CI sets a base ref
     path = repo.root / "docs" / "adr" / "0001-first.md"
     assert check_adrs.pending_paths(repo.root, [path]) == [path]
     path.write_text(adr(status="Superseded by ADR-0002"), encoding="utf-8")
