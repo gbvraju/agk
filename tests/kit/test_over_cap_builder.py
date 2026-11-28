@@ -138,7 +138,8 @@ def starts_no_process(text: str) -> bool:
     """No module that starts a process or deletes is imported, and no eval, exec or __import__."""
     tree = ast.parse(text)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import) and any(a.name.split(".")[0] in RUNNERS for a in node.names):
+        names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+        if any(name.split(".")[0] in RUNNERS for name in names):
             return False
         if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in RUNNERS:
             return False
@@ -183,7 +184,8 @@ def test_ac4_a_printed_only_file_that_could_start_a_process_is_refused(text):
 
 def test_ac4_a_printed_only_file_of_text_and_pure_imports_passes():
     """REQ-056 AC4"""
-    assert starts_no_process("import json\nfrom pathlib import Path\nX = 'git push origin --delete'\n")
+    text = "import json\nfrom pathlib import Path\nX = 'git push origin --delete'\n"
+    assert starts_no_process(text)
 
 
 # --- rule 10: parked until a person rules (AC4) -------------------------------------------------
