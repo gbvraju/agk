@@ -460,7 +460,7 @@ def test_req004_2096_six_old_waiting_decisions_show_five_then_one_more(tmp_path)
     )
     assert waiting[1].startswith("Waiting decision: ADR-0101 (26 days; impact: kit only): ")
     assert len(waiting) == 5
-    assert "and 1 more: check_adrs.py --index" in lines
+    assert f"and 1 more: {daily.INDEX_HINT}" in lines
 
 
 def test_req004_2096_a_superseded_recommendation_and_no_impact_in_a_project(tmp_path):
@@ -471,7 +471,7 @@ def test_req004_2096_a_superseded_recommendation_and_no_impact_in_a_project(tmp_
     lines = daily.decision_lines(tmp_path, TODAY)
     assert lines == [
         "Waiting decision: ADR-0100 (27 days): recommend mark it Superseded by ADR-0101",
-        "and 1 more: check_adrs.py --index",
+        f"and 1 more: {daily.INDEX_HINT}",
     ]
 
 

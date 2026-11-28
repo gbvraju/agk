@@ -32,6 +32,13 @@ In a sidecar only (SPEC-0041 rule 8, brief #1502), `check_adrs.py --comments FIL
 whose status line moves to `Accepted` without the `Accept: <C> ADR-nnnn` line of the person's
 terminal confirmation at a `<C>` where the ADR equals its text apart from its status line; without
 `--comments`, or without a base, such a move fails rather than being skipped (Q-1502-1 answer (a)).
+
+Brief #2096 (ADR-0871): an ADR that replaces another names it in `- Supersedes:` (or `- Withdraws:`)
+and that one says `- Status: Superseded by ADR-<new>` in the same pull request; one that changes
+part of another says `- Amends: ADR-nnnn (decision k)`. The tree is checked in every mode; against
+the base, an added ADR whose `## Decision` changes another unmarked fails, and an added standing
+ruling needs `- Ends:` and `- Root cause:`. `check_adrs.py --index [--area REQ-nnn]` prints the
+decisions in force by requirement, and prints only.
 """
 
 from __future__ import annotations
@@ -73,16 +80,174 @@ SECTIONS = ("Context", "Decision", "Consequences", "Residual")
 FILE_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]*\.md$")
 TITLE_RE = re.compile(r"^# ADR-(\d{4}): \S")
 FIELD_RE = re.compile(r"^- ([A-Za-z]+):\s*(.*?)\s*$")
+FIELD_WORDS_RE = re.compile(r"^- ([A-Za-z]+(?: [a-z]+)?):\s*(.*?)\s*$")  # `- Root cause:` too
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 AMENDS_RE = re.compile(r"^ADR-(\d{4})$")
+# Brief #2096 (ADR-0871): the mark of a whole replacement and the fields that declare a change.
+SUPERSEDED_BY = re.compile(r"^Superseded by ADR-(\d{4})$")
+PART_RE = re.compile(r"^ADR-(\d{4})(?: \(decision (\d+)\))?$")
+ISSUE_RE = re.compile(r"^#\d+$")
+CHANGE_RE = re.compile(
+    r"(\b\w+\s+)?\b(amend|supersed|replac|chang|withdr[ae]w|narrow|widen|overrid|overrul)[a-z]*\b"
+    r"([^.\n]{0,40}?)\bADR-(\d{4})",
+    re.IGNORECASE,
+)
+NEGATION = re.compile(r"\b(?:no|not|nothing)\b", re.IGNORECASE)
+STANDING_RE = re.compile(r"\bstanding(?: \w+)? rulings?\b", re.IGNORECASE)
+MARK = "ADR-0871 decision 1"
 
 
 def status_of(text: str) -> str | None:
     for line in text.splitlines():
         m = STATUS_LINE.match(line)
         if m:
-            return m.group(1)
+            return "Superseded" if SUPERSEDED_BY.match(m.group(1)) else m.group(1)
     return None
+
+
+def fields_of(text: str) -> dict[str, str]:
+    """The first value of each `- Field:` line after the title."""
+    fields: dict[str, str] = {}
+    for line in text.splitlines()[1:]:
+        m = FIELD_WORDS_RE.match(line)
+        if m:
+            fields.setdefault(m.group(1), m.group(2))
+    return fields
+
+
+def id_list(value: str | None) -> list[str]:
+    """The comma-separated items of a field, stripped; [] when absent."""
+    return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
+def record_of(name: str, text: str) -> dict | None:
+    """One ADR read for the marks, the index and the daily lines (brief #2096); None for a file
+    name that is not `NNNN-slug.md`. Raw status, and the ids each change field names."""
+    fm = FILE_RE.match(name)
+    if not fm:
+        return None
+    lines = text.splitlines()
+    tm = TITLE_RE.match(lines[0]) if lines else None
+    fields = fields_of(text)
+    raw = next((m.group(1) for ln in lines if (m := STATUS_LINE.match(ln))), "")
+    by = SUPERSEDED_BY.match(raw)
+    classes: list[str] = []
+    for line in lines:
+        if line.startswith("Protected classes:"):
+            classes = re.findall(r"`([^`]+)`", line)
+            break
+    amends = [m.groups() for v in id_list(fields.get("Amends")) if (m := PART_RE.match(v))]
+    return {
+        "number": fm.group(1),
+        "id": f"ADR-{fm.group(1)}",
+        "name": name,
+        "title": lines[0].split(": ", 1)[1].strip() if tm else "",
+        "status": status_of(text) or "",
+        "superseded_by": by.group(1) if by else None,
+        "date": fields.get("Date", ""),
+        "deciders": fields.get("Deciders", ""),
+        "requirements": re.findall(r"REQ-\d{3}", fields.get("Requirements", "")),
+        "supersedes": [
+            m.group(1)
+            for f in ("Supersedes", "Withdraws")
+            for v in id_list(fields.get(f))
+            if (m := AMENDS_RE.match(v))
+        ],
+        "amends": amends,
+        "ends": fields.get("Ends"),
+        "root_cause": fields.get("Root cause"),
+        "classes": classes,
+        "text": text,
+    }
+
+
+def records(root: Path) -> list[dict]:
+    """Every ADR of ROOT's docs/adr/ as `record_of` reads it, in file order."""
+    out = []
+    for p in adr_files(root):
+        try:
+            rec = record_of(p.name, p.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if rec is not None:
+            out.append(rec)
+    return out
+
+
+def mark_problems(recs: list[dict]) -> list[str]:
+    """ADR-0871 decision 1 (a) and (b), and the edge cases, read from the tree only: each
+    `Supersedes`/`Withdraws` target says `Superseded by` the ADR naming it, each `Superseded by
+    ADR-n` is named by ADR-n, and an `Amends` written after a supersession names a live ADR."""
+    by_num = {r["number"]: r for r in recs}
+    problems: list[str] = []
+    for r in recs:
+        for t in r["supersedes"]:
+            target = by_num.get(t)
+            if t == r["number"] or target is None:
+                continue  # `validate` refuses these, naming the field
+            if target["superseded_by"] == r["number"]:
+                continue
+            if target["superseded_by"] is not None:
+                problems.append(
+                    f"{r['id']}: Supersedes: ADR-{t} is already superseded by "
+                    f"ADR-{target['superseded_by']} (`Superseded by` holds one id; {MARK})"
+                )
+            else:
+                problems.append(
+                    f"{r['id']}: Supersedes: ADR-{t} does not say `Superseded by {r['id']}` "
+                    f"(mark it in the same pull request; {MARK} (a))"
+                )
+        if r["superseded_by"] is not None:
+            named = by_num.get(r["superseded_by"])
+            if named is None or r["number"] not in named["supersedes"]:
+                problems.append(
+                    f"{r['id']}: Superseded by ADR-{r['superseded_by']}: that ADR does not name "
+                    f"{r['id']} in Supersedes or Withdraws ({MARK} (b))"
+                )
+        for t, _ in r["amends"]:
+            dead = (by_num.get(t) or {}).get("superseded_by")
+            if dead is not None and int(r["number"]) > int(dead):
+                problems.append(
+                    f"{r['id']}: Amends: ADR-{t} is superseded by ADR-{dead} "
+                    f"and no longer in force ({MARK})"
+                )
+    return problems
+
+
+def decision_text(text: str) -> str:
+    """The body of the `## Decision` section, or ""."""
+    part = text.split("\n## Decision\n", 1)
+    return part[1].split("\n## ", 1)[0] if len(part) == 2 else ""
+
+
+def unmarked_changes(rec: dict) -> list[str]:
+    """ADR-0871 decision 1 (c): each other ADR that REC's `## Decision` names after a change verb,
+    not negated in the phrase, and that no `Supersedes`, `Amends` or `Withdraws` names."""
+    declared = set(rec["supersedes"]) | {t for t, _ in rec["amends"]}
+    found: list[str] = []
+    for m in CHANGE_RE.finditer(decision_text(rec["text"])):
+        number = m.group(4)
+        if number == rec["number"] or number in declared or number in found:
+            continue
+        if NEGATION.search(f"{m.group(1) or ''} {m.group(3)}"):
+            continue
+        found.append(number)
+    return [
+        f"{rec['id']}: its Decision changes ADR-{n} with no Supersedes, Amends or Withdraws naming "
+        f"it ({MARK} (c))"
+        for n in found
+    ]
+
+
+def ruling_problems(rec: dict) -> list[str]:
+    """ADR-0871 decision 4: an added standing ruling carries `Ends:` and `Root cause:`."""
+    if not STANDING_RE.search(f"{rec['title']} {rec['deciders']}"):
+        return []
+    return [
+        f"{rec['id']}: a standing ruling needs the field '{f}' (ADR-0871 decision 4)"
+        for f, v in (("Ends", rec["ends"]), ("Root cause", rec["root_cause"]))
+        if not v
+    ]
 
 
 def final_record_verified(
@@ -546,26 +711,98 @@ def validate(name: str, text: str, known: set[str]) -> list[str]:
         problems.append(f"{name}: first line must be '# ADR-NNNN: Title'")
     elif tm.group(1) != fm.group(1):
         problems.append(f"{name}: title number differs from file number")
-    fields: dict[str, str] = {}
-    for line in lines[1:]:
-        m = FIELD_RE.match(line)
-        if m:
-            fields.setdefault(m.group(1), m.group(2))
+    fields = fields_of(text)
     for field in FIELDS:
         if not fields.get(field):
             problems.append(f"{name}: missing field '{field}'")
-    if fields.get("Status") and fields["Status"] not in STATUSES:
+    if (
+        fields.get("Status")
+        and fields["Status"] not in STATUSES
+        and not SUPERSEDED_BY.match(fields["Status"])
+    ):
         problems.append(f"{name}: Status is not one of {', '.join(STATUSES)}")
     if fields.get("Date") and not DATE_RE.match(fields["Date"]):
         problems.append(f"{name}: Date must be YYYY-MM-DD")
+    own = fm.group(1)
     if "Amends" in fields:
-        am = AMENDS_RE.match(fields["Amends"])
-        if not am or am.group(1) not in known:
-            problems.append(f"{name}: Amends must name an existing ADR as ADR-NNNN")
+        parts = [PART_RE.match(v) for v in id_list(fields["Amends"])]
+        if not parts or any(not p or p.group(1) not in known or p.group(1) == own for p in parts):
+            problems.append(
+                f"{name}: Amends must name existing ADRs as ADR-NNNN [(decision k)], not itself"
+            )
+    for field in ("Supersedes", "Withdraws"):
+        if field in fields:
+            ids = [AMENDS_RE.match(v) for v in id_list(fields[field])]
+            if not ids or any(not i or i.group(1) not in known or i.group(1) == own for i in ids):
+                problems.append(f"{name}: {field} must name existing ADRs as ADR-NNNN, not itself")
+    if "Ends" in fields:
+        ends = fields["Ends"]
+        if not DATE_RE.match(ends) or (
+            DATE_RE.match(fields.get("Date", "")) and ends < fields["Date"]
+        ):
+            problems.append(f"{name}: Ends must be a YYYY-MM-DD date not before Date")
+    if "Root cause" in fields and not ISSUE_RE.match(fields["Root cause"]):
+        problems.append(f"{name}: Root cause must name the brief as #n")
     for section in SECTIONS:
         if f"## {section}" not in lines:
             problems.append(f"{name}: missing section '## {section}'")
     return problems
+
+
+AREA = "--area"
+BAD_AREA = "--area names no requirement of docs/requirements.md; give one as REQ-nnn"
+
+
+def requirement_titles(root: Path) -> dict[str, str]:
+    """REQ-nnn -> its title, from the `### REQ-nnn — title` headings of docs/requirements.md."""
+    try:
+        text = (root / "docs" / "requirements.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    found = re.finditer(r"^###\s+(REQ-\d{3})\s+\u2014\s*(.*?)\s*$", text, re.MULTILINE)
+    return {m.group(1): m.group(2) for m in found}
+
+
+def index_lines(root: Path, area: str | None = None) -> list[str]:
+    """ADR-0871 decision 2: the decisions in force by requirement, each with the part changes that
+    name it, and the Proposed ones no Final record accepts last as `waiting`."""
+    recs = records(root)
+    recorded = accepted_by_final(root, "HEAD")
+    titles = requirement_titles(root)
+    parts: dict[str, list[str]] = {}
+    for r in recs:
+        for t, k in r["amends"]:
+            parts.setdefault(t, []).append(f"{r['id']}" + (f" (decision {k})" if k else ""))
+    areas = sorted({q for r in recs for q in r["requirements"]})
+    lines: list[str] = []
+    for req in [area] if area else areas:
+        live, waiting = [], []
+        for r in recs:
+            if req not in r["requirements"]:
+                continue
+            if r["status"] == "Accepted" or (r["status"] == "Proposed" and r["number"] in recorded):
+                how = "Accepted" if r["status"] == "Accepted" else "accepted by record"
+                live.append(f"  {r['id']} {r['title']} ({how})")
+                live += [f"    changed in part by {p}" for p in parts.get(r["number"], [])]
+            elif r["status"] == "Proposed":
+                waiting.append(f"  {r['id']} {r['title']} (waiting)")
+        if live or waiting or area:
+            lines += [f"{req} {titles.get(req, '')}".rstrip(), *live, *waiting]
+    return lines
+
+
+def index(root: Path, args: list[str]) -> int:
+    """`check_adrs.py --index [--area REQ-nnn]`: prints only, reads files and local git, exit 0."""
+    area = None
+    if AREA in args:
+        at = args.index(AREA) + 1
+        area = args[at] if at < len(args) else ""
+        if area not in requirement_titles(root):
+            print(f"FAIL {NAME}: {BAD_AREA}")
+            return 2
+    for line in index_lines(root, area):
+        print(line)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -578,6 +815,8 @@ def main(argv: list[str] | None = None) -> int:
         return record_ids(root, list(args))
     if "--hand-merged" in args:
         return hand_merged_numbers(list(args))
+    if "--index" in args:
+        return index(root, args)
     if "--pending" in args:
         at = args.index("--comments") + 1 if "--comments" in args else None
         try:
@@ -598,6 +837,7 @@ def main(argv: list[str] | None = None) -> int:
         elif m:
             numbers[m.group(1)] = p.name
         problems += validate(p.name, p.read_text(encoding="utf-8"), known)
+    problems += mark_problems(records(root))
 
     base = resolve_base(root, base_arg(argv))
     if base is None:
@@ -615,6 +855,12 @@ def main(argv: list[str] | None = None) -> int:
             old = show(root, mb, path)
             number = FILE_RE.match(path.rsplit("/", 1)[-1])
             final = bool(number) and number.group(1) in recorded  # rule 3a
+            if (
+                status == "A"
+                and old is None
+                and (rec := record_of(path.rsplit("/", 1)[-1], show_work(root, path) or ""))
+            ):
+                problems += unmarked_changes(rec) + ruling_problems(rec)  # ADR-0871 (c), 4
             if old is None or (status_of(old) != "Accepted" and not final):
                 continue
             if status == "D":

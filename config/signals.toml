@@ -82,3 +82,10 @@ feature = "ADR-0874"
 since = "2026-11-28"
 kind = "commit"
 pattern = '(?i)rule diet cut'
+
+[[signal]]
+id = "decision-lines"
+feature = "ADR-0871"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^(Waiting decision|Ruling( expired)?): '

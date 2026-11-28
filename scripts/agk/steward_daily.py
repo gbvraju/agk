@@ -21,7 +21,8 @@ posted first as one `Override: Q-<id> class <class>: ...` entry. Two overrides o
 seven days are a warning, lifted by a later `Decision:` that names `class <class>`. In personal mode
 the list is printed and kept in the sidecar's memory file, and nothing is posted. `bundle` prints
 what the fresh reviewer agent is given (ADR-0430's form): the question and the cited evidence only,
-never the steward's answer.
+never the steward's answer. The list ends with the decision lines of brief #2096 (ADR-0871), read from
+files: the waiting Proposed ADRs and the standing rulings that end, ended or have no end date.
 """
 
 from __future__ import annotations
@@ -229,14 +230,108 @@ def ask_lines(comments: list[dict] | None, day: str) -> list[str]:
     return out
 
 
+WAITING_DAYS = 7  # brief #2096 answer 3: a Proposed ADR older than this waits on the owner
+WAITING_SHOWN = 5
+INDEX_HINT = "check_adrs.py --index"  # where the rest of the waiting decisions are read
+ENDING_DAYS = 7  # a ruling is named from this many days before its `Ends:`
+
+
+def installed(root: Path) -> list[str] | None:
+    """The paths `kit/manifest.json` installs, or None outside the kit (a project)."""
+    try:
+        data = json.loads((root / "kit" / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    paths: list[str] = []
+    for key in ("verbatim", "experimental", "rendered", "templates"):
+        value = data.get(key)
+        paths += [str(v) for v in (value if isinstance(value, (list, dict)) else [])]
+    return paths
+
+
+def impact(rec: dict, paths: list[str] | None) -> str:
+    """` (impact: ...)`-style text for REC in the kit, "" in a project."""
+    if paths is None:
+        return ""
+    hit = any(p == c or p.startswith(c) for c in rec["classes"] for p in paths)
+    return "kit and projects" if hit else "kit only"
+
+
+def decision_lines(root: Path, today: date) -> list[str]:
+    """Brief #2096 answers 3 and 4 (ADR-0871): the Proposed ADRs that no Final record accepts and
+    whose `Date:` is more than seven days old, the five oldest with a mechanical recommendation
+    then `and <n> more` (an ADR with no or a bad date is counted there), and each standing ruling
+    that ends within seven days, has ended or has no end date. Files and local git only."""
+    from check_adrs import DATE_RE, STANDING_RE, records  # noqa: PLC0415
+    from common import accepted_by_final  # noqa: PLC0415
+
+    recs = records(root)
+    recorded = accepted_by_final(root, "HEAD")
+    paths = installed(root)
+    waiting, undated = [], 0
+    for r in recs:
+        if r["status"] != "Proposed" or r["number"] in recorded:
+            continue
+        if not DATE_RE.match(r["date"]):
+            undated += 1
+            continue
+        try:
+            age = (today - date.fromisoformat(r["date"])).days
+        except ValueError:
+            undated += 1
+            continue
+        if age > WAITING_DAYS:
+            waiting.append((r["date"], r["number"], age, r))
+    waiting.sort(key=lambda w: w[:2])
+    lines = []
+    for _, number, age, r in waiting[:WAITING_SHOWN]:
+        later = next((x["id"] for x in recs if number in x["supersedes"]), None)
+        rec = (
+            f"mark it Superseded by {later}"
+            if later
+            else "accept: it is on the default branch and in use"
+        )
+        part = impact(r, paths)
+        lines.append(
+            f"Waiting decision: {r['id']} ({age} days{'; impact: ' + part if part else ''}): "
+            f"recommend {rec}"
+        )
+    more = len(waiting[WAITING_SHOWN:]) + undated
+    if more:
+        lines.append(f"and {more} more: {INDEX_HINT}")
+    day = today.isoformat()
+    for r in recs:
+        live = r["status"] == "Accepted" or (r["status"] == "Proposed" and r["number"] in recorded)
+        if not live or not STANDING_RE.search(f"{r['title']} {r['deciders']}"):
+            continue
+        part = impact(r, paths)
+        tail = f" (impact: {part})" if part else ""
+        cause = f" (root cause {r['root_cause']})" if r["root_cause"] else ""
+        ends = r["ends"] if r["ends"] and DATE_RE.match(r["ends"]) else None
+        if ends is None:
+            lines.append(f"Ruling: {r['id']} has no end date{tail}")
+        elif ends < day:
+            lines.append(
+                f"Ruling expired: {r['id']} on {ends}: renew by a new ADR or let it lapse"
+                f"{cause}{tail}"
+            )
+        elif (date.fromisoformat(ends) - today).days <= ENDING_DAYS:
+            lines.append(f"Ruling: {r['id']} ends {ends}{cause}{tail}")
+    return lines
+
+
 def daily_text(
     today: date,
     days: list[date],
     comments: list[dict] | None,
     memory: list[dict],
     issues: list[dict] | None,
+    root: Path | None = None,
 ) -> str:
-    """The `Daily:` comment; `comments` or `issues` None when they could not be read."""
+    """The `Daily:` comment; `comments` or `issues` None when they could not be read. With ROOT,
+    the decision lines of brief #2096, read from files, follow the unused lines."""
     lines = [f"Daily: {today.isoformat()}"]
     if days and days[0] < today - timedelta(days=1):
         lines.append(f"Days listed: {', '.join(d.isoformat() for d in days)} (missed lists)")
@@ -293,6 +388,8 @@ def daily_text(
             "`Decision:` says otherwise"
         )
     lines += unused_lines(issues)
+    if root is not None:
+        lines += decision_lines(root, today)
     lines.append("Reads: since= (the cached readers of #1251 and #1262 are not used)")
     return "\n".join(lines) + f"\n\n{WHO}\n"
 
@@ -309,7 +406,7 @@ def read_all(gh, template: str, since: str) -> list[dict] | None:
         page += 1
 
 
-def post_daily(cache: dict, gh, now: datetime) -> tuple[int, list[str]]:
+def post_daily(cache: dict, gh, now: datetime, root: Path | None = None) -> tuple[int, list[str]]:
     """Post the new `Override:` entries and today's `Daily:` on the memory issue of the cache."""
     from steward import Unreadable, post
 
@@ -338,7 +435,7 @@ def post_daily(cache: dict, gh, now: datetime) -> tuple[int, list[str]]:
                     f"Override: {item['qid']} class {item['cls']}: owner comment {item['id']} "
                     f"changed steward answer {item['of']['id']}",
                 )
-    text = daily_text(today, days, comments, cache["comments"], issues)
+    text = daily_text(today, days, comments, cache["comments"], issues, root=root)
     try:
         post(gh, cache, text.removesuffix(f"\n\n{WHO}\n"))
     except Unreadable:
@@ -392,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
         if not days:
             print(f"daily: already posted for {now.date().isoformat()}")
             return 0
-        text = daily_text(now.date(), days, None, memory, None)
+        text = daily_text(now.date(), days, None, memory, None, root=root)
         personal_append(root, text.removesuffix(f"\n\n{WHO}\n"))
         print(text)
         return 0
@@ -400,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if "issue" not in cache:
             memory_issue(gh_api, root, cache)
-        code, lines = post_daily(cache, gh_api, now)
+        code, lines = post_daily(cache, gh_api, now, root)
     except Unreadable as exc:
         print(f"error: {exc} cannot be read", file=sys.stderr)
         return 4

@@ -350,7 +350,23 @@ share (owner overrides over steward answers) and any warning (two overrides of o
 `Decision:` names `class <class>`). It first posts one `Override: Q-<id> class <class>: ...` note per new override. It
 reads the repository's comments and issues once each with `since=`; a figure it cannot read is `unknown`, never 0. In
 personal mode it prints the list. `bundle` prints what the fresh reviewer is given: the question and its cited evidence,
-never the steward's answer (ADR-0430's form). A failed GitHub call exits 4.
+never the steward's answer (ADR-0430's form). The list ends with the decision lines (brief #2096, ADR-0871), read
+from files: a `Waiting decision: ADR-nnnn (<n> days; impact: ...): recommend ...` line for each of the five oldest
+Proposed ADRs that no Final record accepts and that are more than seven days old, then `and <n> more: check_adrs.py
+--index`, and a `Ruling:` or `Ruling expired:` line for each standing ruling that ends within seven days, has ended or
+has no end date; in a project the lines carry no impact part. A failed GitHub call exits 4.
+
+## Decisions in force
+
+    python3 scripts/agk/check_adrs.py --index [--area REQ-nnn]
+
+The decisions in force by requirement (brief #2096, ADR-0871): one block per `Requirements:` id with its title from
+`docs/requirements.md`, each Accepted ADR or one a Final record accepts, the `Amends: ADR-n (decision k)` part changes
+under the ADR they change, and the Proposed ones no record accepts last as `waiting`; Superseded and Rejected ADRs are
+left out. It prints only and exits 0; an `--area` that `docs/requirements.md` does not hold is refused naming `--area`.
+The `adrs` step fails a `Supersedes:` or `Withdraws:` whose target does not say `- Status: Superseded by ADR-<new>`, a
+`Superseded by` that ADR does not name, and, against the base, an added ADR whose `## Decision` changes another with no
+field naming it, or a standing ruling with no `Ends:` and `Root cause:`.
 
 ## Steward onboarding
 
