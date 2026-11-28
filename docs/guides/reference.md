@@ -921,11 +921,11 @@ settings to tidy by hand first, then records, which stay as written.
 
 What keeps working (brief #2039, ADR-0843; `scripts/agk/uninstall_handover.py`, called by `uninstall.py`): when `agk.mk`
 goes and `project.mk` stays, the `Makefile` is written to hold each `NAME ?= value` of `agk.mk` that `project.mk` uses, then
-`include project.mk`, so `make project-test` still runs; `pyproject.toml`'s pytest `pythonpath` and `testpaths` lose each
+`include project.mk`, so its targets still run; `pyproject.toml`'s pytest `pythonpath` and `testpaths` lose each
 entry that names a removed path. The report then prints, in order and read only: `breaks:` (kept lines that run or import a
 removed path, yours to fix), `notes:` (the other lines left), `keep:` (with `--remove-docs`, the documents a kept file
 outside `docs/` reads, never listed for removal), `names:` (the kit's names left in your code, such as `AGK_DEMO_PORT`, with
-a suggested name; never applied) and `check:` (the project's own test command, `project_tests` or `make project-test`,
+a suggested name; never applied) and `check:` (the project's own test command, `project_tests` or the `project-test` target of `project.mk`,
 to run after the removal; the tool runs none). `--handover`, at the end of a project whose history you replace, prints no
 ADR skeleton and instead the hand-over: stop the sessions, a mirror backup, the ruleset (an admin's act), one fresh commit
 on `default_branch` pushed with `--force`, and one cleanup script in bash and PowerShell that deletes the other branches,
