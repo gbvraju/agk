@@ -52,7 +52,7 @@ import json
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -60,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from check_licence_notice import without_header
 from common import (
     CheckError,
+    accepted_by_final,
     agent_apps,
     config_source,
     fix_items,
@@ -264,16 +265,35 @@ def size_findings(verdict: str | None) -> int:
     )
 
 
-def size_withdrawn(root: Path) -> bool:
-    """Whether ADR-0583 is withdrawn: its file is not Accepted, or an Accepted ADR withdraws it."""
-    for path in sorted((root / "docs" / "adr").glob("[0-9]*.md")):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        accepted = "- Status: Accepted" in lines
-        if path.name.startswith("0583-") and not accepted:
-            return True
-        if accepted and f"- Withdraws: {STANDING}" in lines:
-            return True
-    return False
+def ruling_in_force(root: Path, adr: str, today: date | None = None) -> bool:
+    """Brief #2096 answer 4 (ADR-0871): a standing ruling ADR is in force when its file is
+    Accepted or a Final record accepts it, no Accepted ADR withdraws or supersedes it, and its
+    `- Ends:` date, if any, is not past TODAY (UTC today by default)."""
+    from check_adrs import records  # noqa: PLC0415 - read only when a ruling is asked
+
+    day = (today or datetime.now(UTC).date()).isoformat()
+    number = adr.removeprefix("ADR-")
+    recs = records(root)
+    own = next((r for r in recs if r["number"] == number), None)
+    if own is None:
+        return False
+    recorded = own["status"] == "Proposed" and number in accepted_by_final(root, "HEAD")
+    if own["status"] != "Accepted" and not recorded:
+        return False
+    if any(r["status"] == "Accepted" and number in r["supersedes"] for r in recs):
+        return False
+    return not (own["ends"] and own["ends"] < day)
+
+
+def size_withdrawn(root: Path, today: date | None = None) -> bool:
+    """Whether ADR-0583 is withdrawn: `ruling_in_force` reads it as not in force. As before brief
+    #2096, a tree with no file of it is withdrawn only when an Accepted ADR withdraws it."""
+    if not any((root / "docs" / "adr").glob("0583-*.md")):
+        from check_adrs import records  # noqa: PLC0415
+
+        number = STANDING.removeprefix("ADR-")
+        return any(r["status"] == "Accepted" and number in r["supersedes"] for r in records(root))
+    return not ruling_in_force(root, STANDING, today)
 
 
 def size_line(pull: dict, files: list | None, brief: str | None, verdict: str | None, root: Path):
@@ -453,18 +473,10 @@ def _allowed(name: str, members: set[str]) -> bool:
     return name in members or (name in sys.stdlib_module_names and name not in NETWORK)
 
 
-def imports_withdrawn(root: Path) -> bool:
-    """Whether ADR-0824 holds no ruling: no Accepted file of it, or an Accepted ADR withdraws it
-    (as `size_withdrawn` reads ADR-0583)."""
-    accepted_file = False
-    for path in sorted((root / "docs" / "adr").glob("[0-9]*.md")):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        accepted = "- Status: Accepted" in lines
-        if path.name.startswith("0824-"):
-            accepted_file = accepted_file or accepted
-        if accepted and f"- Withdraws: {IMPORTS_ADR}" in lines:
-            return True
-    return not accepted_file
+def imports_withdrawn(root: Path, today: date | None = None) -> bool:
+    """Whether ADR-0824 holds no ruling: `ruling_in_force` reads it as not in force (brief #2096:
+    a Final record keeps it in force, an `Ends:` date past ends it)."""
+    return not ruling_in_force(root, IMPORTS_ADR, today)
 
 
 def imports(root: Path, script: str) -> int:

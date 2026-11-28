@@ -50,6 +50,11 @@ from common import (  # noqa: E402
 
 NAME = "amendments"
 FIRST_CLASSED = 251  # the first amendment file written with `Class:` lines (ADR-0813)
+FIRST_APPROACH = 264  # the first amendment file written with `## Approach` (ADR-0871, brief #2096)
+APPROACH_LINES = ("Follows:", "Lasting because:", "Rejected:")
+REJECTED = re.compile(
+    r"^Rejected: (?!none\b)[^()\n]+? \([^()\n]+\)(?:; [^()\n]+? \([^()\n]+\))*\s*$"
+)
 CLASSES = ("correction", "implementation", "behaviour")
 SETTLED_CLASSES = ("correction", "implementation")
 # Answer 1 and 9: the one tuple of what makes an item `behaviour`, shared by the check and the step.
@@ -136,8 +141,29 @@ def file_problems(name: str, text: str, root: Path) -> list[str]:
     return found
 
 
+def approach_problems(name: str, text: str) -> list[str]:
+    """Brief #2096 answer 5 (ADR-0871 decision 5): the `## Approach` section and its three lines,
+    at least one rejected option with its reason; each problem names the line, never its text."""
+    part = text.split("\n## Approach\n", 1)
+    if len(part) != 2:
+        return [f"{name}: no '## Approach' section (ADR-0871 decision 5)"]
+    body = [ln.strip() for ln in part[1].split("\n## ", 1)[0].splitlines()]
+    found = []
+    for line in APPROACH_LINES:
+        mine = [ln for ln in body if ln.startswith(line)]
+        if not mine or not mine[0].removeprefix(line).strip():
+            found.append(f"{name}: '## Approach' has no '{line}' line (ADR-0871 decision 5)")
+        elif line == "Rejected:" and not REJECTED.match(mine[0]):
+            found.append(
+                f"{name}: '## Approach' needs 'Rejected: <option> (<why>)', at least one "
+                "(ADR-0871 decision 5)"
+            )
+    return found
+
+
 def added_problems(root: Path, added: list[tuple[int, str]]) -> list[str]:
-    """`file_problems` of each ADDED amendment (number, path) from `FIRST_CLASSED` on."""
+    """`file_problems` of each ADDED amendment (number, path) from `FIRST_CLASSED` on, and its
+    `approach_problems` from `FIRST_APPROACH` on (brief #2096)."""
     found = []
     for number, path in added:
         if number >= FIRST_CLASSED and (root / path).is_file():
@@ -147,6 +173,8 @@ def added_problems(root: Path, added: list[tuple[int, str]]) -> list[str]:
                 found.append(f"{path}: not readable UTF-8 text (ADR-0813 answer 1)")
                 continue
             found += file_problems(path, text, root)
+            if number >= FIRST_APPROACH:
+                found += approach_problems(path, text)
     return found
 
 

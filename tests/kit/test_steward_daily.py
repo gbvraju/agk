@@ -411,3 +411,110 @@ def test_req066_the_packet_and_fast_answer_counts_are_unknown_when_unread():
     ).splitlines()
     assert f"Asks with a packet ({DAY}): unknown" in lines
     assert f"Fast answers ({DAY}): unknown" in lines
+
+
+# --- brief #2096 answer 3 and 4 (ADR-0871): waiting decisions and rulings on the daily list ----
+
+
+def adr_file(
+    root: Path,
+    num: str,
+    day: str,
+    status: str = "Proposed",
+    extra: str = "",
+    title="An invented decision",
+):
+    folder = root / "docs" / "adr"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{num}-invented.md").write_text(
+        f"# ADR-{num}: {title}\n\n- Status: {status}\n- Date: {day}\n- Deciders: maintainers\n"
+        f"- Related: none\n- Requirements: REQ-004\n{extra}\n## Context\n\nc\n\n## Decision\n\nd\n",
+        encoding="utf-8",
+    )
+
+
+def kit(root: Path) -> Path:
+    (root / "kit").mkdir(parents=True)
+    (root / "kit" / "manifest.json").write_text(
+        '{"verbatim": ["scripts/agk/example.py"], "templates": {"agk.toml": "x"}}', encoding="utf-8"
+    )
+    return root
+
+
+TODAY = date(2026, 11, 28)
+SCRIPTS_CLASS = "Protected classes: `scripts/agk/`\n"
+
+
+def test_req004_2096_six_old_waiting_decisions_show_five_then_one_more(tmp_path):
+    """REQ-004: oldest first, the impact part in the kit, a mechanical recommendation."""
+    root = kit(tmp_path)
+    for k in range(6):
+        adr_file(root, f"010{k}", f"2026-11-0{k + 1}", extra=SCRIPTS_CLASS if k == 0 else "")
+    adr_file(root, "0110", "2026-11-25")  # three days: not yet waiting
+    adr_file(root, "0111", "2026-11-01", status="Accepted")
+    lines = daily.decision_lines(root, TODAY)
+    waiting = [ln for ln in lines if ln.startswith("Waiting decision:")]
+    assert waiting[0] == (
+        "Waiting decision: ADR-0100 (27 days; impact: kit and projects): "
+        "recommend accept: it is on the default branch and in use"
+    )
+    assert waiting[1].startswith("Waiting decision: ADR-0101 (26 days; impact: kit only): ")
+    assert len(waiting) == 5
+    assert f"and 1 more: {daily.INDEX_HINT}" in lines
+
+
+def test_req004_2096_a_superseded_recommendation_and_no_impact_in_a_project(tmp_path):
+    """REQ-004: a later ADR that names it in `Supersedes`; a project's line has no impact part."""
+    adr_file(tmp_path, "0100", "2026-11-01")
+    adr_file(tmp_path, "0101", "2026-11-02", status="Accepted", extra="- Supersedes: ADR-0100\n")
+    adr_file(tmp_path, "0102", "bad date")
+    lines = daily.decision_lines(tmp_path, TODAY)
+    assert lines == [
+        "Waiting decision: ADR-0100 (27 days): recommend mark it Superseded by ADR-0101",
+        f"and 1 more: {daily.INDEX_HINT}",
+    ]
+
+
+def test_req004_2096_rulings_ending_expired_or_without_an_end_date(tmp_path):
+    """REQ-004: answer 4's three lines, each with its impact part in the kit."""
+    root = kit(tmp_path)
+    ruling = "A standing ruling on invented things"
+    adr_file(
+        root, "0200", "2026-10-01", "Accepted", "- Ends: 2026-11-20\n- Root cause: #12\n", ruling
+    )
+    adr_file(
+        root, "0201", "2026-10-01", "Accepted", "- Ends: 2026-12-02\n- Root cause: #13\n", ruling
+    )
+    adr_file(root, "0202", "2026-10-01", "Accepted", "", ruling)
+    adr_file(
+        root, "0203", "2026-10-01", "Accepted", "- Ends: 2027-06-01\n- Root cause: #14\n", ruling
+    )
+    assert daily.decision_lines(root, TODAY) == [
+        "Ruling expired: ADR-0200 on 2026-11-20: renew by a new ADR or let it lapse"
+        " (root cause #12) (impact: kit only)",
+        "Ruling: ADR-0201 ends 2026-12-02 (root cause #13) (impact: kit only)",
+        "Ruling: ADR-0202 has no end date (impact: kit only)",
+    ]
+
+
+def test_req004_2096_the_daily_list_carries_the_decision_lines(tmp_path):
+    """REQ-004: `daily_text` calls `decision_lines`; read from files, they print when the
+    memory issue is unreadable."""
+    adr_file(tmp_path, "0100", "2026-11-01")
+    text = daily.daily_text(TODAY, [date(2026, 11, 27)], None, [], None, root=tmp_path)
+    assert "Waiting decision: ADR-0100 (27 days): recommend accept" in text
+    assert text.endswith(f"\n\n{WHO}\n")
+
+
+def test_req004_2096_a_kit_class_holds_the_template_sources(tmp_path):
+    """REQ-004: fix list item 4: `kit/` holds the `kit/templates/...` sources it installs."""
+    (tmp_path / "kit").mkdir()
+    (tmp_path / "kit" / "manifest.json").write_text(
+        '{"verbatim": ["scripts/agk/example.py"], '
+        '"templates": {"agk.toml": "kit/templates/agk.toml"}}',
+        encoding="utf-8",
+    )
+    adr_file(tmp_path, "0100", "2026-11-01", extra="Protected classes: `kit/`\n")
+    assert daily.decision_lines(tmp_path, TODAY)[0].startswith(
+        "Waiting decision: ADR-0100 (27 days; impact: kit and projects): "
+    )
