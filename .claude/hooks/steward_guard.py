@@ -400,7 +400,24 @@ def body_problem(text: str | None, inline: bool = False, project: Path | None = 
     if lines[0].startswith("Maintainer answer:"):
         if len(lines) < 2 or not OWNER_SAID.match(lines[1]):
             return reason("an owner answer without the owner's quote", "comment second line")
+    if "for the maintainers" in lines[0]:  # the router's predicate is read in packet_problem
+        return packet_problem(text, project)
     return None
+
+
+def packet_problem(text: str, project: Path | None) -> str | None:
+    """Brief #2097 answer 3 (ADR-0872): a direct maintainers question carries its decision packet,
+    read by `steward_owner.packet_check`; an unreadable check fails closed."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "agk"))
+    try:
+        import steward_owner
+
+        if not steward_owner.session.for_the_maintainers(text.splitlines()[0]):
+            return None  # not an owner ask by the router's reading (`route.for_maintainers`)
+        found = steward_owner.packet_check(project or Path("."), FOOTER.sub("", text))
+    except Exception:  # noqa: BLE001 - a check that cannot run denies
+        found = "the decision packet cannot be checked (setting: decision packet)"
+    return f"steward guard: {RULE} denies an owner ask: {found}" if found else None
 
 
 def filing_problem(text: str | None, project: Path) -> str | None:

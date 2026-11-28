@@ -21,6 +21,9 @@ import conductor  # noqa: E402
 import route  # noqa: E402
 import session  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_steward_owner_question import packed  # noqa: E402  (brief #2097: an ask's packet)
+
 NOW = datetime(2026, 11, 23, 1, 0, tzinfo=UTC)
 LISTED = {"conductor-example"}
 ANSWERERS = {"conductor-example", "owner-example"}
@@ -170,17 +173,18 @@ def ask_reads(monkeypatch):
 def test_1784_an_owner_needed_without_its_closing_line_is_refused(ask_reads):
     """REQ-037: #1762's free-text size ask is refused, naming the setting."""
     ask_reads()
-    assert conductor.full_problem("o/r", 1762, SIZE_ASK_1762["body"]) == REFUSED
+    body = packed(SIZE_ASK_1762["body"] + "\nSize accepted.", kit=True)
+    assert conductor.full_problem("o/r", 1762, body) == REFUSED
 
 
 def test_1784_an_owner_needed_with_its_closing_line_passes(ask_reads):
     """REQ-037: the ask that ends with the `ask-lines` line, on its own line, passes."""
     ask_reads()
     body = f"Owner needed: the size is above the standing ruling.\n\n{ACCEPT_1762}\n"
-    assert conductor.full_problem("o/r", 1762, body) is None
+    assert conductor.full_problem("o/r", 1762, packed(body, kit=True)) is None
     asked = "Owner needed: Q-7-3 decides the runtime.\n\nMaintainer answer: Q-7-3 <your answer>\n"
     ask_reads([at(1, "builder-example", "Question: Q-7-3 for the maintainers: which?", 9)])
-    assert conductor.full_problem("o/r", 1762, asked) is None
+    assert conductor.full_problem("o/r", 1762, packed(asked, kit=True)) is None
 
 
 def test_1784_an_approval_ask_with_its_approval_line_passes(ask_reads):
@@ -189,7 +193,7 @@ def test_1784_an_approval_ask_with_its_approval_line_passes(ask_reads):
     body = (
         "Owner needed: amendment 218 needs your yes.\n\nMaintainer answer: amendment 218 approved\n"
     )
-    assert conductor.full_problem("o/r", 1762, body) is None
+    assert conductor.full_problem("o/r", 1762, packed(body, kit=True)) is None
 
 
 def test_1784_the_conductor_role_file_names_the_line_and_the_check():

@@ -384,8 +384,9 @@ repository that this check refuses.
 
 ## Steward and the owner
 
-    python3 scripts/agk/steward_owner.py ask --qid Q --on N --file FILE
+    python3 scripts/agk/steward_owner.py ask --qid Q --on N --file FILE --packet FILE
     python3 scripts/agk/steward_owner.py ask --target pr:N --qid Q --file FILE --line FILE
+    python3 scripts/agk/steward_owner.py packet FILE | --template
     python3 scripts/agk/steward_owner.py approve --ask Q --said FILE --at TIME [--by LOGIN]
     python3 scripts/agk/steward_owner.py relay --qid Q --on N --answer TEXT --said FILE --at TIME [--conductor ID]
     python3 scripts/agk/steward_owner.py park --pr N [--conductor ID]
@@ -402,7 +403,8 @@ repository that this check refuses.
 
 The owner's question and its relay (SPEC-0059 rules 2, 5, 10 and 14, ADR-0559). `ask` takes one plain business sentence
 with its choices and `I recommend` and no kit term, records it as an `Owner question:` note, prints it for the chat and
-posts `Question: <Q> for the maintainers: <sentence>`. `relay` posts the owner's reply as `Maintainer answer:`, `Owner
+posts `Question: <Q> for the maintainers: <sentence>`. Both forms of `ask` also take `--packet FILE`, the decision packet,
+and refuse without it (brief #2097, ADR-0872); `packet FILE` checks one and `packet --template` prints its parts. `relay` posts the owner's reply as `Maintainer answer:`, `Owner
 said (<UTC time>): "<words>"` and `Who: ProductOwner`, refuses it without a well-formed quote, then removes the owner
 wait's `agk:parked` and tells the conductor `parked #<n> answered <Q>`. `park` is the steward's pass of the owner wait on
 one pull request. `ready` starts the conductor through `launch.py role` only when the plan check's trace ends `ok plan`,

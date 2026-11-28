@@ -7,6 +7,7 @@ only (example.com).
 
 from __future__ import annotations
 
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -35,6 +36,33 @@ PLANTED = [
     "Should it run with --force or not? I recommend not.",
     "Should #42 close now or later? I recommend later.",
 ]
+# Brief #2097 (ADR-0872): the decision packet after an ask's first line, in a project and in the kit
+SHORT = "Should the report go out on Friday, or wait a week? I recommend waiting."
+PARTS = [
+    "Changes: the weekly report waits for the second data source",
+    "Affects: this project: the report date moves by one week",
+    "Why now: 2 of the 5 totals were missing last Friday; cause: one source only",
+    "A (recommended): wait one week for the second source",
+    "B (industry standard): same as A",
+    "C (patch): none, a partial report misleads",
+    "Do nothing: the report goes out on Friday with 2 totals missing",
+    "Cost: time 2 hours, tokens 40000, CI minutes unknown",
+    "Undo: one-way date: the date is promised to the customer",
+    "If no answer: the report waits; I ask again after 30 minutes",
+]
+PASTE = "Maintainer answer: Q-7-1 wait a week"
+PACKET = "\n".join([*PARTS, PASTE])
+KIT_PACKET = PACKET.replace(
+    PARTS[1], "Affects: the kit: every owner ask is checked; projects: none"
+)
+
+
+def packed(body: str, kit: bool = False) -> str:
+    """BODY, an ask whose first line is followed by its lines to paste, with the ten parts after
+    its first line (brief #2097): what every `Owner needed:` now carries."""
+    first, _, rest = body.partition("\n")
+    parts = KIT_PACKET.splitlines()[:-1] if kit else PARTS
+    return "\n".join([first, *parts, rest.lstrip("\n")])
 
 
 def at(cid: int, login: str, body: str, minutes: float) -> dict:
@@ -119,10 +147,12 @@ def test_req066_ask_records_tells_the_owner_and_posts_for_the_maintainers(
     base, _, records = root
     gh = GitHub([])
     monkeypatch.setattr(steward_owner.session, "gh", gh)
-    code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD + "\n")
-    assert code == 0 and lines[0] == f"ask the owner: {GOOD}"
-    assert records == [("Owner question", f"Q-7-1 {GOOD}")]
-    assert gh.posted() == [f"Question: Q-7-1 for the maintainers: {GOOD}\n\nWho: AGK steward"]
+    code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD + "\n", PACKET + "\n")
+    assert code == 0 and lines[0] == f"ask the owner: {GOOD}" and lines[1:11] == PARTS
+    assert records == [("Owner question", f"Q-7-1 {GOOD}\n{PACKET}")]
+    assert gh.posted() == [
+        f"Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}\n\nWho: AGK steward"
+    ]
 
 
 def test_req066_a_relay_without_the_owners_quote_or_a_malformed_one_is_refused():
@@ -252,10 +282,178 @@ def test_req066_rule14_personal_mode_prints_and_parks_nothing(root, monkeypatch,
     gh = GitHub([])
     monkeypatch.setattr(steward_owner.session, "gh", gh)
     monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
-    code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD)
-    assert code == 0 and lines[1] == f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}"
+    code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, PACKET)
+    assert code == 0 and lines[11] == (
+        f"post on #7: Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}"
+    )
     assert steward_owner.main(relay_args(base)) == 0
     out = capsys.readouterr().out
     assert 'Owner said (2026-11-15T12:40Z): "Wait a week, the totals matter."' in out
     assert steward_owner.park(base, 7, "c1", NOW) == (0, ["personal mode: nothing is parked"])
     assert gh.calls == [] and told == [] and len(records) == 1
+
+
+# --- the decision packet (brief #2097, ADR-0872) -------------------------------------------------
+
+
+def drop(index: int) -> str:
+    return "\n".join([*PARTS[:index], *PARTS[index + 1 :], PASTE])
+
+
+def swap(index: int, line: str, packet: str = PACKET) -> str:
+    return packet.replace(PARTS[index], line)
+
+
+def problem(packet: str, kit: bool = False, doors=frozenset()) -> str | None:
+    return steward_owner.packet_problem(f"{SHORT}\n{packet}", kit, doors)
+
+
+def test_req066_each_missing_or_malformed_packet_part_is_refused_naming_it():
+    """REQ-066 AC3: brief #2097 answer 1, each part refused by its name, never its text."""
+    assert problem(PACKET) is None and problem(f"\n{PACKET}") is None
+    assert problem("\u200b" + PACKET.replace("Changes:", "Chan\u200bges:")) is None
+    for index, name in enumerate(steward_owner.PARTS):
+        found = problem(drop(index))
+        assert found and name in found and "ADR-0872" in found, name
+        assert problem(swap(index, name)) == found, name  # an empty part is a missing one
+    malformed = {
+        "Why now:": ["Why now: the totals were missing; cause: one source",
+                     "Why now: 2 totals were missing last Friday",
+                     "Why now: see https://example.com/a and https://example.com/b; cause: x"],
+        "Cost:": ["Cost: time 2 hours, CI minutes 0", "Cost: time soon, tokens 4, CI minutes 0",
+                  "Cost: time 2 hours, tokens many, CI minutes 0"],
+        "Undo:": ["Undo: easy", "Undo: two-way date: change the date back",
+                  "Undo: one-way magic: it cannot"],
+        "Changes:": ["Changes: " + "the report waits " * 7, "Changes: edit report.md now",
+                     "Changes: the pull request waits"],
+    }  # fmt: skip
+    for name, lines in malformed.items():
+        index = steward_owner.PARTS.index(name)
+        for line in lines:
+            found = problem(swap(index, line))
+            assert found and name in found and "report" not in found, line
+    assert "paste" in problem("\n".join(PARTS))
+    assert problem(f"```\n{PACKET}\n```") and problem("> " + PACKET.replace("\n", "\n> "))
+    linked = swap(2, "Why now: totals missing https://example.com/run/2; cause: one source")
+    assert problem(linked) is None
+
+
+def test_req066_the_packet_scope_of_the_kit_and_of_a_project():
+    """REQ-066 AC3: brief #2097 answer 2, a project never sees a kit item."""
+    assert problem(KIT_PACKET, kit=True) is None
+    found = problem(KIT_PACKET)
+    assert found == (
+        "refused: a kit finding goes to the kit: steward_owner.py defect (setting: Affects:)"
+    )
+    assert "Affects:" in problem(PACKET, kit=True)
+
+
+def test_req066_a_two_way_door_of_the_policy_goes_to_the_steward():
+    """REQ-066 AC3: brief #2097 answer 4, a policy class is the steward's, a one-way class never."""
+    two = swap(8, "Undo: two-way wording: say it again in other words")
+    assert problem(two) is None
+    assert problem(two, doors=frozenset({"wording"})) == (
+        "refused: a two-way door of the decision policy: ask the steward as Question: for the "
+        "maintainers (setting: config/decision-doors.txt)"
+    )
+    assert "Undo:" in problem(swap(8, "Undo: two-way cost: pay it back"), doors={"cost"})
+    assert steward_owner.ONE_WAY.isdisjoint(steward_owner.TWO_WAY)
+
+
+def test_req066_the_chat_form_of_a_packet_passes_the_voice_check():
+    """REQ-066 AC3: brief #2097 answer 1, the sentence and its ten parts in the chat, unchanged."""
+    import steward_voice
+
+    shown = steward_owner.chat_form(SHORT, PACKET)
+    assert shown.splitlines() == [SHORT, *PARTS]
+    assert steward_voice.problems(shown) == []
+    assert steward_voice.choices(shown) == 3
+
+
+def test_req066_an_ask_without_a_packet_posts_and_records_nothing(root, monkeypatch, capsys):
+    """REQ-066 AC3: brief #2097 answer 3, `ask` and `ask_target` refuse before any call."""
+    base, _, records = root
+    gh = GitHub([])
+    monkeypatch.setattr(steward_owner.session, "gh", gh)
+    monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
+    line = base / "line.txt"
+    line.write_text("Maintainer answer: Q-7-1 go\n", encoding="utf-8")
+    for packet in (None, "", drop(7)):
+        code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, packet)
+        assert code == 2 and "ADR-0872" in lines[0], packet
+        code, lines = steward_owner.ask_target(base, "Q-7-1", "pr:7", GOOD, line, NOW, packet)
+        assert code == 2 and "ADR-0872" in lines[0], packet
+    question = base / "q.txt"
+    question.write_text(GOOD + "\n", encoding="utf-8")
+    assert steward_owner.main(["ask", "--qid", "Q-7-1", "--on", "7", "--file", str(question)]) == 2
+    assert gh.calls == [] and records == []
+
+
+def test_req066_the_packet_command_checks_a_file_and_prints_the_template(root, monkeypatch, capsys):
+    """REQ-066 AC3: brief #2097 answer 3, `packet FILE` and `packet --template`."""
+    base = root[0]
+    monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
+    path = base / "packet.txt"
+    path.write_text(PACKET + "\n", encoding="utf-8")
+    assert steward_owner.main(["packet", str(path)]) == 0
+    assert capsys.readouterr().out == "packet: ok\n"
+    path.write_text(drop(7) + "\n", encoding="utf-8")
+    assert steward_owner.main(["packet", str(path)]) == 1
+    assert "Cost:" in capsys.readouterr().out
+    assert steward_owner.main(["packet", "--template"]) == 0
+    shown = capsys.readouterr().out.splitlines()
+    assert shown[:10] == list(steward_owner.PARTS) and len(shown) == 11
+
+
+def test_req066_the_owner_ask_class_stays_closed():
+    """REQ-066 AC3: brief #2097 answer 9, an owner ask is built only where the packet is read, and
+    the one-way list and the decision policy are read only by the steward's two scripts."""
+    kit = Path(steward_owner.__file__).resolve().parent
+    asks, doors = set(), set()
+    for path in sorted(kit.glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if re.search(r'f"Question: \{[^"\n]*\} for the maintainers', text):
+            asks.add(path.stem)
+        if 'f"Owner needed:' in text:
+            asks.add(path.stem)
+        if "decision-doors.txt" in text or "ONE_WAY" in text:
+            doors.add(path.stem)
+    # session_plan drafts the cycle ask for the conductor, whose post the guard checks
+    assert asks == {"steward_owner", "session_plan"}
+    assert doors == {"steward_owner", "steward_evidence"}
+    import inspect  # the not-proven note: each ask calls the check, which reads packet_problem
+
+    for function in (steward_owner.ask, steward_owner.ask_target):
+        assert "packet_refusal(" in inspect.getsource(function)
+    assert "packet_check(" in inspect.getsource(steward_owner.packet_refusal)
+    assert "packet_problem(" in inspect.getsource(steward_owner.packet_check)
+    guards = Path(steward_owner.__file__).resolve().parents[2] / ".claude" / "hooks"
+    assert "steward_owner.packet_check" in (guards / "steward_guard.py").read_text("utf-8")
+    assert '"Owner needed:"' in (guards / "conductor_guard.py").read_text(encoding="utf-8")
+
+
+def test_req066_fix_list_a_packet_is_one_block_whose_paste_lines_close_the_ask(root, monkeypatch):
+    """REQ-066 AC3: fix list items 2, 3 and 5 on 10f31c0: text after a blank line, paste lines that
+    do not close the ask and a repeated part are refused before any call; only the block posts."""
+    base, _, records = root
+    gh = GitHub([])
+    monkeypatch.setattr(steward_owner.session, "gh", gh)
+    line = base / "line.txt"
+    line.write_text("Approve: SPEC-0062\n", encoding="utf-8")
+    wrong = [
+        f"{PACKET}\n\nApprove: SPEC-0001",
+        PACKET.replace(PASTE, "Approve: SPEC-0001"),
+        f"{PACKET}\nConfirmed: #7 abc",
+    ]
+    for packet in wrong:
+        code, lines = steward_owner.ask(base, "Q-7-1", 7, GOOD, packet)
+        assert code == 2 and "setting: --packet" in lines[0], packet
+    code, lines = steward_owner.ask_target(base, "Q-7-1", "pr:7", GOOD, line, NOW, PACKET)
+    assert code == 2 and "close this ask" in lines[0]
+    twice = PACKET.replace(PARTS[8], f"{PARTS[8]}\nUndo: two-way order: it can move back")
+    assert "Undo: part twice" in problem(twice)
+    assert gh.calls == [] and records == []
+    code, _ = steward_owner.ask(base, "Q-7-1", 7, GOOD, f"\u200b{PACKET}\n")
+    assert code == 0 and gh.posted() == [
+        f"Question: Q-7-1 for the maintainers: {GOOD}\n{PACKET}\n\nWho: AGK steward"
+    ]

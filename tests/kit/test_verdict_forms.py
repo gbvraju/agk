@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from product_report import main as report_main
 from test_facts import DROP, ENV_GIT, FACTS, FIXTURES, build_repo, no_gh_path
+from test_steward_owner_question import packed  # brief #2097: an owner ask's packet
 
 METRICS_FIXTURES = Path(__file__).parent / "fixtures" / "metrics"
 
@@ -250,6 +251,7 @@ def test_req037_an_owner_size_ask_the_ruling_accepts_is_refused(monkeypatch):
     """REQ-037: `Owner needed:` asking about a size the ruling accepts is refused, naming it."""
     conductor = size_reads(monkeypatch)
     ask = "Owner needed: it is larger than the standing size limit (368 against about 100).\n"
+    ask = packed(ask + "Size accepted.\n", kit=True)
     assert conductor.full_problem("o/r", 1762, ask) == (
         "refused: the size is accepted by the standing ruling (ADR-0583); post no owner "
         "question (setting: Size:)"
@@ -257,4 +259,4 @@ def test_req037_an_owner_size_ask_the_ruling_accepts_is_refused(monkeypatch):
     other = (
         "Owner needed: amendment 218 needs your yes.\n\nMaintainer answer: amendment 218 approved\n"
     )
-    assert conductor.full_problem("o/r", 1762, other) is None
+    assert conductor.full_problem("o/r", 1762, packed(other, kit=True)) is None

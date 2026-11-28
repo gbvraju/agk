@@ -222,7 +222,8 @@ SHADOW_BODY = re.compile(
 POST_METHODS = ("--method", "-X")
 FIELDS = ("-f", "--raw-field")
 FILE_FIELDS = ("-F", "--field")
-FORM_LINES = ("Verdict:", "Final:", "Correction:")  # the conductor's lines AGK reads (brief #854)
+# the conductor's lines AGK reads (brief #854); an owner ask carries its packet (brief #2097)
+FORM_LINES = ("Verdict:", "Final:", "Correction:", "Owner needed:")
 ISSUE_COMMENTS = re.compile(r"/?repos/([^/\s]+/[^/\s]+)/issues/(\d+)/comments")
 ISSUES_ENDPOINT = re.compile(r"^/?repos/([^/\s]+)/([^/\s]+)/issues$")
 BRIEF_LABEL = "labels[]=agk-brief"
@@ -428,16 +429,19 @@ def verdict_denial(command: object) -> str | None:
     targets = [
         m for m in map(ISSUE_COMMENTS.fullmatch, words[2:]) if m and comment_target_ok(m.group(0))
     ]
+    root = Path(project_root()) if text.startswith("Owner needed:") else None
     try:
         problem = (
-            conductor.full_problem(targets[0].group(1), int(targets[0].group(2)), text)
+            conductor.full_problem(targets[0].group(1), int(targets[0].group(2)), text, root)
             if targets
-            else conductor.line_problem(text)
+            else conductor.line_problem(text, root)
         )
     except common.CheckError as exc:
         problem = str(exc)
     except OSError:  # no `gh` to read the pull request with: the check did not accept the line
         problem = "the pull request cannot be read"
+    except Exception:  # noqa: BLE001 - fix list item 4: a check that cannot run denies
+        problem = "the line cannot be checked (setting: the conductor's form lines)"
     return f"conductor guard rule 6: {problem}" if problem else None
 
 

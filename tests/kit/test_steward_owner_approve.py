@@ -19,6 +19,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "agk"))
 
 import steward_owner  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_steward_owner_question import PARTS  # noqa: E402  (brief #2097: every ask carries one)
+
+
+def packet(line: str) -> str:
+    """The ten parts and, as its lines to paste, the exact `--line` (fix list item 3)."""
+    return "\n".join([*PARTS, *line.strip().splitlines()])
+
+
 NOW = datetime(2026, 11, 22, 4, 0, tzinfo=UTC)
 REPO = "acme/widgets"
 HEAD = "a" * 40
@@ -77,7 +86,7 @@ def write(base: Path, name: str, text: str) -> Path:
 def ask(base: Path, line: str, qid: str = "Q-7-1", minutes: float = 5) -> tuple[int, list[str]]:
     return steward_owner.ask_target(
         base, qid, "pr:7", ASK, write(base, f"line-{qid}.txt", line + "\n"),
-        NOW - timedelta(minutes=minutes),
+        NOW - timedelta(minutes=minutes), packet(line),
     )  # fmt: skip
 
 
@@ -93,7 +102,10 @@ def test_req069_the_ask_pins_the_head_and_posts_only_todays_question(root):
     code, lines = ask(base, f"Maintainer answer: accept {HEAD}")
     assert code == 0 and lines[0] == f"ask the person: {ASK}"
     assert gh.calls[0][:2] == ("GET", f"repos/{REPO}/pulls/7")
-    assert gh.bodies == [f"Question: Q-7-1 for the maintainers: {ASK}\n\nWho: AGK steward"]
+    assert gh.bodies == [
+        f"Question: Q-7-1 for the maintainers: {ASK}\n{packet(f'Maintainer answer: accept {HEAD}')}"
+        "\n\nWho: AGK steward"
+    ]
     kind, text = records[0]
     assert kind == "Owner question" and HEAD in text and LINK in text
 
@@ -248,7 +260,13 @@ def test_req069_the_forms_it_never_writes_and_a_wrong_head_are_refused_at_the_as
         code, lines = ask(base, line)
         assert code == 2 and "setting: --line" in lines[0], line
     code, lines = steward_owner.ask_target(
-        base, "Q-7-1", "spec:SPEC-0062", ASK, write(base, "l.txt", "Approve: SPEC-0062\n"), NOW
+        base,
+        "Q-7-1",
+        "spec:SPEC-0062",
+        ASK,
+        write(base, "l.txt", "Approve: SPEC-0062\n"),
+        NOW,
+        packet("Approve: SPEC-0062"),
     )
     assert code == 2 and "--target" in lines[0]
     assert gh.bodies == []
@@ -298,10 +316,18 @@ def test_req069_personal_mode_prints_the_confirm_command_and_posts_nothing(root)
     (base / "agk.toml").write_text(SOLO + '[personal]\nforge = "files"\n', encoding="utf-8")
     line = write(base, "l.txt", "Maintainer answer: Q-7-1 go\n")
     for wrong in ("rec-3", "pr:7", "SPEC-62", "REQ-0690"):
-        code, lines = steward_owner.ask_target(base, "Q-7-1", wrong, ASK, line, NOW)
+        code, lines = steward_owner.ask_target(
+            base, "Q-7-1", wrong, ASK, line, NOW, packet("Maintainer answer: Q-7-1 go")
+        )
         assert code == 2 and "--target" in lines[0], wrong
     code, lines = steward_owner.ask_target(
-        base, "Q-7-1", "SPEC-0062", ASK, line, NOW - timedelta(minutes=5)
+        base,
+        "Q-7-1",
+        "SPEC-0062",
+        ASK,
+        line,
+        NOW - timedelta(minutes=5),
+        packet("Maintainer answer: Q-7-1 go"),
     )
     assert code == 0
     code, lines = approve(base)
@@ -315,7 +341,9 @@ def test_req069_the_cli_takes_target_and_approve(root, monkeypatch, capsys):
     monkeypatch.setattr(steward_owner, "repo_root", lambda: base)
     question = write(base, "q.txt", ASK + "\n")
     line = write(base, "line.txt", f"Maintainer answer: accept {HEAD}\n")
+    packed = write(base, "packet.txt", packet(f"Maintainer answer: accept {HEAD}") + "\n")
     argv = ["ask", "--target", "pr:7", "--qid", "Q-7-1", "--file", str(question)]
+    argv += ["--packet", str(packed)]
     assert steward_owner.main([*argv, "--line", str(line)]) == 0
     said = write(base, "said.txt", "Yes\n")
     at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ")
