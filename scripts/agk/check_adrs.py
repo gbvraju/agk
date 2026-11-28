@@ -88,7 +88,7 @@ SUPERSEDED_BY = re.compile(r"^Superseded by ADR-(\d{4})$")
 PART_RE = re.compile(r"^ADR-(\d{4})(?: \(decision (\d+)\))?$")
 ISSUE_RE = re.compile(r"^#\d+$")
 CHANGE_RE = re.compile(
-    r"(\b\w+\s+)?\b(amend|supersed|replac|chang|withdr[ae]w|narrow|widen|overrid|overrul)[a-z]*\b"
+    r"(\b\w+\s+)?\b(amend|supersed|replac|chang|withdr[ae]w|narrow|widen|overrid)[a-z]*\b"
     r"([^.\n]{0,40}?)\bADR-(\d{4})",
     re.IGNORECASE,
 )

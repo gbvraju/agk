@@ -21,8 +21,8 @@ posted first as one `Override: Q-<id> class <class>: ...` entry. Two overrides o
 seven days are a warning, lifted by a later `Decision:` that names `class <class>`. In personal mode
 the list is printed and kept in the sidecar's memory file, and nothing is posted. `bundle` prints
 what the fresh reviewer agent is given (ADR-0430's form): the question and the cited evidence only,
-never the steward's answer. The list ends with the decision lines of brief #2096 (ADR-0871), read from
-files: the waiting Proposed ADRs and the standing rulings that end, ended or have no end date.
+never the steward's answer. The list ends with the decision lines of brief #2096 (ADR-0871), read
+from files: the waiting Proposed ADRs and the standing rulings that end, ended or have no end date.
 """
 
 from __future__ import annotations

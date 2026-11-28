@@ -490,8 +490,8 @@ def test_req004_2096_rulings_ending_expired_or_without_an_end_date(tmp_path):
         root, "0203", "2026-10-01", "Accepted", "- Ends: 2027-06-01\n- Root cause: #14\n", ruling
     )
     assert daily.decision_lines(root, TODAY) == [
-        "Ruling expired: ADR-0200 on 2026-11-20: renew by a new ADR or let it lapse (root cause #12)"
-        " (impact: kit only)",
+        "Ruling expired: ADR-0200 on 2026-11-20: renew by a new ADR or let it lapse"
+        " (root cause #12) (impact: kit only)",
         "Ruling: ADR-0201 ends 2026-12-02 (root cause #13) (impact: kit only)",
         "Ruling: ADR-0202 has no end date (impact: kit only)",
     ]

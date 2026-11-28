@@ -404,7 +404,7 @@ def fails(repo) -> list[str]:
 
 
 def test_req004_2096_a_supersedes_needs_the_target_marked_in_the_same_change(repo):
-    """REQ-004 AC2: (a) fails naming the two ids; the Status-line mark passes the status-only rule."""
+    """REQ-004 AC2: (a) fails naming the two ids; the Status-line mark passes the status rule."""
     start(repo)
     repo.commit({"docs/adr/0002-x.md": adr("0002", extra="- Supersedes: ADR-0001\n")})
     found = fails(repo)
