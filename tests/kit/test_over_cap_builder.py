@@ -10,6 +10,7 @@ does not offer it as stalled until a raised `Size:` puts it under the new cap. A
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -126,13 +127,77 @@ def test_ac4_the_same_stop_line_by_another_account_does_not_count(proj, stub):
     assert out.returncode == 3 and out.stdout.strip() == "timeout"
 
 
+# ADR-0878. Brief #2039 answer 6: the hand-over prints, for the person to run, a
+# cleanup script that deletes the remote branches. The file holds that text and starts no process,
+# which `starts_no_process` proves, so it is not a command of the kit that deletes a branch.
+PRINTED_ONLY = {"uninstall_handover.py"}
+RUNNERS = {"subprocess", "os", "pty", "multiprocessing", "asyncio", "shutil"}
+
+
+def kit_module(name: str) -> bool:
+    return (SCRIPTS / f"{name.split('.')[0]}.py").is_file()
+
+
+def starts_no_process(text: str) -> bool:
+    """No module that starts a process or deletes is imported, a kit module gives only UPPER_CASE
+    constants (it may start one itself), and no eval, exec or __import__ is named (ADR-0878)."""
+    tree = ast.parse(text)
+    for node in ast.walk(tree):
+        names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+        if any(name.split(".")[0] in RUNNERS or kit_module(name) for name in names):
+            return False
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if module.split(".")[0] in RUNNERS:
+                return False
+            if kit_module(module) and not all(a.name.isupper() for a in node.names):
+                return False
+        if isinstance(node, ast.Name) and node.id in {"eval", "exec", "__import__"}:
+            return False
+    return True
+
+
 def test_ac4_no_kit_command_closes_a_pull_request_deletes_a_branch_or_releases_on_a_stop():
     """REQ-056 AC4: the work is kept."""
     for path in sorted(SCRIPTS.glob("*.py")):
         text = path.read_text(encoding="utf-8")
         assert "over cap" not in text or "released:" not in text.split("over cap", 1)[1][:400]
         assert not re.search(r"git/refs/heads[^\n]*DELETE|DELETE[^\n]*git/refs/heads", text), path
-        assert not re.search(r"push[^\n]*--delete", text), path
+        if path.name in PRINTED_ONLY:
+            assert starts_no_process(text), path
+        else:
+            assert not re.search(r"push[^\n]*--delete", text), path
+
+
+def test_ac4_the_printed_only_files_exist_and_start_no_process():
+    """REQ-056 AC4: the exception names a real file, and that file starts no process."""
+    for name in PRINTED_ONLY:
+        assert starts_no_process((SCRIPTS / name).read_text(encoding="utf-8")), name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "import subprocess\n",
+        "import os.path\n",
+        "from subprocess import run\n",
+        "from shutil import rmtree\n",
+        "exec('print(1)')\n",
+        "__import__('subprocess')\n",
+        "import launch\n",
+        "from launch import main\n",
+    ],
+)
+def test_ac4_a_printed_only_file_that_could_start_a_process_is_refused(text):
+    """REQ-056 AC4: the check of the exception catches each way to start a process."""
+    assert not starts_no_process(text)
+
+
+def test_ac4_a_printed_only_file_of_text_and_pure_imports_passes():
+    """REQ-056 AC4"""
+    text = "import json\nfrom pathlib import Path\nfrom launch import BRANCH\n"
+    text += "X = 'git push origin --delete'\n"
+    assert starts_no_process(text)
 
 
 # --- rule 10: parked until a person rules (AC4) -------------------------------------------------
