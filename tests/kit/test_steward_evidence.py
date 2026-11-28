@@ -167,3 +167,76 @@ def test_req066_an_owner_question_posts_no_answer(tmp_path):
     code, lines = ev.answer(tmp_path, question("cost"), pr, gh, TODAY)
     assert code == 3 and lines[0].startswith("owner: ")
     assert not gh.issues[pr]["c"]
+
+
+# --- the decision policy: two-way doors the owner named (brief #2097, ADR-0872) -----------------
+
+import subprocess  # noqa: E402  # nosec B404 - fixed argument lists only, no shell
+
+DOORS = "config/decision-doors.txt"
+WORDING = {"source": 5, "answer": "say totals", "place": "docs/guides/x.md", "rule": "voice rule 8"}
+
+
+def git(root: Path, *args: str) -> None:
+    subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        check=True, capture_output=True,
+    )  # fmt: skip
+
+
+def policy(tmp_path: Path, committed: str | None, working: str | None = None) -> Path:
+    """A clone whose default branch as last fetched (`origin/main`) holds COMMITTED."""
+    git(tmp_path, "init", "-q")
+    (tmp_path / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    if committed is not None:
+        (tmp_path / "config").mkdir(exist_ok=True)
+        (tmp_path / DOORS).write_text(committed, encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-qm", "x")
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    if working is not None:
+        (tmp_path / "config").mkdir(exist_ok=True)
+        (tmp_path / DOORS).write_text(working, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("committed", "working", "doors"),
+    [
+        (None, None, (frozenset(), False)),
+        ("# none yet\n", None, (frozenset(), False)),
+        ("two-way: wording because plain words are easy to change\n", None,
+         (frozenset({"wording"}), False)),
+        ("two-way: wording because x\ntwo-way: cost because y\n", None, (frozenset(), True)),
+        ("two-way: magic because x\n", None, (frozenset(), True)),
+        ("wording is two-way\n", None, (frozenset(), True)),
+        (None, "two-way: wording because a local edit\n", (frozenset(), False)),
+        ("two-way: order because x\n", "two-way: cost because y\n", (frozenset({"order"}), False)),
+    ],
+)  # fmt: skip
+def test_req066_the_decision_policy_is_read_from_the_default_branch(
+    tmp_path, committed, working, doors
+):
+    """REQ-066: brief #2097 answer 6, each policy row; one bad line refuses the whole policy."""
+    import steward_owner
+
+    assert steward_owner.decision_doors(policy(tmp_path, committed, working)) == doors
+
+
+def test_req066_a_two_way_class_is_the_stewards_only_when_the_policy_names_it():
+    """REQ-066: brief #2097 answer 4, `wording`, `order` and `default` by the policy; the answer
+    says how to overrule it; a refused policy and a planning requirement go to the owner."""
+    found = ev.settle(question("wording", (WORDING,)), "build")
+    assert found["to"] == "owner" and "setting: config/decision-doors.txt" in found["reason"]
+    found = ev.settle(question("wording", (WORDING,)), "build", doors=(frozenset({"wording"}), False))
+    assert found["to"] == "answer"
+    assert ev.answer_body(found).splitlines()[2] == (
+        "Undo: two-way wording: overrule with Maintainer answer: Q-7-1 <your answer>"
+    )
+    refused = ev.settle(question("order", (WORDING,)), "build", doors=(frozenset(), True))
+    assert refused["reason"] == "the decision policy is refused (setting: config/decision-doors.txt)"
+    spec = {**SPEC, "answer": "weekly"}
+    kept = ev.settle(question("default", (spec,)), "plan", doors=(frozenset({"default"}), False))
+    assert kept["to"] == "owner" and kept["reason"] == "a requirement question in planning goes to the owner"
+    assert "Undo: two-way technical:" in ev.answer_body(ev.settle(question(), "plan"))
+    assert {"wording", "order", "default"} <= ev.CLASSES

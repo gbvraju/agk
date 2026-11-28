@@ -198,3 +198,73 @@ def test_shadow_mode_is_unchanged_and_reads_no_verdict(project, tmp):
     shadow = body_file(tmp, "Shadow: #7 abc1234 fix list\n\nS1. a.py line 1: x\n")
     assert denial(run_hook(by_file(shadow), project, tmp, "--shadow")) is None
     assert denial(run_hook(by_file(body_file(tmp, GOOD)), project, tmp, "--shadow")) is not None
+
+
+# --- an owner ask carries its decision packet (brief #2097, ADR-0872) ----------------------------
+
+sys.path.insert(0, str(ROOT / "tests" / "kit"))
+from test_steward_owner_question import PACKET, PASTE, SHORT  # noqa: E402
+
+OWNER_STUB = """#!/bin/sh
+echo "$4" >> "$TMPDIR/gh-calls"
+case "$4" in
+  repos/o/r/issues/7) echo '{"number": 7, "pull_request": {}}' ;;
+  repos/o/r/issues/9) echo '{"number": 9}' ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+def owner_run(text: str, project: Path, tmp: Path, number: int):
+    bin_dir = tmp / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    gh = bin_dir / "gh"
+    gh.write_text(OWNER_STUB, encoding="utf-8")
+    gh.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp)}
+    command = by_file(body_file(tmp, text), endpoint=f"repos/o/r/issues/{number}/comments")
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    return subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True,
+        env=env,
+    )  # fmt: skip
+
+
+def calls(tmp: Path) -> list[str]:
+    log = tmp / "gh-calls"
+    return log.read_text(encoding="utf-8").split() if log.is_file() else []
+
+
+def test_req066_an_owner_ask_without_a_packet_is_denied_with_no_read(project, tmp):
+    """REQ-066 AC3: brief #2097 answer 3, the text check alone denies, naming the part."""
+    for number in (7, 9):
+        cut = PACKET.replace("Cost: time 2 hours, tokens 40000, CI minutes unknown\n", "")
+        for text in (f"Owner needed: {SHORT}\n", f"Owner needed: {SHORT}\n{cut}\n"):
+            found = denial(owner_run(text, project, tmp, number))
+            assert found is not None and found["permissionDecision"] == "deny", text
+            assert found["permissionDecisionReason"].startswith(MARK)
+            assert "ADR-0872" in found["permissionDecisionReason"]
+        assert "Cost:" in found["permissionDecisionReason"]
+    assert calls(tmp) == []
+
+
+def test_req066_an_owner_ask_with_its_packet_is_allowed_on_a_pull_request_and_an_issue(
+    project, tmp
+):
+    """REQ-066 AC3: brief #2097 answers 3 and 7, a pull request's ask runs its reads after the text
+    check; a plain issue's runs the text check only (one read tells it from a pull request)."""
+    on_pull = PACKET.replace(PASTE, "Approve: SPEC-0001")
+    out = owner_run(f"Owner needed: {SHORT}\n{on_pull}\n\nWho: AGK conductor\n", project, tmp, 7)
+    assert out.returncode == 0 and denial(out) is None, out.stdout
+    out = owner_run(f"Owner needed: {SHORT}\n{PACKET}\n", project, tmp, 9)
+    assert out.returncode == 0 and denial(out) is None, out.stdout
+    import session_plan
+
+    cycle = session_plan.cycle_wait(7, 8, [7, 8, 7])["owner"]  # answer 7: the kit's own cycle ask
+    out = owner_run(f"{cycle}\n{on_pull}\n", project, tmp, 7)
+    assert out.returncode == 0 and denial(out) is None, out.stdout
+    assert calls(tmp) == ["repos/o/r/issues/7", "repos/o/r/issues/9", "repos/o/r/issues/7"]
+    kit = "Affects: the kit: every owner ask is checked; projects: none"
+    found = denial(owner_run(f"Owner needed: {SHORT}\n{PACKET.replace(PACKET.splitlines()[1], kit)}\n",
+                             project, tmp, 9))  # fmt: skip
+    assert found is not None and "setting: Affects:" in found["permissionDecisionReason"]
