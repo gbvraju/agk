@@ -805,7 +805,9 @@ emulator or simulator or device |`, and fails a missing file, fewer than two And
 folder exists, and a row of an unknown platform or kind, naming the column. `design.py` (gate `offline-states`) fails a
 screen of `docs/design/inventory.md` with no `- State offline: yes`; with `[delivery] work_type = "mobile"` the inventory
 check of `check_design.py` requires it too and refuses `n/a`. Both count per file, so an adopted project's first run
-holds them on its baseline. The data model is `docs/data-model.md`
+holds them on its baseline. `device_results.py` (gate `device-matrix-results`, brief #2179, ADR-0903) reads
+`docs/test/device-results.md` and fails a missing or stale file (its `Matrix:` digest is not the matrix's), a matrix row
+with no result and a `fail` row; a `not run` row is a warning and fails only on a release run. The data model is `docs/data-model.md`
 from `kit/templates/data-model.md`, and `check_plan.py` refuses a `Kind: back-end` brief that does not depend on the
 `Kind: contract` brief while either file is missing.
 
@@ -818,7 +820,20 @@ startup settings check and safe log, the health address `/health` (servers), `RE
 until a hosting option is chosen; a deploy is the person's own act). With `mode = "adopt"` it writes nothing and prints one
 `proposed: <path>: <question>` per missing part. A tracked `.env` is named, never removed. Another work type or stack prints
 `not written: basics: ...`; no work type prints `basics: not run`. `check_plan.py` refuses a foundation milestone with no
-`Kind: slice` brief, the first working slice.
+`Kind: slice` brief, the first working slice. A mobile project (brief #2179, ADR-0903) also gets, only when `agk.toml` has
+no `[proof.app]`, a `[proof.app]` area with a `unit` level (`npx jest {files}`, every event) and a `device` level
+(`python3 scripts/agk/device_run.py -- <the flow tool's command, with {device} and {out}>`, `env = ["emulator"]`, `main`,
+`nightly` and `release`); an existing `[proof.app]` is kept and the levels are proposed.
+
+    python3 scripts/agk/device_run.py [--root DIR] [-- FLOW COMMAND...]
+
+The device level of a mobile project (brief #2179, ADR-0903; SPEC-0055 rules 3 and 4). For each row of
+`docs/test/device-matrix.md` whose kind (`emulator`, `simulator`, `device`) `AGK_TEST_ENV` names, it runs the flow command
+after `--` (default `maestro test .maestro/ --device {device} --format junit --output {out}`) without a shell, and writes
+`docs/test/device-results.md`: the head, the UTC time, the matrix digest and one row per matrix row, `pass`, `fail` or
+`not run (env <name>)`; it prints `evidence: docs/test/device-results.md sha256 <digest>`. Exit 0 with a pass and no fail,
+1 on a fail or a refusal, 3 when no row ran. It starts no emulator and installs nothing. `doctor.py` prints
+`device level: not run (set AGK_TEST_ENV=emulator when an Android emulator is running)` once, never failing.
 
     python3 scripts/agk/gates/layers.py [--root DIR] [--write-record | --draft]
 

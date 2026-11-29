@@ -315,9 +315,22 @@ def pack_add(root: Path) -> str:
     return out
 
 
+def mobile_levels(root: Path) -> str:
+    """Brief #2179 (ADR-0903): the mobile foundation appends the app's unit and device test levels
+    to `agk.toml` and names that class for the foundation's ADR."""
+    import basics
+
+    on(root, "foundation")
+    out = "\n".join(basics.levels_lines(root, "mobile", adopt=False))
+    assert "wrote agk.toml" in out, out
+    named(root, out)
+    return out
+
+
 # Each kit step that writes into a project: (file::function, how the test runs it, the scratch).
 ADOPTED = {"adopt": True}
 WEB_APP = {"settings": {"[delivery]": 'work_type = "web-app"'}}
+MOBILE = {"settings": {"[delivery]": 'work_type = "mobile"'}}
 STEPS = {
     "stack-write": ("scripts/agk/engines.py::cmd_stack_write", stack_write, {}),
     "stack-accept": ("scripts/agk/engines.py::cmd_stack_accept", stack_accept, {}),
@@ -338,6 +351,7 @@ STEPS = {
     "derive-write": ("scripts/agk/front_door.py::derive_write", derive_write, {"layout": "full"}),
     "vision-write with charter": ("scripts/agk/engines.py::cmd_vision_write", vision_write, {}),
     "pack add": ("scripts/agk/packs.py::add", pack_add, {}),
+    "mobile levels": ("scripts/agk/basics.py::levels_lines", mobile_levels, MOBILE),
 }
 
 # Writers of a protected path that are no step of this table, each with where it is held.
