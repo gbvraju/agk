@@ -243,6 +243,17 @@ def test_the_kits_own_list_is_set_each_file_exists_with_a_whole_reason():
         assert reason.strip(), line
 
 
+def test_the_installed_files_date_scan_is_a_whole_test():
+    """REQ-050: brief #2157 answer 5 (ADR-0892: the date scan of every installed file runs on
+    each pull request, so a file moved into the installed set cannot turn main red)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    block = whole_block((root / "agk.toml").read_text(encoding="utf-8"))
+    line = next(x for x in block if '"tests/kit_dev/test_no_literal_dates.py"' in x)
+    assert line.partition("# whole:")[2].strip()
+
+
 # Brief #1814 (ADR-0755 decision 4): the retired `every_script_tests` is refused by name, in the
 # kit and in a project alike.
 RETIRED_KEY = f'every_script_tests = ["{WHOLE}"]\n'
