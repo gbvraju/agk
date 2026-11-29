@@ -223,7 +223,7 @@ def filled(args: str) -> list[str]:
         assert found[0] in FILL, f"a placeholder the line test cannot fill: {found[0]}"
         return FILL[found[0]]
 
-    return [PLACEHOLDER.sub(value, x) for x in re.findall(r'"[^"]*"|\S+', args)]
+    return re.findall(r'"[^"]*"|\S+', PLACEHOLDER.sub(value, args))
 
 
 def owner_lines() -> list[list[str]]:
