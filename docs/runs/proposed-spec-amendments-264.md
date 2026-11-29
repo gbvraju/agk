@@ -14,6 +14,14 @@ image. In a mobile project (SPEC-0073) the customer drew a phone screen, so a bu
 screenshot shot as a 1179 px desktop window, reads `drift: pixels` whatever the build. Brief #2183 answer 6 and
 ADR-0905 left the imported prototype in the phone frame to this brief (Q-2183-3).
 
+## Approach
+
+Follows: the phone frame and phone sizes of rule 8 (ADR-0905), so a build and the customer's drawing are seen the way
+the prototype is reviewed.
+Lasting because: the work type alone picks the sizes, read once as the prototype reads it, so a new phone size in the
+standard reaches the comparison with no change here.
+Rejected: a new `[design]` setting for the comparison sizes (a second place to name phone sizes); matching a picture to a phone size in a web project (the work type decides, never the picture)
+
 ## Items
 
 1. **SPEC-0037 rule 11, an imported version of a mobile project.** After "The structure and token comparisons above do
