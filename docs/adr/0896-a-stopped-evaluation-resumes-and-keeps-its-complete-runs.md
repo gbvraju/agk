@@ -37,3 +37,7 @@ hours of complete work: on 2026-11-29 the owner's laptop restarted with booking-
 
 A stopped evaluation loses only its unfinished run. No check, CI job, workflow or installed file changes; `eval_run.py`
 stays kit-only.
+
+## Residual
+
+- 2026-12-13: the owner resumes the stopped booking-web evaluation with `--resume` and confirms run 1 is kept.
