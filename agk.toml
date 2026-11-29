@@ -54,6 +54,13 @@ rule_tags_from = "2026-12-06"
 # high. `conductor = "strongest"` (the one value) pins every pass to strongest; this repository keeps the defaults. A change needs an ADR.
 # [models]
 # conductor = "strongest"
+# The failure record (SPEC-0046 rule 2, brief #2136, ADR-0884): `issues = true` turns on `failures.py issue-body` and `run`,
+# so a red check is filed once as a found bug and runbook step 3 runs `failures.py seen` for a known fix. Projects keep the
+# default off. Screenshots and traces stay off. A change needs an ADR.
+[failures]
+issues = true
+artifacts = false
+artifact_paths = []
 # The private release repository that holds one licensed plugin snapshot per release (brief #1476, ADR-0627), as
 # `owner/name`. The owner creates it, pushes to it and grants access; `plugin_snapshot.py publish` refuses while it is empty.
 [release]
