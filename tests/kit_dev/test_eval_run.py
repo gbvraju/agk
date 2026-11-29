@@ -742,7 +742,7 @@ def test_ac8_a_mix_of_saved_and_median_priced_runs_gives_one_marked_median(tmp_p
 @pytest.mark.parametrize(
     "over",
     [
-        {"models": ["model-a", "model-b"]},
+        {"models": ["model-a", "model-z"]},  # brief #2172: two models with rows give `at most`
         {"models": ["model-z"]},
         {"cost": {"cache_read": "unknown"}},
     ],
