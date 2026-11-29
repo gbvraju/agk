@@ -23,10 +23,6 @@ The router opens the issue. A builder takes its brief. A person acts only when n
    python3 scripts/agk/failures.py seen --signature <sig> --test <id>
    ```
 
-   This repository has it on. It reads the found bugs and the issues of this page from the last 14 days. An issue
-   whose record is only in the pull request that names it with `Fixes-failure:` is found when that record's `Symptom:`
-   names the test. A red issue with no record is listed as `seen: #<n> (no fix record)`.
-
 4. Fix it by one pull request that carries its fix record, which [check_pr_body.py](../../scripts/agk/check_pr_body.py) checks.
 5. Let the merge of that fix turn the head green.
 
