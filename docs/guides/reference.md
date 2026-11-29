@@ -1443,7 +1443,8 @@ outside the kit's own repository (path class `evals/`). `check` reads `evals/rub
 `evals/booking-web/` and `evals/payments-api/`, and prints `ok evals: 2 products, 8 layers` or one `FAIL evals: <file class>: <rule>:
 <what> (setting: <key>)` line per problem, never a value. `median DIR` checks each run record `DIR/<product>/run-<n>.json` and prints
 per product and layer the median of three complete runs and the cost per accepted feature, or `<product> incomplete (<k> of 3 runs
-complete)`, never 0. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
+complete)`, never 0. A run saved `not priced` is priced from its saved tokens by the kit's `[cost.prices]` rows when it names one
+model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
 `spec_approvers` login as `--by`) and is refused under CI (setting `CI`); it then runs the product three times, each over a
 scratch files-forge sidecar with no GitHub token, through the person's own `--adapter` command on `strongest`, and has a fresh
 reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0.
