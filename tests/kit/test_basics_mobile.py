@@ -63,10 +63,11 @@ def test_a_mobile_foundation_writes_a_unit_and_a_device_level(
     assert unit["command"] == "npx jest {files}"
     assert unit["when"] == ["pr", "main", "nightly", "release"] and unit["junit"]
     assert unit["env"] == []
-    assert device["command"] == "python3 scripts/agk/device_run.py"
+    flows = " ".join(device_run.DEFAULT_FLOWS)
+    assert device["command"] == f"python3 scripts/agk/device_run.py -- {flows}"
     assert device["env"] == ["emulator"]
     assert device["when"] == ["main", "nightly", "release"]
-    assert device["flows"] == device_run.DEFAULT_FLOWS
+    assert "protected: `agk.toml` (name them in this change's ADR)" in out
     # the skeleton's own tests belong to the unit level, first in table order (SPEC-0055 rule 3)
     assert "src/screens/__tests__/HomeScreen.test.tsx" in out.replace("wrote ", "")
     data = tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
@@ -109,19 +110,19 @@ def test_an_adopted_project_is_asked_and_never_written(
     assert "proposed: agk.toml: " in out
 
 
-def test_a_bad_flows_setting_is_refused_naming_the_setting(tmp_path: Path) -> None:
-    """REQ-062: brief #2179 answer 5 (another form is refused naming the setting, not the value)."""
+def test_a_level_holds_only_the_approved_keys(tmp_path: Path) -> None:
+    """REQ-062: brief #2179, Q-2179-4 answered (b): SPEC-0055 rule 3 is kept, so the written levels
+    hold no `flows` key, and one added is refused naming the setting, never the value."""
     root = project(tmp_path)
     basics.write(root)
     path = root / "agk.toml"
-    path.write_text(
-        path.read_text(encoding="utf-8").replace("--output {out}", "--output report.xml"),
-        encoding="utf-8",
-    )
+    assert "flows =" not in path.read_text(encoding="utf-8")
+    with path.open("a", encoding="utf-8") as out:
+        out.write('flows = "maestro test .maestro/"\n')
     with pytest.raises(CheckError) as caught:
         proof_areas(root)
-    assert "setting: proof.app.levels.device.flows" in str(caught.value)
-    assert "report.xml" not in str(caught.value)
+    assert "setting: proof.app.levels.device" in str(caught.value)
+    assert "maestro" not in str(caught.value)
 
 
 def device_gated() -> list[str]:

@@ -213,6 +213,12 @@ def sample(tmp: Path, code: str = CLEAN, rules: dict | None = None, **kw: object
         rows = "| id | platform | size | os | kind |\n|---|---|---|---|---|\n"
         rows += "| a | android | small | 14 | emulator |\n| b | android | large | 15 | device |\n"
         (tmp / "docs" / "test" / "device-matrix.md").write_text(rows, encoding="utf-8")
+        # brief #2179 (ADR-0903): the device-results step reads a fresh result per row
+        import device_run
+
+        digest = device_run.matrix_digest(tmp)
+        table = "| Device | Result |\n|---|---|\n| a | pass |\n| b | pass |\n"
+        (tmp / device_run.RESULTS).write_text(f"- Matrix: {digest}\n\n{table}", encoding="utf-8")
     return tmp
 
 

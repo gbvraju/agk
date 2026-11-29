@@ -2,7 +2,8 @@
 ADR-0903).
 
 `device_run.py` reads `docs/test/device-matrix.md`; for each row whose kind this machine has
-(`AGK_TEST_ENV`) it runs the flow command of `[proof.app.levels.device] flows` and writes
+(`AGK_TEST_ENV`) it runs the flow command that
+(`Q-2179-4` (b)) `[proof.app.levels.device] command` names after `--`, and writes
 `docs/test/device-results.md`: one row per matrix row, `pass`, `fail` or `not run (env <name>)`,
 with the head, the UTC time and the matrix digest. It starts no emulator and installs nothing. The
 `device-results` step fails a results file older than the matrix, a matrix row with no result and
@@ -12,9 +13,11 @@ a `fail`; a `not run` row is listed, and fails only on a release run. Invented d
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import socket
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -56,14 +59,14 @@ def project(tmp: Path, flows: str | None = FLOWS, fail_on: str = "", rows: str =
     root = tmp / "app"
     (root / "docs" / "test").mkdir(parents=True)
     (root / device_run.MATRIX).write_text("# Device matrix\n\n" + HEADER + rows, encoding="utf-8")
-    flows_line = "" if flows is None else f"flows = {flows!r}\n".replace("'", '"')
+    after = "" if flows is None else f" -- {flows}"
     (root / "agk.toml").write_text(
         'default_branch = "main"\nmode = "init"\n\n[delivery]\nwork_type = "mobile"\n\n'
         '[proof.app]\ndirs = ["src"]\npatterns = ["*.test.tsx"]\ncommand = "npx jest {files}"\n\n'
         '[proof.app.levels.unit]\ncommand = "npx jest {files}"\n'
         'when = ["pr", "main", "nightly", "release"]\n\n'
-        '[proof.app.levels.device]\ncommand = "python3 scripts/agk/device_run.py"\n'
-        f'env = ["emulator"]\nwhen = ["main", "nightly", "release"]\n{flows_line}',
+        f'[proof.app.levels.device]\ncommand = "python3 scripts/agk/device_run.py{after}"\n'
+        'env = ["emulator"]\nwhen = ["main", "nightly", "release"]\n',
         encoding="utf-8",
     )
     (root / "fake_flow.py").write_text(FAKE, encoding="utf-8")
@@ -72,7 +75,11 @@ def project(tmp: Path, flows: str | None = FLOWS, fail_on: str = "", rows: str =
 
 
 def run(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    code = device_run.main(["--root", str(root)])
+    """The level's own command as the level runner gives it: the words from `--` on."""
+    data = tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
+    words = shlex.split(data["proof"]["app"]["levels"]["device"]["command"])
+    tail = words[words.index("--") :] if "--" in words else []
+    code = device_run.main(["--root", str(root), *tail])
     return code, capsys.readouterr().out
 
 
@@ -129,7 +136,7 @@ def test_a_failed_flow_is_a_fail_row_and_fails_the_run(
     [
         "maestro test .maestro/ --device {device}",  # no {out}
         "maestro test .maestro/ --output {out}",  # no {device}
-        "",
+        "maestro test .maestro/",  # neither
     ],
 )
 def test_a_bad_flows_is_refused_naming_the_setting(
@@ -140,7 +147,7 @@ def test_a_bad_flows_is_refused_naming_the_setting(
     root = project(tmp_path, flows=flows)
     code, out = run(root, capsys)
     assert code == 1
-    assert "setting: proof.app.levels.device.flows" in out
+    assert "setting: proof.app.levels.device.command" in out
     assert "maestro" not in out
     assert not (root / device_run.RESULTS).exists()
 
@@ -153,8 +160,8 @@ def test_the_default_flows_without_a_maestro_folder_fails_naming_the_setting(
     root = project(tmp_path, flows=None)
     code, out = run(root, capsys)
     assert code == 1
-    assert "device run: no flows (setting: [proof.app.levels.device] flows)" in out
-    assert device_run.DEFAULT_FLOWS.startswith("maestro test .maestro/ --device {device}")
+    assert "device run: no flows (setting: [proof.app.levels.device] command)" in out
+    assert " ".join(device_run.DEFAULT_FLOWS).startswith("maestro test .maestro/ --device {device}")
 
 
 def test_a_missing_matrix_is_refused_naming_the_path_class(

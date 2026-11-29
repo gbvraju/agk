@@ -23,21 +23,23 @@ ran no device test before a merge.
 
 1. For `[delivery] work_type = "mobile"` on the `node` stack, `basics.py write` appends to `agk.toml`, only when no
    `[proof.app]` exists, a `[proof.app]` area (`dirs = ["src"]`, the Jest test patterns), its `unit` level
-   (`npx jest {files}`, every event, `junit` set) and its `device` level (`python3 scripts/agk/device_run.py`,
-   `env = ["emulator"]`, `main`, `nightly` and `release`, and `flows`). An existing `[proof.app]` is never rewritten:
+   (`npx jest {files}`, every event, `junit` set) and its `device` level (`python3 scripts/agk/device_run.py --
+   <the flow tool's command>`, `env = ["emulator"]`, `main`, `nightly` and `release`). A write prints `protected:
+   \`agk.toml\``, so the foundation's change carries an ADR naming it. An existing `[proof.app]` is never rewritten:
    the levels are proposed as one plain question, as in `mode = "adopt"` and in a personal sidecar, where nothing is
    written into the product.
-2. A level gains one optional key, `flows` (`LEVEL_KEYS` in `common.py`): a text holding `{device}` and `{out}`, the
-   flow tool's command; any other form is refused naming `proof.<area>.levels.<level>.flows`, never the value. Its
-   default is `maestro test .maestro/ --device {device} --format junit --output {out}` (`Q-2179-1` as read); the
-   project may set Detox or its own runner. This adds a key to SPEC-0055 rule 3's list (an amendment proposed here).
+2. SPEC-0055 rule 3's level keys are kept as approved (`Q-2179-4`, the maintainer's answer (b)): no level key is
+   added, and the device level's own `command` names the flow tool after `--`. That flow command holds `{device}`
+   and `{out}`; any other form is refused naming `proof.app.levels.device.command`, never the value. The foundation
+   writes `maestro test .maestro/ --device {device} --format junit --output {out}`, which is also `device_run.py`'s
+   default without `--` (`Q-2179-1` as read); the project may name Detox or its own runner there.
 3. `scripts/agk/device_run.py` (installed) reads the matrix; for each row whose kind (`emulator`, `simulator` or
    `device`) `AGK_TEST_ENV` names it runs the flow command with the row's id, without a shell, and writes
    `docs/test/device-results.md`: the head, the UTC time, the matrix's sha256 and one row per matrix row, `pass`,
    `fail` or `not run (env <name>)`. It prints `evidence: docs/test/device-results.md sha256 <digest>`. It exits 0
    with no fail and at least one pass, 1 on a fail or a refusal, and 3 when no row ran. It starts no emulator and
-   installs nothing (SPEC-0055 rule 4; `Q-2179-2` answered: the person installs both, by the setup plan). A default
-   `flows` with no file under `.maestro/` fails `no flows (setting: [proof.app.levels.device] flows)`.
+   installs nothing (SPEC-0055 rule 4; `Q-2179-2` answered: the person installs both, by the setup plan). A flow
+   command that reads `.maestro/` with no file there fails `no flows (setting: [proof.app.levels.device] command)`.
 4. `device-matrix-results` becomes `kind = "check"` with `step = "device-results"`
    (`scripts/agk/gates/device_results.py`): with a matrix, it fails a missing results file or a matrix row with no
    result, a results file whose matrix digest is not the matrix's (older than the matrix), and a `fail` row; a `not
@@ -46,10 +48,10 @@ ran no device test before a merge.
    this file existed.
 5. A test keeps the class closed: every work type whose playbook has a device gate has a foundation entry
    (`basics.DEVICE_LEVELS`) that writes a device level.
-6. Path classes changed: `scripts/agk/` (`basics.py`, `common.py`, `doctor.py`, the new `device_run.py` and
+6. Path classes changed: `scripts/agk/` (`basics.py`, `doctor.py`, `run_gates.py`'s docstring, the new `device_run.py` and
    `gates/device_results.py`), `config/` (the mobile playbook), `kit/` (`kit/manifest.json`), `agk.toml` (its
-   `testing.map` names the new tests) and `tests/kit/` (the new tests and the mobile gate tests). No workflow, no
-   label and no `required_checks` change.
+   `testing.map` names the new tests) and `tests/kit/` (the new tests, the mobile gate fixtures and the step
+   governance case of the new `agk.toml` writer). No workflow, no label and no `required_checks` change.
 
 ## Consequences
 

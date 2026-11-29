@@ -822,14 +822,14 @@ until a hosting option is chosen; a deploy is the person's own act). With `mode 
 `not written: basics: ...`; no work type prints `basics: not run`. `check_plan.py` refuses a foundation milestone with no
 `Kind: slice` brief, the first working slice. A mobile project (brief #2179, ADR-0903) also gets, only when `agk.toml` has
 no `[proof.app]`, a `[proof.app]` area with a `unit` level (`npx jest {files}`, every event) and a `device` level
-(`python3 scripts/agk/device_run.py`, `env = ["emulator"]`, `main`, `nightly` and `release`, and `flows`, the flow tool's
-command with `{device}` and `{out}`); an existing `[proof.app]` is kept and the levels are proposed.
+(`python3 scripts/agk/device_run.py -- <the flow tool's command, with {device} and {out}>`, `env = ["emulator"]`, `main`,
+`nightly` and `release`); an existing `[proof.app]` is kept and the levels are proposed.
 
-    python3 scripts/agk/device_run.py [--root DIR]
+    python3 scripts/agk/device_run.py [--root DIR] [-- FLOW COMMAND...]
 
 The device level of a mobile project (brief #2179, ADR-0903; SPEC-0055 rules 3 and 4). For each row of
-`docs/test/device-matrix.md` whose kind (`emulator`, `simulator`, `device`) `AGK_TEST_ENV` names, it runs the level's
-`flows` (default `maestro test .maestro/ --device {device} --format junit --output {out}`) without a shell, and writes
+`docs/test/device-matrix.md` whose kind (`emulator`, `simulator`, `device`) `AGK_TEST_ENV` names, it runs the flow command
+after `--` (default `maestro test .maestro/ --device {device} --format junit --output {out}`) without a shell, and writes
 `docs/test/device-results.md`: the head, the UTC time, the matrix digest and one row per matrix row, `pass`, `fail` or
 `not run (env <name>)`; it prints `evidence: docs/test/device-results.md sha256 <digest>`. Exit 0 with a pass and no fail,
 1 on a fail or a refusal, 3 when no row ran. It starts no emulator and installs nothing. `doctor.py` prints
