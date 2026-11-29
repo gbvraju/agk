@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers
+- Amends: ADR-0874
 - Related: SPEC-0050, SPEC-0039, ADR-0818, ADR-0495, ADR-0830, ADR-0718, ADR-0725, ADR-0713, ADR-0306, ADR-0327, brief #2201, plan #661
 - Requirements: REQ-057
 
