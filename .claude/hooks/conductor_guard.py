@@ -224,6 +224,7 @@ FIELDS = ("-f", "--raw-field")
 FILE_FIELDS = ("-F", "--field")
 # the conductor's lines AGK reads (brief #854); an owner ask carries its packet (brief #2097)
 FORM_LINES = ("Verdict:", "Final:", "Correction:", "Owner needed:")
+# brief #2137 (ADR-0885): `Owner ask withdrawn: <comment id>: <reason>` is allowed as any comment
 ISSUE_COMMENTS = re.compile(r"/?repos/([^/\s]+/[^/\s]+)/issues/(\d+)/comments")
 ISSUES_ENDPOINT = re.compile(r"^/?repos/([^/\s]+)/([^/\s]+)/issues$")
 BRIEF_LABEL = "labels[]=agk-brief"

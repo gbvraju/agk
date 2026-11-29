@@ -1,0 +1,1 @@
+- Checks: a fix record names one `Fix type:` and one `Root cause:` (warned before `[flow] brief_study_fails_from`, failed from it), the router's red brief passes the `Wave:` rule, and the steward's daily list counts a cause or test file that merged fixes named twice in 14 days (brief #2128, ADR-0880)
