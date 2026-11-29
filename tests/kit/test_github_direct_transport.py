@@ -40,7 +40,8 @@ from test_session_plan_reads import Double  # noqa: E402
 PLANTED = "-".join(("planted", "example", "value"))  # invented, built from parts
 EP = "repos/acme/widgets/issues/7"
 BODY = {"number": 7, "title": "example"}
-MERGE_READS = 9  # measured (brief #1336 answer 4), plus the permission read (brief #1709)
+# measured (brief #1336 answer 4), the permission read (brief #1709), the brief thread (brief #2173)
+MERGE_READS = 10
 
 
 class Answer:

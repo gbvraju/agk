@@ -40,7 +40,9 @@ e64c725: `merge_cleared.py` has no brief correction hold, and #2154's body does 
    use `verdict_authors` alike; `execution = "local"` makes the same GETs. A correction on the pull request itself
    stays the builder's `watch` event (Q-2173-1: not held here).
 5. The `[testing]` map of the kit's `agk.toml` names `tests/kit/test_merge_cleared_correction.py` beside the tests
-   of `merge_cleared.py`, `prepush.py` and `check_pr_body.py`. No setting is added.
+   of `merge_cleared.py`, `prepush.py` and `check_pr_body.py`. No setting is added. The read budget of one cleared
+   merge in `tests/kit/test_github_direct_transport.py` (`MERGE_READS`) rises from 9 to 10 for the one listing of
+   the brief's thread, as brief #1709 raised it for the permission read.
 
 ## Consequences
 

@@ -172,6 +172,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import kit_root
 import lock as heavy_lock
+from check_pr_body import unapplied_correction
 from common import (
     GITLEAKS_INSTALL,
     PERSONAL_TABLE,
@@ -190,9 +191,7 @@ from common import (
     temp_env,
     utf8_output,
 )
-from check_pr_body import unapplied_correction
 from guard import scan_text
-from reviewers import verdict_authors
 from impact import (
     NAMED,
     WHOLE,
@@ -219,6 +218,7 @@ from impact import (
     workers_setting,
 )
 from proof import area_command, execute, is_test_file, timeout_note
+from reviewers import verdict_authors
 from test_map import refresh
 
 HERE = Path(__file__).resolve().parent
@@ -466,7 +466,9 @@ def brief_correction(root: Path, text: str) -> str | None:
     if comments is None:
         return CORRECTION_UNREAD
     cid = unapplied_correction(comments, text, verdict_authors(root))
-    return None if cid is None else f"prepush: a brief correction {cid} is not named in Corrections applied:"
+    if cid is None:
+        return None
+    return f"prepush: a brief correction {cid} is not named in Corrections applied:"
 
 
 def has_lint(root: Path) -> bool:
