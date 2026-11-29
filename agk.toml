@@ -434,7 +434,8 @@ tests = [
 code = "scripts/agk/check_pr_body.py"
 tests = [
   "tests/kit/test_agk_mk.py", "tests/kit/test_check_kit_tests.py", "tests/kit/test_check_pr_body.py",
-  "tests/kit/test_check_pr_body_fix_record.py", "tests/kit/test_conductor_playbook_evidence.py",
+  "tests/kit/test_check_pr_body_fix_record.py", "tests/kit/test_merge_cleared_correction.py",
+  "tests/kit/test_conductor_playbook_evidence.py",
   "tests/kit/test_decision_files.py", "tests/kit/test_draft_and_progress.py", "tests/kit/test_evidence.py",
   "tests/kit/test_launch_kinds.py", "tests/kit/test_pilot_gaps.py", "tests/kit/test_pr_bodies.py",
   "tests/kit/test_pr_body_behaviour.py", "tests/kit/test_pr_summary.py", "tests/kit/test_prepush_record.py",
@@ -881,6 +882,7 @@ tests = [
   "tests/kit/test_final_accepts.py", "tests/kit/test_launch_kinds.py", "tests/kit/test_merge_cleared_after.py",
   "tests/kit/test_merge_cleared_before.py", "tests/kit/test_merge_cleared_ci.py", "tests/kit/test_upgrade_adr.py",
   "tests/kit/test_merge_cleared_close_brief.py", "tests/kit/test_merge_cleared_fix_issue.py",
+  "tests/kit/test_merge_cleared_correction.py",
   "tests/kit/test_merge_cleared_merger.py", "tests/kit/test_merge_cleared_owner_ask.py",
   "tests/kit/test_merge_cleared_owner.py",
   "tests/kit/test_merge_cleared_pre_tests.py",
@@ -1063,6 +1065,7 @@ tests = [
   "tests/kit/test_evidence_workers.py",
   "tests/kit/test_kit_root.py", "tests/kit/test_kit_suite_selection.py", "tests/kit/test_lock.py", "tests/kit/test_lock_slots.py",
   "tests/kit/test_long_temp_dir.py", "tests/kit/test_prepush.py", "tests/kit/test_prepush_lint_missing_tool.py",
+  "tests/kit/test_merge_cleared_correction.py",
   "tests/kit/test_prepush_lock_inherited.py", "tests/kit/test_prepush_proof_timeout_warning.py",
   "tests/kit/test_prepush_queue.py", "tests/kit/test_prepush_quick_whole.py", "tests/kit/test_prepush_record.py", "tests/kit/test_prepush_regression.py",
   "tests/kit/test_project_test_selection.py", "tests/kit/test_protected_changes_covered_by.py",
