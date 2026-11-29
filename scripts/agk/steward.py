@@ -376,8 +376,8 @@ PREVENT = re.compile(
     re.M,
 )
 PREVENT_ANY = re.compile(r"^Prevent:", re.M)
-REPEAT = re.compile(r"^Lesson: repeat of (\d+):")
-PREVENT_OF = re.compile(r"^Lesson: prevention of (\d+)\b")
+REPEAT = re.compile(r"^Lesson: repeat of (?:comment )?(\d+):")  # brief #2144: both forms
+PREVENT_OF = re.compile(r"^Lesson: prevention of (?:comment )?(\d+)\b")
 KIT_PATHS = ("scripts/agk/", ".claude/", "skills/")
 DIGEST_FILE = Path("docs") / "runs" / "steward" / "memory-digest.md"
 NO_PREVENT = "the Prevent: line of a Lesson"
@@ -1095,14 +1095,14 @@ def lesson(
                 ],
                 None,
             )
-        text = f"repeat of {repeat}: {text}"
+        text = f"repeat of comment {repeat}: {text}"  # the guard reads `comment <id>` (#2144)
         if state == "open" and personal_table(root) is None:
-            body = {"body": f"Lesson repeat: {repeat} seen {seen} times\n\n{WHO}\n"}
+            body = {"body": f"Lesson repeat: comment {repeat} seen {seen} times\n\n{WHO}\n"}
 
             def after():  # noqa: E306 - answer 2 and Q-S4-3: one comment on the open brief
                 call(gh, "POST", f"{ISSUES}/{brief[1]}/comments", body)
     elif prevent_of:
-        text = f"prevention of {prevent_of}\n{text}"
+        text = f"prevention of comment {prevent_of}\n{text}"
     if form and not repeat:
         said = [
             f"warning: lesson {i} names the same prevention; --repeat {i} if it repeats"
