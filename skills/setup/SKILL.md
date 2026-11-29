@@ -1,8 +1,8 @@
 ---
 name: setup
-description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, and the back form removes only the scheduler tasks it added and prepares the reverse settings change. It never commits, pushes or merges.
+description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. It never commits, pushes or merges.
 disable-model-invocation: true
-argument-hint: "[status|restart|back]"
+argument-hint: "[status|restart|mobile|back]"
 ---
 <!--
 SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
@@ -12,14 +12,13 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 
 # /agk:setup
 
-Run it from Claude Code in the project's folder (`claude "/agk:setup"`, or typed in a session). Four forms:
+Run it from Claude Code in the project's folder (`claude "/agk:setup"`, or typed in a session). Five forms:
 `/agk:setup` (read the machine and the project and show the plan), `/agk:setup status` (show the table and the team
-again), `/agk:setup restart` (restart this machine's stopped roles) and
-`/agk:setup back` (undo what it added). The work is one kit helper, `setup.py`, run from this plugin and never installed
-into the project. It reads everything it can itself
-and asks nothing that it can read. A missing tool shows as `waiting` with what to install. On Windows with WSL 2
-chosen, step 6 sets the machine up through `/agk:wsl`'s own script and helper, called unchanged, after the person's
-yes. The only project file it writes is the project-settings change of step 5, on a new branch, after the yes.
+again), `/agk:setup restart` (restart this machine's stopped roles), `/agk:setup mobile` (a mobile project's device
+tools) and `/agk:setup back` (undo what it added). The work is one kit helper, `setup.py`, run from this plugin and
+never installed into the project. It reads everything it can itself and asks nothing that it can read. A missing
+tool shows as `waiting` with what to install. On Windows with WSL 2 chosen, step 6 sets the machine up through
+`/agk:wsl`'s own script and helper, called unchanged, after the person's yes. The only project file it writes is the project-settings change of step 5, on a new branch, after the yes.
 
 ## /agk:setup status
 
@@ -106,6 +105,35 @@ yes. The only project file it writes is the project-settings change of step 5, o
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" plan --json
    ```
+
+## /agk:setup mobile
+
+For a mobile project (`[delivery] work_type = "mobile"`), the plan of step 2 above also lists the tools a device test
+needs: a JDK, the Android command-line tools with `platform-tools`, `emulator` and one system image, Maestro, on macOS
+Xcode's tools and, when the app builds iOS, a simulator runtime; one emulator (AVD) per Android emulator row of
+`docs/test/device-matrix.md`, named `agk-<id>`; and the `AGK_TEST_ENV` line. Each is found first, and only what is
+missing is `waiting`, with its size and time.
+
+1. Show what the mobile form would do, changing nothing:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" mobile
+   ```
+
+2. Tell the person the sizes in one line (a system image is several GB). Ask for one yes. On anything but a yes, stop:
+   nothing changes. On the yes:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" mobile --yes
+   ```
+
+   It installs the JDK by its package (winget on the Windows host, apt or dnf on Linux), the SDK packages by
+   `sdkmanager`, creates the AVDs and starts none, and adds `AGK_TEST_ENV=emulator` (and `simulator` on macOS with an
+   iOS runtime) to the person's own profile; `back` undoes the AVDs and that line. A row still `waiting` names a tool
+   with no package here and how to get it: tell the person, and run `/agk:setup mobile` again after. When the licences
+   of the Android SDK are not yet accepted, show the person `sdkmanager --licenses` to run themselves. Inside WSL, say
+   that the device level runs from Windows; without hardware virtualisation, say that the emulator cannot start and
+   the device level stays `not run`.
 
 ## /agk:setup back
 
