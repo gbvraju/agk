@@ -114,12 +114,21 @@ unmapped fallback and `always_full` read the selection as before. A `*.md` file 
 code when a map entry covers it, a protected-path class holds it or it is an installed file (a
 path of the install lists of `kit/manifest.json` at the head).
 
+`install_helpers` (brief #2161, ADR-0894) is an optional, non-empty list of names; any other value
+is refused naming `setting: testing.install_helpers`. With it, a changed file of the installed set
+(`verbatim`, a `templates` value or `snapshot` of `kit/manifest.json` at the head, or at the base
+for a deleted file, or a file under `kit/templates/` or `config/forms/`) selects, under every
+profile, each test file of the head that imports one of the names or takes one as a function
+argument (`helper_readers`, read by `ast`), printed `installed: <file> -> <k> readers`; such a
+change is never documentation only. Without the key the selection is as before.
+
 A glob is a path glob: `*` and `?` stay in one folder, `**` crosses folders, and `dir/` is
 `dir/**`. A bad setting is refused (CheckError), naming the setting.
 """
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import json
 import math
@@ -170,6 +179,7 @@ KEYS = {
     "every_script_tests",  # retired: refused first by name (brief #1814); agrees with TABLE_KEYS
     "whole_tests",
     "hub_importers",
+    "install_helpers",
     "pre_merge_tests",
     "rerun_alone",
     "map_source",
@@ -269,6 +279,15 @@ WHOLE_KEY = "whole_tests"  # amendment 186 rule 6a (brief #1796)
 HUB_SETTING = "hub_importers"  # brief #2055 answer 2, ADR-0853
 HUB_REFUSED = "hub_importers must be a whole number of at least 1 (setting: testing.hub_importers)"
 WHOLE = "(whole test)"  # the `code` of a test that `whole_tests` added
+# Brief #2161, ADR-0894: a change of an installed file selects every test file that imports one of
+# these helpers or takes one as a fixture (a static read), since such a test never names the path.
+HELPERS_KEY = "install_helpers"
+HELPER_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+HELPERS_BAD = (
+    "testing.install_helpers must be a non-empty list of names (setting: testing.install_helpers)"
+)
+INSTALLED = "(reads the installed set)"  # the `code` of a test that `install_helpers` selected
+INSTALLED_FOLDERS = ("kit/templates/", "config/forms/")
 WHOLE_BAD = (
     "whole_tests must be a non-empty list of test files inside the repository, with forward "
     "slashes and no glob character (setting: testing.whole_tests)"
@@ -344,6 +363,7 @@ class Impact:
     counts: dict[str, tuple[int, int]] = field(default_factory=dict)  # file -> tests, by importers
     hubs: dict[str, int] = field(default_factory=dict)  # hub file -> its importers (ADR-0853)
     whole: list[str] = field(default_factory=list)  # the `whole_tests` files added (brief #1796)
+    installed: dict[str, int] = field(default_factory=dict)  # installed file -> its readers
 
     def data(self) -> dict:
         source = {} if self.map_source is None else {"map_source": self.map_source}
@@ -362,6 +382,7 @@ class Impact:
             ],
             "unmapped": list(self.unmapped),
             **({"whole": list(self.whole)} if self.whole else {}),
+            **({"installed": dict(self.installed)} if self.installed else {}),
         }
 
 
@@ -421,7 +442,8 @@ def testing_table(root: Path) -> dict | None:
             "[testing] is a table of profile, always_full, map, budget_seconds, excluded, "
             "proof_regression, pr_tests, junit, workers, worker_memory_mb, parallel_command, "
             "tools_file, slow_suite_seconds, full_when_share, local_full, results_dir, keep_passed,"
-            " keep_runs, rerun_alone, map_source, whole_tests and smoke (setting: testing)"
+            " keep_runs, rerun_alone, map_source, whole_tests, install_helpers and smoke"
+            " (setting: testing)"
         )
     links = check_links(table.get("links", []), root)
     check_smoke(table.get("smoke", []))
@@ -505,6 +527,11 @@ def testing_table(root: Path) -> dict | None:
     if not isinstance(source, str) or source not in MAP_SOURCES:
         raise CheckError("map_source is curated or generated (setting: testing.map_source)")
     whole = check_whole_tests(table[WHOLE_KEY], root) if WHOLE_KEY in table else []
+    helpers = table.get(HELPERS_KEY, ["x"])
+    if not isinstance(helpers, list) or not helpers:
+        raise CheckError(HELPERS_BAD)
+    if not all(isinstance(h, str) and HELPER_NAME.fullmatch(h) for h in helpers):
+        raise CheckError(HELPERS_BAD)
     return {
         "profile": profile,
         "always_full": list(always_full),
@@ -514,6 +541,7 @@ def testing_table(root: Path) -> dict | None:
         **({WHOLE_KEY: whole} if whole else {}),
         **({"links": links} if links else {}),
         **({HUB_SETTING: hubs} if HUB_SETTING in table else {}),
+        **({HELPERS_KEY: list(helpers)} if HELPERS_KEY in table else {}),
     }
 
 
@@ -1191,7 +1219,8 @@ def select(root: Path, base: str, head: str) -> Impact:
     changed = changed_files(root, base, head)
     hit = next(((g, p) for p in changed for g in table["always_full"] if matches(p, g)), None)
     is_doc = doc_reader(root, head)
-    if changed and not hit and all(is_doc(p) for p in changed):
+    held = installed_changes(root, base, head, changed) if HELPERS_KEY in table else []
+    if changed and not hit and not held and all(is_doc(p) for p in changed):
         return Impact(True, profile, False, None, docs_only=True)
     cfg = load_config(root)
     dirs, patterns = list(cfg["test_dirs"]), list(cfg["test_patterns"])
@@ -1259,6 +1288,9 @@ def select(root: Path, base: str, head: str) -> Impact:
     whole = [t for t in table.get(WHOLE_KEY, []) if t in tests] if changed else []
     for test in whole:  # brief #1796 answer 2: after every other step; only adds
         chosen.setdefault(test, Selected(test, changed[0], WHOLE, []))
+    readers = helper_readers(root, head, tests, table[HELPERS_KEY]) if held else []
+    for test in readers:  # brief #2161 answer 3: under every profile; only adds
+        chosen.setdefault(test, Selected(test, held[0], INSTALLED, []))
     selected = [chosen[t] for t in sorted(chosen)]
     reason = None
     if hit:
@@ -1273,7 +1305,55 @@ def select(root: Path, base: str, head: str) -> Impact:
     found.map_notes = map_notes
     found.counts = counts
     found.hubs = hubs
+    found.installed = {p: len(readers) for p in held}
     return found
+
+
+def installed_changes(root: Path, base: str, head: str, changed: list[str]) -> list[str]:
+    """The CHANGED files of the installed set (brief #2161 answer 1): listed by `kit/manifest.json`
+    (`verbatim`, a `templates` value, `snapshot`, a `/` entry a folder) at HEAD or, for a file the
+    change deleted, at BASE, or under `kit/templates/` or `config/forms/`."""
+    files: set[str] = set()
+    folders = list(INSTALLED_FOLDERS)
+    for rev in (base, head):
+        try:
+            data = json.loads(show(root, rev, MANIFEST) or "{}")
+        except ValueError:
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        templates = data.get("templates")
+        listed = [
+            *(templates.values() if isinstance(templates, dict) else []),
+            *(e for k in ("verbatim", "snapshot") if isinstance(data.get(k), list) for e in data[k]),
+        ]
+        for entry in listed:
+            if isinstance(entry, str):
+                (folders.append if entry.endswith("/") else files.add)(entry)
+    return [p for p in changed if p in files or p.startswith(tuple(folders))]
+
+
+def helper_readers(root: Path, head: str, tests: list[str], helpers: list[str]) -> list[str]:
+    """The TESTS at HEAD that import one of HELPERS or take one as a fixture argument, read by
+    `ast` (no import, no run), so a name in a string or a comment is not a use (brief #2161)."""
+    wanted = set(helpers)
+    found = []
+    for test, source in _blobs(root, head, tests):
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                used = {a.name for a in node.names}
+            elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                args = node.args
+                used = {a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]}
+            else:
+                continue
+            if used & wanted:
+                found.append(test)
+                break
+    return sorted(found)
 
 
 def stripped_copy(
@@ -1478,7 +1558,8 @@ def text(found: Impact) -> list[str]:
         )
     links = [f"link: {k.run} ({k.changed} matches code {k.code})" for k in found.linked]
     whole = [] if found.full else [f"whole: {t}" for t in found.whole]
-    return map_lines(found) + lines + links + unmapped_lines(found) + whole
+    held = [] if found.full else [f"installed: {p} -> {k} readers" for p, k in found.installed.items()]
+    return map_lines(found) + lines + links + unmapped_lines(found) + whole + held
 
 
 def file_line(s: Selected) -> str:
@@ -1487,6 +1568,8 @@ def file_line(s: Selected) -> str:
         return f"  file: {s.test} (names {s.changed})"
     if s.code == SWEEP:
         return f"  file: {s.test} (sweeps the folder of {s.changed})"
+    if s.code == INSTALLED:
+        return f"  file: {s.test} (reads the installed set: {s.changed})"
     if s.code == MAP_ONLY:
         return f"  file: {s.test} ({MAP_ONLY})"
     if s.code == STRIPPED:

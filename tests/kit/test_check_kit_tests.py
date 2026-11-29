@@ -243,15 +243,19 @@ def test_the_kits_own_list_is_set_each_file_exists_with_a_whole_reason():
         assert reason.strip(), line
 
 
-def test_the_installed_files_date_scan_is_a_whole_test():
-    """REQ-050: brief #2157 answer 5 (ADR-0892: the date scan of every installed file runs on
-    each pull request, so a file moved into the installed set cannot turn main red)."""
+def test_the_installed_files_date_scan_runs_as_an_installed_set_reader():
+    """REQ-050: brief #2157 answer 5 and brief #2161 answer 6 (ADR-0894: the date scan of every
+    installed file reads the set through a helper, so every installed change selects it, and it
+    leaves the whole tests)."""
     from pathlib import Path
 
+    import impact
+
     root = Path(__file__).resolve().parents[2]
-    block = whole_block((root / "agk.toml").read_text(encoding="utf-8"))
-    line = next(x for x in block if '"tests/kit_dev/test_no_literal_dates.py"' in x)
-    assert line.partition("# whole:")[2].strip()
+    scan = "tests/kit_dev/test_no_literal_dates.py"
+    table = impact.testing_table(root)
+    assert scan not in table["whole_tests"]
+    assert impact.helper_readers(root, "HEAD", [scan], table["install_helpers"]) == [scan]
 
 
 # Brief #1814 (ADR-0755 decision 4): the retired `every_script_tests` is refused by name, in the

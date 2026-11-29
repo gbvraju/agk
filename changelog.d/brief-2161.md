@@ -1,0 +1,1 @@
+- Change: a change to an installed file selects every test that reads the installed set through the listed test helpers (`[testing] install_helpers`), so a red that only the full suite held is caught on the pull request (brief #2161, ADR-0894)
