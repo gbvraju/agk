@@ -109,6 +109,8 @@ Every incident of a conductor run is a row of the conductor catch log (`docs/run
 
 A rename in a fix list takes its new name from `plan_names.py next --base <feature>-m<milestone>-<part>` and is written `rename <old> to <new>`; `conductor.py check-verdict` refuses a held one (brief #1441).
 
+One failure has one `found-bug` issue (SPEC-0046 rule 7): close a second one filed for a failure already open as a duplicate, with the one comment `Duplicate of #<first>`, so one `Fixes-failure:` line closes it, and list the duplicate once in your report (brief #2162 answer 3).
+
 ## Reviewing
 
 Follow the protocol below, the architect's unchanged, for each pull request and write the verdict in the shape that follows it.

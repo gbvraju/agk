@@ -154,7 +154,9 @@ def test_req053_a_body_without_fixes_failure_asks_no_root_cause(repo):
 
 # --- brief #2162 (ADR-0895): the fix line names the failure issue, never the brief --------------
 
-BRIEF_RULE = "rule 7: Fixes-failure names the brief; name the failure issue (setting: Fixes-failure:)"
+BRIEF_RULE = (
+    "rule 7: Fixes-failure names the brief; name the failure issue (setting: Fixes-failure:)"
+)
 
 
 @pytest.mark.parametrize(

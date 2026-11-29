@@ -24,13 +24,14 @@ the message says which case found (missing, repeated with the count, empty, or t
 length; brief #237). Brief #302 (ADR-0178): an optional line `Finishes: #n` says the pull request
 is the last of brief #n, and is accepted only once and only beside `Brief: #n` naming the same
 number. SPEC-0046 rule 7 (build (c)): a body with a `Fixes-failure: #<issue>` line carries it once
-and the four fix record lines `Symptom:`, `Cause:`, `Reproduce:` and `Fixed-by:`, each exactly
-once, of 1 to 300 characters and with no finding of the data guard's built-in detectors
-(`guard.scan_text`); a body without it is checked as before, and the issue's kind is not checked
-(no network). Brief #2128 (ADR-0880): a body with the fix record also carries one `Fix type:` and
-one `Root cause:` of ADR-0870's form; they fail from `[flow] brief_study_fails_from` and are printed
-as `WARN` lines before it. Messages name the rule, never a value or a word of the body. Files and
-git only."""
+and the four fix record lines `Symptom:`, `Cause:`, `Reproduce:` and `Fixed-by:`, each exactly once,
+of 1 to 300 characters and with no finding of the data guard's built-in detectors
+(`guard.scan_text`); a body without it is checked as before. Brief #2162 (ADR-0895): the line never
+names the body's `Brief: #n` or `Finishes: #n`; the issue's kind is read only by the merge
+(`merge_cleared.py`), never here (no network). Brief #2128 (ADR-0880): a body with the fix record
+also carries one `Fix type:` and one `Root cause:` of ADR-0870's form; they fail from `[flow]
+brief_study_fails_from` and are printed as `WARN` lines before it. Messages name the rule, never a
+value or a word of the body. Files and git only."""
 
 from __future__ import annotations
 
@@ -187,6 +188,11 @@ def fix_record_problems(text: str) -> list[str]:
         problems.append(rule + f"there are {len(fixes)} '{FIXES}' lines; exactly one is required")
     elif not re.fullmatch(LINK, fixes[0]):
         problems.append(rule + f"the '{FIXES}' line must name one issue as '#<issue>'")
+    elif fixes[0] in {field(text, "Brief:"), field(text, "Finishes:")}:  # brief #2162 answer 1
+        problems.append(
+            "SPEC-0046 rule 7: Fixes-failure names the brief; name the failure issue "
+            "(setting: Fixes-failure:)"
+        )
     for label in RECORD:
         values = lines_of(text, label)
         if not values:
