@@ -365,6 +365,9 @@ seen["cwd"] = os.getcwd()
 with log.open("a", encoding="utf-8") as out:
     out.write(json.dumps(seen) + "\n")
 n = len(log.read_text(encoding="utf-8").splitlines())
+if os.environ.get("STUB_STOP") == str(n):  # the machine stops: the run loop dies here
+    os.kill(os.getppid(), 9)
+    sys.exit(0)
 home = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p"
 home.mkdir(parents=True, exist_ok=True)
 usage = {"input_tokens": 100, "output_tokens": 10, "cache_creation_input_tokens": 5,
@@ -430,8 +433,10 @@ def run_eval(stub: dict, *more: str, **env: str) -> subprocess.CompletedProcess:
         "--at": "2026-11-27T19:30:00Z",
         "--out": str(root / "out"),
     }
+    flags = [x for x in more if x == "--resume"]
+    more = tuple(x for x in more if x != "--resume")
     given.update(zip(more[0::2], more[1::2], strict=True))  # an option given replaces its default
-    args = ["run", *(x for pair in given.items() for x in pair)]
+    args = ["run", *(x for pair in given.items() for x in pair), *flags]
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=root,
@@ -466,7 +471,7 @@ def test_ac8_run_writes_three_records_with_no_github_call(stub):
         10,
         40,
     )
-    assert cost["usd"] == "not priced (setting: cost.prices)"  # the kit has no [cost] table
+    assert cost["usd"] == "not priced (setting: cost.prices)"  # the kit prices no `model-a`
     assert records[0]["objective"]["accessibility"] == "not-run"
     assert records[0]["objective"]["tests"] == "not-run (setting: personal.test_command)"
     calls = stub_calls(stub)
@@ -574,6 +579,94 @@ def test_ac8_in_team_mode_only_a_spec_approver_yes_starts_a_run(stub, monkeypatc
     assert stub_calls(stub) == [] and not (root / "out").exists()
 
 
+# Brief #2164: `run --resume` keeps each complete run of the same kit (ADR-0896).
+
+
+def test_ac8_a_stopped_evaluation_resumes_and_keeps_its_complete_run(stub):
+    """REQ-084 AC8: brief #2164 answers 1 and 5 (stopped after run 1, resumed; a leftover scratch
+    folder is removed)."""
+    stopped = run_eval(stub, STUB_STOP="3")  # the second run's build: the loop dies there
+    assert stopped.returncode != 0
+    folder = stub["root"] / "out" / "booking-web"
+    assert (folder / "run-1.json").is_file() and not (folder / "run-2.json").exists()
+    assert (folder / "scratch-2").is_dir()  # left by the stopped run
+    first = (folder / "run-1.json").read_text("utf-8")
+    proc = run_eval(stub, "--resume")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.splitlines()[:3] == ["run 1: kept", "run 2: complete", "run 3: complete"]
+    assert (folder / "run-1.json").read_text("utf-8") == first
+    assert len(stub_calls(stub)) == 3 + 4  # two calls of run 1, the stopped one, then runs 2 and 3
+    assert run("median", str(stub["root"] / "out")).returncode == 0
+
+
+def test_ac8_resume_runs_again_a_run_of_another_kit_and_an_unreadable_record(stub):
+    """REQ-084 AC8: brief #2164 answer 4 (another `kit.sha`; a record failing `record_problems`
+    is kept as `.old`)."""
+    assert run_eval(stub).returncode == 0
+    folder = stub["root"] / "out" / "booking-web"
+    rec = json.loads((folder / "run-1.json").read_text("utf-8"))
+    rec["kit"]["sha"] = "0" * 40
+    (folder / "run-1.json").write_text(json.dumps(rec), "utf-8")
+    (folder / "run-2.json").write_text("{", "utf-8")
+    proc = run_eval(stub, "--resume")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    lines = proc.stdout.splitlines()
+    assert lines[:2] == ["run 1: another kit, run again", "run 1: complete"]
+    assert lines[2:5] == ["run 2: unreadable, run again", "run 2: complete", "run 3: kept"]
+    assert (folder / "run-2.json.old").read_text("utf-8") == "{"
+    assert json.loads((folder / "run-1.json").read_text("utf-8"))["kit"]["sha"] != "0" * 40
+    assert len(stub_calls(stub)) == 6 + 4
+
+
+def test_ac8_resume_runs_again_an_incomplete_run_and_keeps_three_complete_runs(stub):
+    """REQ-084 AC8: brief #2164 answers 1 and 4 (`incomplete` runs again; all kept runs nothing)."""
+    assert run_eval(stub, STUB_FAIL="3").returncode == 0  # run 2 incomplete
+    proc = run_eval(stub, "--resume")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.splitlines()[:3] == ["run 1: kept", "run 2: complete", "run 3: kept"]
+    again = run_eval(stub, "--resume")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert again.stdout.splitlines() == [
+        "run 1: kept",
+        "run 2: kept",
+        "run 3: kept",
+        "ok eval: booking-web: 3 runs kept",
+    ]
+    assert len(stub_calls(stub)) == 5 + 2
+
+
+def test_ac8_resume_with_no_product_folder_runs_all_three(stub):
+    """REQ-084 AC8: brief #2164 answer 3."""
+    proc = run_eval(stub, "--resume")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.splitlines()[-1] == "ok eval: booking-web: 3 runs written"
+    assert len(stub_calls(stub)) == 6
+
+
+def test_ac8_without_resume_a_folder_holding_the_product_is_refused_naming_it(stub):
+    """REQ-084 AC8: brief #2164 answer 1 (the refusal stays and names `--resume`)."""
+    (stub["root"] / "out" / "booking-web").mkdir(parents=True)
+    proc = run_eval(stub)
+    assert proc.returncode == 2
+    assert "(option: --out)" in proc.stderr and "--resume" in proc.stderr
+    assert stub_calls(stub) == []
+    twice = run_eval(stub, "--resume", "--resume")
+    assert twice.returncode == 2 and "(option: --resume)" in twice.stderr
+
+
+def test_ac8_a_kept_run_must_name_the_tier_model():
+    """REQ-084 AC8: brief #2164 answer 2 (`tier_ok` holds for a kept run)."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import eval_run
+
+    rec = {"status": "complete", "kit": {"sha": "abc"}, "models": ["model-a"]}
+    assert eval_run.kept(rec, "abc", None) is None
+    assert eval_run.kept(rec, "abc", "model-a") is None
+    assert eval_run.kept(rec, "abc", "model-b") == "another tier model"
+    assert eval_run.kept(rec, "def", None) == "another kit"
+    assert eval_run.kept({**rec, "status": "incomplete"}, "abc", None) == "incomplete"
+
+
 def test_ac8_the_cost_is_priced_by_kind_and_a_reply_of_another_model_fails_the_tier():
     """REQ-084 AC8: SPEC-0077 rule 9 (answer 6: `[cost] prices`; answer 7 and `Q-PG-8`)."""
     from decimal import Decimal
@@ -593,3 +686,98 @@ def test_ac8_the_cost_is_priced_by_kind_and_a_reply_of_another_model_fails_the_t
     assert eval_run.tier_ok(["model-a"], "model-a")
     assert not eval_run.tier_ok(["model-a", "model-b"], "model-a")
     assert eval_run.tier_ok(["model-a", "model-b"], None)  # unset: recorded, `(verify)`
+
+
+# Brief #2153: the median prices a saved run that was not priced when saved (REQ-084).
+NOT_PRICED = "not priced (setting: cost.prices)"
+
+
+def eval_module():
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import eval_run
+
+    return eval_run
+
+
+def unpriced(n: int, **over) -> dict:
+    """A complete run saved before the prices were set: 1M input and 1M output tokens."""
+    cost = {"input": 1_000_000, "cache_write": 0, "cache_read": 0, "output": 1_000_000}
+    cost.update(other="unknown", total=2_000_000, usd=NOT_PRICED)
+    return record(n, cost=dict(cost, **over.pop("cost", {})), **over)
+
+
+def prices_of(**rows: dict) -> dict:
+    from decimal import Decimal
+
+    return {m: {k: Decimal(str(v)) for k, v in row.items()} for m, row in rows.items()}
+
+
+ROW = {"input": 1, "output": 2, "cache_write": 1.25, "cache_read": 0.1}
+
+
+def test_ac8_the_median_prices_unpriced_runs_from_their_saved_tokens(tmp_path):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answers 2 and 5: priced at median, never 0)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3)])
+    before = {p: p.read_bytes() for p in runs.rglob("*.json")}
+    fails, report = eval_run.median(runs, prices_of(**{"model-a": ROW}))
+    assert fails == []
+    # 1M input at 1 usd and 1M output at 2 usd over three accepted features
+    assert "booking-web cost per accepted feature 1.00 usd (priced at median)" in report
+    assert {p: p.read_bytes() for p in runs.rglob("*.json")} == before  # never rewritten
+
+
+def test_ac8_a_mix_of_saved_and_median_priced_runs_gives_one_marked_median(tmp_path):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 4: a saved `usd` is kept)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [record(1), record(3), unpriced(2)])
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW}))
+    # per feature: 1.00 (saved 3.0), 3.00 (saved 9.0) and 1.00 (priced): median 1.00
+    assert "booking-web cost per accepted feature 1.00 usd (priced at median)" in report
+    saved_runs = write_runs(tmp_path / "saved", [record(1), record(2), record(3)])
+    _, saved = eval_run.median(saved_runs, {})
+    assert "booking-web cost per accepted feature 2.00 usd" in saved  # no mark when none priced
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"models": ["model-a", "model-b"]},
+        {"models": ["model-z"]},
+        {"cost": {"cache_read": "unknown"}},
+    ],
+)
+def test_ac8_two_models_a_missing_row_or_an_unknown_kind_stay_unknown(tmp_path, over):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: never a guess, never 0)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3, **over)])
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW, "model-b": ROW}))
+    assert "booking-web cost per accepted feature unknown" in report
+
+
+def test_ac8_a_negative_price_is_refused_naming_the_setting(tmp_path, monkeypatch, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: the setting, never the value)."""
+    eval_run = eval_module()
+    kit = tmp_path / "kit"
+    (kit / "kit").mkdir(parents=True)
+    (kit / "kit" / "manifest.json").write_text("{}", "utf-8")
+    (kit / "evals").mkdir()
+    (kit / "agk.toml").write_text("[cost.prices.model-a]\ninput = -7.5\n", "utf-8")
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3)])
+    monkeypatch.setattr(eval_run, "KIT", kit)
+    assert eval_run.main(["median", str(runs)]) == 2
+    err = capsys.readouterr().err
+    assert "(setting: cost.prices.input)" in err and "-7.5" not in err
+
+
+def test_ac8_the_kit_prices_its_own_runs_and_ships_no_price():
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 1; ADR-0544 decision 5 for projects)."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import metrics
+
+    prices = metrics.cost_prices(KIT_ROOT)
+    assert prices and all(
+        set(row) == {"input", "output", "cache_write", "cache_read"} for row in prices.values()
+    )
+    shipped = tomllib.loads((KIT_ROOT / "kit" / "templates" / "agk.toml").read_text("utf-8"))
+    assert "prices" not in shipped.get("cost", {})
