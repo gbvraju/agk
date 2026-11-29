@@ -83,6 +83,10 @@ RECORD = {
     "review": TABLE,
     "accepted": STRS,
 }
+BY = "by_model"  # the run's tokens by model id (brief #2172 answer 1)
+# models priced by prompt length, whose `agk.toml` row is the long-prompt price: a cost that
+# includes their tokens is an upper bound and reads `at most` (Q-2172-1, answered; ADR-0898)
+AT_MOST = frozenset({"claude-haiku-5-5"})
 COST = ("input", "cache_write", "cache_read", "output", "other", "total")
 WORDS = ("unknown", "not-run")  # a figure not read, never 0
 STAGES_MORE = ("review", "tier", "unknown")
@@ -304,7 +308,9 @@ def record_problems(data: dict, product: str, n: int) -> list:
             _is(value, INT if key != "usd" else NUM) or value in WORDS or _priced(key, value)
         ):
             out.append((rule, "a value of the wrong type", f"cost.{key}"))
-    out += [(rule, "an unknown key", f"cost.{k}") for k in cost if k not in (*COST, "usd")]
+    out += [(rule, "an unknown key", f"cost.{k}") for k in cost if k not in (*COST, "usd", BY)]
+    if BY in cost and not _by_model_ok(cost[BY]):
+        out.append((rule, "a value of the wrong type", f"cost.{BY}"))
     review: dict = _as(data.get("review"), TABLE, {})
     if any(k not in LAYERS for k in review):
         out.append((rule, "an unknown layer", "review"))
@@ -318,6 +324,19 @@ def record_problems(data: dict, product: str, n: int) -> list:
     if len(accepted) != len(set(accepted)):
         out.append((rule, "a repeated acceptance id", "accepted"))
     return list(dict.fromkeys(out))
+
+
+def _by_model_ok(value: Any) -> bool:
+    """Brief #2172 answer 1: one table per model of the four kinds, each an integer or a word."""
+    import metrics
+
+    kinds = {kind for kind, _ in metrics.COST_KINDS}
+    return _is(value, TABLE) and all(
+        _is(row, TABLE)
+        and set(row) == kinds
+        and all(_is(v, INT) or v in WORDS for v in row.values())
+        for row in value.values()
+    )
 
 
 def _priced(key: str, value: Any) -> bool:
@@ -337,19 +356,53 @@ def per_feature(rec: dict) -> float | None:
     return usd / len(accepted)
 
 
-def priced(rec: dict, prices: dict) -> float | None:
-    """A complete run saved `not priced` priced from its saved token sums (brief #2153 answer 2):
-    one model with a row and the four kinds numbers, else None; the record is never rewritten."""
+def priced(rec: dict, prices: dict) -> tuple[float, bool] | None:
+    """(usd, at most) of a complete run saved `not priced`, from its saved token sums (brief #2153
+    answer 2, brief #2172 answers 2 and 3): by model when saved so, else one model's row, else the
+    dearest row of its models as a ceiling; None for a model with no row or a kind not a number.
+    The record is never rewritten."""
     import metrics
 
     cost, models = rec["cost"], rec["models"]
-    if cost["usd"] != NOT_PRICED or len(models) != 1 or models[0] not in prices:
+    if cost["usd"] != NOT_PRICED or not models or any(m not in prices for m in models):
         return None
     kinds = [kind for kind, _ in metrics.COST_KINDS]
-    if not all(_is(cost.get(kind), INT) for kind in kinds):
-        return None
-    usd = metrics.usd_of(models[0], {kind: cost[kind] for kind in kinds}, prices)
-    return None if usd is None else round(float(usd), 4)
+    if BY in cost:
+        parts, at_most = list(cost[BY].items()), False
+    elif len(models) == 1:
+        parts, at_most = [(models[0], cost)], False
+    else:  # the highest price of each kind every row names
+        rows = [prices[m] for m in models]
+        dear = {k: max(r[k] for r in rows) for k in kinds if all(k in r for r in rows)}
+        prices, parts, at_most = {"": dear}, [("", cost)], True
+    usd = Decimal(0)
+    for model, tokens in parts:
+        if model not in prices or not all(_is(tokens.get(kind), INT) for kind in kinds):
+            return None
+        part = metrics.usd_of(model, {kind: tokens[kind] for kind in kinds}, prices)
+        if part is None:
+            return None
+        usd += part
+    return round(float(usd), 4), at_most
+
+
+def feature_costs(complete: list[dict], prices: dict) -> str:
+    """The cost per accepted feature of complete runs: the median, `at most` when a ceiling is in
+    it or a model of AT_MOST was used, marked `(priced at median)` when a run was priced here;
+    `unknown` when any is unknown."""
+    costs, marked, at_most = [], False, False
+    for rec in complete:
+        cost = per_feature(rec)
+        found = None if cost is not None or not rec["accepted"] else priced(rec, prices)
+        if found is not None:
+            cost, marked, at_most = found[0] / len(rec["accepted"]), True, at_most or found[1]
+        at_most = at_most or bool(AT_MOST & set(rec["models"]))
+        costs.append(cost)
+    known = [c for c in costs if c is not None]
+    if not known or len(known) < len(costs):
+        return "unknown"
+    money = f"{statistics.median(known):.2f} usd"
+    return ("at most " if at_most else "") + money + (" (priced at median)" if marked else "")
 
 
 def median(folder: Path, prices: dict | None = None) -> tuple[list[str], list[str]]:
@@ -383,16 +436,7 @@ def median(folder: Path, prices: dict | None = None) -> tuple[list[str], list[st
         for layer in LAYERS:
             value = statistics.median(rec["review"][layer] for rec in complete)
             report.append(f"{product.name} {layer} {value:g}")
-        costs, marked = [], False
-        for rec in complete:
-            cost = per_feature(rec)
-            usd = None if cost is not None or not rec["accepted"] else priced(rec, prices or {})
-            if usd is not None:
-                cost, marked = usd / len(rec["accepted"]), True
-            costs.append(cost)
-        known = [c for c in costs if c is not None]
-        money = f"{statistics.median(known):.2f} usd" if len(known) == len(costs) else "unknown"
-        money += " (priced at median)" if marked and known == costs else ""
+        money = feature_costs(complete, prices or {})
         report.append(f"{product.name} cost per accepted feature {money}")
     return fails, report
 
@@ -578,6 +622,13 @@ def cost_of(replies: list[dict], prices: dict) -> dict:
     out["other"] = "unknown"  # the replies carry no other kind; it is in no total
     total = metrics.total_of(sums)
     out["total"] = "unknown" if total is None else total
+    by_model: dict = {}
+    for reply in replies:
+        metrics.add_tokens(by_model.setdefault(reply["model"], {}), reply["tokens"])
+    out[BY] = {
+        m: {k: "unknown" if t[k] is None else t[k] for k, _ in metrics.COST_KINDS}
+        for m, t in by_model.items()
+    }
     if any(r["model"] not in prices for r in replies):
         out["usd"] = NOT_PRICED
         return out

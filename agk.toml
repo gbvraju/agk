@@ -1676,8 +1676,8 @@ command = "(python3 -m pytest --version && ruff --version) >/dev/null 2>&1 || py
 cwd = "."
 # The kit prices its own evaluation runs (brief #2153, ADR-0891; ADR-0544 decision 5 still ships no price to a project): USD per
 # million tokens of each kind, read on 2026-11-29 from https://platform.claude.com/docs/en/about-claude/pricing (model pricing table).
-# cache_write is the 5-minute cache write price (verify: the saved sums do not split the cache lifetime). A model priced by prompt
-# length (Claude Haiku 5.5) has no row, so its runs stay unknown. A change needs an ADR (agk.toml is protected).
+# cache_write is the 5-minute cache write price (verify: the saved sums do not split the cache lifetime). A change needs an ADR
+# (agk.toml is protected).
 [cost.prices.claude-fable-5-2]
 input = 8
 output = 40
@@ -1688,6 +1688,14 @@ input = 4
 output = 20
 cache_write = 5
 cache_read = 0.20
+# Claude Haiku 5.5 is priced by prompt length; the saved sums do not split it, so its row is the price for prompts over 100,000
+# tokens, read on 2026-11-29 from the same page: a cost that includes it is never under-stated and reads `at most` (brief #2172,
+# ADR-0898, Q-2172-1; verify).
+[cost.prices.claude-haiku-5-5]
+input = 0.50
+output = 2.50
+cache_write = 0.625
+cache_read = 0.05
 [cost.prices.claude-opus-5]
 input = 5
 output = 25

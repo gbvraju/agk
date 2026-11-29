@@ -167,6 +167,8 @@ def _runs(folder: Path) -> dict[str, list]:
 def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
     """Answer 1: the record of the runs under RUNS for DAY, compared with the last accepted."""
     import eval_run
+    import metrics
+    from common import CheckError
     from guard import scan_text
 
     from config import guard_patterns
@@ -178,6 +180,10 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
     path = root / FOLDER / f"{day}.md"
     if path.exists():
         return 1, [EXISTS]
+    try:
+        prices = metrics.cost_prices(root)
+    except CheckError as exc:
+        return 1, [str(exc)]
     fails = eval_run.median(Path(runs))[0] if Path(runs).is_dir() else []
     products = _runs(Path(runs)) if Path(runs).is_dir() and not fails else {}
     if fails or not products:
@@ -195,11 +201,8 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
         rows, medians[name], short, complete = _product(name, recs)
         table += rows
         regressions += [short] if short else []
-        costs += [eval_run.per_feature(r) for r in complete]
-    known = [c for c in costs if c is not None]
-    cost = (
-        f"{statistics.median(known):.2f} usd" if known and len(known) == len(costs) else "unknown"
-    )
+        costs += complete
+    cost = eval_run.feature_costs(costs, prices)  # the median's pricing (brief #2172 answer 5)
     last = accepted(root)
     regressions += compare(medians, last[1]["medians"] if last else None, tol)
     ((version, sha),) = kits
