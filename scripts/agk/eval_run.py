@@ -329,7 +329,9 @@ def _by_model_ok(value: Any) -> bool:
 
     kinds = {kind for kind, _ in metrics.COST_KINDS}
     return _is(value, TABLE) and all(
-        _is(row, TABLE) and set(row) == kinds and all(_is(v, INT) or v in WORDS for v in row.values())
+        _is(row, TABLE)
+        and set(row) == kinds
+        and all(_is(v, INT) or v in WORDS for v in row.values())
         for row in value.values()
     )
 
@@ -391,9 +393,10 @@ def feature_costs(complete: list[dict], prices: dict) -> str:
         if found is not None:
             cost, marked, at_most = found[0] / len(rec["accepted"]), True, at_most or found[1]
         costs.append(cost)
-    if not costs or None in costs:
+    known = [c for c in costs if c is not None]
+    if not known or len(known) < len(costs):
         return "unknown"
-    money = f"{statistics.median(costs):.2f} usd"
+    money = f"{statistics.median(known):.2f} usd"
     return ("at most " if at_most else "") + money + (" (priced at median)" if marked else "")
 
 

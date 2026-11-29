@@ -805,7 +805,12 @@ def test_ac8_a_two_model_run_saves_its_tokens_by_model():
     replies.append({"model": "model-b", "tokens": dict(tokens, output=None)})
     cost = eval_run.cost_of(replies, {})
     assert cost["input"] == 40 and cost["output"] == "unknown"
-    assert cost["by_model"]["model-a"] == {"input": 20, "output": 40, "cache_write": 0, "cache_read": 10}
+    assert cost["by_model"]["model-a"] == {
+        "input": 20,
+        "output": 40,
+        "cache_write": 0,
+        "cache_read": 10,
+    }
     assert cost["by_model"]["model-b"]["output"] == "unknown"
     assert eval_run.record_problems(record(1, cost=cost | {"total": 0}), "booking-web", 1) == []
 
