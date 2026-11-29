@@ -1062,6 +1062,13 @@ as prepush builds them from the head, never as the record writes them, exit code
 prepush runs is a difference. It ends with one `Evidence check: agrees|differs, ...` line to quote, posts nothing, and
 exits 0 when the record agrees, 1 when it differs, 2 on a usage error or a bad record, 3 on an I/O error (ADR-0233).
 
+Without gitleaks, the conductor's light re-prove record in local mode runs the head's prepush with
+`python3 scripts/agk/prepush.py --carry-scan <old head>` (a 40-hex commit, else refused naming the option): the
+`secret-scan` step carries the old head's gitleaks scan from its record in the shared folder only when the new head is
+the light merge of the old head and the default branch (`session_plan.light_merge`), along at most 8 light merges, and
+records it as `["carried", <old head>, <record sha12>]`; `evidence.py check` accepts it on the same proof, and the merger
+still needs every required check green on GitHub for that head (brief #2201, ADR-0913).
+
 ## Actions minutes
 
     python3 scripts/agk/minutes.py [--json | --line] [--repo OWNER/REPO] [--today YYYY-MM-DD] [--api-dir DIR]

@@ -5,7 +5,7 @@
 """The fast checks before a push (brief #326, ADR-0186).
 
     python3 scripts/agk/prepush.py [--body FILE] [--base REF] [--quick] [--no-lock]
-        [--record [FILE]] [--queue]
+        [--record [FILE]] [--queue] [--carry-scan SHA]
 
 Runs, in order, the checks CI would fail a pull request on first, and stops at the first failure
 with that step's own output:
@@ -133,6 +133,14 @@ Brief #1329 (ADR-0564): a `--record FILE` whose folder is not the clone's shared
 is still written, and prepush prints one line after it, `OUTSIDE_LINE` below, naming the option and
 never the path: a conductor on the same machine reads only that folder or its scratch folder. It
 changes no exit code, no step and no record field.
+
+Brief #2201 (ADR-0913): `--carry-scan <old head>` (a 40-hex commit, else refused naming the option)
+lets the `secret-scan` step pass without gitleaks only when the old head's record in the shared
+evidence folder agrees as it stands and ran gitleaks (or carried a scan along at most `CARRY_DEPTH`
+light merges that ends in one), and `session_plan.light_merge` proves that `HEAD` is the old head's
+light merge of the base. The step is recorded as `["carried", <old head>, <record sha12>]`. A body
+that declares the deferral, or any other case, is today's outcome; with gitleaks the option is
+ignored. The conductor's light re-prove record in local mode passes it (ADR-0818).
 
 SPEC-0046 rule 11 (build (f)): the run folders of brief #613 (ADR-0299) are retired. The keys
 `[testing] results_dir`, `keep_passed` and `keep_runs` keep their checks and do nothing: no folder,
@@ -655,7 +663,9 @@ def deferred(root: Path, body: Path | None) -> str | None:
     return None if BUILDER_BRANCH.fullmatch(branch) else NOT_BUILDER
 
 
-CARRY_DEPTH = 8  # light merges in a row a scan carries along: merge_cleared.CARRY_DEPTH (brief #2201)
+CARRY_DEPTH = (
+    8  # light merges in a row a scan carries along: merge_cleared.CARRY_DEPTH (brief #2201)
+)
 CARRY_REFUSED = "prepush: the option is refused (option: --carry-scan)"
 CARRIED_TOOL = "carried"  # argv[0] of a carried scan's record step: ["carried", <old>, <sha12>]
 CARRIED_TEXT = (
@@ -735,14 +745,19 @@ def default_shared(root: Path, base: str) -> list[str]:
         "shared_indexes", list(session_plan.SHARED_INDEXES)
     )
     if not isinstance(value, list) or not all(
-        isinstance(v, str) and v.strip() and not session_plan.has_wildcard(v) and not v.endswith("/")
+        isinstance(v, str)
+        and v.strip()
+        and not session_plan.has_wildcard(v)
+        and not v.endswith("/")
         for v in value
     ):
         raise CheckError(session_plan.INDEXES_REFUSED)
     return list(value)
 
 
-def carries(root: Path, old: str, new: str, base: str, shared: list[str], depth: int = 0) -> str | None:
+def carries(
+    root: Path, old: str, new: str, base: str, shared: list[str], depth: int = 0
+) -> str | None:
     """The sha12 of OLD's record when NEW may carry OLD's secret scan (brief #2201 answers 1 and
     6): OLD's record agrees, NEW is the light merge of OLD and a commit of BASE
     (`session_plan.light_merge`), and OLD's scan ran gitleaks or itself carried one, along a chain
