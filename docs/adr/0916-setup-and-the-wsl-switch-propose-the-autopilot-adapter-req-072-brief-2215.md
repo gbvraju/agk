@@ -30,7 +30,7 @@ that check on its first run (root cause `setup-proposes-replaced-key`).
    proposal of a replaced setting cannot return.
 5. SPEC-0065 rule 9 names `launch_adapter` among the proposed settings; the rule also names `[autopilot]`, and
    `[autopilot] adapter` is its replacement (Q-2215-1, within). The next amendment of rule 9 names the new key.
-6. Path classes changed: `scripts/agk/` (`setup.py`, `wsl.py`), `tests/kit/` (`test_setup_settings.py`,
+6. Path classes changed: `scripts/agk/` (`setup.py`, `wsl.py`), `tests/kit/` (`test_setup_settings.py`, `test_setup_linux.py`,
    `test_wsl_setup.py`), `docs/guides/` (`local-mode.md`). No workflow, label, ruleset or required-check change.
 
 ## Consequences
