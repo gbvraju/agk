@@ -6,7 +6,7 @@
 - Related: ADR-0880, ADR-0884, SPEC-0046, REQ-053, brief #2162, #2155, #2156, #2157, #2159
 - Requirements: REQ-053
 
-Protected classes: `agk.toml`, `scripts/agk/`, `.claude/`, `tests/kit/`
+Protected classes: `agk.toml`, `scripts/agk/`, `tests/kit/`
 
 ## Context
 
@@ -29,7 +29,8 @@ issues #2155 and #2156 stayed open and their fix record is not found. Measured o
    it. A body with no such line reads nothing and is unchanged.
 3. One failure has one `found-bug` issue: the conductor closes a second one filed for a failure already open as a
    duplicate with the comment `Duplicate of #<first>`, so one `Fixes-failure:` line closes it, and lists it once in
-   its report (`.claude/agents/conductor.md`).
+   its report. The rule is written in step 4 of `docs/runbooks/red-default-branch.md`, not in
+   `.claude/agents/conductor.md`: the rule budget of the agent files only goes down (ADR-0874).
 4. Settings: `[failures] issues` on or off changes nothing here (the line is the builder's in both). The merge step
    runs only where `merge_cleared.py` merges: `auto_merge` on, `execution` not `local`, `forge` not `files`. With
    `auto_merge` off, in local mode and in personal mode the person or the conductor merges, and decision 1 still
