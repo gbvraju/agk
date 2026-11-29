@@ -429,7 +429,12 @@ NODE_CODES = [  # the `node` entry's codes on the default branch at ed342cf1, be
 PIP = {**PYPROJECT, "stack": "python-pip"}
 NODE = {
     "stack": "node", "lint": "node-lint", "format": "node-format", "type": "node-type",
-    "config": "package.json", "rules": {"tool": "eslint", "codes": NODE_CODES},
+    "config": "package.json", "rules": {"tool": "eslint", "codes": NODE_CODES, "work_types": {
+        "mobile": [  # brief #2184 (ADR-0906): a mobile project's React rules
+            "react-hooks/rules-of-hooks", "react-hooks/exhaustive-deps",
+            "react-native/no-inline-styles",
+        ],
+    }},
 }
 # Each playbook's own entries on the default branch at ed342cf1, held as data, without `runtime`.
 MAIN = {
