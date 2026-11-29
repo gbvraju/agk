@@ -213,6 +213,7 @@ def test_an_installed_project_writes_its_foundation_files(shared_copy):
         env=clean_env(),
     )
     assert done.returncode == 0, done.stdout + done.stderr
-    for rel in (".env.example", "README.md", "docs/deploy.md", "api/app.py", "api/logs.py"):
+    for rel in (".env.example", "docs/deploy.md", "api/app.py", "api/logs.py"):
         assert f"wrote {rel}" in done.stdout.splitlines(), done.stdout
-    assert "{{" not in (root / "README.md").read_text(encoding="utf-8")
+    assert "kept README.md" in done.stdout.splitlines()  # the install's own README is kept
+    assert "{{" not in (root / "docs" / "deploy.md").read_text(encoding="utf-8")

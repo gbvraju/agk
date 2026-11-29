@@ -2677,7 +2677,7 @@ def render_no_kit(as_json: bool) -> str:
     return f"agk doctor none\n{NO_KIT}: {NO_KIT_TEXT}\nsummary: {NO_KIT}\n"
 
 
-KIT_HASHES = Path(__file__).resolve().parents[2] / "kit" / "hashes.json"
+HASHES_REL = "kit/hashes.json"
 PINNED_SETTING = "(setting: personal.plugin_version)"
 NO_ROW = "kit/hashes.json has no row for the recorded version"
 WINDOWS_PERMISSIONS = (
@@ -2686,13 +2686,30 @@ WINDOWS_PERMISSIONS = (
 )
 
 
-def pinned_lines(root: Path, version: object, hashes: Path = KIT_HASHES) -> list[str]:
+def plugin_hashes(root: Path) -> Path | None:
+    """The plugin's `kit/hashes.json` by `kit_root.plugin_root` (brief #2142, ADR-0886): a sidecar
+    and a clean project run the plugin's copy of this script, and only the plugin holds the table;
+    None where no plugin is found (an installed project's own copy), never the copy beside this
+    file."""
+    import kit_root  # noqa: PLC0415 - the one resolver
+
+    try:
+        return kit_root.plugin_root(root) / HASHES_REL
+    except kit_root.Refused:
+        return None
+
+
+def pinned_lines(root: Path, version: object, hashes: Path | None = None) -> list[str]:
     """SPEC-0041 rule 26: each pinned copy in the sidecar against `kit/hashes.json` for the
-    recorded plugin version, its bytes as they are and with CRLF read as LF; a difference is
-    reported, never its text and never the version (Q-1506-3: it does not fail the doctor)."""
+    recorded plugin version (the plugin's, `plugin_hashes`), its bytes as they are and with CRLF
+    read as LF; a difference is reported, never its text and never the version (Q-1506-3: it does
+    not fail the doctor)."""
     if not isinstance(version, str) or not version:
         return [f"pinned: not checked: no plugin version is recorded {PINNED_SETTING}"]
+    hashes = hashes or plugin_hashes(root)
     try:
+        if hashes is None:
+            raise OSError(HASHES_REL)
         releases = json.loads(hashes.read_text(encoding="utf-8")).get("releases") or {}
     except (OSError, ValueError, AttributeError):
         return ["pinned: not checked: kit/hashes.json cannot be read (path class: kit/)"]

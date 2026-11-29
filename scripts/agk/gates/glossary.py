@@ -16,7 +16,7 @@ glossary_terms` (10 to 200, 40), whose refusal names `quality.glossary_terms` as
 `config.quality_settings` does. The other `[quality]` keys are not read. Several names in `In code`
 (an adopted codebase's aliases) are one row. Each failure names the rule, the path class and the row
 number, never a term (principle 8). A `\\|` inside a cell is text; a fenced block is not read.
-`--write` writes the glossary from `kit/templates/glossary.md`, read from the kit root as
+`--write` writes the glossary from `config/forms/glossary.md`, read by `kit_root.kit_file` as
 `layers.py` reads the architecture template, once and never over a glossary (`Q-73E-1`); seeding it
 from the grill and the steward's `Term:` notes is the steward's, by hand (`Q-73E-2`). It runs only
 where the glossary exists. Files only: no network. Installed; it imports only installed modules; the
@@ -37,7 +37,8 @@ from common import config_source, utf8_output  # noqa: E402
 import config  # noqa: E402
 
 RECORD = "docs/glossary.md"
-TEMPLATE = Path(__file__).resolve().parents[3] / "kit" / "templates" / "glossary.md"
+TEMPLATE_REL = "config/forms/glossary.md"
+TEMPLATE = Path(__file__).resolve().parents[3] / TEMPLATE_REL  # beside this script: the fallback
 COLUMNS = ("term", "meaning", "in code", "synonyms")
 KEY = "glossary_terms"
 RULE = "SPEC-0073 rule 8: the glossary breaks its form"
@@ -153,17 +154,31 @@ def check(root: Path, playbook: dict[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
+def template(root: Path) -> Path:
+    """The form by `kit_root.kit_file` (brief #2142, ADR-0886): the project's copy in the installed
+    layout, the plugin's in a clean one; the copy beside this script when that one is absent. A
+    layout `kit_root` refuses reads the copy beside this script too."""
+    import kit_root  # noqa: PLC0415 - the one resolver
+
+    try:
+        path = kit_root.kit_file(Path(root), TEMPLATE_REL)
+    except kit_root.Refused:
+        return TEMPLATE
+    return path if path.is_file() else TEMPLATE
+
+
 def write(root: Path) -> int:
     """`Q-73E-1`: the glossary is written from the template once, never over one."""
     target = root / RECORD
     if target.exists():
         print(f"FAIL glossary: the glossary exists (path class: {RECORD})")
         return 1
-    if not TEMPLATE.is_file():
-        print("FAIL glossary: SPEC-0073 rule 8: no template (path class: kit/templates/)")
+    form = template(root)
+    if not form.is_file():
+        print("FAIL glossary: SPEC-0073 rule 8: no template (path class: config/forms/)")
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    target.write_text(form.read_text(encoding="utf-8"), encoding="utf-8")
     print(f"ok glossary: wrote {RECORD}")
     return 0
 

@@ -363,7 +363,7 @@ def test_the_install_line_names_no_plugin_variable_in_the_pack() -> None:
 
 def test_the_readme_template_names_both_install_lines() -> None:
     """REQ-079 AC4: brief #1683 answer 2: the product's README says it once."""
-    text = (KIT_ROOT / "kit" / "templates" / "project-readme.md").read_text(encoding="utf-8")
+    text = (KIT_ROOT / "config" / "forms" / "project-readme.md").read_text(encoding="utf-8")
     assert all(text.count(line) == 1 for line in INSTALL.values())
 
 

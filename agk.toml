@@ -1159,13 +1159,13 @@ tests = ["tests/kit/test_contracts.py", "tests/kit/test_run_gates.py"]
 code = "scripts/agk/basics.py"
 tests = ["tests/kit/test_skeleton_basics.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
-code = "kit/templates/skeleton/**"
+code = "config/forms/skeleton/**"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
-code = "kit/templates/project-*"
+code = "config/forms/project-*"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
-code = "kit/templates/deploy.md"
+code = "config/forms/deploy.md"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
 code = "kit/templates/contract-openapi.json"
@@ -1174,7 +1174,7 @@ tests = ["tests/kit/test_contracts.py"]
 code = "kit/templates/data-model.md"
 tests = ["tests/kit/test_contracts.py"]
 [[testing.map]]
-code = "kit/templates/architecture.md"
+code = "config/forms/architecture.md"
 tests = [
   "tests/kit/test_layers_step.py", "tests/kit/test_contracts.py", "tests/kit/test_architecture_record.py",
   "tests/kit/test_domain_architecture.py",

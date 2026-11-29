@@ -9,28 +9,33 @@ ADR-0674).
 
 The foundation build runs `write` once. By `[delivery] work_type` it picks the shape (a web app
 and an API service are servers, a data pipeline is a report job) and, for a chosen Python stack,
-writes from `kit/templates/`: the `.env` ignore line, `.env.example` (names and placeholders
-only), the startup settings check, the safe log, the health address (servers only), `README.md`
-and `docs/deploy.md` ("local only" until a hosting option is chosen). It never writes over an
-existing file. With `mode = "adopt"` it writes nothing and proposes each missing part as one plain
-question. A tracked environment file is named and never removed. Other work types and stacks are
-said plainly and get theirs with their pack.
+writes from `config/forms/` (read by `kit_root.kit_file`, brief #2142, ADR-0886): the `.env`
+ignore line, `.env.example` (names and placeholders only), the startup settings check, the safe
+log, the health address (servers only), `README.md` and `docs/deploy.md` ("local only" until a
+hosting option is chosen). It never writes over an existing file. With `mode = "adopt"` it writes
+nothing and proposes each missing part as one plain question. A tracked environment file is named
+and never removed. Other work types and stacks are said plainly and get theirs with their pack.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import kit_root
 from common import load_config, utf8_output
 from gates.pins import chosen
 from playbook_format import declaration
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "kit" / "templates"
-SKELETON = TEMPLATES / "skeleton" / "python"
+FORMS_REL = "config/forms"
+FORMS = Path(__file__).resolve().parents[2] / FORMS_REL  # beside this script: the fallback
+SKELETON = "skeleton/python"
+UNKNOWN = "(path class: config/forms/)"
+VARIABLE = re.compile(r"\{\{(\w+)\}\}")
 USAGE = "usage: python3 scripts/agk/basics.py write [--root DIR]"
 IGNORE = (
     "# A product's own environment file, never committed; `.env.example` holds its names "
@@ -50,7 +55,8 @@ SHAPES = {
     "data-pipeline": ("job", "job", "A data and report tool"),
 }
 SERVER = ("APP_ENV", "DATABASE_PATH", "PORT")
-# (part, source under SKELETON, target with {pkg}, the part's name in the adopt question)
+# (part, source under config/forms/skeleton/python/, target with {pkg}, the part's name in the
+# adopt question)
 PARTS = [
     ("all", "common/settings.py", "{pkg}/settings.py", "startup settings check"),
     ("all", "common/logs.py", "{pkg}/logs.py", "safe request log"),
@@ -63,9 +69,34 @@ PARTS = [
 ]
 
 
+def form(root: Path, rel: str) -> str:
+    """A form's text by `kit_root.kit_file` (ADR-0886): the project's copy in the installed layout,
+    the plugin's in a clean one; the copy beside this script when that one is absent (the same file
+    in a real install). A refused layout names its setting."""
+    path = kit_root.kit_file(Path(root), f"{FORMS_REL}/{rel}")
+    return (path if path.is_file() else FORMS / rel).read_text(encoding="utf-8")
+
+
+def slug(name: str) -> str:
+    """`init.slug`, kept here: `init.py` is kit-only and an installed project runs this script."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
+
+
+def render(text: str, variables: dict[str, str]) -> str:
+    """`init.render` over a form: each `{{name}}` from VARIABLES; an unknown one is refused."""
+
+    def sub(match: re.Match) -> str:
+        if match.group(1) not in variables:
+            raise kit_root.Refused(
+                "basics: a form uses an unknown variable (path class: config/forms/)"
+            )
+        return variables[match.group(1)]
+
+    return VARIABLE.sub(sub, text)
+
+
 def rendered(root: Path, shape: str, pkg: str, what: str) -> dict[str, tuple[str, str]]:
     """Each file the shape writes: target -> (its text, the adopt question's part name)."""
-    from init import render, slug  # noqa: PLC0415 - kit-only, as the kit/templates/ it renders
     names = SERVER if shape == "server" else ("APP_ENV",)
     run = f"-m {pkg}" + ("" if shape == "server" else " samples/example.csv")
     check = f"Check it: `python3 -m {pkg} --check` (asks the health address once)\n"
@@ -87,12 +118,10 @@ def rendered(root: Path, shape: str, pkg: str, what: str) -> dict[str, tuple[str
         ("project-readme.md", "README.md", "README"),
         ("deploy.md", "docs/deploy.md", "written deploy step"),
     ):
-        source = (TEMPLATES / name).read_text(encoding="utf-8")
-        out[target] = (render(source, variables, name), part)
+        out[target] = (render(form(root, name), variables), part)
     for kind, source, target, part in PARTS:
         if kind in ("all", shape):
-            text = (SKELETON / source).read_text(encoding="utf-8")
-            out[target.format(pkg=pkg)] = (text, part)
+            out[target.format(pkg=pkg)] = (form(root, f"{SKELETON}/{source}"), part)
     return out
 
 
@@ -159,7 +188,14 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     root = Path(args[2]) if len(args) == 3 else Path.cwd()
-    print("\n".join(write(root)))
+    try:
+        print("\n".join(write(root)))
+    except kit_root.Refused as exc:
+        print(f"refused: {exc}")
+        return 1
+    except OSError:
+        print("refused: basics: a form cannot be read (path class: config/forms/)")
+        return 1
     return 0
 
 

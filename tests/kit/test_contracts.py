@@ -256,8 +256,9 @@ def test_req079_ac2_the_templates_are_the_kits_format_with_invented_entities(tmp
     model = (TEMPLATES / "data-model.md").read_text(encoding="utf-8")
     header = "| Entity | Keys | Personal data | Kept for | Who may see it |"
     assert header in model and "Booking" in model and "Studio" in model
-    assert "contracts/openapi.json" in (TEMPLATES / "architecture.md").read_text(encoding="utf-8")
-    assert "docs/data-model.md" in (TEMPLATES / "architecture.md").read_text(encoding="utf-8")
+    form = (KIT_ROOT / "config" / "forms" / "architecture.md").read_text(encoding="utf-8")
+    assert "contracts/openapi.json" in form
+    assert "docs/data-model.md" in form
     root = _project(tmp_path)
     shutil.copyfile(TEMPLATES / "contract-openapi.json", root / "contracts" / "openapi.json")
     shutil.rmtree(root / "mocks")
