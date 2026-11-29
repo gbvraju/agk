@@ -203,6 +203,69 @@ def test_req_053_ac6_a_bad_signature_is_a_usage_error(gh, capsys):
     assert gh.calls() == []
 
 
+RECORDED = "Fixes-failure: #{n}\nSymptom: {symptom}\nCause: the clock was read twice\n"
+RECORDED += "Reproduce: pin the clock on both sides of a minute\nFixed-by: one clock read per test"
+NAME = "test_cart[sweep]"
+FULL = f"tests/test_shop.py::{NAME}"
+
+
+def bare(number: int, **extra) -> dict:
+    """A closed `found-bug` issue closed by hand: no signature, test or record lines of its own."""
+    item = issue(number, SIG, **extra)
+    item["body"] = f"Found bug: {FULL} fails across a minute (see the record of its fix)"
+    return item
+
+
+def recorded(number: int, fixes: int, symptom: str, merged: str = "2026-11-28T10:35:38Z") -> dict:
+    body = RECORDED.format(n=fixes, symptom=symptom)
+    return {"number": number, "state": "closed", "merged_at": merged, "body": body}
+
+
+def test_req_053_ac6_the_record_of_the_fixing_pull_request_finds_a_repeat_red(gh, capsys):
+    """Brief #2136 answers 2 and 5, as Q-2136-1 ruled: the 28 Nov repeat, a found-bug issue
+    whose record is only in the merged pull request that names it, is found by its test."""
+    gh.serve(
+        [bare(2105)],
+        [recorded(2106, 2105, f"governance red: {NAME} saw two more reads in the direct run.")],
+    )
+    for test in (FULL, NAME):
+        code, lines = seen(capsys, sig=OTHER, test=test)
+        assert (code, lines) == (
+            0,
+            [
+                f"seen before: #2105 governance red: {NAME} saw two more reads in the direct "
+                "run.; fixed by #2106"
+            ],
+        )
+
+
+def test_req_053_ac6_the_symptom_must_name_the_test_as_a_whole_word(gh, capsys):
+    gh.serve(
+        [bare(12), bare(14), bare(16), bare(18)],
+        [
+            recorded(13, 12, "the transport comparison test fails"),  # names no test
+            recorded(15, 14, f"{NAME}s fails"),  # a longer word
+            recorded(17, 16, f"`{NAME}`, then"),  # quoted: still the whole word
+            {**recorded(19, 18, NAME), "body": f"Fixes-failure: #18\nSymptom: {NAME}"},
+        ],
+    )
+    assert seen(capsys, sig=OTHER, test=FULL)[1] == [f"seen before: #16 `{NAME}`, then; fixed by #17"]
+
+
+def test_req_053_ac6_a_file_id_matches_the_file_named_in_the_record(gh, capsys):
+    gh.serve([bare(12)], [recorded(13, 12, "tests/test_shop.py fails on main")])
+    lines = seen(capsys, sig=OTHER, test="tests/test_shop.py")[1]
+    assert lines == ["seen before: #12 tests/test_shop.py fails on main; fixed by #13"]
+
+
+def test_req_053_ac6_the_issue_s_own_record_comes_before_the_pull_request_s(gh, capsys):
+    gh.serve(
+        [bare(30), issue(12, SIG, test=FULL)],
+        [recorded(31, 30, f"{FULL} failed"), pull(13, 12)],
+    )
+    assert [ln.split()[2] for ln in seen(capsys, test=FULL)[1]] == ["#12", "#30"]
+
+
 KIT = Path(__file__).resolve().parents[2]
 
 

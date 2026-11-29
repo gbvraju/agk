@@ -1,0 +1,1 @@
+- The kit turns on its own failure record (`[failures] issues = true` in its `agk.toml`), and `failures.py seen` finds a found bug closed by hand through the fix record of the pull request that names it with `Fixes-failure:`, when that record's `Symptom:` names the test as a whole word (brief #2136, ADR-0884)
