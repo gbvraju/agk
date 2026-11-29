@@ -16,14 +16,14 @@ branch. The pull request runs did not select that test: it is not in `[testing] 
 
 ## Decision
 
-1. The example row of `config/forms/parts.md` writes its dates as `YYYY-MM-DD`, the placeholder ADR-0112's scan
-   passes; the row's other words stay the same.
+1. The example row of `config/forms/parts.md` writes its dates as `YYYY-MM-DD`, the placeholder the date scan
+   of ADR-0112 already lets through; the row's other words stay the same.
 2. `parts_record.py` keeps reading the form through `kit_root.kit_file` (ADR-0881). A test of
    `tests/kit/test_parts_record.py` asserts the form's example row holds placeholder dates only; tests of a written
    record keep their own invented dates.
 3. `tests/kit_dev/test_no_literal_dates.py` joins `[testing] whole_tests` in `agk.toml` with its `# whole:` comment,
    and a test of `tests/kit/test_check_kit_tests.py` asserts it is listed (marker REQ-050).
-4. No setting changes: `[parts]` keeps its meaning, ADR-0112's scan and its allowed forms are unchanged, and no
+4. No setting changes: `[parts]` keeps its meaning, the date scan and its allowed forms stay as they are, and no
    exemption is added (Q-2157-1: `config/forms/` is not exempted).
 
 ## Consequences
