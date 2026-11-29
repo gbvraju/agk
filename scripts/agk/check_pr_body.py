@@ -285,10 +285,11 @@ def unapplied_correction(comments: list, text: str, authors: list[str] | None) -
     said = []
     for item in (c for c in comments if isinstance(c, dict)):
         lines = str(item.get("body") or "").strip().splitlines()
-        user = item.get("user") if isinstance(item.get("user"), dict) else {}
+        user = item.get("user")
+        who = str(user.get("login") or "") if isinstance(user, dict) else ""
         cid = item.get("id")
         if isinstance(cid, int) and not isinstance(cid, bool):
-            said.append((cid, lines[0].strip() if lines else "", str(user.get("login") or "")))
+            said.append((cid, lines[0].strip() if lines else "", who))
     said.sort()
     floor = next((cid for cid, first, _ in said if first.startswith(STARTS)), -1)
     for cid, first, who in said:
