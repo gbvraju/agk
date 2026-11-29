@@ -36,3 +36,9 @@ constant), `gates/glossary.py` and `gates/layers.py` (their record forms).
 
 A new shipped script that reads the kit folder beside itself fails on its own pull request. The sites this
 ADR's first build leaves (see the pull request's `Questions:`) keep the guard red until they move.
+
+## Residual
+
+`design_usability.py` reads `kit/templates/usability.md` through `kit_root.kit_file`, which in the installed layout
+is the project's `kit/` path that an install never copies; the guard does not see a resolved read, so that form's
+move to `config/forms/` is left to its own brief.
