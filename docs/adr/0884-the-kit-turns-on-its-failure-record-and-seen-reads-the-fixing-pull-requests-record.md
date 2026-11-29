@@ -37,7 +37,14 @@ record is only in the merged pull request that names it with `Fixes-failure:` (#
 
 ## Consequences
 
-A builder on a red default branch of the kit now runs runbook step 3. A found bug closed by hand, whose fix record
+A builder on a red default branch of the kit now runs runbook step 3. The reads of one `seen`, measured on this
+repository on 2026-11-29 at 100 a page: the closed `found-bug` issues, 1 page (49 issues); the issues updated since 14
+days ago, the listing the red issues come from, 9 pages (852 issues and pull requests; GitHub lists no issue by
+title); and, whenever a red issue of the window or a record-less closed `found-bug` issue exists, the closed pull
+requests, 11 pages (1,044). That is 21 GETs where it was 1, or 1 plus 11 when a candidate matched. All are GETs, run by
+hand at step 3 or once per failure by `run`, never in a check. An issue opened inside the window is always in the
+`since=` listing, because GitHub's `since` filters on update time and an issue's update time is never before its
+opening. A found bug closed by hand, whose fix record
 names its test, is found as seen before. `failures.py run` and `issue-body` act in the kit as SPEC-0046 describes for a
 project that turns the setting on. A new `found-bug` issue opened by `run` carries the same lines. A record whose `Symptom:` names no test (as #2115's) still matches nothing.
 
@@ -46,4 +53,7 @@ closed by a re-run, is still listed as having no record.
 
 ## Residual
 
-None.
+- 2026-12-13: the cost of decision 4. The red-issue listing and the pull request listing grow with the repository's
+  traffic, about 9 and 11 pages today. If a run of `seen` takes too long, a later brief can narrow the pull requests to
+  those merged in the window, or read only the pull requests that a red issue's `Fixes-failure:` line names. Nothing is
+  narrowed here, because the pull request listing has no merge-date filter.
