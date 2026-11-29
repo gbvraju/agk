@@ -81,6 +81,9 @@ ACCEPTED = re.compile(r"(?m)^- Status: Accepted\s*$")
 PARTS_KEY = "Parts:"
 PARTS_ENDS = ("Why:", "External services:", "Practices:")
 VERIFY = "(verify)"
+# brief #2177 (ADR-0901): a part's version word, a digit or `v` and a digit first; the name is
+# every word before the first one after the name's first word.
+VERSION_WORD = re.compile(r"^v?\d")
 NO_STACK = "no stack chosen"
 NOT_RUN = f"not run: {NO_STACK}"
 # brief #1909 (ADR-0791, amendment 234): in a project not adopted, before the foundation.
@@ -139,7 +142,10 @@ def option_parts(body: str) -> list[tuple[str, str, str]] | None:
     """Brief #1592 answer 1: an option's parts as (name, version, licence), None with no `Parts:`.
     A missing version or licence is ''; `(verify)` marks are dropped (versions read that day).
     A name of `RUNTIME_NAMES` but for case is its `STACKS` key (`Node.js` -> `node`, briefs #1778
-    and #1843); every other name is kept as written."""
+    and #1843); every other name is kept as written. The name is every word before the first word
+    after it that starts with a digit or `v` and a digit, which is the version, the rest being the
+    licence (brief #2177, ADR-0901: `React Native 0.88.1 MIT`); a part with no such word reads its
+    first word as the name and its second as the version, as before."""
     _, key, tail = body.partition(PARTS_KEY)
     if not key:
         return None
@@ -148,8 +154,10 @@ def option_parts(body: str) -> list[tuple[str, str, str]] | None:
     for raw in tail.replace(VERIFY, " ").strip(" .;").split(","):
         words = raw.split()
         if words:
-            name = RUNTIME_NAMES.get(words[0].casefold(), words[0])
-            out.append((name, words[1] if len(words) > 1 else "", " ".join(words[2:])))
+            at = next((i for i, w in enumerate(words[1:], 1) if VERSION_WORD.match(w)), 1)
+            written = " ".join(words[:at])
+            name = RUNTIME_NAMES.get(written.casefold(), written)
+            out.append((name, words[at] if len(words) > at else "", " ".join(words[at + 1 :])))
     return out
 
 
