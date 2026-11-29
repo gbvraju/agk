@@ -195,3 +195,91 @@ def test_req037_the_signal_of_the_cut_is_a_commit_row():
     pattern = re.compile(row["pattern"])
     assert pattern.search("Rule diet cut: the conductor's page (#2200)")
     assert not pattern.search("A rule for the diet")
+
+
+# --- brief #2130 (ADR-0882): the skill's own steward_owner.py lines run as written ---------------
+
+FILL = {  # each placeholder of a steward_owner.py line and the invented value it takes
+    "Q-<grounding issue>-<n>": "Q-7-1",
+    "<grounding pull request>": "7",
+    "ASK.md": "ASK.md",
+    "PACKET.md": "PACKET.md",
+    "BRIEF.md": "BRIEF.md",
+    "SAID.txt": "SAID.txt",
+    "YYYY-MM-DD": "2026-11-28",
+    "YYYY-MM-DDTHH:MM:SSZ": "2026-11-28T03:02:42Z",
+    "N": "7",
+    "NAME": "grounding",
+}
+PLACEHOLDER = re.compile(
+    r"Q-<[^>]+>-<[^>]+>|<[^>]+>|YYYY[-\dA-Z:]*|(?<![-\w])[A-Z][A-Z_]*(?:\.\w+)?(?![-\w])"
+)
+
+
+def filled(args: str) -> list[str]:
+    """ARGS with each placeholder replaced by FILL; one FILL has not is a failure naming it."""
+
+    def value(found: re.Match) -> str:
+        assert found[0] in FILL, f"a placeholder the line test cannot fill: {found[0]}"
+        return FILL[found[0]]
+
+    return [PLACEHOLDER.sub(value, x) for x in re.findall(r'"[^"]*"|\S+', args)]
+
+
+def owner_lines() -> list[list[str]]:
+    return [
+        [x.strip('"') for x in filled(args)] for script, args in calls() if script == "steward_owner.py"
+    ]
+
+
+@pytest.fixture
+def owner(tmp_path, monkeypatch):
+    """`steward_owner.main` in a project at TMP_PATH with a recorded `gh` double (no network)."""
+    import steward_owner
+    from test_steward_owner_question import GitHub
+
+    (tmp_path / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(steward_owner, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(steward_owner.session, "repo_name", lambda root: "acme/widgets")
+    monkeypatch.setattr(
+        steward_owner.steward, "record", lambda r, kind, text, gh: (0, ["recorded"])
+    )
+    gh = GitHub([])
+    monkeypatch.setattr(steward_owner.session, "gh", gh)
+    return steward_owner, gh
+
+
+def test_req037_each_steward_owner_line_of_the_skill_parses(owner, monkeypatch, capsys):
+    """Answer 2: every `steward_owner.py` line takes the script's arguments (no usage error)."""
+    steward_owner, _ = owner
+    lines = owner_lines()
+    assert {x[0] for x in lines} >= {"ask", "park", "file-brief"}
+
+    def outside():
+        raise steward_owner.CheckError("not a project")
+
+    monkeypatch.setattr(steward_owner, "repo_root", outside)
+    for argv in lines:
+        try:
+            code = steward_owner.main(argv)  # parsed, then stopped before any read: exit 3
+        except SystemExit:
+            pytest.fail(f"usage error on the skill's line {argv}: {capsys.readouterr().err}")
+        assert code == 3, argv
+
+
+def test_req037_the_skills_owner_ask_runs_as_written(owner, capsys):
+    """Answers 1 and 5: the ask passes the packet and a Q id the script takes, and posts."""
+    from test_steward_owner_question import PACKET, SHORT
+
+    steward_owner, gh = owner
+    asks = [x for x in owner_lines() if x[0] == "ask"]
+    assert len(asks) == 1, asks
+    argv = asks[0]
+    values = dict(zip(argv[1::2], argv[2::2], strict=False))
+    Path(values["--file"]).write_text(SHORT + "\n", encoding="utf-8")
+    Path(values.get("--packet", "PACKET.md")).write_text(PACKET + "\n", encoding="utf-8")
+    code = steward_owner.main(argv)
+    out = capsys.readouterr()
+    assert code == 0 and "refused" not in out.out + out.err, (argv, out.out + out.err)
+    assert gh.posted() and gh.posted()[0].startswith("Question: Q-7-1 for the maintainers: ")
