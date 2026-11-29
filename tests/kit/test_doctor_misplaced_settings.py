@@ -164,13 +164,17 @@ def test_the_check_is_a_line_of_the_doctor_report(tmp_path):
 
 def uncommented_flow(text: str, header: bool = True) -> str:
     """The template with the lines of its commented flow block uncommented where they stand: each
-    `# <key> = <value>` line of a flow key after the `# [flow]` line, and that line with HEADER."""
+    `# <key> = <value>` line of a flow key after the `[flow]` line, and that line with HEADER
+    (brief #2170, ADR-0897: the line is live, with `brief_study_fails_from` set under it)."""
     keys = config.TABLE_KEYS["flow"]
     out, block = [], False
     for line in text.splitlines():
-        if line == "# [flow]":
+        if line == "[flow]":
             block = True
-            out.append("[flow]" if header else line)
+            out.append(line if header else "# [flow]")
+            continue
+        if block and line.split(" = ", 1)[0] in keys:
+            out.append(line)
             continue
         body = line[2:] if block and line.startswith("# ") else None
         if body is not None and body.split(" = ", 1)[0] in keys and " = " in body:
@@ -186,12 +190,13 @@ def template_text() -> str:
 
 
 def test_the_template_says_where_the_flow_keys_go_and_sets_nothing():
-    """REQ-039: brief #1245 answer 3 (the comment block says the keys go in the [flow] table)."""
+    """REQ-039: brief #1245 answer 3 (the comment block says the keys go in the [flow] table); the
+    one key it sets is the study day of brief #2170 (ADR-0897)."""
     text = template_text()
     lines = text.splitlines()
-    note = lines[lines.index("# [flow]") - 1]
+    note = lines[lines.index("[flow]") - 1]
     assert "[flow] table" in note and "misplaced-settings" in note
-    assert "flow" not in tomllib.loads(text)
+    assert set(tomllib.loads(text)["flow"]) == {"brief_study_fails_from"}
     assert found(text) == []
 
 

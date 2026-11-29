@@ -219,3 +219,73 @@ def test_req078_the_installed_layout_prints_exactly_todays_text(tool, capsys):
         ]
     )
     assert installed == expected + "\n"
+
+
+# --- brief #2170: a new or adopted project holds its study lines from its install day ------------
+
+FIX_BRIEF = 'Sentence: "A clock."\nFix type: patch\nPriority: 1\nExpected: 1 hour\n'
+
+
+def installed(tool: str, target: Path, *layout: str) -> Path:
+    main = init.main if tool == "init" else adopt.main
+    assert main([str(target), "--unreleased", *layout]) == 0
+    return target
+
+
+def flow_headers(text: str) -> int:
+    return sum(1 for line in text.splitlines() if line.strip() == "[flow]")
+
+
+LAYOUTS = [
+    ("init", ()),
+    ("adopt", ()),
+    ("init", ("--layout", "plugin", "--rehearsal")),
+    ("adopt", ("--layout", "plugin", "--rehearsal")),
+]
+
+
+@pytest.mark.parametrize(("tool", "layout"), LAYOUTS)
+def test_req037_a_fresh_install_holds_its_study_lines_from_its_install_day(
+    tool, layout, tmp_path, capsys
+):
+    """REQ-037: brief #2170 answers 1, 2, 4 and 6: one live `[flow]` table whose
+    `brief_study_fails_from` is the install day, in both layouts."""
+    import config
+
+    target = installed(tool, repo(tmp_path / "shop-example"), *layout)
+    text = (target / "agk.toml").read_text(encoding="utf-8")
+    data = tomllib.loads(text)
+    assert flow_headers(text) == 1
+    assert data.get("flow", {}).get("brief_study_fails_from") == data["installed"]
+    assert str(config.brief_study_fails_from(target)) == data["installed"]
+    assert doctor.misplaced_settings_result(data).status == "ok"
+
+
+@pytest.mark.parametrize("tool", ["init", "adopt"])
+def test_req037_a_fix_brief_filed_on_the_install_day_without_its_root_cause_fails(
+    tool, tmp_path, capsys
+):
+    """REQ-037: brief #2170 answers 5 and 7: the day is inclusive, so a brief filed the same day
+    without `Root cause:` fails (on main it only warned)."""
+    import brief_study
+
+    target = installed(tool, repo(tmp_path / "shop-example"), "--layout", "plugin", "--rehearsal")
+    day = tomllib.loads((target / "agk.toml").read_text(encoding="utf-8"))["installed"]
+    fails, _ = brief_study.study_result(FIX_BRIEF, target, today=day, briefs=[])
+    assert any("Root cause:" in line for line in fails)
+    earlier, _ = brief_study.study_result(
+        FIX_BRIEF, target, filed="2001-01-01T00:00:00Z", briefs=[]
+    )
+    assert not any("Root cause:" in line for line in earlier)
+
+
+def test_req037_adopt_keeps_a_projects_own_flow_table_and_never_writes_a_second(tmp_path, capsys):
+    """REQ-037: brief #2170 answer 4: an adopted project's own agk.toml with its own `[flow]` is
+    kept as adopt keeps any differing agk.toml (a conflict, never rewritten): one `[flow]`."""
+    target = installed("adopt", repo(tmp_path / "shop-example"))
+    path = target / "agk.toml"
+    own = path.read_text(encoding="utf-8").replace("[flow]\n", "[flow]\nclaim_stale_hours = 12\n")
+    path.write_text(own, encoding="utf-8")
+    adopt.main([str(target), "--unreleased"])
+    assert path.read_text(encoding="utf-8") == own
+    assert flow_headers(own) == 1
