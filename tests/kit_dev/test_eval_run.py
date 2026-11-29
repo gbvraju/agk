@@ -466,7 +466,7 @@ def test_ac8_run_writes_three_records_with_no_github_call(stub):
         10,
         40,
     )
-    assert cost["usd"] == "not priced (setting: cost.prices)"  # the kit has no [cost] table
+    assert cost["usd"] == "not priced (setting: cost.prices)"  # the kit prices no `model-a`
     assert records[0]["objective"]["accessibility"] == "not-run"
     assert records[0]["objective"]["tests"] == "not-run (setting: personal.test_command)"
     calls = stub_calls(stub)
@@ -593,3 +593,98 @@ def test_ac8_the_cost_is_priced_by_kind_and_a_reply_of_another_model_fails_the_t
     assert eval_run.tier_ok(["model-a"], "model-a")
     assert not eval_run.tier_ok(["model-a", "model-b"], "model-a")
     assert eval_run.tier_ok(["model-a", "model-b"], None)  # unset: recorded, `(verify)`
+
+
+# Brief #2153: the median prices a saved run that was not priced when saved (REQ-084).
+NOT_PRICED = "not priced (setting: cost.prices)"
+
+
+def eval_module():
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import eval_run
+
+    return eval_run
+
+
+def unpriced(n: int, **over) -> dict:
+    """A complete run saved before the prices were set: 1M input and 1M output tokens."""
+    cost = {"input": 1_000_000, "cache_write": 0, "cache_read": 0, "output": 1_000_000}
+    cost.update(other="unknown", total=2_000_000, usd=NOT_PRICED)
+    return record(n, cost=dict(cost, **over.pop("cost", {})), **over)
+
+
+def prices_of(**rows: dict) -> dict:
+    from decimal import Decimal
+
+    return {m: {k: Decimal(str(v)) for k, v in row.items()} for m, row in rows.items()}
+
+
+ROW = {"input": 1, "output": 2, "cache_write": 1.25, "cache_read": 0.1}
+
+
+def test_ac8_the_median_prices_unpriced_runs_from_their_saved_tokens(tmp_path):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answers 2 and 5: priced at median, never 0)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3)])
+    before = {p: p.read_bytes() for p in runs.rglob("*.json")}
+    fails, report = eval_run.median(runs, prices_of(**{"model-a": ROW}))
+    assert fails == []
+    # 1M input at 1 usd and 1M output at 2 usd over three accepted features
+    assert "booking-web cost per accepted feature 1.00 usd (priced at median)" in report
+    assert {p: p.read_bytes() for p in runs.rglob("*.json")} == before  # never rewritten
+
+
+def test_ac8_a_mix_of_saved_and_median_priced_runs_gives_one_marked_median(tmp_path):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 4: a saved `usd` is kept)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [record(1), record(3), unpriced(2)])
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW}))
+    # per feature: 1.00 (saved 3.0), 3.00 (saved 9.0) and 1.00 (priced): median 1.00
+    assert "booking-web cost per accepted feature 1.00 usd (priced at median)" in report
+    saved_runs = write_runs(tmp_path / "saved", [record(1), record(2), record(3)])
+    _, saved = eval_run.median(saved_runs, {})
+    assert "booking-web cost per accepted feature 2.00 usd" in saved  # no mark when none priced
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"models": ["model-a", "model-b"]},
+        {"models": ["model-z"]},
+        {"cost": {"cache_read": "unknown"}},
+    ],
+)
+def test_ac8_two_models_a_missing_row_or_an_unknown_kind_stay_unknown(tmp_path, over):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: never a guess, never 0)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3, **over)])
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW, "model-b": ROW}))
+    assert "booking-web cost per accepted feature unknown" in report
+
+
+def test_ac8_a_negative_price_is_refused_naming_the_setting(tmp_path, monkeypatch, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: the setting, never the value)."""
+    eval_run = eval_module()
+    kit = tmp_path / "kit"
+    (kit / "kit").mkdir(parents=True)
+    (kit / "kit" / "manifest.json").write_text("{}", "utf-8")
+    (kit / "evals").mkdir()
+    (kit / "agk.toml").write_text("[cost.prices.model-a]\ninput = -7.5\n", "utf-8")
+    runs = write_runs(tmp_path / "runs", [unpriced(1), unpriced(2), unpriced(3)])
+    monkeypatch.setattr(eval_run, "KIT", kit)
+    assert eval_run.main(["median", str(runs)]) == 2
+    err = capsys.readouterr().err
+    assert "(setting: cost.prices.input)" in err and "-7.5" not in err
+
+
+def test_ac8_the_kit_prices_its_own_runs_and_ships_no_price():
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 1; ADR-0544 decision 5 for projects)."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import metrics
+
+    prices = metrics.cost_prices(KIT_ROOT)
+    assert prices and all(
+        set(row) == {"input", "output", "cache_write", "cache_read"} for row in prices.values()
+    )
+    shipped = tomllib.loads((KIT_ROOT / "kit" / "templates" / "agk.toml").read_text("utf-8"))
+    assert "prices" not in shipped.get("cost", {})

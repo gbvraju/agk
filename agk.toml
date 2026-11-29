@@ -910,6 +910,7 @@ tests = [
   "tests/kit/test_usage_transcript.py", "tests/kit/test_verdict_authors.py", "tests/kit/test_verdict_forms.py", "tests/kit_dev/test_architect_review.py",
   "tests/kit_dev/test_facts_wiring.py", "tests/kit_dev/test_metrics_wiring.py", "tests/kit_dev/test_playbook.py",
   "tests/kit_dev/test_shadow_count.py",
+  "tests/kit_dev/test_eval_run.py",
 ]
 [[testing.map]]
 code = "scripts/agk/minutes.py"
@@ -1670,3 +1671,32 @@ dirs = ["tests/kit", "tests/kit_dev"]
 patterns = ["test_*.py"]
 command = "(python3 -m pytest --version && ruff --version) >/dev/null 2>&1 || python3 -m pip install -q pytest ruff; AGK_KIT_TESTS=1 python3 -m pytest -c tests/kit/pytest.ini -q {files}"
 cwd = "."
+# The kit prices its own evaluation runs (brief #2153, ADR-0891; ADR-0544 decision 5 still ships no price to a project): USD per
+# million tokens of each kind, read on 2026-11-29 from https://platform.claude.com/docs/en/about-claude/pricing (model pricing table).
+# cache_write is the 5-minute cache write price (verify: the saved sums do not split the cache lifetime). A model priced by prompt
+# length (Claude Haiku 5.5) has no row, so its runs stay unknown. A change needs an ADR (agk.toml is protected).
+[cost.prices.claude-fable-5-2]
+input = 8
+output = 40
+cache_write = 10
+cache_read = 0.20
+[cost.prices.claude-opus-5-5]
+input = 4
+output = 20
+cache_write = 5
+cache_read = 0.20
+[cost.prices.claude-opus-5]
+input = 5
+output = 25
+cache_write = 6.25
+cache_read = 0.50
+[cost.prices.claude-opus-4-8]
+input = 5
+output = 25
+cache_write = 6.25
+cache_read = 0.50
+[cost.prices.claude-sonnet-5-5]
+input = 2
+output = 10
+cache_write = 2.50
+cache_read = 0.10
