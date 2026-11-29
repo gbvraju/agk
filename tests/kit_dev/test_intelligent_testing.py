@@ -12,6 +12,7 @@ sets in a temporary git repository that mirrors the file names of this one (empt
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -214,3 +215,64 @@ def test_a_push_still_runs_the_full_suite(mirror, monkeypatch):
     assert runs == [("full", "the full command", ".", "event push")]
     assert "project tests: full (event push)" in lines
     assert os.environ["EVENT"] == "push"
+
+
+# Brief #2127 (ADR-0879): a test that globs a folder of kit scripts sweeps every file in it, so a
+# change of any script there selects it. The guard reads the sweeps by its own pattern.
+SWEEP_CALL = re.compile(r"""\.r?glob\(\s*[rR]?["'][^"'\n]*\*[^"'\n]*\.py["']""")
+
+
+def sweeps_of(folder: str, texts: dict[str, str]) -> list[str]:
+    """The test files of TEXTS that glob `*.py` and name FOLDER as a path."""
+    found = []
+    for test, text in texts.items():
+        words = {w.removeprefix("./").rstrip("./") for w in impact.NAME_WORD.findall(text)}
+        words |= {w.rstrip("/") for w in impact.joined_paths(text)}
+        if SWEEP_CALL.search(text) and folder in words:
+            found.append(test)
+    return sorted(found)
+
+
+def missed_sweeps(root: Path, texts: dict[str, str], script: str) -> list[str]:
+    """The sweeps of SCRIPT's folder that a change of SCRIPT alone does not select at ROOT."""
+    for test, text in texts.items():
+        (root / test).write_text(text, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "texts")
+    base = change(root, script)
+    picked = {s.test for s in impact.select(root, base, "HEAD").selected}
+    return [t for t in sweeps_of(script.rpartition("/")[0], texts) if t not in picked]
+
+
+def test_a_covered_script_selects_a_sweep_of_its_folder(mirror):
+    """REQ-016: brief #2127 answers 1 and 6 (the test that turned main red, #2123, is selected by
+    a change of another covered script)."""
+    test = "tests/kit/test_over_cap_builder.py"
+    texts = {test: (ROOT / test).read_text(encoding="utf-8")}
+    assert sweeps_of("scripts/agk", texts) == [test]
+    assert missed_sweeps(mirror, texts, "scripts/agk/stalls.py") == []
+
+
+def test_a_sweep_of_an_untouched_folder_is_not_selected(mirror):
+    """REQ-016: brief #2127 answer 5 (a sweep of `scripts/agk/gates/` waits for a change there)."""
+    test = "tests/kit/test_invented_sweep.py"
+    texts = {test: 'from pathlib import Path\nG = Path("scripts/agk/gates")\nG.glob("*.py")\n'}
+    missed_sweeps(mirror, texts, "scripts/agk/stalls.py")
+    base = change(mirror, "scripts/agk/stalls.py")
+    assert test not in {s.test for s in impact.select(mirror, base, "HEAD").selected}
+
+
+def test_every_kit_sweep_is_selected_by_a_one_script_change(mirror):
+    """REQ-016: brief #2127 answer 2 (the guard: each kit test that globs a scripts folder is
+    selected by a change of one script there; a missed one is named)."""
+    texts = {t: (ROOT / t).read_text(encoding="utf-8") for t in kit_tests()}
+    assert sweeps_of("scripts/agk", texts), "the guard finds no sweep"
+    assert missed_sweeps(mirror, texts, "scripts/agk/stalls.py") == []
+
+
+def test_the_guard_names_a_planted_sweep_the_selection_misses(mirror, monkeypatch):
+    """REQ-016: brief #2127 answer 6 (the guard fails on a sweep the selection misses)."""
+    monkeypatch.setattr(impact, "SWEEP_FOLDERS", ())
+    test = "tests/kit/test_invented_sweep.py"
+    texts = {test: 'from pathlib import Path\nS = Path("scripts/agk")\nS.glob("check_*.py")\n'}
+    assert missed_sweeps(mirror, texts, "scripts/agk/stalls.py") == [test]
