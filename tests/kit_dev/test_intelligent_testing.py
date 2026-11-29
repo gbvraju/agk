@@ -218,7 +218,7 @@ def test_a_push_still_runs_the_full_suite(mirror, monkeypatch):
 
 
 # Brief #2127 (ADR-0879): a test that globs a folder of kit scripts sweeps every file in it, so a
-# change of any script there selects it. The guard reads the sweeps by its own pattern.
+# change of any script there selects it. The guard reads them by a copy of the selection's pattern.
 SWEEP_CALL = re.compile(r"""\.r?glob\(\s*[rR]?["'][^"'\n]*\*[^"'\n]*\.py["']""")
 
 

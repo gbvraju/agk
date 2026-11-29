@@ -26,7 +26,8 @@ decision 1), so a test that reads every file of a folder was never selected by a
    but `thorough` (already full), and with no `always_full` hit, a changed `.py` file directly in one of these folders
    (added, edited or deleted) selects each sweep of that folder. The test prints
    `file: <test> (sweeps the folder of <file>)`. The step only adds tests. ADR-0853 still holds for exact paths.
-3. A guard in `tests/kit_dev/test_intelligent_testing.py` reads every kit test file with its own pattern. It fails,
+3. A guard in `tests/kit_dev/test_intelligent_testing.py` reads every kit test file with a copy of the selection's
+   pattern (`SWEEP_CALL`), so it finds the same sweeps the selection reads. It fails,
    naming each test file, when a one-script change of `scripts/agk/stalls.py` does not select a sweep of
    `scripts/agk`. A planted sweep that the selection misses (with `SWEEP_FOLDERS` emptied) is named.
 4. The `agk.toml` comment on `pr_tests` now says what this repository's pull requests run: a selection, the sweeps
@@ -38,7 +39,9 @@ decision 1), so a test that reads every file of a folder was never selected by a
 
 A change of one kit script now selects about 49 more test files than on main. The selection of 11b3213d..c3a80f7b
 grows from 62 to 104 files and holds `test_over_cap_builder.py`. A change that touches no sweep folder selects as
-before. A new sweep test is selected from its first commit, and the guard catches a sweep the pattern misses.
+before. A new sweep test is selected from its first commit. The guard names a sweep that the pattern finds and the selection
+does not select (a folder dropped from `SWEEP_FOLDERS`, a broken step). A sweep written another way is missed by both
+(Residual).
 Adding a sweep folder changes this check and takes an ADR (principle 11).
 
 ## Residual
