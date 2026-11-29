@@ -44,7 +44,8 @@ from guard import scan_text  # noqa: E402
 FOLDER = "docs/domain"
 RULE = "rule 7"
 ENTITIES, DATA, REGULATIONS = "entities.md", "data.md", "regulations.md"
-TEMPLATES = Path(__file__).resolve().parents[2] / "kit" / "templates"
+TEMPLATES_REL = "kit/templates"
+TEMPLATES = Path(__file__).resolve().parents[2] / TEMPLATES_REL  # beside this script: the fallback
 AREA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 RULES_FILE = re.compile(r"^rules-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 RULE_ID = re.compile(r"^BR-[1-9]\d*$")
@@ -298,9 +299,19 @@ def findings(root: Path) -> list[str]:
     return list(dict.fromkeys(f"{RULE}: {FOLDER}/{f}: {what} (id: {i})" for f, what, i in found))
 
 
-def _template(name: str) -> str:
-    """A kit template's text; a missing one is refused naming the path class."""
-    path = TEMPLATES / name
+def _template(root: Path, name: str) -> str:
+    """A kit template's text, found by `kit_root.kit_file` (brief #2129, ADR-0881): the project's
+    shipped copy in the installed layout, the plugin's in a clean one; the copy beside this script
+    when that one is absent (the same file in a real install). A missing one is refused naming the
+    path class; a refused layout names its setting."""
+    import kit_root
+
+    try:
+        path = kit_root.kit_file(Path(root), f"{TEMPLATES_REL}/{name}")
+    except kit_root.Refused as exc:
+        raise Refused(str(exc)) from None
+    if not path.is_file():
+        path = TEMPLATES / name
     if not path.is_file():
         raise Refused("no domain model template (path class: kit/templates/)")
     return path.read_text(encoding="utf-8")
@@ -325,7 +336,7 @@ def _append(root: Path, name: str, template: str, text: str) -> None:
     path = folder(root) / name
     if not path.is_file():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_template(template), encoding="utf-8")
+        path.write_text(_template(root, template), encoding="utf-8")
     old = read(path)
     if old is None:
         raise Refused(f"{FOLDER}/{name} cannot be read (path class: {FOLDER}/)")
@@ -342,7 +353,7 @@ def cmd_init(root: Path, area: str) -> str:
         DATA: "domain-data.md",
         REGULATIONS: "domain-regulations.md",
     }
-    texts = {name: _template(template) for name, template in targets.items()}  # all, or none
+    texts = {name: _template(root, template) for name, template in targets.items()}  # all, or none
     where.mkdir(parents=True, exist_ok=True)
     for name, text in texts.items():
         (where / name).write_text(text, encoding="utf-8")
