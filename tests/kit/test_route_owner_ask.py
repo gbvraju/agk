@@ -726,6 +726,7 @@ def test_1901_6_the_router_and_the_owner_wait_read_each_question_alike(comments)
 
 ASK_2137 = 7239990441  # the #2109 sequence: the ask, then its withdrawal (ids kept, data invented)
 GONE_2137 = 7240355812
+ASKED_2137 = "2026-11-29T14:01:20Z"  # the withdrawal's time on #2109
 
 
 def ask_2137(cid: int = ASK_2137, body: str = "Owner needed: re-run governance on this head"):
@@ -761,7 +762,7 @@ def test_2137_1_the_2109_sequence_gives_no_owner_label_and_no_wait_item():
         gone_2137(asked=1234567),  # an unknown id
         gone_2137(when="2026-11-29T13:00:00Z"),  # posted before the ask
         at(GONE_2137, "boss", f"Owner ask withdrawn: {ASK_2137}", "2026-11-29T14:01:20Z"),
-        at(GONE_2137, "boss", "Note: the owner ask 7239990441 is withdrawn", "2026-11-29T14:01:20Z"),
+        at(GONE_2137, "boss", f"Note: the owner ask {ASK_2137} is withdrawn", ASKED_2137),
     ],
 )
 def test_2137_1_a_withdrawal_by_another_or_malformed_closes_nothing(gone):
@@ -822,3 +823,22 @@ def test_2137_2_the_line_is_one_form_both_readers_import_and_the_role_names_it()
     assert "Brief #2137 (ADR-0885)" in (session.open_owner_items.__doc__ or "")
     role = (SCRIPTS.parents[1] / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     assert "Owner ask withdrawn: <comment id>: <reason>" in role
+
+
+def test_2137_2_the_conductor_guard_allows_the_withdrawal_line(tmp_path):
+    """REQ-039: brief #2137 answer 2 (the guard posts the line by field and by scratch file)."""
+    from test_conductor_guard_verdict import by_file, denial, run_hook
+
+    project, tmp = tmp_path / "project", tmp_path / "systmp"
+    (project / ".git").mkdir(parents=True)
+    (project / ".git" / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/o/r.git\n', encoding="utf-8"
+    )
+    (tmp / "agk-conductor-1").mkdir(parents=True)
+    line = f"Owner ask withdrawn: {ASK_2137}: the next head is green"
+    path = tmp / "agk-conductor-1" / "w.md"
+    path.write_text(f"{line}\n\nWho: AGK conductor\n", encoding="utf-8")
+    field = f"gh api --method POST repos/o/r/issues/7/comments -f 'body={line}'"
+    for command in (by_file(path), field):
+        out = run_hook(command, project, tmp)
+        assert out.returncode == 0 and denial(out) is None, out.stdout
