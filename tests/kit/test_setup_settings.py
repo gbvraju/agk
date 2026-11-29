@@ -30,7 +30,7 @@ SKILL = ROOT / "skills" / "setup" / "SKILL.md"
 TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0"}
 SECRET = re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}|github_pat_|password\s*[=:]", re.IGNORECASE)
 SET = 'execution = "local"\nreview_mode = "solo"\npr_mode = "flow"\n'
-SET += '[flow]\nmax_builders = 2\nbuilder_memory_gb = 3\n'
+SET += "[flow]\nmax_builders = 2\nbuilder_memory_gb = 3\n"
 SET += '[autopilot]\nmode = "assist"\nadapter = "bash scripts/start-session-local.sh"\n'
 
 
@@ -326,7 +326,10 @@ def test_ac5_a_local_linux_project_gets_the_autopilot_adapter():
     got = setup.proposals(table, {"where": "local"}, builders, machine())
     assert ("autopilot", "adapter", setup.wsl.ADAPTERS["wsl"]) in got
     assert not any(key == "mode" for _, key, _ in got)  # answer 3: proposed only when absent
-    for held in ({"autopilot": {"adapter": "bash x.sh"}}, {"flow": {"launch_adapter": "bash x.sh"}}):
+    for held in (
+        {"autopilot": {"adapter": "bash x.sh"}},
+        {"flow": {"launch_adapter": "bash x.sh"}},
+    ):
         got = setup.proposals({"execution": "local", **held}, {}, builders, machine())
         assert not any(key in ("adapter", "launch_adapter") for _, key, _ in got)  # kept as set
 

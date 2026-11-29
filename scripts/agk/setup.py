@@ -628,12 +628,14 @@ def proposals(config: dict, answers: dict, builders: dict, machine: dict) -> lis
         want("flow", "builder_memory_gb", builders["per_builder_gb"])
     pick = {"wsl": "wsl", "native": "windows"}.get(answers.get("windows", ""))
     local = (where or config.get("execution")) == "local"
-    if pick is None and machine.get("os") == "Linux" and local and not flow.get("launch_adapter"):
+    held = wsl.adapter_value(config)  # the key the kit reads (brief #2215)
+    if pick is None and machine.get("os") == "Linux" and local and held is None:
         pick = "wsl"  # the background adapter (rule 10)
-    if pick:
-        want("flow", "launch_adapter", wsl.ADAPTERS[pick])
-    if "autopilot" in answers and "autopilot" not in config:
-        want("autopilot", "mode", answers["autopilot"])
+    if pick and held != wsl.ADAPTERS[pick]:
+        want("autopilot", "adapter", wsl.ADAPTERS[pick])  # never `[flow] launch_adapter`
+    adapter = any(table == "autopilot" for table, _, _ in out)
+    if "autopilot" not in config and ("autopilot" in answers or adapter):
+        want("autopilot", "mode", answers.get("autopilot", "assist"))  # so the adapter is read
     return out
 
 
