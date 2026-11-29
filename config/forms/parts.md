@@ -15,7 +15,7 @@ line `Decision: <need>: <reason>` under its section. `stdlib` is the runtime's o
 
 | Need | Part | Version | Kind | Why | Alternatives considered | Licence | Health (date) | For the business |
 |---|---|---|---|---|---|---|---|---|
-| web-api | example-server | 1.2.3 | runtime | REQ-001; a small JSON service | example-other: slower to grow | MIT | maintained; advisories none; last release 2026-10-02; 10000 weekly downloads; scorecard 7.0 (read 2026-11-27, https://example.com/registry/example-server) | Lets the booking page at shop.example.com ask for free times. |
+| web-api | example-server | 1.2.3 | runtime | REQ-001; a small JSON service | example-other: slower to grow | MIT | maintained; advisories none; last release YYYY-MM-DD; 10000 weekly downloads; scorecard 7.0 (read YYYY-MM-DD, https://example.com/registry/example-server) | Lets the booking page at shop.example.com ask for free times. |
 | time | stdlib | none | runtime | engineering; the runtime's own library | none | MIT | none (stdlib) | Shows each booking in the customer's own time zone. |
 
 Questions for the person:

@@ -1627,7 +1627,11 @@ The same check reads the root's `[testing]` table (rule 4c, brief #1856, ADR-077
 a body line that names an added test with `whole_tests` or `whole test`, warn and, from `[flow] brief_study_fails_from`,
 fail (`warning: rule 4c: ...`); an added test beside an answer `**The class stays closed.**`, a test outside the map entry
 of a code path `Touches:` names, and, in a project, a new file of a folder its curated map covers file by file only warn.
-A `Reserved:` line whose path classes leave out a named `agk.toml` warns as rule 4b. Files only.
+A `Reserved:` line whose path classes leave out a named `agk.toml` warns as rule 4b. A `Touches:` entry naming a file
+of the root's `config/spec-paths.txt` (one line `<path> SPEC-<nnnn> rules <list>`, a glob entry matching it; brief #2143,
+ADR-0887) asks each listed rule of that Approved spec in its `Spec fit:` line: `spec fit: <path> is governed by
+SPEC-<nnnn> rule <r>` warns, and fails from `[flow] brief_study_fails_from`; a malformed line, or one naming a rule the
+spec lacks, is refused naming its line number (exit 2); no file is an empty list. Files only.
 
 ## Plan names
 

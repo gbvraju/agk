@@ -27,8 +27,9 @@ SCRIPT = ROOT / "scripts" / "agk" / "parity.py"
 # kit's own release, as kit_hashes.py does; and to 11 by ADR-0846 (brief #2042): the evaluation set
 # of SPEC-0077 rule 9 is kit-only by that Approved rule; to 12 by ADR-0852 (brief #2054): the
 # signals registry names the kit's own shipped features, and a project gets none (Q-P0C-4); and to
-# 13 by ADR-0847 (brief #2043, Q-2043-1): the eval record of SPEC-0077 rule 10 is kit-only.
-KIT_ONLY_CEILING = 13
+# 13 by ADR-0847 (brief #2043, Q-2043-1): the eval record of SPEC-0077 rule 10 is kit-only; and
+# to 14 by ADR-0887 (brief #2143): the governed-file list names the kit's own specs.
+KIT_ONLY_CEILING = 14
 
 
 def write(root: Path, rel: str, text: str) -> None:

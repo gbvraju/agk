@@ -507,6 +507,17 @@ def test_the_template_holds_the_columns_and_the_last_line():
     assert len(pr.rows(text)["example-runtime"]) == 2
 
 
+def test_the_template_example_row_holds_placeholder_dates_only():
+    """REQ-050: brief #2157 answer 1 (ADR-0892, ADR-0112: the installed form holds no literal date;
+    its example row dates read `YYYY-MM-DD`)."""
+    import re
+
+    text = (KIT_ROOT / "config/forms/parts.md").read_text(encoding="utf-8")
+    assert not re.search(r"(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])", text)
+    health = pr.rows(text)["example-runtime"][0]["Health (date)"]
+    assert "last release YYYY-MM-DD" in health and "(read YYYY-MM-DD," in health
+
+
 def test_amendment_258_is_applied_word_for_word_to_spec_0029_rule_5():
     """REQ-083 AC2: SPEC-0076 rule 2 (amendment 258 item 1; the platform only in `Parts:`)."""
     spec = (
