@@ -307,3 +307,53 @@ trade_offs = "one layout with almost no choices; it rewrites whole files"
 licence = "MIT"
 source = "https://registry.npmjs.org/prettier/latest (accessed 2026-11-28)"
 reviewed = "2026-11-28"
+
+[[parts]]
+need = "ui-components"
+pick = "alternative"
+name = "react-native"
+when = "a phone app for Android and iOS from one TypeScript code base"
+trade_offs = "native screens from React code; native modules and store builds add their own steps"
+licence = "MIT"
+source = "https://registry.npmjs.org/react-native/latest (accessed 2026-11-29)"
+reviewed = "2026-11-29"
+
+[[parts]]
+need = "ui-components"
+pick = "alternative"
+name = "expo"
+when = "a React Native app run on an emulator and a phone with one command, the managed way"
+trade_offs = "one tool runs, tests and builds the app; a native module outside its set needs a development build"
+licence = "MIT"
+source = "https://registry.npmjs.org/expo/latest (accessed 2026-11-29)"
+reviewed = "2026-11-29"
+
+[[parts]]
+need = "routing"
+pick = "alternative"
+name = "@react-navigation/native"
+when = "moving between the screens of a React Native app, with tabs and stacks"
+trade_offs = "the usual navigation of React Native apps; each navigator is a package of its own"
+licence = "MIT"
+source = "https://registry.npmjs.org/@react-navigation/native/latest (accessed 2026-11-29)"
+reviewed = "2026-11-29"
+
+[[parts]]
+need = "unit-tests"
+pick = "alternative"
+name = "jest"
+when = "a React Native app, whose Expo test preset runs on it"
+trade_offs = "the test runner React Native and Expo document; slower to start than vitest"
+licence = "MIT"
+source = "https://registry.npmjs.org/jest/latest (accessed 2026-11-29)"
+reviewed = "2026-11-29"
+
+[[parts]]
+need = "e2e-tests"
+pick = "alternative"
+name = "@testing-library/react-native"
+when = "a React Native screen rendered and pressed the way a person uses it, inside the unit tests"
+trade_offs = "fast and needs no device; it does not show what a real phone draws"
+licence = "MIT"
+source = "https://registry.npmjs.org/@testing-library/react-native/latest (accessed 2026-11-29)"
+reviewed = "2026-11-29"

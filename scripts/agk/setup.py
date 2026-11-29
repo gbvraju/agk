@@ -51,6 +51,15 @@ the project's next ADR; it uninstalls nothing, deletes no file and commits or pu
 native Windows through winget (build (c), ADR-0620); Linux and cloud virtual machines (build (e),
 ADR-0622) through apt or dnf, with Node.js, gitleaks and Claude Code by `setup_linux.sh`'s steps;
 on macOS it prints one line and changes nothing.
+The mobile part (brief #2185; ADR-0907): with `[delivery] work_type = "mobile"`, `plan` and `status`
+add one row per mobile tool, each found first (`java -version`, `sdkmanager --list_installed`,
+`emulator -list-avds`, `maestro --version`; on macOS Xcode's tools and, with an `ios/` folder, an
+iOS runtime), only the missing ones `waiting` with their size and time; one AVD row per Android
+emulator row of `docs/test/device-matrix.md`, named `agk-<id>`; and the `AGK_TEST_ENV` row.
+`mobile --yes` installs the JDK by its package (winget on the Windows host, apt or dnf), the SDK
+packages by sdkmanager, makes the AVDs (none started) and writes the profile line, each recorded
+for `back`, which deletes the AVDs and the line and lists the SDK packages, never removing them.
+Inside WSL it says the device level runs from Windows; without KVM it makes no AVD.
 Exit 0, 1 on a refusal, 2 on a usage error.
 """
 
@@ -308,6 +317,8 @@ def read_repository(root: Path, github: dict) -> dict:
         "verdict_authors": len(reviewers.verdict_authors(root)),
         "spec_approvers": len(reviewers.spec_approvers(root)),
         "members": len(toml.get("team", {}).get("members", [])),
+        "work_type": (toml.get("delivery") or {}).get("work_type")
+        if isinstance(toml.get("delivery"), dict) else None, "ios": (root / "ios").is_dir(),
         "lease": github.get("lease"), "running": github.get("running"),
         "steward": github.get("steward"), "sessions": github.get("sessions") or [],
         "waiting": github.get("waiting"), "login": login_state(root, github.get("login")),
@@ -515,6 +526,8 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
     missing = ", ".join(r["step"] for r in rows if r["result"] == "waiting") or "nothing"
     admin, kit = "yes" if m.get("admin") else "no", "installed" if repo["kit"] else "not installed"
     running = "unknown" if repo["running"] is None else repo["running"]
+    mb = download_mb(rows)  # the mobile part's downloads, said before the yes (brief #2185)
+    missing += f"; mobile download about {mb / 1000:.1f} GB" if mb else ""
     one = "builder" if builders["figure"] == 1 else "builders"
     return [
         "Plan:",
@@ -774,8 +787,11 @@ def load_record(root: Path) -> dict:
         found = None
     tasks = found.get("tasks", []) if isinstance(found, dict) else None
     settings = found.get("settings", []) if isinstance(found, dict) else None
+    keys = ("avds", "profile", "packages", "env_before")  # the mobile part's (brief #2185)
+    lists = [found.get(k, []) for k in keys] if tasks is not None else []
     if not (isinstance(tasks, list) and all(isinstance(t, str) for t in tasks)
-            and isinstance(settings, list) and all(isinstance(s, dict) for s in settings)):
+            and isinstance(settings, list) and all(isinstance(s, dict) for s in settings)
+            and all(isinstance(v, list) and all(isinstance(i, str) for i in v) for v in lists)):
         raise wsl.Refusal("the record cannot be read; nothing done (setting: setup.json)")
     return found
 
@@ -816,21 +832,24 @@ def back(root: Path, today: str, yes: bool) -> tuple[int, dict, list[str]]:
     record = load_record(root)
     tasks, settings = record.get("tasks", []), record.get("settings", [])
     table: dict = {"steps": [], "pending": [], "roles": [], "builders": None}
-    if not tasks and not settings:
-        return 0, table, ["nothing to undo: /agk:setup recorded nothing on this machine"]
+    mobile, kept_lines, left = undo_mobile(root, record, yes)  # brief #2185 answer 5
+    if not tasks and not settings and not mobile:
+        return 0, table, ["nothing to undo: /agk:setup recorded nothing on this machine",
+                          *kept_lines]  # fmt: skip
     if not yes:
-        table["steps"] = [
+        table["steps"] = mobile + [
             row("tasks", "waiting", f"would remove {', '.join(tasks)}") if tasks
             else row("tasks", "skipped", "no scheduler task to remove"),
             row("settings", "waiting", "would prepare the reverse of the settings setup proposed")
             if settings else row("settings", "skipped", "no setting to reverse"),
         ]  # fmt: skip
         table["pending"] = [r["step"] for r in table["steps"] if r["result"] == "waiting"]
-        return 1, table, ["stop: nothing changed: back runs only after your yes (setting: --yes)"]
+        return 1, table, ["stop: nothing changed: back runs only after your yes (setting: --yes)",
+                          *kept_lines]  # fmt: skip
     kept = [n for n in tasks if run_cmd(["schtasks", "/Delete", "/TN", n, "/F"], root) != 0]
     gone = [n for n in tasks if n not in kept]
-    if tasks:
-        save_record(root, record | {"tasks": kept})
+    if tasks or left:
+        save_record(root, record | {"tasks": kept} | left)
     if kept:
         again = f"not removed: {', '.join(kept)}; run /agk:setup back again"
         steps = [row("tasks", "failed", again)]
@@ -851,8 +870,10 @@ def back(root: Path, today: str, yes: bool) -> tuple[int, dict, list[str]]:
             steps.append(row("settings", done, lines[0]))
         except wsl.Refusal as exc:
             steps.append(row("settings", "failed", str(exc)))
+    steps = mobile + steps
     pending = [r["step"] for r in steps if r["result"] in ("waiting", "failed")]
-    return (1 if pending else 0), table | {"steps": steps, "pending": pending}, lines + [KEPT]
+    return (1 if pending else 0), table | {"steps": steps, "pending": pending}, [
+        *lines, *kept_lines, KEPT]
 
 
 def tool_of(args: list[str]) -> str | None:
@@ -1229,6 +1250,385 @@ def wsl_path(root: Path, machine: dict, config: dict, answers: dict, yes: bool) 
     return table | {"steps": steps, "pending": pending, "stop": stop}
 
 
+# --- the mobile part (brief #2185, SPEC-0065 rule 2, SPEC-0055 rule 4; ADR-0907) -------------
+
+MOBILE = "mobile"  # the `[delivery] work_type` that adds the part; any other adds none
+MATRIX = ("docs", "test", "device-matrix.md")  # brief #2178's device list, read as data
+JDK_LEAST = 17  # (verify) the JDK the Android Gradle plugin needs on the build day
+SYSTEM_IMAGE = "system-images;android-35;google_apis;x86_64"  # (verify) one current image
+SDK_PACKAGES = ("platform-tools", "emulator", SYSTEM_IMAGE)
+SDK_STEPS = dict(zip(SDK_PACKAGES, ("platform-tools", "emulator", "system_image"), strict=True))
+MOBILE_STEPS = ("emulator_host", "java", "android_sdk", *SDK_STEPS.values(), "maestro",
+                "xcode", "ios_runtime", "virtualisation", "device_list", "disk",
+                "test_env")  # fmt: skip
+ENV_STEPS = {"emulator": "test_env", "simulator": "ios_runtime"}  # each env name, its step
+MOBILE_MB = {  # (verify) each download's size, said before the yes, and the time it takes
+    "java": (200, "a few minutes"), "android_sdk": (150, "a few minutes"),
+    "platform-tools": (20, "a minute"), "emulator": (350, "a few minutes"),
+    "system_image": (4000, "10 to 20 minutes"), "maestro": (100, "a few minutes"),
+    "xcode": (700, "10 minutes"), "ios_runtime": (7000, "20 to 40 minutes"),
+}  # fmt: skip
+MOBILE_DISK_GB = 8  # free disk the Android part needs before anything installs (verify)
+MOBILE_ROUTES = {  # the JDK's package per route; every other tool is by hand (Q-2185-2, verify)
+    "Windows": {"java": "EclipseAdoptium.Temurin.17.JDK"},
+    "apt": {"java": "openjdk-17-jdk-headless"}, "dnf": {"java": "java-17-openjdk-devel"},
+}  # fmt: skip
+BY_HAND = {  # (verify) where each tool with no package route comes from
+    "java": "a JDK 17 (for example `brew install openjdk@17`)",
+    "android_sdk": "the Android command-line tools (developer.android.com/studio, the "
+                   "command-line tools only), then add their bin folder to PATH",
+    "maestro": "Maestro by its own installer (`curl -fsSL https://get.maestro.mobile.dev | bash`)",
+    "xcode": "Xcode's command-line tools (`xcode-select --install`)",
+    "ios_runtime": "an iOS simulator runtime (`xcodebuild -downloadPlatform iOS`)",
+}  # fmt: skip
+DEVICES = (("small", "small_phone"), ("tablet", "medium_tablet"), ("large", "pixel_7_pro"))
+DEFAULT_DEVICE = "medium_phone"  # (verify) avdmanager's hardware profile ids
+SDK_TOOLS = {"sdkmanager": ("cmdline-tools", "latest", "bin"), "avdmanager":
+             ("cmdline-tools", "latest", "bin"), "emulator": ("emulator",)}  # fmt: skip
+PROFILE_MARK = "# added by /agk:setup (AGK_TEST_ENV)"
+WINDOWS_ENV = "the Windows user environment"  # the record's entry for setx's AGK_TEST_ENV
+WSL_HOST = ("the device level runs from Windows: the Android emulator runs on the Windows host, "
+            "not inside WSL; run /agk:setup there")  # fmt: skip
+NO_KVM = (
+    "no hardware virtualisation (KVM): the emulator cannot start, so the device level stays "
+    "not run; turn it on in the firmware or the virtual machine's settings"
+)
+
+
+def profile_line(names: list[str]) -> str:
+    joined = ",".join(names)
+    return f'export AGK_TEST_ENV="${{AGK_TEST_ENV:+$AGK_TEST_ENV,}}{joined}"  {PROFILE_MARK}'
+
+
+PROFILE_LINE = profile_line(["emulator"])
+
+
+def java_of(text: str | None) -> str | None:
+    """The version `java -version` tells (on its error stream), or None."""
+    said = re.search(r'version "(\d+(?:\.\d+)*)', text or "")  # a notice may come first
+    found = said or re.fullmatch(r"\s*(\d+(?:\.\d+)*)\s*", text or "")
+    return found[1] if found else None
+
+
+def maestro_of(text: str | None) -> str:
+    found = VERSION.search(text or "")
+    return found[1] if found else "present"
+
+
+def java_met(found: str | None) -> bool:
+    if not found or not NUMBER.fullmatch(found):
+        return False
+    parts = [int(p) for p in found.split(".")]
+    return (parts[1] if parts[0] == 1 and len(parts) > 1 else parts[0]) >= JDK_LEAST
+
+
+def capture_both(args: list[str]) -> str | None:
+    """A command's output and error stream together (`java -version` writes the latter)."""
+    try:
+        proc = subprocess.run(  # nosec B603 - fixed argument list, no shell
+            args, capture_output=True, text=True, encoding="utf-8", timeout=120
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (proc.stdout or "") + (proc.stderr or "") if proc.returncode == 0 else None
+
+
+def sdk_roots() -> list[Path]:
+    """ANDROID_HOME, ANDROID_SDK_ROOT, then Android Studio's own SDK folders (reused)."""
+    named = [os.environ.get(n) for n in ("ANDROID_HOME", "ANDROID_SDK_ROOT")]
+    local = os.environ.get("LOCALAPPDATA")
+    studio = [Path.home() / "Android" / "Sdk", Path.home() / "Library" / "Android" / "sdk"]
+    studio += [Path(local) / "Android" / "Sdk"] if local else []
+    return [Path(n) for n in named if n] + studio
+
+
+def sdk_tool(name: str) -> tuple[str | None, bool]:
+    """The SDK tool's path and whether it came from an SDK folder rather than the PATH."""
+    found = shutil.which(name)
+    if found:
+        return found, False
+    for base in sdk_roots():
+        for suffix in ("", ".bat", ".exe"):
+            path = base.joinpath(*SDK_TOOLS[name], name + suffix)
+            if path.is_file():
+                return str(path), True
+    return None, False
+
+
+def read_mobile(root: Path, os_name: str) -> dict:
+    """The mobile tools this machine has; read only for a mobile project (answer 2)."""
+    paths = {n: sdk_tool(n) for n in SDK_TOOLS}
+    sdk = paths["sdkmanager"][0]
+    listed = (capture([sdk, "--list_installed"]) or "") if sdk else ""
+    emulator = paths["emulator"][0]
+    maestro = shutil.which("maestro")
+    darwin = os_name == "Darwin"
+    return {
+        "java": java_of(capture_both(["java", "-version"])) if shutil.which("java") else None,
+        "sdkmanager": bool(sdk), "studio": paths["sdkmanager"][1],
+        "paths": {n: p for n, (p, _) in paths.items() if p},
+        "packages": [p for p in SDK_PACKAGES
+                     if re.search(rf"^\s*{re.escape(p)}\s*\|", listed, re.M)],
+        "avds": (capture([emulator, "-list-avds"]) or "").split() if emulator else [],
+        "maestro": maestro_of(capture([maestro, "--version"])) if maestro else None,
+        "kvm": Path("/dev/kvm").exists() if os_name == "Linux" else None,
+        "xcode": darwin and capture(["xcode-select", "-p"]) is not None,
+        "ios_runtime": darwin and "iOS" in (capture(["xcrun", "simctl", "list", "runtimes"]) or ""),
+        "test_env": test_env_names(os.environ.get("AGK_TEST_ENV")),
+    }  # fmt: skip
+
+
+def test_env_names(value: str | None) -> list[str]:
+    return [n.strip() for n in (value or "").split(",") if n.strip()]
+
+
+def matrix_avds(root: Path) -> list[tuple[str, str]] | None:
+    """One `agk-<id>` per Android emulator row of the device list, with its size; None when
+    the list is missing. The table is brief #2178's: id, platform, size, OS version, kind."""
+    path = Path(root).joinpath(*MATRIX)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
+    out = []
+    for line in lines[1:]:
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) != 5 or all(set(c) <= set("-: ") for c in cells):
+            continue
+        ident = re.sub(r"[^a-z0-9_-]+", "-", cells[0].lower()).strip("-")
+        if ident and cells[1].lower() == "android" and cells[4].lower() == "emulator":
+            out.append((f"agk-{ident}", cells[2]))
+    return out
+
+
+def device_of(size: str) -> str:
+    return next((d for word, d in DEVICES if word in size.lower()), DEFAULT_DEVICE)
+
+
+def env_wanted(machine: dict, repo: dict) -> list[str]:
+    ios = machine.get("os") == "Darwin" and repo.get("ios")
+    return ["emulator", "simulator"] if ios else ["emulator"]
+
+
+def missing_note(step: str, machine: dict, what: str) -> str:
+    """A missing tool's note: what, its size and time, and how it comes (answer 2)."""
+    mb, time = MOBILE_MB[step]
+    size = f"about {mb / 1000:g} GB" if mb >= 1000 else f"about {mb} MB"
+    os_name, manager = machine.get("os"), machine.get("package_manager")
+    route = MOBILE_ROUTES.get("Windows" if os_name == "Windows" else str(manager), {}).get(step)
+    how = (", by winget on the Windows host" if os_name == "Windows" and route
+           else f", by {manager}" if route else f"; by hand: {BY_HAND[step]}"
+           if step in BY_HAND else ", by sdkmanager")  # fmt: skip
+    host = " (the emulator runs on the Windows host)" if os_name == "Windows" and not route else ""
+    return f"missing: {what}, {size}, {time}{how}{host}"
+
+
+def mobile_rows(machine: dict, repo: dict, root: Path) -> list[dict]:
+    """Answers 1 to 3 and 6 to 7: each mobile tool found first; only what is missing waits."""
+    if repo.get("work_type") != MOBILE:
+        return []
+    if str(machine.get("wsl", "")).startswith("inside WSL"):
+        return [row("emulator_host", "waiting", WSL_HOST)]
+    m, os_name = machine.get("mobile") or {}, machine.get("os")
+    rows = [
+        either("java", java_met(m.get("java")), f"Java {m.get('java')} ({JDK_LEAST} or newer)",
+               missing_note("java", machine, f"a JDK {JDK_LEAST}")),
+        either("android_sdk", m.get("sdkmanager"), "the Android SDK's sdkmanager" +
+               (", Android Studio's SDK reused" if m.get("studio") else ""),
+               missing_note("android_sdk", machine, "the Android command-line tools")),
+    ]  # fmt: skip
+    for package, step in SDK_STEPS.items():
+        rows.append(either(step, package in (m.get("packages") or []), f"{package} installed",
+                           missing_note(step, machine, f"the SDK package {package}")))
+    rows.append(either("maestro", m.get("maestro"), f"Maestro {m.get('maestro')}",
+                       missing_note("maestro", machine, "Maestro")))  # fmt: skip
+    if os_name == "Darwin":
+        rows.append(either("xcode", m.get("xcode"), "Xcode's command-line tools",
+                           missing_note("xcode", machine, "Xcode's command-line tools")))
+        if repo.get("ios"):
+            rows.append(either("ios_runtime", m.get("ios_runtime"), "an iOS simulator runtime",
+                               missing_note("ios_runtime", machine, "an iOS simulator runtime")))
+    no_kvm = os_name == "Linux" and m.get("kvm") is False
+    if no_kvm:
+        rows.append(row("virtualisation", "waiting", NO_KVM))
+    avds = matrix_avds(root)
+    if avds is None:
+        rows.append(row("device_list", "waiting", "no device list: docs/test/device-matrix.md "
+                        "names the devices (the mobile gates' file); no AVD is planned"))
+    for name, size in avds or []:
+        step = f"avd {name}"
+        if no_kvm:
+            rows.append(row(step, "waiting", "no AVD: no hardware virtualisation on this machine"))
+        else:
+            rows.append(either(step, name in (m.get("avds") or []), "made, not started",
+                               f"to create from the device list ({size}); never started"))
+    todo = [r for r in rows if r["result"] == "waiting" and r["step"] in MOBILE_MB]
+    free = machine.get("disk_free_gb")
+    if todo and isinstance(free, int | float) and free < MOBILE_DISK_GB:
+        rows.append(row("disk", "waiting", f"not enough disk: about {MOBILE_DISK_GB} GB needed, "
+                        f"{free:.0f} GB free; nothing installs until space is free"))
+    names = env_wanted(machine, repo)
+    have = m.get("test_env") or []
+    rows.append(either("test_env", all(n in have for n in names), f"AGK_TEST_ENV has "
+                       f"{','.join(names)}", f"to set: AGK_TEST_ENV={','.join(names)} in your "
+                       "profile, on your yes"))  # fmt: skip
+    return rows
+
+
+def download_mb(rows: list[dict]) -> int:
+    return sum(MOBILE_MB[r["step"]][0] for r in rows
+               if r["result"] == "waiting" and r["step"] in MOBILE_MB)  # fmt: skip
+
+
+def profile_path(machine: dict) -> Path:
+    """The person's own login profile (verify: zsh is macOS's login shell)."""
+    name = ".zprofile" if machine.get("os") == "Darwin" else ".profile"
+    return Path.home() / name
+
+
+def set_test_env(root: Path, machine: dict, names: list[str]) -> tuple[dict, list[str]]:
+    """Answer 4: the names go into the person's own profile, recorded for back."""
+    have = (machine.get("mobile") or {}).get("test_env") or []
+    if machine.get("os") == "Windows":
+        value = ",".join(dict.fromkeys([*have, *names]))
+        code = run_cmd(["setx", "AGK_TEST_ENV", value], root)
+        if code:
+            return row("test_env", "failed", f"setx: exit {code}"), []
+        return row("test_env", "done", f"AGK_TEST_ENV={value} for this user; open a new "
+                   "terminal to read it"), [WINDOWS_ENV]  # fmt: skip
+    path = profile_path(machine)
+    try:
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if PROFILE_MARK not in text:
+            joined = text + ("" if not text or text.endswith("\n") else "\n")
+            path.write_text(joined + profile_line(names) + "\n", encoding="utf-8")
+    except OSError as exc:
+        return row("test_env", "failed", f"the profile cannot be written ({exc.strerror})"), []
+    return row("test_env", "done", f"AGK_TEST_ENV gains {','.join(names)} in {path.name}; open "
+               "a new terminal to read it"), [str(path)]  # fmt: skip
+
+
+def mobile_setup(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int, dict]:
+    """The mobile form: after the yes, the JDK by its package, the SDK packages by sdkmanager,
+    one AVD per device-list row (none started) and the profile line; recorded for back. A tool
+    with no package route stays `waiting` with how to get it; a failure stops the run there."""
+    rows = mobile_rows(machine, repo, root)
+    table = {"steps": rows, "pending": [r["step"] for r in rows if r["result"] == "waiting"],
+             "stop": None}  # fmt: skip
+    if not rows:
+        return 0, table | {"stop": "nothing to do: not a mobile project (setting: work_type)"}
+    found = {r["step"]: r for r in rows}
+    waiting = {s for s, r in found.items() if r["result"] == "waiting"}
+    if "emulator_host" in found:
+        return 1, table | {"stop": f"stop: {WSL_HOST}"}
+    if not waiting:
+        return 0, table
+    if not yes:
+        return 1, table | {"stop": "stop: nothing installed: installs run only after the "
+                           "person's yes (setting: --yes)"}  # fmt: skip
+    if "disk" in waiting:
+        return 1, table | {"stop": f"stop: {found['disk']['note']}"}
+    m = machine.get("mobile") or {}
+    tool = (m.get("paths") or {}).get
+    os_name, manager = machine.get("os"), str(machine.get("package_manager"))
+    done: dict[str, dict] = {}
+    record: dict[str, list] = {"packages": [], "avds": [], "profile": [], "env_before": []}
+    stop = None
+    if "java" in waiting:
+        route = MOBILE_ROUTES.get("Windows" if os_name == "Windows" else manager, {}).get("java")
+        if route:
+            sudo = [] if os_name == "Windows" or machine.get("admin") else ["sudo"]
+            args = (["winget", "install", "--id", route, *WINGET_FLAGS] if os_name == "Windows"
+                    else [*sudo, *LINUX_INSTALL[manager], route])  # fmt: skip
+            code = run_cmd(args, root)
+            done["java"] = row("java", "failed" if code else "done",
+                               f"{route}: exit {code}" if code else f"{route} installed")
+            if code:
+                stop = f"stop: java did not install and nothing after it ran (exit {code})"
+    packages = [p for p, s in SDK_STEPS.items() if s in waiting]
+    if not stop and packages and "android_sdk" not in waiting:
+        code = run_cmd([tool("sdkmanager", "sdkmanager"), "--install", *packages], root)
+        for p in packages:
+            done[SDK_STEPS[p]] = row(SDK_STEPS[p], "failed" if code else "done",
+                                     f"sdkmanager: exit {code}; when the licences are not yet "
+                                     "accepted run `sdkmanager --licenses` yourself, then "
+                                     "/agk:setup mobile again" if code else f"{p} installed")
+        if code:
+            stop = "stop: the SDK packages did not install and nothing after them ran"
+        else:
+            record["packages"] = packages
+    java_ok = "java" not in waiting or done.get("java", {}).get("result") == "done"
+    sdk_ok = not [s for s in ("android_sdk", *SDK_STEPS.values())
+                  if s in waiting and done.get(s, {}).get("result") != "done"]  # fmt: skip
+    sizes = dict(matrix_avds(root) or [])
+    for step in [s for s in found if s.startswith("avd ") and s in waiting]:
+        name = step.removeprefix("avd ")
+        if stop or not java_ok or not sdk_ok or "virtualisation" in found:
+            continue
+        args = [tool("avdmanager", "avdmanager"), "create", "avd", "-n", name, "-k",
+                SYSTEM_IMAGE, "-d", device_of(sizes.get(name, ""))]  # fmt: skip
+        code = run_cmd(args, root)
+        done[step] = row(step, "failed" if code else "done",
+                         f"avdmanager: exit {code}" if code else "made, not started")
+        if code:
+            stop = f"stop: {name} was not made and nothing after it ran"
+        else:
+            record["avds"].append(name)
+    if not stop and "test_env" in waiting:
+        done["test_env"], record["profile"] = set_test_env(root, machine, env_wanted(machine, repo))
+        if record["profile"] == [WINDOWS_ENV]:  # the names the person had before, for back
+            record["env_before"] = [",".join(m.get("test_env") or [])]
+    for key, items in record.items():
+        remember(root, key, items)
+    steps = [done.get(r["step"], r) for r in rows]
+    pending = [r["step"] for r in steps if r["result"] in ("waiting", "failed")]
+    return (1 if stop else 0), {"steps": steps, "pending": pending, "stop": stop}
+
+
+def undo_mobile(root: Path, record: dict, yes: bool) -> tuple[list[dict], list[str], dict]:
+    """Answer 5, for back: the AVDs and the profile line setup made are removed; the SDK
+    packages it installed are listed for the person, never removed."""
+    avds, profile = record.get("avds", []), record.get("profile", [])
+    packages = record.get("packages", [])
+    lines = ([f"kept: the SDK packages {', '.join(packages)}: remove them with `sdkmanager "
+              "--uninstall` when no longer needed"] if packages else [])  # fmt: skip
+    if not avds and not profile:
+        return [], lines, {}
+    if not yes:
+        out = [row("avds", "waiting", f"would delete {', '.join(avds)}")] if avds else []
+        out += [row("profile", "waiting", "would remove the AGK_TEST_ENV line")] if profile else []
+        return out, lines, {}
+    avdmanager = sdk_tool("avdmanager")[0] or "avdmanager"  # the tool that made them
+    kept = [n for n in avds if run_cmd([avdmanager, "delete", "avd", "-n", n], root) != 0]
+    steps = []
+    if avds:
+        gone = [n for n in avds if n not in kept]
+        steps.append(row("avds", "failed", f"not deleted: {', '.join(kept)}; run /agk:setup back "
+                         "again") if kept else row("avds", "done", f"deleted: {', '.join(gone)}"))
+    left = []
+    for entry in profile:
+        if entry == WINDOWS_ENV:
+            before = next(iter(record.get("env_before") or []), "")  # the person's own names
+            args = (["setx", "AGK_TEST_ENV", before] if before else
+                    ["reg", "delete", r"HKCU\Environment", "/v", "AGK_TEST_ENV", "/f"])  # fmt: skip
+            left += [entry] if run_cmd(args, root) else []
+            continue
+        path = Path(entry)
+        try:
+            text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            kept_lines = [ln for ln in text.splitlines(keepends=True) if PROFILE_MARK not in ln]
+            path.write_text("".join(kept_lines), encoding="utf-8") if text else None
+        except OSError:
+            left.append(entry)
+    if profile:
+        steps.append(row("profile", "failed", "the AGK_TEST_ENV line stays; run /agk:setup back "
+                         "again") if left else row("profile", "done", "the AGK_TEST_ENV line "
+                         "is removed"))  # fmt: skip
+    restored: dict[str, list] = {} if left else {"env_before": []}
+    return steps, lines, {"avds": kept, "profile": left} | restored
+
+
 def load(path: str | None):
     return json.loads(Path(path).read_text(encoding="utf-8")) if path else None
 
@@ -1236,7 +1636,8 @@ def load(path: str | None):
 def main(argv: list[str] | None = None) -> int:
     common.utf8_output()
     parser = argparse.ArgumentParser(prog="setup.py", add_help=True)
-    forms = ("plan", "status", "ask", "settings", "install", "ci", "wsl", "back", "restart")
+    forms = ("plan", "status", "ask", "settings", "install", "ci", "wsl", "back", "restart",
+             "mobile")  # fmt: skip
     parser.add_argument("form", choices=forms)
     for flag in ("--machine", "--github", "--root", "--date", "--roles"):
         parser.add_argument(flag)
@@ -1276,6 +1677,8 @@ def main(argv: list[str] | None = None) -> int:
     if github is None:
         github = read_github(root) | {"steward": live_steward(root)}
     repo = read_repository(root, github)
+    if repo["work_type"] == MOBILE and "mobile" not in machine:  # brief #2185: read only then
+        machine["mobile"] = read_mobile(root, str(machine.get("os")))
     per = repo["builder_memory_gb"] or (4 if repo["heavy"] else 3)
     reserve = session_plan.RESERVES.get(repo["profile"], DEFAULT_RESERVE)
     live = (repo["running"] or 0) if repo["review_mode"] == "team" else 0
@@ -1319,6 +1722,11 @@ def main(argv: list[str] | None = None) -> int:
         said = "\n".join(table_lines(table["steps"]) + ([table["stop"]] if table["stop"] else []))
         print(json.dumps(table, indent=2) if args.json else said)
         return code
+    if args.form == "mobile":  # brief #2185: the mobile part, after the person's yes
+        code, table = mobile_setup(root, machine, repo, args.yes)
+        said = "\n".join(table_lines(table["steps"]) + ([table["stop"]] if table["stop"] else []))
+        print(json.dumps(table, indent=2) if args.json else said)
+        return code
     if args.form == "ask":
         found = questions(machine, repo, config, builders)
         text = [f"  {n}. {q['text']}" for n, q in enumerate(found, 1)]
@@ -1344,7 +1752,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"setup: {exc}")
             return 1
         return 0
-    rows = check_rows(machine, repo) + proof_rows(root, machine, repo, args.form == "status")
+    rows = [*check_rows(machine, repo), *mobile_rows(machine, repo, root),
+            *proof_rows(root, machine, repo, args.form == "status")]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
     team = team_view(repo, roles[0])
     if args.json:

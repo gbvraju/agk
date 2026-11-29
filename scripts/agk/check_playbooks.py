@@ -190,7 +190,21 @@ def _added_without_adr(layer: dict[str, Any], held: set[tuple[Any, Any]], root: 
 def _codes(entry: dict[str, Any]) -> set[str]:
     rules = entry.get("rules")
     codes = rules.get("codes") if isinstance(rules, dict) else None
-    return {c for c in codes if isinstance(c, str)} if isinstance(codes, list) else set()
+    extra = set(playbook_format.work_type_codes(rules) or [])  # brief #2184: a work type's too
+    return {c for c in codes if isinstance(c, str)} | extra if isinstance(codes, list) else extra
+
+
+def _carried(held: dict[str, Any] | None, entry: dict[str, Any]) -> dict[str, Any]:
+    """Brief #2184 (ADR-0906): an entry whose `rules` has no `work_types` keeps the held entry's,
+    so a project's own older copy of a playbook keeps a work type's codes instead of dropping
+    them."""
+    old = held.get("rules") if isinstance(held, dict) else None
+    rules = entry.get("rules")
+    if not isinstance(old, dict) or "work_types" not in old or not isinstance(rules, dict):
+        return entry
+    if "work_types" in rules:
+        return entry
+    return {**entry, "rules": {**rules, "work_types": old["work_types"]}}
 
 
 def _pack(runtime: str) -> Any:
@@ -225,6 +239,7 @@ def _entry_problems(entry: dict[str, Any], known: list[str] | None) -> list[str]
         required = playbook_format.RULES_KEYS
         optional = playbook_format.RULES_OPTIONAL
         found = playbook_format._table_keys(STANDARDS, "rules", rules, required, optional)
+        found += [] if playbook_format.work_type_codes(rules) is not None else ["work_types"]
         out += ["a `rules` table is not in the format (key: standards.rules)"] if found else []
     config = entry.get("config")
     if isinstance(config, str) and not playbook_format._inside(config):
@@ -322,6 +337,7 @@ def standard(path: Path, root: Path) -> tuple[dict[str, Any], list[dict[str, Any
             stack = entry.get("stack") if isinstance(entry, dict) else None
             if not isinstance(stack, str):
                 continue
+            entry = _carried(packs.get(stack), entry)
             if stack in packs and not _codes(packs[stack]) <= _codes(entry):
                 keys.add("a pack's `rules` drops a rule code (key: standards.rules)")
             packs[stack] = entry
