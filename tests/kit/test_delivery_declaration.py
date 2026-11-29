@@ -228,9 +228,12 @@ def test_ac2_doctor_without_a_declaration_adds_only_the_none_line(tmp_path):
     report, version = doctor.run_checks(
         root, "example-owner/example-repo", dirs["kit"], dirs["api"]
     )
-    # and its licence grant line, ADR-0596
+    # and its licence grant line, ADR-0596, and the absent knowledge tables, ADR-0883
     licence = doctor.licence_lines(root)
-    legacy = doctor.render_text(report, version, scan=doctor.secret_scan_line(), licence=licence)
+    knowledge = doctor.knowledge_table_lines(root)
+    legacy = doctor.render_text(
+        report, version, scan=doctor.secret_scan_line(), licence=licence, knowledge=knowledge
+    )
     assert [ln for ln in lines if ln != NONE_LINE] == legacy.splitlines()
 
 
