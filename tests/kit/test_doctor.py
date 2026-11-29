@@ -1212,7 +1212,7 @@ def test_req039_every_other_execution_keeps_the_hosted_reading(tmp_path, executi
 
 
 def test_req039_a_local_ruleset_still_requiring_governance_is_judged_once(tmp_path):
-    """REQ-039: brief #2214 answer 4 (`local-mode-switch` warns; the hosted check: not applicable)."""
+    """REQ-039: brief #2214 answer 4 (`local-mode-switch` warns; the hosted one: not applicable)."""
     dirs = prepare("local-switched", tmp_path)
     shutil.copy(FIXTURES / "ok" / "api" / "ruleset-1.json", dirs["api"] / "ruleset-1.json")
     proc = doctor(
