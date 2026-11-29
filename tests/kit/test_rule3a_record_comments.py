@@ -21,13 +21,13 @@ import pytest
 from test_merge_cleared_after import MERGED, in_process, main_in
 from test_merge_cleared_verdict import BASE
 from test_prepush import GOOD_BODY, TOML, path_with
+from test_rule3a_covered_and_label import CONFIG, RECORD, base, final_comment, fix_list
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 
 # Brief #2173 (ADR-0899): a `Brief: #n` body makes prepush read the brief's thread too; the
 # bodies of these rule 3a tests name no brief, so the fake gh sees only the record reads.
 GOOD_BODY = GOOD_BODY.replace("Brief: #1\n", "")
-from test_rule3a_covered_and_label import CONFIG, RECORD, base, final_comment, fix_list
-
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
 
 import check_release  # noqa: E402
