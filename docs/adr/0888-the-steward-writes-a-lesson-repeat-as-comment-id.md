@@ -3,7 +3,8 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers
-- Related: SPEC-0059, SPEC-0042, ADR-0873, REQ-066, brief #2144, brief #2098
+- Amends: ADR-0873 (decision 3)
+- Related: SPEC-0059, SPEC-0042, REQ-066, brief #2144, brief #2098
 - Requirements: REQ-066
 
 Protected classes: `scripts/agk/` and `tests/kit/`
@@ -19,7 +20,7 @@ on the steward's own note. The tests passed because the fixture's ids were four 
 ## Decision
 
 1. `steward.lesson` writes `repeat of comment <id>: <text>`, `prevention of comment <id>` and, on the open brief,
-   `Lesson repeat: comment <id> seen <n> times`. This changes only the written form of ADR-0873 decision 2.
+   `Lesson repeat: comment <id> seen <n> times`. This changes only the written form of ADR-0873 decision 3.
 2. The readers `REPEAT` and `PREVENT_OF` accept `of <id>` and `of comment <id>`, so notes already written count as
    before, and a digest built from either form gives the same `seen`, `last` and `prevent`.
 3. The data guard is unchanged and still scans the whole note; its id exemption is not widened (principle 11,
