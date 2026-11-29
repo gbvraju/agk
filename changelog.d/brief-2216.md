@@ -1,0 +1,1 @@
+- Local mode: `init.py --execution local` installs straight into local mode (`execution = "local"`, the ruleset with no required status check, and the next step), and `local_mode.py enter --write` opens the record issue after it disables the workflows (brief #2216, ADR-0917)

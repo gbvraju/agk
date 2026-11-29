@@ -11,7 +11,9 @@ Standard library only. `enter` lists every active workflow of the repository, th
 project's, with the one `gh api --method PUT .../actions/workflows/<id>/disable` call for each.
 When every workflow is already `disabled_manually` (brief #982), `enter` takes the day of the
 earliest of them as the start, opens the record issue in the form `leave` reads with `--write` when
-none is open (the dry run prints the call), and prints the exact `leave --since` command.
+none is open (the dry run prints the call), and prints the exact `leave --since` command. With
+active workflows (brief #2216), `enter --write` disables them and then opens the record issue
+`Local mode since <today>` the same way; a disable refused leaves it unopened.
 `leave` takes the start of local mode from `--since` (midnight UTC) or from the day of the one open
 record issue (`Local mode since YYYY-MM-DD`), lists every workflow disabled by hand since then with
 its `enable` call (one disabled before it is left as it is), the pull requests merged into the
@@ -380,7 +382,7 @@ def act(
 
 
 RECORD_BODY = (
-    "Actions is blocked; the workflows were already off. One comment per merge: "
+    "Actions is blocked; the workflows are off for local mode. One comment per merge: "
     "Local merge: #<n> <head sha> <evidence>."
 )
 
@@ -392,8 +394,19 @@ def adopt_off(src: Any, repo: str, every: list[dict], write: bool) -> tuple[list
     if not days:
         return ["already off: the day the workflows were turned off cannot be read"], 4
     day = min(days).astimezone(UTC).strftime("%Y-%m-%d")
-    title = f"{RECORD_TITLE} {day}"
     lines = [f"already off: {len(every)} workflows disabled by hand, the earliest on {day}"]
+    more, code = open_record(src, repo, day, write)
+    lines += more
+    lines.append(f"leave: python3 scripts/agk/local_mode.py leave --since {day}")
+    return lines, code
+
+
+def open_record(src: Any, repo: str, day: str, write: bool) -> tuple[list[str], int]:
+    """The record issue `Local mode since DAY`, opened with `--write` unless one is open; the dry
+    run prints the call. The one form both `adopt_off` and the switch use (brief #2216). (lines,
+    exit: 0, 3 a refused post, 4 the open issues cannot be read)."""
+    title = f"{RECORD_TITLE} {day}"
+    lines: list[str] = []
     code = 0
     start, found = record_start(src)
     if start is not None:
@@ -413,7 +426,6 @@ def adopt_off(src: Any, repo: str, every: list[dict], write: bool) -> tuple[list
         else:
             lines.append(f"refused record: {f'HTTP {status}' if status else 'no answer'}")
             code = 3
-    lines.append(f"leave: python3 scripts/agk/local_mode.py leave --since {day}")
     return lines, code
 
 
@@ -491,6 +503,11 @@ def main_of(command: str, write: bool, since_arg: datetime | None, repo: str, sr
             out.append(f"a person whose token may change workflows runs these; see {GUIDE}")
         if every and all(w.get("state") == "disabled_manually" for w in every):
             more, adopted = adopt_off(src, repo, every, write)
+            out += more
+        elif chosen and refused:  # a workflow still on: not local mode yet, so no record
+            out.append("record: not opened (a workflow is still active)")
+        elif chosen:  # brief #2216: the switch opens its own record, as the guide says
+            more, adopted = open_record(src, repo, datetime.now(UTC).strftime("%Y-%m-%d"), write)
             out += more
         elif write:
             out.append(f"next: open the record issue, as {GUIDE} says")
