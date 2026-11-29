@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".claude" / "hooks"
 
 import merge_cleared  # noqa: E402
 import reviewers  # noqa: E402
-import steward_guard  # noqa: E402
 import steward_owner  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -279,6 +278,8 @@ def test_req066_an_owner_lift_never_lifts_a_licence_widening(held, monkeypatch):
 def test_req066_the_steward_guard_passes_the_lift_only_in_its_form(root):
     """REQ-066: answer 3, written only by `steward_owner.py`: the guard passes the lift from a
     file with the closing lines in solo mode with one person, and denies it typed inline."""
+    import steward_guard  # in the test: a copied kit without `.claude/` still collects this file
+
     base, _, _ = root
     good = chat_comment(LIFT)["body"]
     assert steward_guard.body_problem(good, False, base) is None
