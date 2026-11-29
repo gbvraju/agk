@@ -84,6 +84,9 @@ RECORD = {
     "accepted": STRS,
 }
 BY = "by_model"  # the run's tokens by model id (brief #2172 answer 1)
+# models priced by prompt length, whose `agk.toml` row is the long-prompt price: a cost that
+# includes their tokens is an upper bound and reads `at most` (Q-2172-1, answered; ADR-0898)
+AT_MOST = frozenset({"claude-haiku-5-5"})
 COST = ("input", "cache_write", "cache_read", "output", "other", "total")
 WORDS = ("unknown", "not-run")  # a figure not read, never 0
 STAGES_MORE = ("review", "tier", "unknown")
@@ -385,13 +388,15 @@ def priced(rec: dict, prices: dict) -> tuple[float, bool] | None:
 
 def feature_costs(complete: list[dict], prices: dict) -> str:
     """The cost per accepted feature of complete runs: the median, `at most` when a ceiling is in
-    it, marked `(priced at median)` when a run was priced here; `unknown` when any is unknown."""
+    it or a model of AT_MOST was used, marked `(priced at median)` when a run was priced here;
+    `unknown` when any is unknown."""
     costs, marked, at_most = [], False, False
     for rec in complete:
         cost = per_feature(rec)
         found = None if cost is not None or not rec["accepted"] else priced(rec, prices)
         if found is not None:
             cost, marked, at_most = found[0] / len(rec["accepted"]), True, at_most or found[1]
+        at_most = at_most or bool(AT_MOST & set(rec["models"]))
         costs.append(cost)
     known = [c for c in costs if c is not None]
     if not known or len(known) < len(costs):

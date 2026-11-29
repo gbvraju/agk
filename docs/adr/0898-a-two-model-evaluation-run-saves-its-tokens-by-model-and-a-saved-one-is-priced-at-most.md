@@ -30,8 +30,9 @@ Haiku 5.5 higher for a prompt over 100,000 tokens.
    run keeps ADR-0891's exact pricing.
 4. **The Haiku row.** The kit's `agk.toml` gains `[cost.prices.claude-haiku-5-5]` at the provider's prices for prompts over
    100,000 tokens, read on 2026-11-29 from the page the table's comment names, because the saved sums do not split a run by prompt
-   length; a cost that includes Haiku tokens is then never under-stated (verify, `Q-2172-1`). This replaces ADR-0891 decision 1's
-   "a model priced by prompt length has no row" for this one model.
+   length; a cost that includes Haiku tokens is then never under-stated (verify). This replaces ADR-0891 decision 1's "a model
+   priced by prompt length has no row" for this one model. As the maintainer's answer to `Q-2172-1` rules, any cost per accepted
+   feature whose runs name such a model (`eval_run.AT_MOST`) reads `at most`, whether it was priced when saved or at the median.
 5. **The record writer follows.** `eval_record.py write` prices through the same function as `median` (`feature_costs`), so a
    new record shows the cost or the `at most` cost; an accepted record is never rewritten.
 6. **Closed.** `tests/kit_dev/test_eval_run.py` and `tests/kit_dev/test_eval_record.py` run `median` and `write` over two-model
@@ -40,9 +41,9 @@ Haiku 5.5 higher for a prompt over 100,000 tokens.
 ## Consequences
 
 The owner's saved runs get an `at most` cost without being repeated; a new run gets an exact one where every model has a row. A
-Haiku figure is an upper bound while its row holds the long-prompt price. No check, CI job, workflow or installed file changes.
+Haiku figure is an upper bound while its row holds the long-prompt price, and says so with `at most`. No check, CI job, workflow or installed file changes.
 
 ## Residual
 
-- 2026-12-13: the owner confirms the Haiku row's prices and the long-prompt reading, or rules the shorter-prompt price
-  (`Q-2172-1`).
+- 2026-12-13: the owner confirms the Haiku row's prices against the provider's page (verify); the long-prompt reading and the
+  `at most` label are ruled (`Q-2172-1`, answered 2026-11-29T14:13Z).

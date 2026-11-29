@@ -864,3 +864,24 @@ def test_ac8_the_kit_prices_the_haiku_model_its_runs_use():
     import metrics
 
     assert {"claude-haiku-5-5", "claude-opus-5-5"} <= set(metrics.cost_prices(KIT_ROOT))
+
+
+def test_ac8_a_cost_that_includes_haiku_tokens_reads_at_most(tmp_path):
+    """REQ-084 AC8: brief #2172 `Q-2172-1` (answered: the long-prompt row reads `at most`)."""
+    eval_run = eval_module()
+    haiku = "claude-haiku-5-5"
+    saved = [record(n, models=[haiku]) for n in (1, 2, 3)]  # priced when saved
+    _, report = eval_run.median(write_runs(tmp_path / "saved", saved), {})
+    assert "booking-web cost per accepted feature at most 2.00 usd" in report
+    new = [by_model(n, models=["model-a", haiku]) for n in (1, 2, 3)]
+    for rec in new:
+        rec["cost"]["by_model"] = {
+            haiku: rec["cost"]["by_model"].pop("model-b"),
+            **rec["cost"]["by_model"],
+        }
+    _, report = eval_run.median(
+        write_runs(tmp_path / "new", new), prices_of(**{"model-a": ROW, haiku: DEAR})
+    )
+    assert "booking-web cost per accepted feature at most 3.33 usd (priced at median)" in report
+    _, report = eval_run.median(write_runs(tmp_path / "plain", [record(n) for n in (1, 2, 3)]), {})
+    assert "booking-web cost per accepted feature 2.00 usd" in report

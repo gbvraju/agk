@@ -1446,7 +1446,8 @@ per product and layer the median of three complete runs and the cost per accepte
 complete)`, never 0. A run saved `not priced` is priced from its saved tokens by the kit's `[cost.prices]` rows when it names one
 model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. A run
 saves its tokens by model too (`cost.by_model`), and such a run is priced exactly per model; a saved run of two or more models
-without it is priced at the dearest row of its models and reads `at most <x> usd (priced at median)`; a model with no row stays
+without it is priced at the dearest row of its models and reads `at most <x> usd (priced at median)`, and a cost that includes
+Claude Haiku 5.5 tokens, whose row is its price for prompts over 100,000 tokens, reads `at most` too; a model with no row stays
 `unknown` (brief #2172, ADR-0898). `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
 `spec_approvers` login as `--by`) and is refused under CI (setting `CI`); it then runs the product three times, each over a
 scratch files-forge sidecar with no GitHub token, through the person's own `--adapter` command on `strongest`, and has a fresh
