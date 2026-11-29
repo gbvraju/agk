@@ -175,8 +175,11 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
-  "tests/kit_dev/test_no_literal_dates.py",  # whole: every installed file against the literal-date scan (brief #2157)
 ]
+# A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
+# one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
+# (brief #2161, ADR-0894). The date scan reads the installed set through `manifest`, so it runs that way, not as a whole test.
+install_helpers = ["manifest", "run_init", "installed", "shared_install", "shared_copy", "kit_suite", "expected_files"]
 # Install the pinned CI test tools once when xdist is missing, so builders run the tests in workers
 # as CI does; the full run takes parallel_command, since project_tests is compound (brief #1021, ADR-0436).
 # Its {workers} must mean the worker count: the evidence check reads a number there as one (ADR-0829).

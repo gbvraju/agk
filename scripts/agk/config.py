@@ -1197,6 +1197,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "excluded",
             "full_when_share",
             "hub_importers",
+            "install_helpers",
             "junit",
             "keep_passed",
             "keep_runs",

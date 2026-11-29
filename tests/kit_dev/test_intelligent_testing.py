@@ -276,3 +276,38 @@ def test_the_guard_names_a_planted_sweep_the_selection_misses(mirror, monkeypatc
     test = "tests/kit/test_invented_sweep.py"
     texts = {test: 'from pathlib import Path\nS = Path("scripts/agk")\nS.glob("check_*.py")\n'}
     assert missed_sweeps(mirror, texts, "scripts/agk/stalls.py") == [test]
+
+
+# Brief #2161 answer 6, ADR-0894: the two pull requests that merged green and turned main red, each
+# with the helper reader its selection missed (#2140: the end-to-end test; #2132: the date scan).
+MISSED = [
+    ("4b19d4d8", "faeb345a", "tests/kit_dev/test_end_to_end.py"),
+    ("703bb521", "09e8b1e4", "tests/kit_dev/test_no_literal_dates.py"),
+]
+HELPER_USE = r"^from conftest import .*\b{0}\b|^\s*(?:async )?def \w+\((?:[^)]*\W)?{0}\b"
+
+
+@pytest.mark.parametrize(("base", "head", "test"), MISSED)
+def test_a_replayed_full_suite_only_red_selects_its_helper_reader(base, head, test):
+    """REQ-016: brief #2161 answer 6 (the class stays closed: #2140's and #2132's ranges select
+    the test that turned main red, through the installed-set readers)."""
+    found = impact.select(ROOT, base, head)
+    chosen = {s.test: s.code for s in found.selected}
+    assert chosen.get(test) == impact.INSTALLED, test
+
+
+def test_every_kit_dev_file_that_uses_a_helper_is_a_reader():
+    """REQ-016: brief #2161 answer 6 (each `tests/kit_dev` file that imports a helper of the list
+    from conftest, or takes one as an argument, is an installed-set reader)."""
+    helpers = table()["install_helpers"]
+    files = [t for t in kit_tests() if t.startswith("tests/kit_dev/")]
+    users = [
+        t
+        for t in files
+        if any(
+            re.search(HELPER_USE.format(re.escape(h)), (ROOT / t).read_text(encoding="utf-8"), re.M)
+            for h in helpers
+        )
+    ]
+    assert len(users) > 20, "the guard finds too few helper users"
+    assert set(users) <= set(impact.helper_readers(ROOT, "HEAD", files, helpers))
