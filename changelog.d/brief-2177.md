@@ -1,0 +1,1 @@
+- Stack record: a part with a name of two or more words, such as `React Native 0.88.1 MIT`, is now read as that whole name with its version and licence, so a mobile stack record passes the pins check as written (brief #2177, ADR-0901)
