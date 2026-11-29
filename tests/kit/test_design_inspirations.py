@@ -66,7 +66,7 @@ NEW_PATTERNS = (
     "booking steps",
     "chat",
     "feed",
-    "checkout",
+    "checkout and payment",
 )
 
 
@@ -166,7 +166,7 @@ def test_ac1_a_work_type_with_screens_asks_for_an_inspiration_once(tmp_path, kin
     assert ids.count("inspiration") == 1 and ids[-1] == "success"
     text = (PLAYBOOKS / f"{kind}.toml").read_text(encoding="utf-8")
     assert (
-        "Is there an app or site whose feel you like? Name it and what you like about it." in text
+        "Is there an app or site whose feel you like, and what do you like about it?" in text
     )
 
 

@@ -1304,7 +1304,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 </div>
 ```
 
-## checkout
+## checkout and payment
 
 ### default
 

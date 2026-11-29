@@ -57,7 +57,7 @@ PATTERNS = (
     "booking steps",
     "chat",
     "feed",
-    "checkout",
+    "checkout and payment",
 )
 REQUIRED_STATES = ("empty", "loading", "error", "no-permission", "long-content", "success")
 STATES = ("default", *REQUIRED_STATES)

@@ -85,6 +85,6 @@ text = "Which needs of start time, battery use, offline use and security must it
 # not once a design is signed off; the steward writes the answer to docs/design/inspirations.md.
 [[discovery]]
 id = "inspiration"
-text = "Is there an app or site whose feel you like? Name it and what you like about it."
+text = "Is there an app or site whose feel you like, and what do you like about it?"
 depth = "light"
 critical = false

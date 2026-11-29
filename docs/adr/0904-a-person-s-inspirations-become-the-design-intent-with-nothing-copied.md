@@ -19,7 +19,8 @@ copied, so the import is not its door.
 ## Decision
 
 1. **The question.** `config/playbooks/web-app.toml` and `mobile.toml` gain one grill item, `inspiration`
-   (`light`, not critical): "Is there an app or site whose feel you like? Name it and what you like about it."
+   (`light`, not critical): "Is there an app or site whose feel you like, and what do you like about it?", the
+   brief's two sentences made one question, since every discovery text ends with `?` (SPEC-0048 rule 4).
    Other work types do not ask. `grill.py questions` leaves it out once `docs/design/signoffs.md` holds a
    `design` row, so an adopted project asks only while no design is signed off. An answer of none is kept as
    the person's words and writes no record.
@@ -37,7 +38,8 @@ copied, so the import is not its door.
    pattern library as for any screen.
 4. **Mobile patterns.** SPEC-0037 rule 1's library gains seven patterns, each with `default` and the six
    required states, using only classes of the standard: `map with bottom sheet`, `live status`,
-   `list and detail`, `booking steps`, `chat`, `feed` and `checkout`. `design-standard.css` gains the classes
+   `list and detail`, `booking steps`, `chat`, `feed` and `checkout and payment` (a name of one word `checkout`
+   would read as a git checkout to `test_windows_checkout.py`). `design-standard.css` gains the classes
    `map-sheet`, `map-area`, `sheet`, `messages` and `message`, on the standard's tokens only.
 5. **Nothing copied.** `check_design.py` fails a kit version (`rule 5`) or an imported version (`rule 15`)
    holding an image or font file a section names, a page holding a section's `Source:` name, or an

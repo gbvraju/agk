@@ -58,8 +58,8 @@ skeleton also holds one screen per pattern of that record, its `- Pattern:` fill
 `- Inspiration: inspiration <n>` naming the section it follows, every other slot empty; a malformed
 record is refused naming its field, writing nothing (brief #2181, ADR-0904). Messages name the
 rule, never a value. No network and no model; `check_design.py` checks what `prototype` and
-`inventory` made. A version's `screenshots/` folder is written only by `design.py screenshots`,
-never by hand.
+`inventory` made. A version's `screenshots/` folder is
+written only by `design.py screenshots`, never by hand.
 """
 
 from __future__ import annotations

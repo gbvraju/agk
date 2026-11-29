@@ -30,7 +30,7 @@ An engine never decides, never approves, and never edits a protected file by its
 its source, and a value the owner did not give stays in brackets.
 
 **When the person names an app they like.** The grill asks a `web-app` or `mobile` project once, while no design is
-signed off: "Is there an app or site whose feel you like? Name it and what you like about it." An answer of none writes
+signed off: "Is there an app or site whose feel you like, and what do you like about it?" An answer of none writes
 nothing. Otherwise write `docs/design/inspirations.md` (in personal mode, the sidecar's design records), one `## ` section
 per inspiration with `- Source:` (its name and, if given, ` — <https link>`), `- Liked:` (layout, navigation, density,
 tone, motion or colour mood, in the person's words), `- Patterns:` (names of the design standard's patterns, such as

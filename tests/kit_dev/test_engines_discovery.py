@@ -68,7 +68,9 @@ def ids(stdout):
 
 def playbook_ids(name):
     data = tomllib.loads((PLAYBOOKS / f"{name}.toml").read_text(encoding="utf-8"))
-    return [entry["id"] for entry in data["discovery"]]
+    # A grill item (`depth`, SPEC-0073 rule 3) is the grill's, not a discovery question: the
+    # `inspiration` item of brief #2181 (ADR-0904) is asked by `grill.py questions`.
+    return [entry["id"] for entry in data["discovery"] if "depth" not in entry]
 
 
 def test_ac2_without_a_declaration_the_output_is_today_byte_for_byte(tmp_path):
