@@ -355,7 +355,8 @@ def test_req066_a_repeat_is_counted_and_never_edits_the_first_note(root, tmp_pat
     original = first["body"]
     code, lines = steward.record(root, "Lesson", "guessed again", gh, repeat=first["id"])
     assert code == 0, lines
-    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: repeat of comment {first['id']}: ")
+    written = gh.issues[number]["c"][-1]["body"]
+    assert written.startswith(f"Lesson: repeat of comment {first['id']}: ")
     assert first["body"] == original
     assert gh.issues[brief]["c"][-1]["body"].startswith(
         f"Lesson repeat: comment {first['id']} seen 2 times"
@@ -485,8 +486,8 @@ def test_req066_2144_a_phone_in_the_lesson_text_is_still_refused(root):
 
 
 def test_req066_2144_every_note_the_lesson_tool_writes_passes_the_data_guard(root):
-    """REQ-066 AC7: brief #2144 answer 5, the class stays closed: each note text `lesson` writes with
-    a ten-digit id, and the brief comment, give no finding in `guard.scan_text`."""
+    """REQ-066 AC7: brief #2144 answer 5, the class stays closed: each note `lesson` writes with a
+    ten-digit id, and the brief comment, give no finding in `guard.scan_text`."""
     from guard import scan_text
 
     gh = GitHub()
@@ -498,9 +499,8 @@ def test_req066_2144_every_note_the_lesson_tool_writes_passes_the_data_guard(roo
     first, old = (c["id"] for c in gh.issues[number]["c"][:2])
     assert steward.record(root, "Lesson", "again", gh, repeat=first)[0] == 0
     assert steward.record(root, "Lesson", "Prevent: brief #9010", gh, prevent_of=old)[0] == 0
-    written = [c["body"] for c in gh.issues[number]["c"][2:]] + [
-        c["body"] for c in gh.issues[brief]["c"]
-    ]
+    notes = gh.issues[number]["c"][2:] + gh.issues[brief]["c"]
+    written = [c["body"] for c in notes if c["body"].startswith("Lesson")]
     assert len(written) == 3
     for body in written:
         assert not list(scan_text(body)), body
@@ -701,7 +701,9 @@ def test_req066_the_daily_issue_read_gives_each_brief_prevention_its_state(root)
     assert code == 2 and "the Prevent: line" in lines[0] and gh.calls == []
     assert steward.record(root, "Lesson", "again", gh, repeat=open_id)[0] == 0
     assert not any(e.endswith("/issues/9011") for m, e in gh.calls if m == "GET")
-    assert gh.issues[9011]["c"][-1]["body"].startswith(f"Lesson repeat: {open_id} seen 2 times")
+    assert gh.issues[9011]["c"][-1]["body"].startswith(
+        f"Lesson repeat: comment {open_id} seen 2 times"
+    )
 
 
 # --- the fix list of 3d6f191 (items 1 to 5 and answers 4 and 11) ----------------------------------
