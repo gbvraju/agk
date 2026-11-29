@@ -53,9 +53,13 @@ and its Screens slot empty; a charter with no Milestones item is refused naming 
 (amendment 217, brief #1756). On the path from a customer's prototype (no product requirement and
 an imported version) a new skeleton also holds, in its Screens part, one `### <page slug>` section
 per page of the newest imported version's `manifest.json`, its `- Sources:` naming the page's file
-and every other slot empty (amendment 219, brief #1779). Messages name the rule, never a
-value. No network and no model; `check_design.py` checks what `prototype` and `inventory` made. A
-version's `screenshots/` folder is written only by `design.py screenshots`, never by hand.
+and every other slot empty (amendment 219, brief #1779). With `docs/design/inspirations.md` a new
+skeleton also holds one screen per pattern of that record, its `- Pattern:` filled and its
+`- Inspiration: inspiration <n>` naming the section it follows, every other slot empty; a malformed
+record is refused naming its field, writing nothing (brief #2181, ADR-0904). Messages name the
+rule, never a value. No network and no model; `check_design.py` checks what `prototype` and
+`inventory` made. A version's `screenshots/` folder is
+written only by `design.py screenshots`, never by hand.
 """
 
 from __future__ import annotations
@@ -72,6 +76,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import design_brand
 import design_import
+import design_inspiration
 import design_inventory
 import design_prototype
 import design_prototype_check
@@ -379,7 +384,7 @@ def page_slug(page: str, taken: set[str]) -> str:
     return slug
 
 
-def page_sections(root: Path, reqs: list[dict]) -> str:
+def page_sections(root: Path, reqs: list[dict], taken: set[str] | None = None) -> str:
     """The prototype path's screen sections (amendment 219): one per page of the newest imported
     version when no product requirement is present; empty otherwise."""
     found = design_import.versions(root)
@@ -394,12 +399,28 @@ def page_sections(root: Path, reqs: list[dict]) -> str:
             "rule 15: the newest manifest cannot be read (docs/design/imported/)"
         ) from None
     slots = ["Flow", "Pattern", "Links to"] + [f"State {s}" for s in design_standard.STATES]
-    taken: set[str] = set()
+    taken = set() if taken is None else taken
     out = []
     for page in listed:
         lines = "".join(f"- {slot}:\n" for slot in slots)
         source = f"- Sources: {rel}/{design_import.FILES}/{page}\n"
         out.append(f"### {page_slug(page, taken)}\n\n{source}{lines}\n")
+    return "".join(out)
+
+
+def inspiration_sections(root: Path, taken: set[str]) -> str:
+    """The screens an inspiration proposes (brief #2181, ADR-0904): one per pattern of
+    `docs/design/inspirations.md`, its Pattern filled and `- Inspiration:` naming the section it
+    follows, every other slot empty; a malformed record is refused, writing nothing."""
+    found = design_inspiration.problems(root)
+    if found:
+        raise CheckError(found[0])
+    slots = ["Flow", "Links to"] + [f"State {s}" for s in design_standard.STATES]
+    out = []
+    for pattern, inspiration in design_inspiration.proposed(root):
+        lines = "".join(f"- {slot}:\n" for slot in slots)
+        head = f"- Inspiration: {inspiration}\n- Pattern: {pattern}\n"
+        out.append(f"### {page_slug(pattern, taken)}\n\n{head}{lines}\n")
     return "".join(out)
 
 
@@ -416,7 +437,9 @@ def cmd_inventory(root: Path, opts: dict[str, str]) -> int:
         return update_inventory(target, reqs, specs)
     sections = [requirement_section(req, specs) for req in reqs] + [milestone_sections(root, reqs)]
     text = template("design-inventory.md").replace("{{requirements}}\n", "".join(sections))
-    pages = page_sections(root, reqs)
+    taken: set[str] = set()
+    pages = page_sections(root, reqs, taken)
+    pages += inspiration_sections(root, taken)
     if pages:
         text = text.rstrip("\n") + "\n\n" + pages.rstrip("\n") + "\n"
     target.parent.mkdir(parents=True, exist_ok=True)

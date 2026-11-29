@@ -75,8 +75,9 @@ def test_a_sourced_pack_playbook_gives_no_line(tmp_path, line):
 
 
 def test_measured_before_after_of_the_brief(tmp_path):
-    """REQ-084: the brief's Measured line: 0 and 0 with provenance, 16 and 0 without."""
-    for line, want in ((SOURCE, 0), (None, 16)):
+    """REQ-084: the brief's Measured line: 0 and 0 with provenance, 16 and 0 without; 17 since
+    the web-app playbook's `inspiration` grill item (brief #2181, ADR-0904)."""
+    for line, want in ((SOURCE, 0), (None, 17)):
         path = tree(tmp_path / str(want), marked(line))
         assert len(check_packs._knowledge(path)) == want
     assert playbook_format.problems(tree(tmp_path / "s", marked(SOURCE)), tmp_path / "s") == []
