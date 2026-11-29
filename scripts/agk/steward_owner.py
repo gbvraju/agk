@@ -1419,6 +1419,35 @@ def named_yes(words: str, name: str) -> bool:
     return named_amendments(words, name) is not None
 
 
+OFFER_SPAN = re.compile(r"`([^`\n]+)`")
+OFFER_START = re.compile(r"(?:yes,?\s+)?(?:file|brief)\s", re.I)
+OFFER_NAME = re.compile(
+    r"(?:yes,? )?(?:file the (.+?) brief|file (.+?)|brief the (.+?)|brief (.+?))"
+    r"(?: with amendments? [\d, and]+)?\.?"
+)
+OFFER_FORM = (
+    "an offered filing line is not a named yes: offer Yes, file the <name> brief (ADR-0733)"
+)
+
+
+def offer_problems(text: str) -> list[str]:
+    """Brief #2151 answer 1 (ADR-0890): each backquoted filing line offered to the owner that
+    `named_amendments` would not count, by its own name; one problem per line, naming the form,
+    never the line. A line quoted with `>` is the owner's words, not an offer, and is not read."""
+    out = []
+    for line in text.splitlines():
+        if line.lstrip().startswith(">"):
+            continue
+        for span in OFFER_SPAN.findall(line):
+            if not OFFER_START.match(span.strip()):
+                continue
+            found = OFFER_NAME.fullmatch(" ".join(span.lower().split()))
+            name = next((x for x in found.groups() if x), "") if found else ""
+            if not name or named_amendments(span, name) is None:
+                out.append(OFFER_FORM)
+    return out
+
+
 FILING_ASK = re.compile(r"\bamendments? (\d+(?:(?:,? and |, )\d+)*)", re.I)
 NOT_AT_FILING = "amendment {}: not approved at filing (setting: {})"
 

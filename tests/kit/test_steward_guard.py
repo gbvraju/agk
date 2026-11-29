@@ -448,12 +448,19 @@ OFFER_DENIED = "an offered filing line is not a named yes"
 def test_req066_an_owner_list_offering_a_filing_line_without_its_yes_is_denied(tmp_path, first):
     """REQ-066: brief #2151 answers 2 and 7, red on main: the two lines are denied by form."""
     root = project(tmp_path)
-    text = OFFERED.format(a="File the install list spec fit brief", b="File the lesson repeat brief")
+    text = OFFERED.format(
+        a="File the install list spec fit brief", b="File the lesson repeat brief"
+    )
     found = bash(root, body_file(root, text.replace("Owner list:", first, 1)))
     assert found and found["permissionDecision"] == "deny"
     said = found["permissionDecisionReason"]
     assert f"{RULE} denies an owner list" in said and OFFER_DENIED in said
     assert "ADR-0733" in said and "(setting: --name)" in said and "lesson repeat" not in said
+    morning = OFFERED.format(
+        a="File the tests every change must run brief", b="File the CI variables brief"
+    )
+    for text in (morning, morning.replace("Owner list:", "Morning list for the owner:", 1)):
+        assert bash(root, body_file(root, text))["permissionDecision"] == "deny"  # 05:27 and 07:00
 
 
 @pytest.mark.parametrize(

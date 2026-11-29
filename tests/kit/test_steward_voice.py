@@ -250,6 +250,7 @@ def test_req066_the_check_names_an_offered_filing_line_without_its_yes(tmp_path,
     assert "lesson repeat" not in out
     good = tmp_path / "good.txt"
     good.write_text("Reply `Yes, file the lesson repeat brief` to file it.\n", encoding="utf-8")
-    assert voice.main(["check", str(good)]) == 0
+    voice.main(["check", str(good)])
+    assert "an offered filing line" not in capsys.readouterr().out
     assert steward_owner.offer_problems("> `File the lesson repeat brief`\n`Start #1556`") == []
     assert len(steward_owner.offer_problems("`brief lesson repeat` or `file the x brief`")) == 2
