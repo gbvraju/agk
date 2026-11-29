@@ -150,3 +150,31 @@ def test_req053_a_body_without_fixes_failure_asks_no_root_cause(repo):
     flow_day(repo, "2000-01-01")
     proc = repo.run("check_pr_body.py", "-", stdin=BASE)
     assert proc.returncode == 0 and "Root cause" not in proc.stdout
+
+
+# --- brief #2162 (ADR-0895): the fix line names the failure issue, never the brief --------------
+
+BRIEF_RULE = "rule 7: Fixes-failure names the brief; name the failure issue (setting: Fixes-failure:)"
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "Brief: #2157\nFinishes: #2157\n",  # the body of #2159, as merged on 2026-11-29
+        "Brief: #2157\n",
+    ],
+)
+def test_req053_a_fix_line_naming_its_brief_fails(repo, lines):
+    """REQ-053: brief #2162 answer 1: `Fixes-failure: #n` equal to `Brief: #n` or `Finishes: #n`."""
+    proc = repo.run("check_pr_body.py", "-", stdin=lines + body(fixes=("#2157",)) + CAUSE)
+    assert proc.returncode == 1, proc.stdout
+    fails = [x for x in proc.stdout.splitlines() if x.startswith("FAIL")]
+    assert len(fails) == 1 and BRIEF_RULE in fails[0], proc.stdout
+    assert "2157" not in proc.stdout
+
+
+def test_req053_a_fix_line_naming_a_failure_issue_passes(repo):
+    """REQ-053: brief #2162 answer 1: a number other than the brief's is not refused here."""
+    text = "Brief: #2157\nFinishes: #2157\n" + body(fixes=("#2155",)) + CAUSE
+    proc = repo.run("check_pr_body.py", "-", stdin=text)
+    assert proc.returncode == 0, proc.stdout
