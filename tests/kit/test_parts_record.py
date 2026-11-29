@@ -531,7 +531,7 @@ def test_amendment_258_is_applied_word_for_word_to_spec_0029_rule_5():
     assert "the runtime, the framework and the database engine only" in skill
 
 
-# --- an installed project (brief #2129, ADR-0881) --------------------------------------------------
+# --- an installed project (brief #2129, ADR-0881) ---
 
 
 def test_ac2_the_manifest_ships_the_parts_template_verbatim():

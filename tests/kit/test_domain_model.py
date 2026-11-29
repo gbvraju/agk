@@ -388,7 +388,7 @@ def test_ac4_review_mode_never_changes_what_confirm_writes(tmp_path, mode):
     assert rules.read_text(encoding="utf-8") == after
 
 
-# --- an installed project (brief #2129, ADR-0881) --------------------------------------------------
+# --- an installed project (brief #2129, ADR-0881) ---
 
 SHIPPED = ("domain-entities.md", "domain-rules.md", "domain-data.md", "domain-regulations.md")
 
