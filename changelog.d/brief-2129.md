@@ -1,0 +1,1 @@
+- Planning: an installed project can write its parts record and its domain model; the five forms now ship under `config/forms/` and are read through the one kit file resolver (brief #2129, ADR-0881)

@@ -8,7 +8,7 @@ Installed: `kit/manifest.json` lists it in `verbatim`.
     python3 parts_record.py draft --proposal FILE [--root DIR] [--today YYYY-MM-DD]
 
 Reads the steward's TOML proposal (outside `docs/`), whose health values were read on the person's
-recorded `Setup: web-research: yes`, and writes `docs/parts.md` once from `kit/templates/parts.md`:
+recorded `Setup: web-research: yes`, and writes `docs/parts.md` once from `config/forms/parts.md`:
 one `## <runtime>` section per runtime of the Accepted stack record, one row per need, the first
 candidate that meets the floor kept (the licence list, `[parts]` `max_age_months` and
 `advisories`, neither deprecated nor archived). It records `Setup: parts: drafted ...` in the
@@ -31,7 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from common import repo_root, utf8_output  # noqa: E402
 
 RECORD = "docs/parts.md"
-TEMPLATE = Path(__file__).resolve().parents[2] / "kit" / "templates" / "parts.md"  # the kit's own
+TEMPLATE_REL = "config/forms/parts.md"
+TEMPLATE = Path(__file__).resolve().parents[2] / TEMPLATE_REL  # beside this script: the fallback
 COLUMNS = (
     "Need",
     "Part",
@@ -361,7 +362,7 @@ def build(root: Path, proposal: Path, today: str) -> tuple[str, int, list[str]]:
         )
         if "decision" in need:
             sections[rt].append(f"Decision: {need['need']}: {need['decision']}")
-    return _render(sections, asks), len(needs), asks
+    return _render(sections, asks, root), len(needs), asks
 
 
 def _text(path: Path) -> str:
@@ -371,11 +372,26 @@ def _text(path: Path) -> str:
         return ""
 
 
-def _render(sections: dict[str, list[str]], asks: list[str]) -> str:
-    template = _text(TEMPLATE)
+def template_path(root: Path) -> Path:
+    """The template for `root` (brief #2129, ADR-0881): `kit_root.kit_file`, the project's shipped
+    copy in the installed layout or the plugin's; the copy beside this script when that one is
+    absent (the same file in a real install). Refuses as `kit_root` does, naming the setting."""
+    import kit_root
+
+    try:
+        found = kit_root.kit_file(Path(root), TEMPLATE_REL)
+    except kit_root.Refused as exc:
+        raise Refused(f"refused: SPEC-0076 rule 7: {exc}; nothing is written") from None
+    return found if found.is_file() else TEMPLATE
+
+
+def _render(sections: dict[str, list[str]], asks: list[str], root: Path) -> str:
+    from check_licence_notice import without_header
+
+    template = without_header(_text(template_path(root)))  # the kit's header is not the record's
     if "\n## " not in template:
         raise Refused(
-            "refused: SPEC-0076 rule 7: the template is missing (path class: kit/templates/);"
+            "refused: SPEC-0076 rule 7: the template is missing (path class: config/forms/);"
             " nothing is written"
         )
     out = [template.split("\n## ", 1)[0].rstrip("\n"), ""]

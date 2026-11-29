@@ -1564,7 +1564,7 @@ writes once `docs/sources/vision.md` (`Kind: charter`) from `constitution/vision
 `plan_sources.py architecture` writes once `docs/sources/architecture.md` (`Kind: other`) from the Accepted stack ADR,
 each text unchanged; each refuses an ADR that is not Accepted, a missing file and an existing target. `plan_sources.py
 parts` writes once `docs/sources/parts.md` (`Kind: other`) from `docs/parts.md`, refusing a record whose last `Confirmed
-by:` is missing or `none yet`. `parts_record.py draft` writes `docs/parts.md` once from `kit/templates/parts.md` and the
+by:` is missing or `none yet`. `parts_record.py draft` writes `docs/parts.md` once from `config/forms/parts.md` and the
 steward's TOML proposal (outside `docs/`): one section per runtime of the Accepted stack record, one row per need citing a
 `REQ-…` or `engineering`, `stdlib` with no version, `catalogue: none` with no stack catalogue, and the first candidate
 that meets the floor (the licence list, `[parts]` `max_age_months` and `advisories`, neither deprecated nor archived);
