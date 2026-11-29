@@ -1,4 +1,4 @@
-"""REQ-062: the kit test process forgets the runner's base and make variables (brief #2197, ADR-0912).
+"""REQ-062: the kit test process forgets the runner's base and make variables (brief #2197).
 
 `tests/kit/conftest.py` pops them at collection, so a test never reads the runner's base ref or
 jobserver flags. Each harness runs in a child python with the variables set before the conftest is
@@ -13,9 +13,8 @@ import subprocess  # nosec B404 - fixed argument lists, no shell
 import sys
 from pathlib import Path
 
-import pytest
-
 import common
+import pytest
 
 CONFTEST = Path(__file__).resolve().parent / "conftest.py"
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"

@@ -32,3 +32,7 @@ sets it itself. `CI` is cleared in-process as `Repo.run` already did for subproc
 ## Alternatives
 
 - Another per-test filter: rejected, the class is seen twice and each filter covers one test.
+
+## Residual
+
+- 2026-11-29: none.
