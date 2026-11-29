@@ -116,8 +116,8 @@ def test_a_light_merge_without_gitleaks_carries_the_scan(tmp_path, monkeypatch):
     no_gitleaks(monkeypatch)
     step = scanned(root, old)
     assert step.outcome == "ok"
-    record = Path(git(root, "rev-parse", "--git-common-dir")).resolve()
-    sha = hashlib.sha256((root / record / "agk-evidence" / f"{old}.json").read_bytes()).hexdigest()
+    folder = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    sha = hashlib.sha256((folder / "agk-evidence" / f"{old}.json").read_bytes()).hexdigest()
     assert step.ran is not None and step.ran.argv == ["carried", old, sha[:12]]
     assert step.text == (
         f"secret-scan: carried from record {sha[:12]} of {old[:12]} (light merge: only the "

@@ -2173,7 +2173,8 @@ def reprove(root, number: int, apply: bool, record: bool = False) -> int:
         raise CheckError("the branch was updated but its new head cannot be read; no Report posted")
     report, code = f"Report: {new} {REPROVE_REPORT}", 0
     if local:
-        lines, line = reprove_record(root, number, new, str(pull.get("body") or ""), RECORD_NOTE)
+        body = str(pull.get("body") or "")
+        lines, line = reprove_record(root, number, new, body, RECORD_NOTE, old=head)
         found = session.gh(f"repos/{repo}/pulls/{number}")
         if not isinstance(found, dict):
             print(f"{lead} the pull request cannot be read after the record; nothing posted")
@@ -2347,26 +2348,37 @@ def failed_step(path: Path) -> str:
     return f"prepush step {bad[0]}" if bad and isinstance(bad[0], str) else "prepush"
 
 
-def reprove_record(root, number: int, new: str, body: str, note: str) -> tuple[str, str]:
+NO_GITLEAKS = "gitleaks is not installed (tool: gitleaks)"
+NOT_CARRIED = "gitleaks is not installed and the scan does not carry (tool: gitleaks)"
+CARRIED_NOTE = "(secret scan carried)"  # brief #2201 answer 2
+
+
+def reprove_record(
+    root, number: int, new: str, body: str, note: str, old: str | None = None
+) -> tuple[str, str]:
     """Brief #1969 answers 1, 2 and 4: (the lines the Report gains, the `Local evidence:` value:
     `<new> <Evidence check line> ...` on a passing record, else `none (<step or reason>)`). Every
-    failure after the update, a folder, a write or the kit's resolution included, is a `none`."""
+    failure after the update, a folder, a write or the kit's resolution included, is a `none`.
+    Brief #2201 answer 2: without gitleaks, the light re-prove's OLD head with a record in the
+    shared folder makes the head's prepush run with `--carry-scan OLD`; else today's `none`."""
     if prepush_defer_line() in [x.strip() for x in body.splitlines()]:
         return none_line("Secret-scan deferred; not a ready record in local mode")
-    if shutil.which("gitleaks") is None:
-        return none_line("gitleaks is not installed (tool: gitleaks)")
+    missing = shutil.which("gitleaks") is None
+    if missing and old is None:
+        return none_line(NO_GITLEAKS)
     try:
         git_dir = Path(git_text(root, "rev-parse", "--absolute-git-dir"))
         shared = Path(git_text(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     except CheckError:
-        return none_line("the clone's git folder cannot be read")
+        return none_line(NO_GITLEAKS if missing else "the clone's git folder cannot be read")
+    carry = old if missing else None
     scratch = git_dir / "agk" / f"reprove-{number}"
     text, home = (
         scratch.with_name(f"reprove-{number}.body"),
         scratch.with_name(f"reprove-{number}.home"),
     )
     try:
-        return record_in(root, scratch, text, home, shared, (number, new, body, note))
+        return record_in(root, scratch, text, home, shared, (number, new, body, note, carry))
     except OSError:
         return none_line("the scratch folder or the body file cannot be written")
     except (CheckError, kit_root.Refused) as exc:
@@ -2389,8 +2401,11 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     """The record step of answer 1 (review item 1): the head's own `prepush.py` runs in the scratch
     worktree with only `PATH` and a scratch `HOME` (`env -i`, as the bounded governance run), and
     the check is the conductor's own `evidence.py`, from the checkout of the default branch.
-    FACTS: (the pull request's number, the head, its body, the note of its `Local evidence:`)."""
-    number, new, body, note = facts
+    FACTS: (the pull request's number, the head, its body, the note of its `Local evidence:`, the
+    old head whose scan the record carries or None, brief #2201)."""
+    number, new, body, note, carry = facts
+    if carry is not None and not (shared / "agk-evidence" / f"{carry}.json").is_file():
+        return none_line(NO_GITLEAKS)  # brief #2201 edge 6: no old record, today's handover
     scratch.parent.mkdir(parents=True, exist_ok=True)
     git_code(root, "worktree", "remove", "--force", str(scratch))
     fetch = ["fetch", "-q", "origin", f"refs/pull/{number}/head"]
@@ -2402,11 +2417,13 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     sandbox = ["env", "-i", f"PATH={os.environ.get('PATH', '')}", f"HOME={home}"]
     kit = kit_root.kit_dir(scratch)
     run = [sys.executable, str(kit / "prepush.py"), "--quick", "--record", "--body", str(text)]
+    run += ["--carry-scan", carry] if carry else []
     code, out = reprove_run([*sandbox, *run], scratch)
     record = shared / "agk-evidence" / f"{new}.json"
     evidence = [x.strip() for x in out.splitlines() if x.startswith("Evidence: ")]
     if code != 0 or not evidence or not record.is_file():
-        return none_line(failed_step(record))
+        step = failed_step(record)
+        return none_line(NOT_CARRIED if carry and step.endswith("secret-scan") else step)
     own = kit_root.kit_dir(Path(root))
     check = [sys.executable, str(own / "evidence.py"), "check", "--head", new, "--body", str(text)]
     code, out = reprove_run(check, Path(root))
@@ -2414,7 +2431,7 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     agrees = [x.strip() for x in out.splitlines() if x.startswith(lead)]
     if code != 0 or not agrees or digest(evidence[-1]) != digest(agrees[-1]):
         return none_line("evidence differs")
-    line = f"{new} {agrees[-1]} {note}"
+    line = f"{new} {agrees[-1]} {note}" + (f" {CARRIED_NOTE}" if carry else "")
     data = record.read_text(encoding="utf-8").rstrip("\n")
     return f"{evidence[-1]}\nLocal evidence: {line}\n\n```json\n{data}\n```", line
 

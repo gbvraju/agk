@@ -1094,6 +1094,43 @@ def local_evidence(
         raise Held("evidence differs (rule 4)")
 
 
+CARRIED_NOTE = "(secret scan carried)"  # the conductor's line for a carried scan (brief #2201)
+
+
+def carried_head(root: Path, sha: str, comments: list[dict]) -> bool:
+    """Whether SHA's record carries its secret scan (brief #2201 answer 4): its record in the
+    clone's shared evidence folder has the `secret-scan` argv `["carried", ...]`, or a comment's
+    `Local evidence:` line naming SHA ends `(secret scan carried)`."""
+    for item in comments:
+        for x in str(item.get("body") or "").splitlines():
+            m = LOCAL_EVIDENCE.match(x.strip())
+            if m and sha.startswith(m.group(1)) and x.strip().endswith(CARRIED_NOTE):
+                return True
+    code, folder = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if code != 0 or not folder:
+        return False
+    try:
+        steps = json.loads((Path(folder) / "agk-evidence" / f"{sha}.json").read_text("utf-8"))
+        steps = steps.get("steps") if isinstance(steps, dict) else None
+    except (OSError, ValueError):
+        return False
+    return any(
+        isinstance(x, dict)
+        and x.get("name") == "secret-scan"
+        and isinstance(x.get("argv"), list)
+        and x["argv"][:1] == ["carried"]
+        for x in steps or []
+    )
+
+
+def carried_checks(root: Path, repo: str, sha: str, comments: list[dict], required: list[str]):
+    """Brief #2201 answer 4: a head whose record carries its scan merges only with every required
+    check green on GitHub for that head (`ci_evidence`), the governance `Secret scan` step
+    included; with Actions blocked it waits, as a deferred scan waits (ADR-0327)."""
+    if carried_head(root, sha, comments):
+        ci_evidence(repo, sha, required)
+
+
 def ci_evidence(repo: str, sha: str, required: list[str]) -> None:
     """Rule 4 in CI mode, with rule 10's pending hold (brief #569): every required name must have
     reported, as a check run or a commit status of the head (both read over REST), and ended
@@ -3250,6 +3287,7 @@ def holds(
         lapse_evidence(repo, verdict, comments, sha, rules.approvers, rules.required, light)
     elif local_mode(rules.data, issues):
         local_evidence(verdict, comments, sha, rules.approvers, light)
+        carried_checks(root, repo, sha, comments, rules.required)  # brief #2201 answer 4
     else:
         ci_evidence(repo, sha, rules.required)
     accepts = accepted_adrs(verdict, named) or []

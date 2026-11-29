@@ -162,6 +162,7 @@ import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tempfile
 import time
+import tomllib
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
@@ -225,6 +226,7 @@ HERE = Path(__file__).resolve().parent
 QUICK = "--quick"  # the step text of the quick run (brief #1971)
 USAGE = (
     "usage: prepush.py [--body FILE] [--base REF] [--quick] [--no-lock] [--record [FILE]] [--queue]"
+    " [--carry-scan SHA]"
 )
 SCHEMA = 1
 AUTO_RECORD = "auto"  # `--record` with no FILE (brief #1269, ADR-0536)
@@ -316,7 +318,8 @@ class Ran:
 
 def parse_args(args: list[str]) -> dict:
     options: dict = {
-        "body": None, "base": None, "quick": False, "lock": True, "record": None, "queue": False
+        "body": None, "base": None, "quick": False, "lock": True, "record": None, "queue": False,
+        "carry": None,
     }  # fmt: skip
     i = 0
     while i < len(args):
@@ -326,6 +329,12 @@ def parse_args(args: list[str]) -> dict:
             i += 1
         elif arg in ("--body", "--base", "--record") and i + 1 < len(args):
             options[arg[2:]] = args[i + 1]
+            i += 2
+        elif arg == "--carry-scan":  # brief #2201 answer 1: the old head, a 40-hex commit
+            value = args[i + 1] if i + 1 < len(args) else ""
+            if not re.fullmatch(r"[0-9a-f]{40}", value):
+                raise Usage(CARRY_REFUSED)
+            options["carry"] = value
             i += 2
         elif arg == "--quick":
             options["quick"] = True
@@ -646,8 +655,143 @@ def deferred(root: Path, body: Path | None) -> str | None:
     return None if BUILDER_BRANCH.fullmatch(branch) else NOT_BUILDER
 
 
-def secret_scan(root: Path, mb: str, body: Path | None = None) -> Step:
+CARRY_DEPTH = 8  # light merges in a row a scan carries along: merge_cleared.CARRY_DEPTH (brief #2201)
+CARRY_REFUSED = "prepush: the option is refused (option: --carry-scan)"
+CARRIED_TOOL = "carried"  # argv[0] of a carried scan's record step: ["carried", <old>, <sha12>]
+CARRIED_TEXT = (
+    "secret-scan: carried from record {} of {} (light merge: only the default branch's commits, "
+    "SPEC-0050 rule 7a)"
+)
+SCAN_TAIL = ["git", "--no-banner", "--redact", "--exit-code", "1"]
+
+
+def scan_of(root: Path, sha: str) -> tuple[dict, str] | None:
+    """(the one `secret-scan` step, the sha256 of the file) of SHA's record in the clone's shared
+    evidence folder when that record agrees as it stands (schema 1, its head SHA, a clean tree, a
+    passed result and no failed step), else None (brief #2201 answer 1)."""
+    path = shared_record(root, sha)
+    try:
+        data = path.read_bytes() if path is not None else b""
+        record = json.loads(data)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict) or not isinstance(record.get("steps"), list):
+        return None
+    if (record.get("schema"), record.get("head"), record.get("result")) != (SCHEMA, sha, "passed"):
+        return None
+    steps = record["steps"]
+    if record.get("tree_clean") is not True or any(
+        not isinstance(x, dict) or x.get("outcome") == "FAIL" for x in steps
+    ):
+        return None
+    scans = [x for x in steps if x.get("name") == "secret-scan"]
+    if len(scans) != 1 or scans[0].get("outcome") != "ok" or scans[0].get("exit") != 0:
+        return None
+    return scans[0], hashlib.sha256(data).hexdigest()
+
+
+def ran_gitleaks(step: dict, head: str) -> bool:
+    """True when STEP is the gitleaks scan prepush records for HEAD, never a deferral."""
+    argv = step.get("argv")
+    if not isinstance(argv, list) or len(argv) != 8 or not all(isinstance(a, str) for a in argv):
+        return False
+    name = re.split(r"[\\/]", argv[0])[-1].lower().removesuffix(".exe")
+    return (
+        name == "gitleaks"
+        and argv[1:6] == SCAN_TAIL
+        and argv[6].startswith("--log-opts=")
+        and argv[6].endswith(f"..{head}")
+        and argv[7] == "."
+    )
+
+
+def carried_of(step: dict) -> tuple[str, str] | None:
+    """(the older head, its record's sha12) of a carried scan's STEP, else None."""
+    argv = step.get("argv")
+    if (
+        isinstance(argv, list)
+        and len(argv) == 3
+        and argv[0] == CARRIED_TOOL
+        and isinstance(argv[1], str)
+        and isinstance(argv[2], str)
+        and re.fullmatch(r"[0-9a-f]{40}", argv[1])
+        and re.fullmatch(r"[0-9a-f]{12}", argv[2])
+    ):
+        return argv[1], argv[2]
+    return None
+
+
+def default_shared(root: Path, base: str) -> list[str]:
+    """`[flow] shared_indexes` of agk.toml at BASE, the default branch (the default when unset);
+    a value that is not a list of exact paths is refused by its setting."""
+    import session_plan  # read only here: the shared indexes and the light merge (brief #2201)
+
+    text = git(root, "show", f"{base}:agk.toml", check=False)
+    try:
+        flow = tomllib.loads(text).get("flow") if text else {}
+    except tomllib.TOMLDecodeError:
+        raise CheckError("agk.toml cannot be read (path class agk.toml)") from None
+    value = (flow if isinstance(flow, dict) else {}).get(
+        "shared_indexes", list(session_plan.SHARED_INDEXES)
+    )
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) and v.strip() and not session_plan.has_wildcard(v) and not v.endswith("/")
+        for v in value
+    ):
+        raise CheckError(session_plan.INDEXES_REFUSED)
+    return list(value)
+
+
+def carries(root: Path, old: str, new: str, base: str, shared: list[str], depth: int = 0) -> str | None:
+    """The sha12 of OLD's record when NEW may carry OLD's secret scan (brief #2201 answers 1 and
+    6): OLD's record agrees, NEW is the light merge of OLD and a commit of BASE
+    (`session_plan.light_merge`), and OLD's scan ran gitleaks or itself carried one, along a chain
+    of at most CARRY_DEPTH light merges that ends in a gitleaks scan. Else None."""
+    import session_plan  # read only here (brief #2201)
+
+    found = scan_of(root, old)
+    if depth >= CARRY_DEPTH or found is None:
+        return None
+    if not session_plan.light_merge(root, old, new, base, shared):
+        return None
+    step, sha = found
+    if ran_gitleaks(step, old):
+        return sha[:12]
+    chain = carried_of(step)
+    if chain is None:
+        return None  # a deferral, or a step prepush does not write
+    older = scan_of(root, chain[0])
+    if older is None or older[1][:12] != chain[1]:
+        return None
+    return sha[:12] if carries(root, chain[0], old, base, shared, depth + 1) else None
+
+
+def carried_scan(root: Path, old: str, base: str) -> Step | None:
+    """The carried `secret-scan` step of answer 1, or None when the scan does not carry."""
+    head = git(root, "rev-parse", "HEAD").strip()
+    digest = carries(root, old, head, base, default_shared(root, base))
+    if digest is None:
+        return None
+    text = CARRIED_TEXT.format(digest, old[:12])
+    return Step("ok", text, ran=Ran([CARRIED_TOOL, old, digest], root, 0, text))
+
+
+def secret_scan(
+    root: Path, mb: str, body: Path | None = None, carry: str | None = None, base: str | None = None
+) -> Step:
     tool = shutil.which("gitleaks")
+    lines = (
+        [ln.strip() for ln in body.read_text(encoding="utf-8", errors="replace").splitlines()]
+        if body is not None
+        else []
+    )
+    if tool is None and carry is not None and base is not None and DEFER_LINE not in lines:
+        try:  # brief #2201 answer 1: only on the proof of a light merge, else today's FAIL
+            found = carried_scan(root, carry, base)
+        except CheckError as exc:
+            return Step("FAIL", str(exc))
+        if found is not None:
+            return found
     if tool is None:  # never skipped, in any mode (brief #632, ADR-0306): deferred to CI, or FAIL
         reason = deferred(root, body)
         if (
@@ -1565,7 +1709,7 @@ def main(argv: list[str] | None = None) -> int:
         ("pr-body", lambda: pr_body(root, body)),
         ("lint", lambda: lint(root)),
         ("governance", lambda: governance(root, base, body)),
-        ("secret-scan", lambda: secret_scan(root, mb, body)),
+        ("secret-scan", lambda: secret_scan(root, mb, body, options["carry"], base)),
         ("tests", lambda: tests(root, mb, options["quick"], options["lock"])),
     ]
     not_run: list[str] = []
