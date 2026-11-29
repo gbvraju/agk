@@ -15,6 +15,16 @@ log, the health address (servers only), `README.md` and `docs/deploy.md` ("local
 hosting option is chosen). It never writes over an existing file. With `mode = "adopt"` it writes
 nothing and proposes each missing part as one plain question. A tracked environment file is named
 and never removed. Other work types and stacks are said plainly and get theirs with their pack.
+
+A mobile project on the `node` stack (brief #2184, ADR-0906) gets an Expo-managed React Native app
+in strict TypeScript from `config/forms/skeleton/react-native/`: `App.tsx` with a bottom tab per
+screen of the signed inventory (one Home screen without one), each screen a stub that renders its
+drawn states with an offline banner, `app.json` (the project's name only), a strict
+`tsconfig.json`, an ESLint config with the node floor and the React rules, `.prettierrc`,
+`jest.config.js` and one test per screen. Its packages are rows of `docs/parts.md`, which
+`engines.py stack-files` writes into `package.json`; `write` names the ones the record lacks. A
+personal sidecar (`[personal]`) is proposed to, as `adopt` is, and never written into. A Flutter
+tree gets no skeleton. `NO_SKELETON` says each other work type plainly.
 """
 
 from __future__ import annotations
@@ -26,9 +36,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import design_inventory
+import design_signoff
+import design_standard
 import kit_root
-from common import load_config, utf8_output
+from common import CheckError, load_config, personal_table, utf8_output
 from gates.pins import chosen
+from parts_record import RECORD as PARTS_RECORD  # the one writer's name for the record
 from playbook_format import declaration
 
 FORMS_REL = "config/forms"
@@ -53,7 +67,62 @@ SHAPES = {
     "web-app": ("server", "backend", "A web app"),
     "api-service": ("server", "api", "An API service"),
     "data-pipeline": ("job", "job", "A data and report tool"),
+    "mobile": ("app", "src", "A phone app"),  # brief #2184, ADR-0906
 }
+# Brief #2184 answer 6: each other work type of `playbook_format.WORK_TYPES`, said plainly.
+NO_SKELETON = (
+    "cloud-migration",
+    "rag-app",
+    "mcp-server",
+    "multi-agent",
+    "voice-agent",
+    "pilot",
+)
+STACK_OF = {"server": "python-pyproject", "job": "python-pyproject", "app": "node"}
+APP = "skeleton/react-native"
+# (source under config/forms/skeleton/react-native/, target, the part's name in the adopt question)
+APP_PARTS = [
+    ("app.json", "app.json", "app settings file"),
+    ("tsconfig.json", "tsconfig.json", "strict TypeScript settings"),
+    ("eslint.config.mjs", "eslint.config.mjs", "lint settings with the React rules"),
+    ("prettierrc.json", ".prettierrc", "format settings"),
+    ("jest.config.js", "jest.config.js", "test settings"),
+    ("src/OfflineBanner.tsx", "src/OfflineBanner.tsx", "offline banner"),
+]
+# Brief #2184 answer 2: the packages the skeleton imports, (name, kind) as `docs/parts.md` rows.
+MOBILE_PARTS = (
+    ("expo", "runtime"),
+    ("react", "runtime"),
+    ("react-native", "runtime"),
+    ("@react-navigation/native", "runtime"),
+    ("@react-navigation/bottom-tabs", "runtime"),
+    ("react-native-screens", "runtime"),
+    ("react-native-safe-area-context", "runtime"),
+    ("typescript", "dev"),
+    ("@types/react", "dev"),
+    ("jest", "dev"),
+    ("jest-expo", "dev"),
+    ("@types/jest", "dev"),
+    ("@testing-library/react-native", "dev"),
+    ("test-renderer", "dev"),
+    ("eslint", "dev"),
+    ("@eslint/js", "dev"),
+    ("typescript-eslint", "dev"),
+    ("eslint-plugin-react-hooks", "dev"),
+    ("eslint-plugin-react-native", "dev"),
+    ("prettier", "dev"),
+)
+STATE_TEXT = {
+    "default": "Ready.",
+    "empty": "Nothing here yet.",
+    "loading": "Loading.",
+    "error": "Something went wrong. Try again.",
+    "no-permission": "You do not have access to this.",
+    "long-content": "A long list of items.",
+    "success": "Done.",
+    "offline": "You are offline.",
+}
+HOME = ("home", (*design_standard.STATES, "offline"))
 SERVER = ("APP_ENV", "DATABASE_PATH", "PORT")
 # (part, source under config/forms/skeleton/python/, target with {pkg}, the part's name in the
 # adopt question)
@@ -126,6 +195,98 @@ def rendered(root: Path, shape: str, pkg: str, what: str) -> dict[str, tuple[str
     return out
 
 
+def screens(root: Path) -> list[tuple[str, tuple[str, ...]]]:
+    """(screen id, its drawn states) of each screen of the signed inventory (its digest has an
+    `inventory` row, SPEC-0037 rule 9), `offline` always among them (ADR-0902); one Home screen
+    when the inventory is missing, unsigned or has none."""
+    try:
+        now = design_signoff.inventory_digest(root)
+        rows = design_signoff.rows(root)
+    except CheckError:
+        return [HOME]
+    if not any(r["kind"] == "inventory" and r["digest"] == now for r in rows):
+        return [HOME]
+    text = (root / design_inventory.INVENTORY).read_text(encoding="utf-8")
+    out: list[tuple[str, tuple[str, ...]]] = []
+    for heading, lines in design_inventory._parts(text).get("Screens", []):
+        if not design_inventory.SLUG.match(heading) or heading in dict(out):
+            continue  # the inventory check names it
+        drawn = [
+            m.group(1)[len("State ") :].strip()
+            for m in map(design_inventory.FIELD.match, lines)
+            if m and m.group(1).startswith("State ") and m.group(2).strip() == "yes"
+        ]
+        out.append((heading, tuple(dict.fromkeys([*drawn, "offline"]))))
+    return out or [HOME]
+
+
+def component(screen: str) -> tuple[str, str]:
+    """(the component's name, the tab's title) of a screen id: `my-bookings` is `MyBookingsScreen`
+    and `My bookings`."""
+    pascal = "".join(word.capitalize() for word in screen.split("-"))
+    words = screen.replace("-", " ")
+    return ("Screen" if pascal[0].isdigit() else "") + pascal + "Screen", words.capitalize()
+
+
+def app_rendered(root: Path) -> dict[str, tuple[str, str]]:
+    """Brief #2184 answer 1: each file of the app skeleton, target -> (its text, its part name)."""
+    project = slug(root.resolve().name)
+    out: dict[str, tuple[str, str]] = {}
+    found = [(component(screen), states) for screen, states in screens(root)]
+    imports = "\n".join(
+        f'import {{ {name} }} from "./src/screens/{name}";' for (name, _), _ in found
+    )
+    tabs = "\n".join(
+        f'          <Tab.Screen name="{title}" component={{{name}}} />'
+        for (name, title), _ in found
+    )
+    out["App.tsx"] = (
+        render(form(root, f"{APP}/App.tsx"), {"imports": imports, "tabs": tabs}),
+        "app entry with its tabs",
+    )
+    for source, target, part in APP_PARTS:
+        out[target] = (render(form(root, f"{APP}/{source}"), {"project": project}), part)
+    screen_form = form(root, f"{APP}/src/screens/Screen.tsx")
+    test_form = form(root, f"{APP}/src/screens/Screen.test.tsx")
+    for (name, title), states in found:
+        variables = {
+            "name": name,
+            "title": title,
+            "first": "default" if "default" in states else states[0],
+            "states": ", ".join(f'"{s}"' for s in states),
+            "texts": "\n".join(
+                f'  {key(s)}: "{STATE_TEXT.get(s, f"The {s} state.")}",' for s in states
+            ),
+        }
+        out[f"src/screens/{name}.tsx"] = (render(screen_form, variables), "screen stub")
+        out[f"src/screens/__tests__/{name}.test.tsx"] = (
+            render(test_form, variables),
+            "screen test",
+        )
+    return out
+
+
+def key(state: str) -> str:
+    """A state as an object key the way Prettier writes it: quoted only when it must be."""
+    return state if re.match(r"^[A-Za-z_$][\w$]*$", state) else f'"{state}"'
+
+
+def missing_parts(root: Path) -> list[str]:
+    """Brief #2184 answer 2: the skeleton's packages that `docs/parts.md` names in no row."""
+    path = root / PARTS_RECORD
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return [name for name, _ in MOBILE_PARTS if f"| {name} |" not in text]
+
+
+def personal(root: Path) -> bool:
+    """A personal sidecar (`[personal]`, SPEC-0041): the skeleton is proposed, never written; an
+    unreadable table is read as one, so nothing is written."""
+    try:
+        return personal_table(root) is not None
+    except (CheckError, OSError, ValueError):
+        return True
+
+
 def tracked_env(root: Path) -> bool:
     done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
         ["git", "ls-files", "--", ".env"],
@@ -143,7 +304,7 @@ def write(root: Path) -> list[str]:
     work_type = declaration(root)[0]
     if work_type is None:
         return ["basics: not run: no work type (setting: work_type)"]
-    adopt = load_config(root)["mode"] == "adopt"
+    adopt = load_config(root)["mode"] == "adopt" or personal(root)
     out = ["warning: a tracked environment file (path class: .env); remove it from git yourself"]
     out = out if tracked_env(root) else []
     ignore = root / ".gitignore"
@@ -162,12 +323,14 @@ def write(root: Path) -> list[str]:
             *out,
             "not written: basics: no skeleton for this work type yet (setting: work_type)",
         ]
-    stack = chosen(root)
-    if stack is None or stack[0][0] != "python-pyproject":
-        why = "no stack chosen" if stack is None else "no skeleton for this stack yet"
+    stack, shape = chosen(root), SHAPES[work_type]
+    if stack is None or stack[0][0] != STACK_OF[shape[0]]:
+        other = stack is not None or (root / "pubspec.yaml").is_file()  # a Flutter tree's own
+        why = "no skeleton for this stack yet" if other else "no stack chosen"
         return [*out, f"not written: basics: {why} (setting: stack record)"]
     asked: set[str] = set()
-    for target, (text, part) in rendered(root, *SHAPES[work_type]).items():
+    files = app_rendered(root) if shape[0] == "app" else rendered(root, *shape)
+    for target, (text, part) in files.items():
         path = root / target
         if path.exists():
             out.append(f"kept {target}")
@@ -179,6 +342,12 @@ def write(root: Path) -> list[str]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(text.encode("utf-8"))
             out.append(f"wrote {target}")
+    lacking = missing_parts(root) if shape[0] == "app" else []
+    if lacking:
+        out.append(
+            f"next: record the skeleton's parts in {PARTS_RECORD} ({', '.join(lacking)}), "
+            "then run `engines.py stack-files` and `npm install`"
+        )
     return out
 
 

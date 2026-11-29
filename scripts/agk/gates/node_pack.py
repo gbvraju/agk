@@ -11,11 +11,12 @@ record chose a Node runtime (`pins.chosen`) and the product has a `package.json`
 paths of `[architecture] layers`, as for Python), less hidden, `node_modules/`, build folders and
 the kit's own `lint_paths`, it runs these steps:
 
-- `floor` (rule 8): `eslint --print-config <file>` shows every rule id of `rules.codes` at `error`
-  or `warn`, never `off` or absent, or the fixed table `EQUIVALENT` meets it (brief #1890,
-  ADR-0784): typescript-eslint's replacement rule on, or, for a `.ts` or `.tsx` file that
-  `tsc --listFilesOnly` lists for a strict config, the compiler (with the row's extra condition);
-  else it names each missing id;
+- `floor` (rule 8): `eslint --print-config <file>` shows every rule id of `rules.codes`, and of
+  `rules.work_types` for the declared work type (a mobile project's React rules, brief #2184,
+  ADR-0906), at `error` or `warn`, never `off` or absent, or the fixed table `EQUIVALENT` meets it
+  (brief #1890, ADR-0784): typescript-eslint's replacement rule on, or, for a `.ts` or `.tsx`
+  file that `tsc --listFilesOnly` lists for a strict config, the compiler (with the row's extra
+  condition); else it names each missing id;
 - `node-lint`: `eslint --max-warnings 0` (a "File ignored" notice of the config's own `ignores` is
   not counted);
 - `node-format`: `prettier --check --end-of-line auto --config-precedence file-override`: each
@@ -52,6 +53,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # isolated mode (-I) leaves it off
 
 from common import CheckError, load_config  # noqa: E402
+from playbook_format import declaration, work_type_codes  # noqa: E402
 
 from config import PROJECT_LINT  # noqa: E402
 
@@ -239,6 +241,7 @@ def floor(root: Path, entry: dict[str, Any], found: list[tuple[str, str]]) -> li
     if rules is None:
         return [f"{FLOOR}: {UNREADABLE} (setting: standards.config)"]
     codes = entry.get("rules", {}).get("codes", [])
+    codes = [*codes, *(work_type_codes(entry.get("rules"), declaration(root)[0]) or [])]
     off = [c for c in codes if not _on(rules.get(c, "off"))]
     strict = compiled(root, read) if any("compiler" in EQUIVALENT.get(c, {}) for c in off) else []
     return [

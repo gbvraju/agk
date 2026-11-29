@@ -8,6 +8,7 @@
 # before the playbook layers; a playbook entry for the same stack replaces one only with an equal or stronger `rules`.
 # The Python entries pin ruff from config/ci-tools.txt (mypy is pinned there too); the Node entry's tools are the
 # product's own pinned eslint and prettier, so it names no version, and its codes are eslint:recommended's defaults.
+# `rules.work_types` adds codes for one declared work type (brief #2184, ADR-0906): a mobile project's React rules.
 
 [[standards]]
 stack = "python-pyproject"
@@ -49,4 +50,6 @@ rules = { tool = "eslint", codes = [
   "no-unsafe-negation", "no-unsafe-optional-chaining", "no-unused-labels", "no-unused-private-class-members",
   "no-unused-vars", "no-useless-backreference", "no-useless-catch", "no-useless-escape", "no-with", "require-yield",
   "use-isnan", "valid-typeof",
-] }
+], work_types = { mobile = [
+  "react-hooks/rules-of-hooks", "react-hooks/exhaustive-deps", "react-native/no-inline-styles",
+] } }

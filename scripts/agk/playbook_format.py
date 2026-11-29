@@ -255,7 +255,21 @@ STANDARD_KEYS = {
 }
 RULES_KEYS = {"tool": STR, "codes": STRS}
 # brief #1764 (ADR-0739): optional, as a pack whose tools are the product's own pins names none
-RULES_OPTIONAL = {"version": STR}
+RULES_OPTIONAL = {"version": STR, "work_types": "table"}
+# brief #2184 (ADR-0906): `work_types` maps a work type of WORK_TYPES to the codes it adds
+
+
+def work_type_codes(rules: Any, work_type: str | None = None) -> list[str] | None:
+    """The codes `rules.work_types` adds for WORK_TYPE (every work type's with None), or None when
+    the table is not a map of known work types to lists of strings; [] when it has none."""
+    table = rules.get("work_types", {}) if isinstance(rules, dict) else {}
+    if not isinstance(table, dict) or not all(
+        key in WORK_TYPES and _is(codes, STRS) for key, codes in table.items()
+    ):
+        return None
+    return [c for key, codes in table.items() if work_type in (None, key) for c in codes]
+
+
 ADR_ID = re.compile(r"^ADR-\d{4}$")
 
 
@@ -764,6 +778,10 @@ def _standards(rel: str, entries: list[dict], root: Path, pack: bool = False) ->
         if _is(entry.get("rules"), "table"):
             rules = entry["rules"]
             out += _table_keys(rel, "a `[[standards]]` `rules`", rules, RULES_KEYS, RULES_OPTIONAL)
+            if work_type_codes(rules) is None:
+                out.append(
+                    f"rule 2: {rel}: a `[[standards]]` `rules` key `work_types` has the wrong type"
+                )
     found = [e["stack"] for e in entries if isinstance(e.get("stack"), str)]
     known = stacks(root)
     if known is not None and any(name not in known for name in found):

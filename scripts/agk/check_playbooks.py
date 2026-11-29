@@ -190,7 +190,8 @@ def _added_without_adr(layer: dict[str, Any], held: set[tuple[Any, Any]], root: 
 def _codes(entry: dict[str, Any]) -> set[str]:
     rules = entry.get("rules")
     codes = rules.get("codes") if isinstance(rules, dict) else None
-    return {c for c in codes if isinstance(c, str)} if isinstance(codes, list) else set()
+    extra = set(playbook_format.work_type_codes(rules) or [])  # brief #2184: a work type's too
+    return {c for c in codes if isinstance(c, str)} | extra if isinstance(codes, list) else extra
 
 
 def _pack(runtime: str) -> Any:
@@ -225,6 +226,7 @@ def _entry_problems(entry: dict[str, Any], known: list[str] | None) -> list[str]
         required = playbook_format.RULES_KEYS
         optional = playbook_format.RULES_OPTIONAL
         found = playbook_format._table_keys(STANDARDS, "rules", rules, required, optional)
+        found += [] if playbook_format.work_type_codes(rules) is not None else ["work_types"]
         out += ["a `rules` table is not in the format (key: standards.rules)"] if found else []
     config = entry.get("config")
     if isinstance(config, str) and not playbook_format._inside(config):

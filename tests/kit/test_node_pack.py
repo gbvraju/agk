@@ -145,9 +145,11 @@ SOLUTION = (
 FAULT = 'export const count: number = "hello"; // example.com\n'
 
 
-def floor_rules() -> dict[str, str]:
+def floor_rules(work_type: str = "web-app") -> dict[str, str]:
+    """The floor at `error`; a work type's own codes too (brief #2184: a mobile project's React rules)."""
     entry = next(e for e in node_entries("web-app") if e["stack"] == "node")
-    return {code: "error" for code in entry["rules"]["codes"]}
+    extra = entry["rules"].get("work_types", {}).get(work_type, [])
+    return {code: "error" for code in [*entry["rules"]["codes"], *extra]}
 
 
 def node_entries(work_type: str) -> list[dict]:
@@ -188,7 +190,8 @@ def sample(tmp: Path, code: str = CLEAN, rules: dict | None = None, **kw: object
     (tmp / "docs" / "adr").mkdir(parents=True)
     record = RECORD.replace("node 22", f"{kw.get('runtime', 'node')} 22")
     (tmp / "docs" / "adr" / "0002-stack-options.md").write_text(record, encoding="utf-8")
-    conf = {"rules": floor_rules() if rules is None else rules, "ignores": kw.get("ignores", [])}
+    floor = floor_rules(str(kw.get("work_type", "web-app")))
+    conf = {"rules": floor if rules is None else rules, "ignores": kw.get("ignores", [])}
     (tmp / "eslint-rules.json").write_text(json.dumps(conf), encoding="utf-8")
     bin_dir = tmp / "node_modules" / ".bin"
     bin_dir.mkdir(parents=True)

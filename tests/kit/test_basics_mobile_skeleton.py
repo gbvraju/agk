@@ -21,8 +21,6 @@ import sys
 import tomllib
 from pathlib import Path
 
-import pytest
-
 KIT_ROOT = Path(__file__).resolve().parents[2]
 AGK = KIT_ROOT / "scripts" / "agk"
 sys.path.insert(0, str(AGK))
@@ -40,7 +38,14 @@ REACT_RULES = (
     "react-hooks/exhaustive-deps",
     "react-native/no-inline-styles",
 )
-QUALITY = ("App.tsx", "app.json", "tsconfig.json", "eslint.config.js", ".prettierrc", "jest.config.js")
+QUALITY = (
+    "App.tsx",
+    "app.json",
+    "tsconfig.json",
+    "eslint.config.mjs",
+    ".prettierrc",
+    "jest.config.js",
+)
 INVENTORY = """# Screen inventory
 
 ## Requirements
@@ -138,9 +143,7 @@ def test_req079_a_mobile_node_project_gets_the_app_skeleton_with_a_home_screen(t
             assert "{{" not in rel.read_text(encoding="utf-8") or rel.suffix == ".md", rel
 
 
-def test_req079_a_signed_inventory_gives_one_tab_one_stub_and_one_test_per_screen(
-    tmp_path, capsys
-):
+def test_req079_a_signed_inventory_gives_one_tab_one_stub_and_one_test_per_screen(tmp_path, capsys):
     """Answer 1: each signed screen renders its drawn states, offline among them."""
     root = project(tmp_path)
     signed(root)
@@ -151,7 +154,7 @@ def test_req079_a_signed_inventory_gives_one_tab_one_stub_and_one_test_per_scree
     assert '"error"' in bookings and '"offline"' in bookings and '"loading"' not in bookings
     for name in ("HomeScreen", "BookingsScreen"):
         test = (root / f"src/screens/__tests__/{name}.test.tsx").read_text(encoding="utf-8")
-        assert f"import {{ {name} }}" in test and "render(" in test
+        assert f"import {{ {name}, STATES }}" in test and "render(" in test
     unsigned = project(tmp_path, name="unsigned")
     (unsigned / "docs" / "design").mkdir(parents=True)
     (unsigned / basics.design_inventory.INVENTORY).write_text(INVENTORY, encoding="utf-8")
@@ -174,7 +177,7 @@ def test_req079_the_eslint_config_holds_the_floor_with_the_react_rules(tmp_path,
     rules at `error`, and no inline style or `off` weakens it."""
     root = project(tmp_path)
     write(root, capsys)
-    text = (root / "eslint.config.js").read_text(encoding="utf-8")
+    text = (root / "eslint.config.mjs").read_text(encoding="utf-8")
     assert "js.configs.recommended" in text
     for rule in REACT_RULES:
         assert re.search(rf'"{re.escape(rule)}": "error"', text), rule
@@ -188,9 +191,13 @@ def test_req079_the_node_floor_adds_the_react_rules_for_a_mobile_project_only(
 ):
     """Answer 3: `config/standards.toml`'s node entry names the React rules for `mobile`, and
     `node_pack.floor` holds them there and nowhere else, naming the rule id, never a value."""
-    entry = next(e for e in tomllib.loads(
-        (KIT_ROOT / "config/standards.toml").read_text(encoding="utf-8")
-    )["standards"] if e["stack"] == "node")
+    entry = next(
+        e
+        for e in tomllib.loads((KIT_ROOT / "config/standards.toml").read_text(encoding="utf-8"))[
+            "standards"
+        ]
+        if e["stack"] == "node"
+    )
     assert entry["rules"]["work_types"] == {"mobile": list(REACT_RULES)}
     assert check_playbooks._entry_problems(entry, None) == []
     on = {code: "error" for code in entry["rules"]["codes"]}
@@ -226,9 +233,7 @@ def test_req079_an_adopted_project_and_a_sidecar_get_questions_only(tmp_path, ca
     asks = [ln for ln in out.splitlines() if ln.startswith("proposed: ")]
     assert any("App.tsx" in ln and "Shall I add one?" in ln for ln in asks), out
     assert len(asks) == len(set(asks))
-    personal = project(
-        tmp_path, name="personal", extra='\n[personal]\nforge = "files"\n'
-    )
+    personal = project(tmp_path, name="personal", extra='\n[personal]\nforge = "files"\n')
     out = write(personal, capsys)
     assert not (personal / "App.tsx").exists(), out
     assert "proposed: App.tsx" in out
@@ -238,9 +243,9 @@ def test_req079_an_existing_app_file_is_never_written_over(tmp_path, capsys):
     """Answer 4: a project's own `App.tsx` and ESLint config are kept."""
     root = project(tmp_path)
     (root / "App.tsx").write_text("export default function App() { return null; }\n", "utf-8")
-    (root / "eslint.config.js").write_text("export default [];\n", encoding="utf-8")
+    (root / "eslint.config.mjs").write_text("export default [];\n", encoding="utf-8")
     out = write(root, capsys)
-    assert "kept App.tsx" in out and "kept eslint.config.js" in out
+    assert "kept App.tsx" in out and "kept eslint.config.mjs" in out
     assert (root / "App.tsx").read_text(encoding="utf-8").startswith("export default function")
     assert (root / "tsconfig.json").is_file()
 
@@ -281,7 +286,11 @@ def test_req079_the_skeleton_names_the_parts_the_record_must_hold(tmp_path, caps
         assert name in names, name
         assert "version" not in names[name]
         assert re.search(r"\(accessed \d{4}-\d{2}-\d{2}\)$", names[name]["source"])
-    assert set(basics.MOBILE_PARTS) >= {"react-native", "expo", "@react-navigation/native"}
+    assert {name for name, _ in basics.MOBILE_PARTS} >= {
+        "react-native",
+        "expo",
+        "@react-navigation/native",
+    }
 
 
 def test_req079_every_work_type_with_a_stack_row_has_a_shape_or_a_said_reason():

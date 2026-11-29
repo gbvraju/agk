@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "{{project}}",
+    "slug": "{{project}}",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "platforms": ["android", "ios"]
+  }
+}
