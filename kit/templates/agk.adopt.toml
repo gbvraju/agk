@@ -121,6 +121,12 @@ governance = { level = "light" }
 # strongest = { task = "builder-strongest" }
 # mid = { task = "builder-mid" }
 
+# The day from which this project's briefs and fix records are held to their study and root-cause lines (ADR-0757,
+# ADR-0897): the install day; briefs and pull requests of the adopted history are judged by their own dates and keep
+# warning. Deleted, they only warn. A change needs an ADR in the same pull request (agk.toml is a protected path).
+[flow]
+brief_study_fails_from = "{{date}}"
+
 # The knowledge tables (brief #2135, REQ-084), live at the defaults the readers apply when a table is absent, so one edit switches
 # a feature on; each value's form and its other values are in docs/guides/reference.md. Any other key or value is refused, naming
 # the setting (packs.<key>, parts.<key>, domain.<key>). A change needs an ADR in the same pull request (agk.toml is protected).
