@@ -40,3 +40,9 @@ fixture without the tables now expect the note.
 
 A project sees the knowledge features and switches one on with one edit. The kit's own `agk.toml` keeps no table
 (`test_ac5_the_kit_itself_has_no_packs_table`), so its own `doctor.py` run prints the note.
+
+## Residual
+
+- (2026-11-29) Whether the personal-mode sidecar template `kit/templates/personal.toml` carries the three tables is open
+  (Q-2135-1): `personal_state.py` appends `plugin_version` after `[personal]`, the last table, so a table after it
+  would take that key.

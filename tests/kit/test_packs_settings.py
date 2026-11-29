@@ -245,7 +245,7 @@ def rendered(tmp_path: Path, rel: str) -> Path:
 
 @pytest.mark.parametrize("rel", TEMPLATES)
 def test_ac5_a_new_project_shows_the_three_tables_at_the_defaults(tmp_path, rel):
-    """REQ-084 AC5: brief #2135 answers 1, 2 and 5 (the tables live, equal to the readers' defaults)."""
+    """REQ-084 AC5: brief #2135 answers 1, 2 and 5 (live, equal to the readers' defaults)."""
     root = rendered(tmp_path, rel)
     source = config.config_source(root)
     assert source["packs"] == DEFAULTS
@@ -300,11 +300,13 @@ def test_ac5_doctor_notes_absent_tables_never_as_a_warning(tmp_path):
 
 
 def test_ac5_doctor_prints_the_note_in_text_and_json_and_keeps_the_exit(tmp_path):
-    """REQ-084 AC5: brief #2135 answer 3 (one note line before the work type; `knowledge` in JSON)."""
+    """REQ-084 AC5: brief #2135 answer 3 (a note before the work type; `knowledge` in JSON)."""
     note = "note: knowledge tables absent: [packs], [parts], [domain] (defaults apply)"
     text = doctor.render_text([], "0.0.1", work="work type: none (no playbook)", knowledge=[note])
     lines = text.splitlines()
-    assert lines.count(note) == 1 and lines.index(note) < lines.index("work type: none (no playbook)")
-    assert doctor.json.loads(doctor.render_json([], "0.0.1", knowledge=[note]))["knowledge"] == [note]
+    assert lines.count(note) == 1
+    assert lines.index(note) < lines.index("work type: none (no playbook)")
+    found = doctor.json.loads(doctor.render_json([], "0.0.1", knowledge=[note]))
+    assert found["knowledge"] == [note]
     assert "knowledge" not in doctor.json.loads(doctor.render_json([], "0.0.1"))
     assert doctor.exit_code([]) == 0
