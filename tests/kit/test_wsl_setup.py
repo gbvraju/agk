@@ -35,6 +35,8 @@ SKILL = ROOT / "skills" / "wsl" / "SKILL.md"
 REPO = "example-org/example-project"
 WINDOWS = 'launch_adapter = "pwsh -NoProfile -File scripts/start-session-windows.ps1"'
 LOCAL = 'launch_adapter = "bash scripts/start-session-local.sh"'
+NEW_WINDOWS = 'adapter = "pwsh -NoProfile -File scripts/start-session-windows.ps1"'
+NEW_LOCAL = 'adapter = "bash scripts/start-session-local.sh"'
 
 FAKE = r"""#!/usr/bin/env python3
 import json, os, sys
@@ -316,8 +318,9 @@ def test_pull_request_to_wsl(tmp_path):
     done = gh.run(root, "pr", "--to", "wsl", "--brief", "none", "--date", "2026-11-15")
     assert done.returncode == 0, done.stderr
     toml = (root / "agk.toml").read_text("utf-8")
-    assert LOCAL in toml and WINDOWS not in toml
-    assert toml.index(LOCAL) > toml.index("[flow]") and toml.index(LOCAL) < toml.index("[plan]")
+    assert NEW_LOCAL in toml and "launch_adapter" not in toml  # brief #2215 answer 2
+    assert toml.index("[autopilot]") < toml.index(NEW_LOCAL)
+    assert wsl.tomllib.loads(toml)["autopilot"]["adapter"] == wsl.ADAPTERS["wsl"]
     adr = root / "docs" / "adr" / "0008-the-workforce-runs-in-wsl-2.md"
     text = adr.read_text("utf-8")
     assert "- Status: Proposed" in text and "`agk.toml`" in text
@@ -344,11 +347,12 @@ def test_pull_request_back_and_refusals(tmp_path):
     gh = Gh(tmp_path, "")
     again = gh.run(root, "pr", "--to", "wsl", "--brief", "none", "--date", "2026-11-15")
     assert again.returncode == 1
-    assert "already" in again.stdout and "launch_adapter" in again.stdout
+    assert "already" in again.stdout and "autopilot.adapter" in again.stdout
     assert not (root / "docs" / "adr" / "0008-the-workforce-runs-in-wsl-2.md").exists()
     back = gh.run(root, "pr", "--to", "windows", "--brief", "none", "--date", "2026-11-15")
     assert back.returncode == 0, back.stderr
-    assert WINDOWS in (root / "agk.toml").read_text("utf-8")
+    toml = (root / "agk.toml").read_text("utf-8")
+    assert NEW_WINDOWS in toml and "launch_adapter" not in toml
     assert (root / "docs" / "adr" / "0008-the-workforce-runs-on-windows-again.md").is_file()
 
 
@@ -370,7 +374,27 @@ def test_pull_request_adds_an_unset_adapter(tmp_path):
     done = gh.run(root, "pr", "--to", "wsl", "--brief", "none", "--date", "2026-11-15")
     assert done.returncode == 0, done.stderr
     toml = (root / "agk.toml").read_text("utf-8")
-    assert toml.index("[flow]") < toml.index(LOCAL) < toml.index("[plan]")
+    assert toml.index("[plan]") < toml.index("[autopilot]") < toml.index(NEW_LOCAL)
+    assert "launch_adapter" not in toml
+
+
+def test_the_switch_reads_and_writes_the_autopilot_adapter():
+    """REQ-050: brief #2215 answers 2 and 4: `[autopilot] adapter` wins over `[flow]
+    launch_adapter` (as launch.autopilot_adapter reads), the old key is read only with no
+    `[autopilot]` table, and the switch writes the new key and removes the old line."""
+    new, old = wsl.ADAPTERS["wsl"], wsl.ADAPTERS["windows"]
+    both = {"flow": {"launch_adapter": old}, "autopilot": {"adapter": new}}
+    assert wsl.adapter_kind(both) == "wsl"
+    assert wsl.adapter_kind({"flow": {"launch_adapter": old}}) == "windows"
+    assert wsl.adapter_kind({"flow": {"launch_adapter": old}, "autopilot": {}}) == "unset"
+    text = f'[flow]\nauto_start = true\n{WINDOWS}\n\n[autopilot]\nmode = "on"\n'
+    moved = wsl.set_adapter(text, new)
+    found = wsl.tomllib.loads(moved)
+    assert found["autopilot"] == {"mode": "on", "adapter": new}
+    assert found["flow"] == {"auto_start": True} and "launch_adapter" not in moved
+    assert wsl.set_adapter(moved, new) == moved  # once set, unchanged
+    adr = wsl.adr_text(8, "wsl", "2026-11-15")
+    assert "`[autopilot] adapter`" in adr and "launch_adapter" not in adr
 
 
 def test_open_posts_one_draft_and_never_merges(tmp_path):
