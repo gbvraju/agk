@@ -280,8 +280,11 @@ from reviewers import (  # noqa: E402
     APPROVE_SHORT,
     CONFIG,
     approval_shas,
+    OWNER_LIFT,
     approvers_of,
     authors_of,
+    as_posted,
+    chat_yes,
     confirmed_comments,
     head_before_comment,
     parse,
@@ -384,6 +387,7 @@ OWNER_HOLDS = (
     "outside author",
     "licence widening",
 )  # #1358, #1709, #1931
+CHAT_LIFTS = ("release", "protected class")  # brief #2186 answer 3 (ADR-0908): an `Owner lift:`
 DESIGN_HOLD = "design approval (rule 5)"  # brief #1931 answer 1 (ADR-0799)
 LICENCE_HOLD = "licence widening (rule 5)"  # brief #1931 answer 2, owner-only (ADR-0799)
 LICENCES = "config/licences.toml"  # the setting `allowed` (gates/licences.py)
@@ -1548,9 +1552,12 @@ def hold_list(
     test the would-be merge; with LIFT (`--owner`) the owner-only holds are lifted, every other
     hold is raised and the lifted one is returned. None when nothing holds."""
     owner: str | None = None
+    chat = owner_lifted(comments, number, str(pull["head"]["sha"]), signers)
 
     def hold(reason: str, owner_only: bool = False) -> None:
         nonlocal owner
+        if owner_only and chat and reason.startswith(CHAT_LIFTS):
+            return  # brief #2186 answer 3: the owner's chat yes, posted for this head
         if owner_only:
             owner = owner or reason
             return
@@ -1606,6 +1613,24 @@ def hold_list(
     if owner is not None and not (lift or report):
         raise Held(owner)
     return owner
+
+
+def owner_lifted(comments: list, number: int, sha: str, signers: Signers | None) -> bool:
+    """Brief #2186 answer 3 (ADR-0908): in solo mode with one person listed (the default branch's
+    reading, `signers_of`), a comment `Owner lift: #<NUMBER> <SHA>` that the steward posted on the
+    person's recorded chat yes (`reviewers.chat_yes`: the `Owner said` quote and the `Asked` line
+    naming this head, `Who: ProductOwner` last) lifts a release or a protected-class hold for this
+    head alone, as `--owner` does; every other hold stands. A malformed `agent_apps` lifts nothing."""
+    if signers is None or not signers.solo or not signers.person or signers.apps is None:
+        return False
+    for item in comments:
+        posted = as_posted(item, True)
+        if not isinstance(posted, dict) or not chat_yes(item, True, [signers.person]):
+            continue
+        found = OWNER_LIFT.fullmatch(first_line(posted))
+        if found and int(found[1]) == number and found[2] == sha:
+            return True
+    return False
 
 
 def owner_only(reason: str) -> bool:

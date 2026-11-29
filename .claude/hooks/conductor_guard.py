@@ -143,7 +143,8 @@ resolver finds it and its regular file, with the same arguments; the two forms a
 guard's one table (brief #1500, ADR-0631, Q-1500-3 (a)).
 A comment whose first line is `Confirmed:` (the person's one yes of solo mode, brief 277) is refused
 by name in both modes: only the person posts it, from the browser or the GitHub app (session rule
-29), because GitHub cannot tell a comment the person typed from one a session posted.
+29), because GitHub cannot tell a comment the person typed from one a session posted. An `Owner lift:`
+(brief #2186, ADR-0908) is refused the same way: only the solo steward writes it.
 A comment `POST` whose `body=@` file is not an absolute path is refused with a message that names
 the likely cause (a backslash path loses its backslashes in a POSIX shell such as Git Bash), so
 that the conductor writes the forward-slash form; nothing more is allowed by it.
@@ -410,7 +411,8 @@ def confirmed_denial(command: object) -> str | None:
     if not words or words[:2] != ["gh", "api"]:
         return None
     body = comment_body(words)
-    return CONFIRMED_RULE if body is not None and body.lstrip().startswith("Confirmed:") else None
+    found = body is not None and body.lstrip().startswith(("Confirmed:", "Owner lift:"))
+    return CONFIRMED_RULE if found else None
 
 
 def verdict_denial(command: object) -> str | None:

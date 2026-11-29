@@ -223,8 +223,13 @@ def held(monkeypatch, tmp_path):
     return tmp_path
 
 
-def lifts(root: Path, comments: list, sha: str = HEAD):
-    return merge_cleared.hold_list(REPO, 7, pull_of(sha), comments, ["boss"], [], root=root)
+SIGNERS = merge_cleared.Signers(["claude"], True, "boss")  # the default branch's solo reading
+
+
+def lifts(root: Path, comments: list, sha: str = HEAD, signers=SIGNERS):
+    return merge_cleared.hold_list(
+        REPO, 7, pull_of(sha), comments, ["boss"], [], root=root, signers=signers
+    )
 
 
 def test_req066_an_owner_lift_lifts_a_protected_class_hold(held):
@@ -254,9 +259,11 @@ def test_req066_an_owner_lift_for_a_moved_head_or_in_team_mode_lifts_nothing(hel
     """REQ-066: answers 5 and 6, a lift names one head; team mode keeps the owner's command."""
     with pytest.raises(merge_cleared.Held):
         lifts(held, [chat_comment(LIFT)], sha=MOVED)
-    (held / "agk.toml").write_text('review_mode = "team"\nagent_apps = ["claude"]\n', "utf-8")
+    team = merge_cleared.Signers(["claude"], False, None)
     with pytest.raises(merge_cleared.Held):
-        lifts(held, [chat_comment(LIFT)])
+        lifts(held, [chat_comment(LIFT)], signers=team)
+    with pytest.raises(merge_cleared.Held):  # a malformed `agent_apps` lifts nothing
+        lifts(held, [chat_comment(LIFT)], signers=merge_cleared.Signers(None, True, "boss"))
 
 
 def test_req066_an_owner_lift_never_lifts_a_licence_widening(held, monkeypatch):
@@ -283,7 +290,7 @@ def test_req066_the_conductor_guard_never_posts_a_lift():
     """REQ-066: answer 3, no other session writes the lift line."""
     import conductor_guard
 
-    command = f"gh api repos/{REPO}/issues/7/comments -f body='{LIFT}'"
+    command = f"gh api -X POST repos/{REPO}/issues/7/comments -f 'body={LIFT}'"
     assert conductor_guard.confirmed_denial(command) is not None
 
 
