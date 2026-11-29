@@ -227,9 +227,8 @@ def filled(args: str) -> list[str]:
 
 
 def owner_lines() -> list[list[str]]:
-    return [
-        [x.strip('"') for x in filled(args)] for script, args in calls() if script == "steward_owner.py"
-    ]
+    found = [args for script, args in calls() if script == "steward_owner.py"]
+    return [[x.strip('"') for x in filled(args)] for args in found]
 
 
 @pytest.fixture
