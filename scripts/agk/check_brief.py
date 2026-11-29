@@ -69,6 +69,9 @@ SPEC-<nnnn> <part>[; <part>]` (`rule(s) <list> within` or `rule(s) <list> change
 before `[flow] brief_study_fails_from` and fails from it; a wrong line, or a change without its
 `Reserved:` amendment or quoted items (`> 1. ...` with `> Class:`), fails on any day. A fitted
 rule's number limit the Answers state with another number warns.
+Brief #2143 (ADR-0887): a `Touches:` entry naming a file of `DIR/config/spec-paths.txt` (a glob
+matching it) asks the listed rules of that Approved spec in its line, held as a missing rule; a bad
+line of the list is refused naming its number, exit 2.
 
 `--event PAYLOAD` reads a saved `issues` event and prints one JSON line, for the job that labels a
 brief filed on GitHub: `ignore`, `fail` with the label, the rules and the comment, or `pass` with
@@ -698,9 +701,64 @@ def spec_fit_problems(
                 for r in sorted(named.get(number, set()) - stated.get(number, set()))
             ]
         warns += limit_warnings(body, number, rules, stated.get(number, set()))
+    late += governed_problems(body, root, stated)  # brief #2143
     if wrong or brief_study.enforced(root, today, filed):
         return wrong + late, warns  # fix list on b35375a item 2: the warnings stay
     return [], late + warns
+
+
+# --- brief #2143 (ADR-0887): a file an Approved rule governs asks that rule's Spec fit ------------
+
+SPEC_PATHS = "config/spec-paths.txt"
+SPEC_PATHS_SETTING = f"(setting: {SPEC_PATHS})"
+SPEC_PATH_LINE = re.compile(rf"(\S+) SPEC-(\d{{4}}) rules? ({RULE_LIST})")
+
+
+class SpecPathsError(CheckError):
+    """A line of the governed-file list that cannot be read: refused, exit 2 (answer 3)."""
+
+
+def spec_paths(root: Path) -> list[tuple[str, str, list[str]]]:
+    """[(path, spec number, rules)] of the Approved specs' lines at ROOT; none without the file.
+    A malformed line, or one naming a rule its spec lacks, is refused naming its number only;
+    a listed spec that is not Approved is skipped."""
+    try:
+        text = (root / SPEC_PATHS).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError):
+        raise SpecPathsError(f"refused: {SPEC_PATHS} cannot be read {SPEC_PATHS_SETTING}") from None
+    out = []
+    for at, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        found = SPEC_PATH_LINE.fullmatch(line.rstrip())
+        if found is None:
+            raise SpecPathsError(
+                f"refused: {SPEC_PATHS} line {at} is malformed {SPEC_PATHS_SETTING}"
+            )
+        path, number, rules = found.group(1), found.group(2), rule_numbers(found.group(3))
+        status, have = spec_rules(root, number)
+        if status is None or set(rules) - set(have):
+            raise SpecPathsError(f"refused: {SPEC_PATHS} line {at} names a rule SPEC-{number} does"
+                                 f" not have {SPEC_PATHS_SETTING}")  # fmt: skip
+        if status == "Approved":
+            out.append((path, number, rules))
+    return out
+
+
+def governed_problems(body: str, root: Path, stated: dict[str, set[str]]) -> list[str]:
+    """Answer 2: each listed rule of a file a `Touches:` entry names (a glob matching it) that
+    the spec's `Spec fit:` line leaves out, or every one when the spec has no line."""
+    touches = line_entries(body, TOUCHES)
+    return [
+        f"spec fit: {path} is governed by SPEC-{number} rule {rule}; name it in Spec fit:"
+        f" {SPEC_PATHS_SETTING}"
+        for path, number, rules in spec_paths(root)
+        if any(t == path or fnmatch.fnmatchcase(path, t) for t in touches)
+        for rule in rules
+        if rule not in stated.get(number, set())
+    ]
 
 
 def spec_requirements(path: Path) -> set[str]:
@@ -859,6 +917,13 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(flags["--root"]) if "--root" in flags else None
 
     def act() -> int:
+        try:
+            return checked()
+        except SpecPathsError as exc:  # brief #2143 answer 3: a refused setting, exit 2
+            print(exc)
+            return 2
+
+    def checked() -> int:
         waves = wave_list(flags.get("--waves"))
         number = flags.get("--number")
         if number is not None and not number.isdigit():

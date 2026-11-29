@@ -1204,6 +1204,9 @@ tests = [
 code = "config/rule-plan.txt"
 tests = ["tests/kit/test_rules_consolidate.py"]
 [[testing.map]]
+code = "config/spec-paths.txt"
+tests = ["tests/kit/test_check_brief.py"]
+[[testing.map]]
 code = "scripts/agk/review_bundle.py"
 tests = ["tests/kit/test_review_bundle.py", "tests/kit/test_parts_review.py"]
 [[testing.map]]

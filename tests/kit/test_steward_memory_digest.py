@@ -355,10 +355,11 @@ def test_req066_a_repeat_is_counted_and_never_edits_the_first_note(root, tmp_pat
     original = first["body"]
     code, lines = steward.record(root, "Lesson", "guessed again", gh, repeat=first["id"])
     assert code == 0, lines
-    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: repeat of {first['id']}: ")
+    written = gh.issues[number]["c"][-1]["body"]
+    assert written.startswith(f"Lesson: repeat of comment {first['id']}: ")
     assert first["body"] == original
     assert gh.issues[brief]["c"][-1]["body"].startswith(
-        f"Lesson repeat: {first['id']} seen 2 times"
+        f"Lesson repeat: comment {first['id']} seen 2 times"
     )
     steward.end(root, "s1", gh, NOW)
     assert f"{first['id']} #{number} " in body_of(gh, number)
@@ -410,9 +411,99 @@ def test_req066_the_same_prevention_warns_and_prevent_of_covers_an_old_lesson(ro
     assert start(root, gh, "s2", NOW + timedelta(minutes=2))[0] == 0
     text = "Prevent: brief #9007"
     assert steward.record(root, "Lesson", text, gh, prevent_of=bare)[0] == 0
-    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: prevention of {bare}\n")
+    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: prevention of comment {bare}\n")
     steward.end(root, "s2", gh, NOW + timedelta(minutes=3))
     assert "prevention none" not in body_of(gh, number)
+
+
+# --- brief #2144: a comment id in GitHub's present range is not read as a phone number -----------
+
+GITHUB_ID = 7_250_000_000  # ten digits from 7, the range GitHub's comment ids reached on 29 Nov
+
+
+def test_req066_2144_a_repeat_with_a_ten_digit_id_is_recorded_and_counted(root):
+    """REQ-066 AC7: brief #2144 answers 1 and 6, `--repeat` with a GitHub-range id is written as
+    `repeat of comment <id>`, counted, and the open brief gets `Lesson repeat: comment <id>`."""
+    gh = GitHub()
+    gh.next_id = GITHUB_ID
+    brief = gh.add_issue("A brief.", labels=("agk-brief",))
+    number = started_memory(root, gh, f"Lesson: a time was guessed\nPrevent: brief #{brief}")
+    first = gh.issues[number]["c"][0]["id"]
+    assert len(str(first)) == 10
+    code, lines = steward.record(root, "Lesson", "guessed again", gh, repeat=first)
+    assert code == 0, lines
+    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: repeat of comment {first}: ")
+    assert gh.issues[brief]["c"][-1]["body"].startswith(f"Lesson repeat: comment {first} seen 2")
+    steward.end(root, "s1", gh, NOW)
+    assert steward.lessons_in(gh.issues[number]["c"])[first]["seen"] == 2
+
+
+def test_req066_2144_a_prevention_with_a_ten_digit_id_is_recorded(root):
+    """REQ-066 AC7: brief #2144 answers 1 and 6, `--prevent-of` with a GitHub-range id."""
+    gh = GitHub()
+    gh.next_id = GITHUB_ID
+    number = started_memory(root, gh, "Lesson: an old one")
+    old = gh.issues[number]["c"][0]["id"]
+    code, lines = steward.record(root, "Lesson", "Prevent: brief #9008", gh, prevent_of=old)
+    assert code == 0, lines
+    assert gh.issues[number]["c"][-1]["body"].startswith(f"Lesson: prevention of comment {old}\n")
+    assert steward.lessons_in(gh.issues[number]["c"])[old]["prevent"] == "brief #9008"
+
+
+def test_req066_2144_old_and_new_forms_count_on_the_same_lesson():
+    """REQ-066 AC7: brief #2144 answers 2 and 4, a note in the old bare form and one in the new form
+    are two sightings of one lesson, and both forms name its prevention."""
+    first = GITHUB_ID + 1
+    notes = [
+        {"id": first, "body": "Lesson: a guess", "created_at": at(50)},
+        {"id": first + 1, "body": f"Lesson: repeat of {first}: again", "created_at": at(40)},
+        {"id": first + 2, "body": f"Lesson: repeat of comment {first}: and", "created_at": at(30)},
+        {"id": first + 3, "body": f"Lesson: prevention of {first}\nPrevent: brief #1",
+         "created_at": at(20)},
+    ]
+    held = steward.lessons_in(notes)
+    assert list(held) == [first]
+    assert (held[first]["seen"], held[first]["last"]) == (3, first + 2)
+    assert held[first]["prevent"] == "brief #1"
+    notes.append(
+        {"id": first + 4, "body": f"Lesson: prevention of comment {first}\nPrevent: brief #2",
+         "created_at": at(10)}
+    )
+    assert steward.lessons_in(notes)[first]["prevent"] == "brief #2"
+
+
+def test_req066_2144_a_phone_in_the_lesson_text_is_still_refused(root):
+    """REQ-066 AC7: brief #2144 answer 4 and Q-2144-1, the guard is unchanged: an invented phone
+    shape in the text of a repeat is refused, naming the setting, never the value."""
+    gh = GitHub()
+    gh.next_id = GITHUB_ID
+    brief = gh.add_issue("A brief.", labels=("agk-brief",))
+    number = started_memory(root, gh, f"Lesson: a guess\nPrevent: brief #{brief}")
+    first = gh.issues[number]["c"][0]["id"]
+    code, lines = steward.record(root, "Lesson", "call 9876543210", gh, repeat=first)
+    assert code == 2 and "PHONE" in lines[0] and "[guard]" in lines[0]
+    assert "9876543210" not in lines[0]
+
+
+def test_req066_2144_every_note_the_lesson_tool_writes_passes_the_data_guard(root):
+    """REQ-066 AC7: brief #2144 answer 5, the class stays closed: each note `lesson` writes with a
+    ten-digit id, and the brief comment, give no finding in `guard.scan_text`."""
+    from guard import scan_text
+
+    gh = GitHub()
+    gh.next_id = GITHUB_ID
+    brief = gh.add_issue("A brief.", labels=("agk-brief",))
+    number = started_memory(
+        root, gh, f"Lesson: a guess\nPrevent: brief #{brief}", "Lesson: an old one"
+    )
+    first, old = (c["id"] for c in gh.issues[number]["c"][:2])
+    assert steward.record(root, "Lesson", "again", gh, repeat=first)[0] == 0
+    assert steward.record(root, "Lesson", "Prevent: brief #9010", gh, prevent_of=old)[0] == 0
+    notes = gh.issues[number]["c"][2:] + gh.issues[brief]["c"]
+    written = [c["body"] for c in notes if c["body"].startswith("Lesson")]
+    assert len(written) == 3
+    for body in written:
+        assert not list(scan_text(body)), body
 
 
 # --- answer 4: show and find ---------------------------------------------------------------------
@@ -610,7 +701,9 @@ def test_req066_the_daily_issue_read_gives_each_brief_prevention_its_state(root)
     assert code == 2 and "the Prevent: line" in lines[0] and gh.calls == []
     assert steward.record(root, "Lesson", "again", gh, repeat=open_id)[0] == 0
     assert not any(e.endswith("/issues/9011") for m, e in gh.calls if m == "GET")
-    assert gh.issues[9011]["c"][-1]["body"].startswith(f"Lesson repeat: {open_id} seen 2 times")
+    assert gh.issues[9011]["c"][-1]["body"].startswith(
+        f"Lesson repeat: comment {open_id} seen 2 times"
+    )
 
 
 # --- the fix list of 3d6f191 (items 1 to 5 and answers 4 and 11) ----------------------------------
