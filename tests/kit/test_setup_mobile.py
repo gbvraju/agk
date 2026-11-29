@@ -38,6 +38,17 @@ MATRIX = """# Device matrix
 """
 
 
+@pytest.fixture(autouse=True)
+def no_real_sdk(tmp_path, monkeypatch):
+    """No Android SDK of the machine running the tests is found (a CI runner may have one)."""
+    for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT", "LOCALAPPDATA"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    which = setup.shutil.which
+    monkeypatch.setattr(setup.shutil, "which",
+                        lambda n, *a, **k: None if n in setup.SDK_TOOLS else which(n, *a, **k))
+
+
 def bare() -> dict:
     """A machine with no mobile tool at all."""
     return {
@@ -207,7 +218,7 @@ def test_ac1_the_mobile_form_installs_nothing_without_a_yes(tmp_path, capsys, mo
     """REQ-072 AC1: SPEC-0065 rule 2: nothing runs without the person's yes."""
     root = project(tmp_path)
     home = tmp_path / "home"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     monkeypatch.setenv("HOME", str(home))
     code, text, calls = run(root, capsys, monkeypatch, form="mobile")
     assert code == 1 and calls == [] and "--yes" in text
@@ -221,7 +232,7 @@ def test_ac1_after_the_yes_it_installs_creates_the_avds_and_sets_the_name(
     line is written and recorded."""
     root = project(tmp_path)
     home = tmp_path / "home"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(setup.wsl, "git", lambda r, *a: str(root / ".git") if a else None)
     have = bare() | {"java": "17.0.9", "sdkmanager": True, "maestro": "1.39.0"}
@@ -248,7 +259,7 @@ def test_ac8_back_removes_the_avds_and_the_profile_line_and_lists_the_packages(
     SDK packages are listed for the person, never removed."""
     root = project(tmp_path)
     home = tmp_path / "home"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     profile = home / ".profile"
     profile.write_text(f"export EXAMPLE=1\n{setup.PROFILE_LINE}\n", encoding="utf-8")
     (root / ".git" / "agk").mkdir(parents=True)
