@@ -1171,3 +1171,103 @@ def test_req063_doctor_json_names_the_history_line_and_the_exit_code_is_unchange
     data = json.loads(doctor.render_json([], "0", skills=["ok standards: x", line]))
     assert data["history_scan"] == [line] and line in data["skills"]
     assert "history_scan" not in json.loads(doctor.render_json([], "0", skills=["ok x: y"]))
+
+
+LOCAL_NA = " (not applicable: execution is local; see local-mode-switch)"
+
+
+def test_req039_a_switched_local_project_shows_no_hosted_failure(tmp_path):
+    """REQ-039: brief #2214 answers 1, 2 and 6 (workflows disabled, no required check, record open)."""
+    proc, _, _ = run_case("local-switched", tmp_path, "--json")
+    report = checks_of(proc.stdout)
+    for check in ("required-check-governance", "drift-workflow-state"):
+        assert report[check]["status"] == "ok"
+        assert report[check]["message"].endswith(LOCAL_NA)
+    assert report["local-mode-switch"]["status"] == "ok"
+    assert not [i for i, c in report.items() if c["status"] == "fail"]
+
+
+@pytest.mark.parametrize("execution", ["hosted", "hybrid", "pool", None])
+def test_req039_every_other_execution_keeps_the_hosted_reading(tmp_path, execution):
+    """REQ-039: brief #2214 answers 3, 4 and 6 (the same repository fails both hosted checks)."""
+    dirs = prepare("local-switched", tmp_path)
+    toml = (FIXTURES / "ok" / "tree" / "agk.toml").read_text(encoding="utf-8")
+    if execution:
+        toml += f'execution = "{execution}"\n'
+    (dirs["root"] / "agk.toml").write_text(toml, encoding="utf-8")
+    proc = doctor(
+        "--api-dir",
+        str(dirs["api"]),
+        "--repo",
+        "example-owner/example-repo",
+        "--kit-root",
+        str(dirs["kit"]),
+        "--json",
+        str(dirs["root"]),
+    )
+    report = checks_of(proc.stdout)
+    assert report["required-check-governance"]["status"] == "fail"
+    assert report["drift-workflow-state"]["status"] == "fail"
+    assert proc.returncode == 1
+
+
+def test_req039_a_local_ruleset_still_requiring_governance_is_judged_once(tmp_path):
+    """REQ-039: brief #2214 answer 4 (`local-mode-switch` warns; the hosted check is not applicable)."""
+    dirs = prepare("local-switched", tmp_path)
+    shutil.copy(FIXTURES / "ok" / "api" / "ruleset-1.json", dirs["api"] / "ruleset-1.json")
+    proc = doctor(
+        "--api-dir",
+        str(dirs["api"]),
+        "--repo",
+        "example-owner/example-repo",
+        "--kit-root",
+        str(dirs["kit"]),
+        "--json",
+        str(dirs["root"]),
+    )
+    report = checks_of(proc.stdout)
+    assert report["required-check-governance"]["message"].endswith(LOCAL_NA)
+    assert report["local-mode-switch"]["status"] == "fail"
+    assert "still requires 1 check" in report["local-mode-switch"]["message"]
+
+
+# Doctor functions that read the ruleset or the workflows and judge the hosted setup alike in
+# every mode (brief #2214 answer 5); a new one either reads `execution` or is named here.
+MODE_NEUTRAL_READERS: frozenset[str] = frozenset()
+
+
+def _reads_hosted_setup(node) -> bool:
+    import ast  # noqa: PLC0415
+
+    for sub in ast.walk(node):
+        text = None
+        if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+            text = sub.value
+        elif (
+            isinstance(sub, ast.JoinedStr)
+            and sub.values
+            and isinstance(sub.values[0], ast.Constant)
+        ):
+            text = str(sub.values[0].value)
+        if text and text.startswith(("/rulesets", "/actions/workflows")):
+            return True
+    return False
+
+
+def test_req039_every_check_reading_the_ruleset_or_workflows_reads_the_mode():
+    """REQ-039: brief #2214 answer 5 (a new hosted-only check cannot fail a local project unseen)."""
+    import ast  # noqa: PLC0415
+
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    readers = {
+        f.name: ast.get_source_segment(SCRIPT.read_text(encoding="utf-8"), f) or ""
+        for f in ast.walk(tree)
+        if isinstance(f, ast.FunctionDef) and _reads_hosted_setup(f)
+    }
+    assert {"ruleset_results", "workflow_state_result", "local_switch_result"} <= set(readers)
+    blind = [
+        n
+        for n, src in readers.items()
+        if '"execution"' not in src and n not in MODE_NEUTRAL_READERS
+    ]
+    assert not blind, f"reads the ruleset or the workflows without the mode: {blind}"
