@@ -1177,7 +1177,7 @@ LOCAL_NA = " (not applicable: execution is local; see local-mode-switch)"
 
 
 def test_req039_a_switched_local_project_shows_no_hosted_failure(tmp_path):
-    """REQ-039: brief #2214 answers 1, 2 and 6 (workflows disabled, no required check, record open)."""
+    """REQ-039: brief #2214 answers 1, 2 and 6 (workflows off, no required check, record open)."""
     proc, _, _ = run_case("local-switched", tmp_path, "--json")
     report = checks_of(proc.stdout)
     for check in ("required-check-governance", "drift-workflow-state"):
@@ -1212,7 +1212,7 @@ def test_req039_every_other_execution_keeps_the_hosted_reading(tmp_path, executi
 
 
 def test_req039_a_local_ruleset_still_requiring_governance_is_judged_once(tmp_path):
-    """REQ-039: brief #2214 answer 4 (`local-mode-switch` warns; the hosted check is not applicable)."""
+    """REQ-039: brief #2214 answer 4 (`local-mode-switch` warns; the hosted check: not applicable)."""
     dirs = prepare("local-switched", tmp_path)
     shutil.copy(FIXTURES / "ok" / "api" / "ruleset-1.json", dirs["api"] / "ruleset-1.json")
     proc = doctor(
@@ -1255,7 +1255,7 @@ def _reads_hosted_setup(node) -> bool:
 
 
 def test_req039_every_check_reading_the_ruleset_or_workflows_reads_the_mode():
-    """REQ-039: brief #2214 answer 5 (a new hosted-only check cannot fail a local project unseen)."""
+    """REQ-039: brief #2214 answer 5 (no new hosted-only check fails a local project unseen)."""
     import ast  # noqa: PLC0415
 
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
