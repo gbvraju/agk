@@ -31,3 +31,8 @@ one among them.
 
 A switched local project's doctor shows no false failure. No new read, call, label, workflow or check; hosted projects
 read exactly as before. `ruleset-up-to-date` is unchanged (Q-2214-1).
+
+## Residual
+
+- The kit's own repository sets `execution = "local"`: its next doctor run prints both lines `not applicable`; a
+  `fail` on either there reopens this decision.
