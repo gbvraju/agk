@@ -6,7 +6,7 @@
 - Related: SPEC-0001, SPEC-0071, ADR-0759, ADR-0881, brief #2142, brief #2129, brief #2127, Q-2129-2
 - Requirements: REQ-009
 
-Protected classes: `scripts/agk/`, `kit/`, `config/`, `tests/kit_dev/`, `agk.toml`
+Protected classes: `scripts/agk/`, `kit/`, `config/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
@@ -27,15 +27,25 @@ constant), `gates/glossary.py` and `gates/layers.py` (their record forms).
    `whole_tests` of `agk.toml`, so it runs on every pull request that is not documentation only.
 2. A shipped script reads a kit file through `kit_root` (`kit_file`, or `plugin_root` for a file only the plugin
    holds), never beside itself. Forms an installed project needs move from `kit/templates/` to `config/forms/`,
-   are listed in `verbatim` and are read with `kit_root.kit_file`, as ADR-0881 decided for the record forms.
-3. `doctor.py` reads the plugin's `kit/manifest.json` through `kit_root.kit_file` in a clean project, keeping its
-   `cannot be checked` line when no plugin is found. No setting is added; a refusal names the path class or the
-   setting, never a value.
+   are listed in `verbatim` and are read with `kit_root.kit_file`, falling back to the copy beside the script
+   (the same file in a real install), as ADR-0881 decided for the record forms: `basics.py`'s
+   `project-settings-example.txt`, `project-readme.md`, `deploy.md` and `skeleton/python/`, `glossary.py`'s
+   `glossary.md` and `layers.py`'s `architecture.md`. A missing form names the path class `config/forms/`.
+   `basics.py` keeps its own copy of `init.py`'s `render` and `slug`, since `init.py` is kit-only.
+3. `doctor.py` reads the plugin's `kit/manifest.json` through `kit_root.kit_file` in a clean project, and the
+   plugin's `kit/hashes.json` through `kit_root.plugin_root` (a personal sidecar and a clean project run the
+   plugin's copy; a sidecar has no `[kit] layout`, so `kit_file` would name its own path). Where no plugin is
+   found each keeps its `cannot be checked` or `not checked` line. No setting is added; a refusal names the
+   path class or the setting, never a value.
+4. The `tests/kit/` readers of the moved forms follow them to `config/forms/`, and the personal-mode test's
+   plugin copy carries `.claude-plugin/plugin.json` (the conductor's correction on #2150).
 
 ## Consequences
 
-A new shipped script that reads the kit folder beside itself fails on its own pull request. The sites this
-ADR's first build leaves (see the pull request's `Questions:`) keep the guard red until they move.
+A new shipped script that reads the kit folder beside itself fails on its own pull request. An installed project
+writes its foundation files, its glossary and its architecture record from its own `config/forms/`. SPEC-0072,
+SPEC-0073 and ADR-0674 still name `kit/templates/` for these forms; their decisions are unchanged and only the
+path moves, so this ADR leaves them as written.
 
 ## Residual
 
