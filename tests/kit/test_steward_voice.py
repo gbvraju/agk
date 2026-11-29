@@ -236,3 +236,20 @@ def test_req069_the_role_file_and_the_guide_name_the_voice_and_its_check():
         assert words in guide, words
     manifest = json.loads((ROOT / "kit" / "manifest.json").read_text(encoding="utf-8"))
     assert "scripts/agk/steward_voice.py" in manifest["verbatim"]
+
+
+def test_req066_the_check_names_an_offered_filing_line_without_its_yes(tmp_path, capsys):
+    """REQ-066: brief #2151 answers 1, 3 and 7: the voice check names ADR-0733, never the line."""
+    import steward_owner
+
+    bad = tmp_path / "list.txt"
+    bad.write_text("Reply `File the lesson repeat brief` to file it.\n", encoding="utf-8")
+    assert voice.main(["check", str(bad)]) == 1
+    out = capsys.readouterr().out
+    assert "an offered filing line is not a named yes" in out and "ADR-0733" in out
+    assert "lesson repeat" not in out
+    good = tmp_path / "good.txt"
+    good.write_text("Reply `Yes, file the lesson repeat brief` to file it.\n", encoding="utf-8")
+    assert voice.main(["check", str(good)]) == 0
+    assert steward_owner.offer_problems("> `File the lesson repeat brief`\n`Start #1556`") == []
+    assert len(steward_owner.offer_problems("`brief lesson repeat` or `file the x brief`")) == 2
