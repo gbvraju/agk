@@ -205,6 +205,11 @@ def sample(tmp: Path, code: str = CLEAN, rules: dict | None = None, **kw: object
     (tmp / "node_modules" / "dep.js").write_text("debugger;\n", encoding="utf-8")  # never read
     if kw.get("package", True):
         with_lock(tmp, "node")  # brief #1776: the pins step reads the lock
+    if kw.get("work_type") == "mobile":  # brief #2178 (ADR-0902): the device-matrix step reads it
+        (tmp / "docs" / "test").mkdir()
+        rows = "| id | platform | size | os | kind |\n|---|---|---|---|---|\n"
+        rows += "| a | android | small | 14 | emulator |\n| b | android | large | 15 | device |\n"
+        (tmp / "docs" / "test" / "device-matrix.md").write_text(rows, encoding="utf-8")
     return tmp
 
 
