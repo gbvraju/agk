@@ -62,18 +62,18 @@ def test_exactly_the_mobile_gates_of_rule_10() -> None:
         "offline-states",
         "store-signing",
     }
-    # a device and simulator matrix: judgement with a reason since ADR-0666 (brief #1586)
+    # a device and simulator matrix: a check of its step since ADR-0902 (brief #2178)
     matrix = by_id["device-matrix"]
-    assert matrix["kind"] == "judgement"
+    assert matrix["kind"] == "check" and matrix["step"] == "device-matrix"
     assert "matrix" in matrix["text"] and "minimum entries" in matrix["text"]
     assert "simulator" in matrix["text"]
     # ... with its results judgement
     results = by_id["device-matrix-results"]
     assert results["kind"] == "judgement"
     assert "results" in results["text"] and "matrix" in results["text"]
-    # offline states: judgement with a reason since ADR-0666 (each screen lists an `offline` state)
+    # offline states: a check of the `design` step since ADR-0902 (each screen lists `offline`)
     offline = by_id["offline-states"]
-    assert offline["kind"] == "judgement"
+    assert offline["kind"] == "check" and offline["step"] == "design"
     assert "screen" in offline["text"] and "inventory" in offline["text"]
     assert "offline" in offline["text"]
     # store signing: judgement and owner_only
@@ -92,9 +92,14 @@ def test_check_gates_name_a_step_and_judgement_gates_none() -> None:
     # both check gates name the step a later build adds; until then they are read as judgement
     # (Q-651-2, brief #721 answer 2), and this build adds no governance step
     by_id = gates()
-    # SPEC-0072 rule 3 (ADR-0666, brief #1586): both are restated as judgement with a reason
-    assert {gid for gid, g in by_id.items() if g["kind"] == "check"} == set()
-    assert all("(ADR-0666)" in by_id[gid]["reason"] for gid in ("device-matrix", "offline-states"))
+    # SPEC-0072 rule 3 (ADR-0666, brief #1586) made both judgement until a path was named;
+    # brief #2178 (ADR-0902) names the files and makes both checks again, with no reason line
+    checks = {gid: g for gid, g in by_id.items() if g["kind"] == "check"}
+    assert {gid: g["step"] for gid, g in checks.items()} == {
+        "device-matrix": "device-matrix",
+        "offline-states": "design",
+    }
+    assert all("reason" not in g for g in checks.values())
     assert all("step" not in g for g in by_id.values() if g["kind"] == "judgement")
 
 

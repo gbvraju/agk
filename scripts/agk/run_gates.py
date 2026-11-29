@@ -31,6 +31,10 @@ step module may hold `notes(root, playbook)`: each line prints `warn <id>: <line
 and no failure the step prints `<id>: <n> warnings (<its NOTED>)`, never `ok <id>`; notes never
 change the exit code.
 
+The mobile check gates (brief #2178, ADR-0902) run as every gate's step: `device-matrix` reads
+`docs/test/device-matrix.md`, and `offline-states` runs `design`, the inventory's offline reader;
+both count per file, so an adopted project's first run holds them on its baseline.
+
 The `architecture-quality` step (SPEC-0073 rule 8, amendment 236; brief #1952, ADR-0808) follows
 `architecture-record`: a record with none of its quality sections prints `not run`, never `ok`.
 
