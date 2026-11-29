@@ -1,5 +1,5 @@
-"""Tests of the mobile gates as checks (SPEC-0038 rule 10, SPEC-0037 rule 3, SPEC-0072 rules 3 and 7;
-REQ-079; brief #2178, ADR-0902).
+"""Tests of the mobile gates as checks (SPEC-0038 rule 10, SPEC-0037 rule 3, SPEC-0072 rules 3
+and 7; REQ-079; brief #2178, ADR-0902).
 
 With `[delivery] work_type = "mobile"` the inventory check requires a `State offline` on every
 screen and refuses `n/a` for it; other work types are unchanged. The mobile playbook's
@@ -116,7 +116,9 @@ def gates_out(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]
 def test_a_mobile_inventory_with_offline_na_fails_naming_the_screen(tmp_path: Path) -> None:
     """REQ-079: brief #2178 answer 1 and its Measured line (red on main: it passed)."""
     found = di.inventory_problems(project(tmp_path, offline="n/a: drawn later"))
-    assert found == [f"rule 3: {INVENTORY}: books: the state offline is not yes (setting: work_type)"]
+    assert found == [
+        f"rule 3: {INVENTORY}: books: the state offline is not yes (setting: work_type)"
+    ]
     assert "drawn later" not in "".join(found)
 
 
@@ -172,9 +174,7 @@ def test_a_missing_or_short_matrix_fails(
     assert "android" not in line.replace("Android", "") and "360x640" not in out
 
 
-def test_an_ios_folder_needs_an_ios_row(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_an_ios_folder_needs_an_ios_row(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """REQ-079: brief #2178 answers 2 and 5."""
     root = project(tmp_path / "a")
     (root / "ios").mkdir()

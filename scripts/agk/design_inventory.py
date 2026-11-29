@@ -278,7 +278,8 @@ def offline_required(root: Path) -> bool:
 
 def offline_problems(root: Path) -> list[str]:
     """Brief #2178: one `<screen>: ...` per screen of the inventory whose offline state is not
-    drawn (missing, or anything but `yes`); [] with no inventory. Names the screen, never a value."""
+    drawn (missing, or anything but `yes`); [] with no inventory. It names the screen, never a
+    value."""
     path = root / INVENTORY
     if not path.is_file():
         return []
