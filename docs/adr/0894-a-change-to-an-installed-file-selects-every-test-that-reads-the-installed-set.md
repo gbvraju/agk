@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers
+- Amends: ADR-0892 (decision 3)
 - Related: ADR-0359, ADR-0650, ADR-0879, ADR-0892, ADR-0220, REQ-016, brief #2161, #2121, #2147, #2155, #2157
 - Requirements: REQ-016
 

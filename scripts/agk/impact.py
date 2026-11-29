@@ -1324,7 +1324,12 @@ def installed_changes(root: Path, base: str, head: str, changed: list[str]) -> l
         templates = data.get("templates")
         listed = [
             *(templates.values() if isinstance(templates, dict) else []),
-            *(e for k in ("verbatim", "snapshot") if isinstance(data.get(k), list) for e in data[k]),
+            *(
+                e
+                for k in ("verbatim", "snapshot")
+                if isinstance(data.get(k), list)
+                for e in data[k]
+            ),
         ]
         for entry in listed:
             if isinstance(entry, str):
@@ -1558,7 +1563,8 @@ def text(found: Impact) -> list[str]:
         )
     links = [f"link: {k.run} ({k.changed} matches code {k.code})" for k in found.linked]
     whole = [] if found.full else [f"whole: {t}" for t in found.whole]
-    held = [] if found.full else [f"installed: {p} -> {k} readers" for p, k in found.installed.items()]
+    held = [f"installed: {p} -> {k} readers" for p, k in found.installed.items()]
+    held = [] if found.full else held
     return map_lines(found) + lines + links + unmapped_lines(found) + whole + held
 
 
