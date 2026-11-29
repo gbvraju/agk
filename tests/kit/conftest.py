@@ -29,6 +29,11 @@ else:
     # #1877, ADR-0776), which would ask `rate_limit` of a test's `gh` double and add a line to its
     # output. A test of the record, or of the merge queue, sets it itself.
     os.environ.pop("GITHUB_ACTIONS", None)
+    # The runner's base and make variables (brief #2197, ADR-0912): a test that reads the runner's
+    # base ref or jobserver flags passes on the builder's machine and fails only in CI. A test of a
+    # CI reading sets the variable itself with monkeypatch.setenv.
+    for _name in ("AGK_BASE", "GITHUB_BASE_REF", "CI", "MAKEFLAGS", "MAKELEVEL", "MFLAGS"):
+        os.environ.pop(_name, None)
 
 
 PROTECTED = "constitution/\nconfig/\n.claude/\n.github/\ndocs/requirements.md\n"
