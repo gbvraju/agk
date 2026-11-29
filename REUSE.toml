@@ -15,6 +15,12 @@ path = [
     "docs/adr/TEMPLATE.md",
     "docs/briefs/TEMPLATE.md",
     "docs/specs/TEMPLATE.md",
+    "config/forms/architecture.md",
+    "config/forms/deploy.md",
+    "config/forms/glossary.md",
+    "config/forms/project-readme.md",
+    "config/forms/project-settings-example.txt",
+    "config/forms/skeleton/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Balavardhi Raju Gangula"

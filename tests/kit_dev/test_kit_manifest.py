@@ -75,6 +75,19 @@ SINGLES = {
     "config/forms/domain-regulations.md",
     "config/forms/domain-rules.md",
     "config/forms/parts.md",
+    "config/forms/architecture.md",  # brief #2142 (ADR-0886)
+    "config/forms/deploy.md",
+    "config/forms/glossary.md",
+    "config/forms/project-readme.md",
+    "config/forms/project-settings-example.txt",
+    "config/forms/skeleton/python/common/logs.py",
+    "config/forms/skeleton/python/common/settings.py",
+    "config/forms/skeleton/python/job/__init__.py",
+    "config/forms/skeleton/python/job/__main__.py",
+    "config/forms/skeleton/python/job/samples/example.csv",
+    "config/forms/skeleton/python/server/__init__.py",
+    "config/forms/skeleton/python/server/__main__.py",
+    "config/forms/skeleton/python/server/app.py",
     "config/core-rules.md",
     "config/parts/needs.toml",  # brief #2068 (ADR-0858)
     "config/parts/node.toml",  # brief #2069 (ADR-0859)
