@@ -1462,6 +1462,35 @@ def dependence_unmet(repo: str, pull: dict) -> bool:
     return False
 
 
+FIX_LINE = re.compile(r"Fixes-failure: #(\d+)")  # SPEC-0046 rule 7, as check_pr_body.py reads it
+FIX_HOLD = "Fixes-failure names no open found-bug issue (rule 7)"
+
+
+def fix_issue_unmet(repo: str, pull: dict) -> bool:
+    """Brief #2162 answer 2 (ADR-0895): whether a `Fixes-failure: #n` line (a whole stripped line)
+    names an issue that is not an open `found-bug` issue (or the open red-branch issue): a pull
+    request, no such label, closed, or an issue GitHub cannot answer (fail closed). One GET per
+    line; a body without one reads none."""
+    lines = str(pull.get("body") or "").splitlines()
+    for number in dict.fromkeys(
+        m.group(1) for ln in lines if (m := FIX_LINE.fullmatch(ln.strip()))
+    ):
+        try:
+            item = read_json(f"repos/{repo}/issues/{number}", dict, "the Fixes-failure issue")
+        except Unreadable:
+            return True
+        if (
+            "pull_request" not in item
+            and item.get("title") == RED_TITLE
+            and item.get("state") == "open"
+        ):
+            continue  # the red-branch issue: its brief and its failure issue (red_fix, brief #610)
+        names = {lb.get("name") for lb in item.get("labels") or [] if isinstance(lb, dict)}
+        if "pull_request" in item or "found-bug" not in names or item.get("state") != "open":
+            return True
+    return False
+
+
 def holds_record(text: str) -> bool:
     """Whether TEXT has a line that `common.final_records` would read as a record: an
     `ADR-nnnn Accepted (Final <id>)` line or the line `MERGED_BY` (rule 3a). Only this command
@@ -1540,6 +1569,8 @@ def hold_list(
         hold("draft (rule 5)")
     if dependence_unmet(repo, pull):
         hold("depends-on (rule 5)")
+    if fix_issue_unmet(repo, pull):
+        hold(FIX_HOLD)
     state = pull.get("mergeable_state")
     if not isinstance(state, str) or state in CONFLICT:
         hold("conflict (rule 5)")

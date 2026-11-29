@@ -28,6 +28,7 @@ The router opens the issue. A builder takes its brief. A person acts only when n
    names the test. A red issue with no record is listed as `seen: #<n> (no fix record)`.
 
 4. Fix it by one pull request that carries its fix record with one `Fix type:` and one `Root cause:` line (ADR-0870's form), which [check_pr_body.py](../../scripts/agk/check_pr_body.py) checks. The steward's daily list counts a cause or a `Reproduce:` test file that a merged fix of the last 14 days already named.
+   Its `Fixes-failure: #<n>` names the open `found-bug` issue of the failure, never the brief; the merge holds any other number. One failure has one such issue: the conductor closes a second one as a duplicate with the comment `Duplicate of #<first>` and lists it once in its report.
 5. Let the merge of that fix turn the head green.
 
 ## Over when

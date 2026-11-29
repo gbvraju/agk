@@ -24,13 +24,15 @@ the message says which case found (missing, repeated with the count, empty, or t
 length; brief #237). Brief #302 (ADR-0178): an optional line `Finishes: #n` says the pull request
 is the last of brief #n, and is accepted only once and only beside `Brief: #n` naming the same
 number. SPEC-0046 rule 7 (build (c)): a body with a `Fixes-failure: #<issue>` line carries it once
-and the four fix record lines `Symptom:`, `Cause:`, `Reproduce:` and `Fixed-by:`, each exactly
-once, of 1 to 300 characters and with no finding of the data guard's built-in detectors
-(`guard.scan_text`); a body without it is checked as before, and the issue's kind is not checked
-(no network). Brief #2128 (ADR-0880): a body with the fix record also carries one `Fix type:` and
-one `Root cause:` of ADR-0870's form; they fail from `[flow] brief_study_fails_from` and are printed
-as `WARN` lines before it. Messages name the rule, never a value or a word of the body. Files and
-git only."""
+and the four fix record lines `Symptom:`, `Cause:`, `Reproduce:` and `Fixed-by:`, each exactly once,
+of 1 to 300 characters and with no finding of the data guard's built-in detectors
+(`guard.scan_text`); a body without it is checked as before. Brief #2162 (ADR-0895): the line never
+names the body's `Brief: #n` or `Finishes: #n` but the router's red-branch issue of the saved copy
+(`--issues`; with none it warns); the issue's kind is read only by the merge
+(`merge_cleared.py`), never here (no network). Brief #2128 (ADR-0880): a body with the fix record
+also carries one `Fix type:` and one `Root cause:` of ADR-0870's form; they fail from `[flow]
+brief_study_fails_from` and are printed as `WARN` lines before it. Messages name the rule, never a
+value or a word of the body. Files and git only."""
 
 from __future__ import annotations
 
@@ -209,6 +211,46 @@ def fix_record_problems(text: str) -> list[str]:
     return problems
 
 
+FIX_BRIEF = (
+    "SPEC-0046 rule 7: Fixes-failure names the brief; name the failure issue "
+    "(setting: Fixes-failure:)"
+)
+
+
+def red_numbers(path: str | None) -> set[str] | None:
+    """`#n` of each issue titled `The default branch is red` in the saved copy (`--issues`); None
+    when no copy is given or it cannot be read."""
+    from session import RED_TITLE  # here: session imports check_specs, which imports this module
+
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            issues = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(issues, list):
+        return None
+    return {
+        f"#{i.get('number')}"
+        for i in issues
+        if isinstance(i, dict) and "pull_request" not in i and i.get("title") == RED_TITLE
+    }
+
+
+def fix_brief_problem(text: str, issues: str | None) -> tuple[str | None, bool]:
+    """Brief #2162 answer 1 (ADR-0895): (message, fails) when the one `Fixes-failure: #n` is the
+    body's `Brief:` or `Finishes:`. The router's red-branch issue is both brief and failure issue
+    (merge_cleared.red_fix, brief #610), so it passes; with no saved copy to tell, it warns."""
+    fixes = lines_of(text, FIXES)
+    if len(fixes) != 1 or fixes[0] not in {field(text, "Brief:"), field(text, "Finishes:")}:
+        return None, False
+    reds = red_numbers(issues)
+    if reds is None:
+        return FIX_BRIEF, False
+    return (None, False) if fixes[0] in reds else (FIX_BRIEF, True)
+
+
 def root_cause_record_problems(text: str) -> tuple[list[str], bool]:
     """Brief #2128 answer 1 (ADR-0880): a body with a fix record carries one `Fix type:` and one
     `Root cause:` of ADR-0870's form; (problems, enforced): they fail from `[flow]
@@ -271,6 +313,11 @@ def main(argv: list[str] | None = None) -> int:
     if problem := finishes_problem(text):
         problems.append(problem)
     problems.extend(fix_record_problems(text))
+    named, named_fails = fix_brief_problem(text, options.get("--issues"))
+    if named and named_fails:
+        problems.append(named)
+    elif named:
+        print(f"WARN {NAME}: {named}")
     causes, fails = root_cause_record_problems(text)
     problems.extend(causes if fails else [])
     for warning in [] if fails else causes:
