@@ -27,7 +27,10 @@ number. SPEC-0046 rule 7 (build (c)): a body with a `Fixes-failure: #<issue>` li
 and the four fix record lines `Symptom:`, `Cause:`, `Reproduce:` and `Fixed-by:`, each exactly
 once, of 1 to 300 characters and with no finding of the data guard's built-in detectors
 (`guard.scan_text`); a body without it is checked as before, and the issue's kind is not checked
-(no network). Messages name the rule, never a value or a word of the body. Files and git only."""
+(no network). Brief #2128 (ADR-0880): a body with the fix record also carries one `Fix type:` and
+one `Root cause:` of ADR-0870's form; they fail from `[flow] brief_study_fails_from` and are printed
+as `WARN` lines before it. Messages name the rule, never a value or a word of the body. Files and
+git only."""
 
 from __future__ import annotations
 
@@ -206,6 +209,27 @@ def fix_record_problems(text: str) -> list[str]:
     return problems
 
 
+def root_cause_record_problems(text: str) -> tuple[list[str], bool]:
+    """Brief #2128 answer 1 (ADR-0880): a body with a fix record carries one `Fix type:` and one
+    `Root cause:` of ADR-0870's form; (problems, enforced): they fail from `[flow]
+    brief_study_fails_from` (today, UTC), else warn. Each names the line, never its value."""
+    if not lines_of(text, FIXES):
+        return [], False
+    from datetime import UTC, datetime
+
+    from brief_study import enforced, root_cause_line_problems  # session imports this module
+
+    try:
+        root = repo_root()
+    except CheckError:
+        root = None
+    found = root_cause_line_problems(text.splitlines(), root or Path("."))
+    rule = "SPEC-0046 rule 7: "
+    problems = [rule + p.removeprefix("study: ") for p in found]
+    today = datetime.now(UTC).date().isoformat()
+    return problems, root is not None and bool(problems) and enforced(root, today)
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
@@ -247,6 +271,10 @@ def main(argv: list[str] | None = None) -> int:
     if problem := finishes_problem(text):
         problems.append(problem)
     problems.extend(fix_record_problems(text))
+    causes, fails = root_cause_record_problems(text)
+    problems.extend(causes if fails else [])
+    for warning in [] if fails else causes:
+        print(f"WARN {NAME}: {warning}")
     if any(line != BEHAVIOUR_UNCHANGED for line in behaviour_lines(text)):
         problems.append("'Behaviour:' must be 'unchanged'")
     for problem in problems:

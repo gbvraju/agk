@@ -88,6 +88,10 @@ are not added, the test files that import it still are, and it prints `selected:
 tests (hub: <n> importers, importers not expanded; setting: testing.hub_importers)`; any other
 value is refused naming the setting. Under `balanced` a covered file adds only the tests that name
 its exact path (`covered_naming`), never its folder words (ADR-0853, narrowing ADR-0692).
+Under every profile but `thorough`, a changed `.py` file in a folder of `SWEEP_FOLDERS` also selects
+each test that sweeps that folder: a `*.py` glob call and the folder named as a path (`sweeps`,
+brief #2127, ADR-0879), printed `file: <test> (sweeps the folder of <file>)`; a sweep of a folder
+no change touches is not selected.
 `always_full` names test infrastructure only (`is_test_infrastructure`, by stack): any other
 entry needs an adjacent `# full: <reason>` comment, on its line or the line above, and
 `always_full_problems` lists the entries without one by their place, never their value, for
@@ -238,6 +242,11 @@ CALL = re.compile(
 )
 PROTECTED = "config/protected-paths.txt"  # its classes hold no documentation (brief #1792)
 NAMED = "(names it)"  # the `code` of a test selected because it names the changed file
+# Brief #2127, ADR-0879: a test that globs `*.py` in one of these folders and names the folder
+# sweeps every script there, so a change of any of them selects it (exact paths stay ADR-0853's).
+SWEEP_FOLDERS = ("scripts/agk", "scripts/agk/gates")
+SWEEP_CALL = re.compile(r"""\.r?glob\(\s*[rR]?["'][^"'\n]*\*[^"'\n]*\.py["']""")
+SWEEP = "(sweeps its folder)"  # the `code` of a test selected as a sweep of the changed file
 IMPORTER = "(imports it)"  # the `code` of a test selected through a file that imports the change
 CONFIG = "agk.toml"
 MAP_ONLY = "agk.toml (testing map only)"  # the `code` of a test that a map-only change names
@@ -1070,6 +1079,20 @@ def covered_naming(path: str, index: dict[str, set[str]]) -> list[str]:
     return sorted(index.get(path, ()))
 
 
+def sweeps(root: Path, head: str, tests: list[str], folders: set[str]) -> dict[str, list[str]]:
+    """Of FOLDERS (each one of `SWEEP_FOLDERS`), the test files at HEAD that sweep it: a `*.py`
+    glob call and the folder named as a path word (brief #2127 answer 1)."""
+    found: dict[str, list[str]] = {f: [] for f in folders}
+    for test, source in _blobs(root, head, tests):
+        if not SWEEP_CALL.search(source):
+            continue
+        words = {w.removeprefix("./").rstrip("./") for w in NAME_WORD.findall(source)}
+        words |= {w.rstrip("/") for w in joined_paths(source)}
+        for folder in folders & words:
+            found[folder].append(test)
+    return found
+
+
 def uncovered(root: Path, head: str = "HEAD") -> list[str]:
     """The tracked files that would make a `balanced` selection full: no entry covers them, no
     test names them and they are neither documentation, a test file nor `always_full`."""
@@ -1212,6 +1235,13 @@ def select(root: Path, base: str, head: str) -> Impact:
             for test in covered_naming(path, index):
                 if test not in changed:
                     chosen.setdefault(test, Selected(test, path, NAMED, []))
+    if not hit and profile != "thorough":
+        swept = {p: p.rpartition("/")[0] for p in changed if p.endswith(".py")}
+        folders = {f for f in swept.values() if f in SWEEP_FOLDERS}
+        found_sweeps = sweeps(root, head, tests, folders) if folders else {}
+        for path, folder in swept.items():
+            for test in found_sweeps.get(folder, []):
+                chosen.setdefault(test, Selected(test, path, SWEEP, []))
     stripped_copy(changed, tests, (dirs, patterns), chosen)
     counts: dict[str, tuple[int, int]] = {}
     hubs: dict[str, int] = {}
@@ -1455,6 +1485,8 @@ def file_line(s: Selected) -> str:
     """Why a test file of the selection runs."""
     if s.code == NAMED:
         return f"  file: {s.test} (names {s.changed})"
+    if s.code == SWEEP:
+        return f"  file: {s.test} (sweeps the folder of {s.changed})"
     if s.code == MAP_ONLY:
         return f"  file: {s.test} ({MAP_ONLY})"
     if s.code == STRIPPED:

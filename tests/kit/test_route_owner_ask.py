@@ -720,3 +720,125 @@ def test_1901_6_the_router_and_the_owner_wait_read_each_question_alike(comments)
     asks = route.owner_ask(f, f["comments"], f["authors"]) == "agk:question"
     waits = any(k.startswith("Q-") or k == "question" for k in session_items(f))
     assert asks == waits
+
+
+# --- brief #2137 (ADR-0885): the conductor withdraws an owner ask it posted --------------------
+
+ASK_2137 = 7239990441  # the #2109 sequence: the ask, then its withdrawal (ids kept, data invented)
+GONE_2137 = 7240355812
+ASKED_2137 = "2026-11-29T14:01:20Z"  # the withdrawal's time on #2109
+
+
+def ask_2137(cid: int = ASK_2137, body: str = "Owner needed: re-run governance on this head"):
+    return at(cid, "boss", body, "2026-11-29T13:30:57Z")
+
+
+def gone_2137(asked: int = ASK_2137, login: str = "boss", when: str = "2026-11-29T14:01:20Z"):
+    return at(GONE_2137, login, f"Owner ask withdrawn: {asked}: the next head is green", when)
+
+
+def label_2137(comments: list[dict], **kw) -> str | None:
+    f = facts(comments=comments, authors=["boss", "second"], **kw)
+    return route.owner_ask(f, f["comments"], f["authors"])
+
+
+def wait_2137(comments: list[dict], **kw) -> dict:
+    return session_items(facts(comments=comments, authors=["boss", "second"], **kw))
+
+
+def test_2137_1_the_2109_sequence_gives_no_owner_label_and_no_wait_item():
+    """REQ-039: brief #2137 answer 1 and test 5 (ask 7239990441, withdrawal 7240355812)."""
+    assert label_2137([ask_2137()]) == "agk:question"
+    assert "owner-needed" in wait_2137([ask_2137()])
+    assert label_2137([ask_2137(), gone_2137()]) is None
+    assert wait_2137([ask_2137(), gone_2137()]) == {}
+
+
+@pytest.mark.parametrize(
+    "gone",
+    [
+        gone_2137(login="second"),  # another listed author
+        gone_2137(login="maintainer"),  # an answerer, not the ask's author
+        gone_2137(asked=1234567),  # an unknown id
+        gone_2137(when="2026-11-29T13:00:00Z"),  # posted before the ask
+        at(GONE_2137, "boss", f"Owner ask withdrawn: {ASK_2137}", "2026-11-29T14:01:20Z"),
+        at(GONE_2137, "boss", f"Note: the owner ask {ASK_2137} is withdrawn", ASKED_2137),
+    ],
+)
+def test_2137_1_a_withdrawal_by_another_or_malformed_closes_nothing(gone):
+    """REQ-039: brief #2137 answers 1 and 3, test 5 (another author, unknown id, text, Q-2137-1)."""
+    comments = sorted([ask_2137(), gone], key=lambda c: c["created_at"])
+    assert label_2137(comments) == "agk:question"
+    assert "owner-needed" in wait_2137(comments)
+
+
+def test_2137_1_a_later_new_ask_and_an_unwithdrawn_ask_stay_open():
+    """REQ-039: brief #2137 answer 1 (only the named ask closes)."""
+    later = ask_2137(cid=7240400000, body="Owner needed: a size ruling")
+    later["created_at"] = "2026-11-29T14:10:00Z"
+    assert label_2137([ask_2137(), gone_2137(), later]) == "agk:question"
+    assert "owner-needed" in wait_2137([ask_2137(), gone_2137(), later])
+    other = ask_2137(cid=7239990500, body="Owner needed: a size ruling")
+    other["created_at"] = "2026-11-29T13:40:00Z"
+    assert label_2137([ask_2137(), other, gone_2137()]) == "agk:question"
+    assert "owner-needed" in wait_2137([ask_2137(), other, gone_2137()])
+
+
+def test_2137_4_an_approval_ask_is_withdrawn_the_same_way():
+    """REQ-039: brief #2137 answer 4 (an `agk:approve` ask; no approval is given by it)."""
+    files = [{"filename": "docs/specs/0059-x.md"}]
+    asked = ask_2137(body="Owner needed:\nApprove: SPEC-0059")
+    assert label_2137([asked], files=files) == "agk:approve"
+    assert label_2137([asked, gone_2137()], files=files) is None
+    assert wait_2137([asked, gone_2137()], files=files) == {}
+
+
+def test_2137_4_a_withdrawn_ask_unparks_with_the_withdrawal_id(monkeypatch):
+    """REQ-039: brief #2137 answers 3 and 4, test 5: the owner wait parks nothing after the
+    withdrawal, and its park ends with `Unparked-by: withdrawn <comment id>`."""
+    from datetime import UTC, datetime
+
+    from test_owner_wait import Hub
+
+    now = datetime(2026, 11, 29, 14, 30, tzinfo=UTC)
+    settings = {"minutes": 0, "rest": None, "offset": 0}
+    people = ({"boss", "second"}, {"boss", "second", "maintainer"})
+    pr = {"number": 7, "head": {"sha": HEAD}, "user": {"login": "builder"}, "labels": []}
+    asked = [ask_2137()]
+    assert session.owner_step(pr, asked, settings, now, *people) == ("park", "owner-needed")
+    assert session.owner_step(pr, [*asked, gone_2137()], settings, now, *people) is None
+    park = at(7240360816, "boss", "Parked-by: wait owner-needed", "2026-11-29T14:01:43Z")
+    hub = Hub([*asked, gone_2137(), park], labels=("agk:parked",), head=HEAD)
+    monkeypatch.setattr(session, "gh", hub)
+    found = session.owner_apply("acme/widgets", 7, settings, *people, now)
+    assert found == ("unpark", "owner-needed")
+    assert hub.posted() == [f"Unparked-by: withdrawn {GONE_2137}"] and hub.labels == set()
+    assert session.UNPARKED_BY.match(f"Unparked-by: withdrawn {GONE_2137}")
+
+
+def test_2137_2_the_line_is_one_form_both_readers_import_and_the_role_names_it():
+    """REQ-039: brief #2137 answer 2 (one pattern; the role file's owner-ask sentence)."""
+    assert route.OWNER_WITHDRAWN is session.OWNER_WITHDRAWN
+    assert "Brief #2137 (ADR-0885)" in (route.owner_ask.__doc__ or "")
+    assert "Brief #2137 (ADR-0885)" in (session.open_owner_items.__doc__ or "")
+    role = (SCRIPTS.parents[1] / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
+    assert "Owner ask withdrawn: <comment id>: <reason>" in role
+
+
+def test_2137_2_the_conductor_guard_allows_the_withdrawal_line(tmp_path):
+    """REQ-039: brief #2137 answer 2 (the guard posts the line by field and by scratch file)."""
+    from test_conductor_guard_verdict import by_file, denial, run_hook
+
+    project, tmp = tmp_path / "project", tmp_path / "systmp"
+    (project / ".git").mkdir(parents=True)
+    (project / ".git" / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/o/r.git\n', encoding="utf-8"
+    )
+    (tmp / "agk-conductor-1").mkdir(parents=True)
+    line = f"Owner ask withdrawn: {ASK_2137}: the next head is green"
+    path = tmp / "agk-conductor-1" / "w.md"
+    path.write_text(f"{line}\n\nWho: AGK conductor\n", encoding="utf-8")
+    field = f"gh api --method POST repos/o/r/issues/7/comments -f 'body={line}'"
+    for command in (by_file(path), field):
+        out = run_hook(command, project, tmp)
+        assert out.returncode == 0 and denial(out) is None, out.stdout

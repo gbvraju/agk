@@ -25,7 +25,8 @@ may name an imported version `i<n>` instead, with a `design` row too, whose pair
 `<file> -> <screen>/<state>` rows of `docs/design/imported/i<n>/map.md` (`*` is every state of the
 screen that the map covers; an `out:` row covers nothing).
 With `--root DIR` and `plan_issue` in the `[flow]` table of `DIR/agk.toml` a brief also needs one
-line `Wave: n` (amendment 140), a wave of `--waves` when that list is given. With `--root DIR` the
+line `Wave: n` (amendment 140), a wave of `--waves` when that list is given, except the router's
+red-branch brief (brief #2128). With `--root DIR` the
 `Touches:` and `Adds:` lines are also judged against the tree (amendment 141 item 1); an optional
 line `Adds:` lists the new files a brief creates and `Broad: <reason>` says that it is a sweep.
 Brief #1660 (ADR-0691): `Adds: none` (any case) alone adds no file, and `Touches: none` touches
@@ -103,6 +104,7 @@ from impact import is_test_file, matches, testing_table
 from rules import IMPORTS_PHRASE, IMPORTS_WARNING
 from session import (
     ADDS,
+    ROUTER_PAIR,
     TOUCHES,
     advances_ids,
     brief_problems,
@@ -484,9 +486,16 @@ def body_problems(
             opened.get("number"), body, open_holders(root, opened.get("file"))
         )
     )
-    if not problems and plan_issue_set(root):
+    if not problems and plan_issue_set(root) and not router_pair(body):
         problems = wave_problems(body, waves)
     return problems
+
+
+def router_pair(body: str) -> bool:
+    """Brief #2128 answer 2 (ADR-0880): the router's red-branch brief, by its pair `Advances:
+    none` and `Priority: 0` (SPEC-0032 rule 7), is asked no `Wave:` line, as no `Contexts:`."""
+    lines = {x.rstrip() for x in body.splitlines()}
+    return set(ROUTER_PAIR) <= lines
 
 
 # --- brief #2002 (ADR-0828): the Spec fit line of each Approved spec a brief names --------------

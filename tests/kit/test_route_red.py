@@ -466,3 +466,21 @@ def test_ac5_the_red_brief_carries_class_and_prior_and_passes_the_study_day(tmp_
         cut = "".join(x + "\n" for x in lines if not x.startswith(key))
         failed, _ = brief_study.study_result(cut, root, today="2000-01-02")
         assert any(key in f for f in failed), failed
+
+
+# --- brief #2128 (ADR-0880): the router's red brief passes rule 4 --------------------------------
+
+
+def test_req053_the_routers_red_body_passes_rule_4_with_a_plan_issue(tmp_path):
+    """REQ-053: brief #2128 answer 2: the router's pair asks no `Wave:` line; another brief does."""
+    import check_brief
+    import route
+
+    root = tmp_path / "root"
+    (root / "docs").mkdir(parents=True)
+    (root / "agk.toml").write_text("[flow]\nplan_issue = 661\n", "utf-8")
+    (root / "docs" / "requirements.md").write_text("# Requirements\n", "utf-8")
+    red = route.red_body("governance", "abc1234", "https://example.com/run/1")
+    assert check_brief.body_problems(red, root, None) == []
+    assert check_brief.wave_problems(red, None)  # the exemption, not the body, lets it pass
+    assert not check_brief.router_pair(red.replace("Advances: none\n", "Advances: new\n"))
