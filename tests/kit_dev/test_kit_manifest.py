@@ -88,6 +88,15 @@ SINGLES = {
     "config/forms/skeleton/python/server/__init__.py",
     "config/forms/skeleton/python/server/__main__.py",
     "config/forms/skeleton/python/server/app.py",
+    "config/forms/skeleton/react-native/App.tsx",  # brief #2184 (ADR-0906)
+    "config/forms/skeleton/react-native/app.json",
+    "config/forms/skeleton/react-native/eslint.config.mjs",
+    "config/forms/skeleton/react-native/jest.config.js",
+    "config/forms/skeleton/react-native/prettierrc.json",
+    "config/forms/skeleton/react-native/src/OfflineBanner.tsx",
+    "config/forms/skeleton/react-native/src/screens/Screen.test.tsx",
+    "config/forms/skeleton/react-native/src/screens/Screen.tsx",
+    "config/forms/skeleton/react-native/tsconfig.json",
     "config/core-rules.md",
     "config/parts/needs.toml",  # brief #2068 (ADR-0858)
     "config/parts/node.toml",  # brief #2069 (ADR-0859)

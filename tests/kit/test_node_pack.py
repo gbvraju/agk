@@ -146,7 +146,7 @@ FAULT = 'export const count: number = "hello"; // example.com\n'
 
 
 def floor_rules(work_type: str = "web-app") -> dict[str, str]:
-    """The floor at `error`; a work type's own codes too (brief #2184: a mobile project's React rules)."""
+    """The floor at `error`, with a work type's own codes (brief #2184: mobile's React rules)."""
     entry = next(e for e in node_entries("web-app") if e["stack"] == "node")
     extra = entry["rules"].get("work_types", {}).get(work_type, [])
     return {code: "error" for code in [*entry["rules"]["codes"], *extra]}
