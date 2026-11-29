@@ -8,7 +8,7 @@
 - Requirements: REQ-037
 - Replaces: ADR-0757 decision 6, its Q-B2-2 reading, for `kit/templates/agk.toml` and `kit/templates/agk.adopt.toml`
 
-Protected classes: `kit/`, `tests/kit/`
+Protected classes: `kit/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 
@@ -31,8 +31,9 @@ accepted` (#2169).
 5. An existing project is not changed: `upgrade` writes no project `agk.toml`, and `adopt` keeps a differing
    `agk.toml` as a conflict, never rewriting it, so a project with its own `[flow]` keeps one table. It opts in by
    adding the line, with its own ADR.
-6. Path classes changed: `kit/` (the two templates) and `tests/kit/` (the tests of the default, and three tests that
-   read the old "the template sets nothing" decision). No code, workflow, label or check changes.
+6. Path classes changed: `kit/` (the two templates), `tests/kit/` (the tests of the default, and three tests that
+   read the old "the template sets nothing" decision) and `tests/kit_dev/` (one test that found the flow block by the
+   commented `# [flow]` line). No code, workflow, label or check changes.
 
 ## Consequences
 
