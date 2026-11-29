@@ -931,8 +931,12 @@ def test_1568_review_mode_and_merge_settings_change_only_the_label(solo):
 
 def test_1568_local_execution_labels_a_ci_fix_head_in_the_conductors_pass():
     """REQ-039: brief #1568 answer 3 (`execution` local: `route.py --all` decides by the same
-    rule; with the checks reported the head is in review)."""
-    assert route.decide(facts(body=CI_FIX_BODY, comments=[ci_fix()], local=True)) == "agk:review"
+    rule; with the checks reported the head is in review), with its own record since brief #2199
+    (ADR-0909): without one the head goes back to its builder."""
+    record = f"Evidence: prepush schema 1, head {HEAD[:12]}, 6 steps ok, record abcdefabcdef"
+    fixed = said(4, "builder", f"Report: {HEAD[:7]} CI fix\n\n{record}\nUsage: not shown")
+    assert route.decide(facts(body=CI_FIX_BODY, comments=[fixed], local=True)) == "agk:review"
+    assert route.decide(facts(body=CI_FIX_BODY, comments=[ci_fix()], local=True)) == "agk:build"
 
 
 def test_1568_personal_mode_reads_no_label_and_no_report_form():

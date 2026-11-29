@@ -7,7 +7,7 @@
 - Requirements: REQ-039
 
 Protected classes this pull request changes: `scripts/agk/` (`route.py`), `kit/`
-(`templates/runtime/builder.txt`) and `tests/kit/` (`test_route_local.py`, `test_autopilot_modes.py`).
+(`templates/runtime/builder.txt`) and `tests/kit/` (`test_route_local.py`, `test_autopilot_modes.py`, and `test_route.py`, whose brief #1568 local case now carries the record).
 `agk.toml` is not changed: its `execution` setting is read as it is. `kit/hashes.json` is not edited by hand.
 
 ## Context
