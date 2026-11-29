@@ -13,7 +13,7 @@ fails on one that lands in another layer with no `allow` entry from the first to
 failure names the rule, both layers and the layer's glob, never a file, a module or a value
 (principle 8). `default.toml`'s one `src` layer constrains nothing. With an Accepted stack record
 whose runtime is not Python the step is not run (`no reader for <stack>`), never a pass (brief
-#1588 `Q-1`). `--write-record` writes `docs/architecture.md` from `kit/templates/architecture.md`
+#1588 `Q-1`). `--write-record` writes `docs/architecture.md` from `config/forms/architecture.md`
 once, and never over a record. Brief #1842 (ADR-0767): with `mode = "adopt"` a set of two or more
 layers that holds no source file fails (`no source file is in any layer`), held by no baseline, and
 `--write-record` refuses it; with any other mode it is `not run`. `--draft` prints the layers of
@@ -43,7 +43,8 @@ from gates import pins  # noqa: E402
 RULE = "SPEC-0072 rule 5: an import crosses layers in a direction `allow` does not list"
 UNREAD = "SPEC-0072 rule 5: a source file of a layer cannot be read"
 RECORD = "docs/architecture.md"
-TEMPLATE = Path(__file__).resolve().parents[3] / "kit" / "templates" / "architecture.md"
+TEMPLATE_REL = "config/forms/architecture.md"
+TEMPLATE = Path(__file__).resolve().parents[3] / TEMPLATE_REL  # beside this script: the fallback
 SKIP_DIRS = {"node_modules", "__pycache__", "venv"}
 USAGE = "usage: python3 scripts/agk/gates/layers.py [--root DIR] [--write-record | --draft]"
 EMPTY = "SPEC-0072 rule 5: no source file is in any layer"
@@ -214,6 +215,19 @@ def services(root: Path) -> str:
     return "\n".join(f"- {n}: TODO(architect)" for n in names) or "None named by the chosen option."
 
 
+def template(root: Path) -> Path:
+    """The form by `kit_root.kit_file` (brief #2142, ADR-0886): the project's copy in the installed
+    layout, the plugin's in a clean one; the copy beside this script when that one is absent. A
+    layout `kit_root` refuses reads the copy beside this script too."""
+    import kit_root  # noqa: PLC0415 - the one resolver
+
+    try:
+        path = kit_root.kit_file(Path(root), TEMPLATE_REL)
+    except kit_root.Refused:
+        return TEMPLATE
+    return path if path.is_file() else TEMPLATE
+
+
 def write_record(root: Path) -> int:
     """Rule 5: the foundation writes the record once; it changes only by the project's ADR."""
     work_type = playbook_format.declaration(root)[0]
@@ -230,16 +244,17 @@ def write_record(root: Path) -> int:
     if target.exists():
         print(f"FAIL layers: SPEC-0072 rule 5: the record exists (path class: {RECORD})")
         return 1
-    if not TEMPLATE.is_file():
-        print("FAIL layers: SPEC-0072 rule 5: the template is missing (path class: kit/templates/)")
+    form = template(root)
+    if not form.is_file():
+        print("FAIL layers: SPEC-0072 rule 5: the template is missing (path class: config/forms/)")
         return 1
-    text = TEMPLATE.read_text(encoding="utf-8")
+    text = form.read_text(encoding="utf-8")
     import front_door  # noqa: PLC0415 - brief #1952: the one tuple the check reads
 
     if any(f"\n## {name}\n" not in text for name in front_door.QUALITY_SECTIONS):
         print(
             "FAIL layers: SPEC-0072 rule 5: the template lacks a section"
-            " (path class: kit/templates/)"
+            " (path class: config/forms/)"
         )
         return 1
     layers, allow = architecture(root)

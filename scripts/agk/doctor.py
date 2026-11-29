@@ -2603,19 +2603,25 @@ def clean_layout(root: Path) -> bool:
     return layout_of(config) == "plugin"
 
 
+MANIFEST_REL = "kit/manifest.json"
+
+
 def kit_in_repository_lines(root: Path, kit: Path | None = None) -> list[str]:
     """SPEC-0071 rule 7 (brief #1458, ADR-0616): in a clean project, one warning naming the path
     class of each kit manifest file (`verbatim`, `experimental`, `kit_tests`) found in it, other
     than rule 2's kept files; never a file's content. The manifest is the plugin's (`kit`, else
-    the plugin this file runs from). Nothing in an installed project; a warning, never a failure."""
+    the plugin `kit_root.kit_file` finds, ADR-0886). Nothing in an installed project; a warning,
+    never a failure."""
     if not clean_layout(root):
         return []
-    plugin = kit or Path(__file__).resolve().parents[2]
+    import kit_root  # noqa: PLC0415 - the one resolver, never the copy beside this file
+
     try:
-        manifest = json.loads((plugin / "kit" / "manifest.json").read_text(encoding="utf-8"))
+        found = kit / "kit" / "manifest.json" if kit else kit_root.kit_file(root, MANIFEST_REL)
+        manifest = json.loads(found.read_text(encoding="utf-8"))
         listed = [*manifest.get("verbatim", []), *manifest.get("experimental", [])]
         tests = str(manifest.get("kit_tests") or "").strip("/")
-    except (OSError, UnicodeDecodeError, ValueError, AttributeError, TypeError):
+    except (OSError, UnicodeDecodeError, ValueError, AttributeError, TypeError, kit_root.Refused):
         return [
             KIT_IN_REPOSITORY + "cannot be checked, the plugin's kit manifest cannot be read "
             "(path class: kit/manifest.json)"
@@ -2671,7 +2677,7 @@ def render_no_kit(as_json: bool) -> str:
     return f"agk doctor none\n{NO_KIT}: {NO_KIT_TEXT}\nsummary: {NO_KIT}\n"
 
 
-KIT_HASHES = Path(__file__).resolve().parents[2] / "kit" / "hashes.json"
+HASHES_REL = "kit/hashes.json"
 PINNED_SETTING = "(setting: personal.plugin_version)"
 NO_ROW = "kit/hashes.json has no row for the recorded version"
 WINDOWS_PERMISSIONS = (
@@ -2680,13 +2686,30 @@ WINDOWS_PERMISSIONS = (
 )
 
 
-def pinned_lines(root: Path, version: object, hashes: Path = KIT_HASHES) -> list[str]:
+def plugin_hashes(root: Path) -> Path | None:
+    """The plugin's `kit/hashes.json` by `kit_root.plugin_root` (brief #2142, ADR-0886): a sidecar
+    and a clean project run the plugin's copy of this script, and only the plugin holds the table;
+    None where no plugin is found (an installed project's own copy), never the copy beside this
+    file."""
+    import kit_root  # noqa: PLC0415 - the one resolver
+
+    try:
+        return kit_root.plugin_root(root) / HASHES_REL
+    except kit_root.Refused:
+        return None
+
+
+def pinned_lines(root: Path, version: object, hashes: Path | None = None) -> list[str]:
     """SPEC-0041 rule 26: each pinned copy in the sidecar against `kit/hashes.json` for the
-    recorded plugin version, its bytes as they are and with CRLF read as LF; a difference is
-    reported, never its text and never the version (Q-1506-3: it does not fail the doctor)."""
+    recorded plugin version (the plugin's, `plugin_hashes`), its bytes as they are and with CRLF
+    read as LF; a difference is reported, never its text and never the version (Q-1506-3: it does
+    not fail the doctor)."""
     if not isinstance(version, str) or not version:
         return [f"pinned: not checked: no plugin version is recorded {PINNED_SETTING}"]
+    hashes = hashes or plugin_hashes(root)
     try:
+        if hashes is None:
+            raise OSError(HASHES_REL)
         releases = json.loads(hashes.read_text(encoding="utf-8")).get("releases") or {}
     except (OSError, ValueError, AttributeError):
         return ["pinned: not checked: kit/hashes.json cannot be read (path class: kit/)"]
