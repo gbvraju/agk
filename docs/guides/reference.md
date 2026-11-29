@@ -1601,7 +1601,9 @@ ranked by the strong terms they name and then the newer number, are warned, with
 `brief_study.py` still prints every candidate, each line ending `strong` or `weak`. The study lines' warnings become
 failures for a brief filed on or after `[flow] brief_study_fails_from` (brief #1815, ADR-0757): a TOML date or a
 `"YYYY-MM-DD"` string, UTC; unset, they only warn; any other value is refused naming the setting. A brief is judged by
-its issue's `created_at`, else by today's UTC date, so a brief filed before the day stays warned. From the day
+its issue's `created_at`, else by today's UTC date, so a brief filed before the day stays warned. A new or adopted
+project's `agk.toml` sets the day to its install day (`init` and `adopt` render it into a live `[flow]` table; brief
+#2170, ADR-0897); a project installed earlier sets none until it adds the line, and a sidecar sets none. From the day
 `session.py plan` lists such a brief `MALFORMED` and `session.py next` skips it. A `Priority: 0` brief, the router's
 red-branch brief among them, is held to `Class:` and `Prior:` only. The kit sets its own day; no project template sets
 one. Files only.
@@ -1614,7 +1616,7 @@ line: `Existing:` alone with items `- ...`, each naming a `<path>:<line>` of a f
 code paths of `Touches:` name, under `scripts/` and `.claude/hooks/`, and warns `study: Existing leaves out
 <path>:<line>, which defines <term>` for at most 10 that the line leaves out, with one line counting the rest; the
 command prints each as `code <path>:<line>: <term>`. A project's brief (no `kit/agk-kit.mk`; brief #2065, ADR-0857) is
-held to the same line, failing only from the project's own `[flow] brief_study_fails_from` (the template sets none); an
+held to the same line, failing only from the project's own `[flow] brief_study_fails_from` (its install day, ADR-0897); an
 item may name a kit command in backquotes without a line. Its search reads the project's source (`project_lint_paths`,
 else the tracked source files less docs, tests, vendored and kit folders, at most 2000), the kit's scripts, this guide,
 the packs in use and the root build files' dependencies (`docs/parts.md` when present), warning `defines`, `declares`
