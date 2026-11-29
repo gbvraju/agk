@@ -279,11 +279,11 @@ from reviewers import (  # noqa: E402
     APPROVE,
     APPROVE_SHORT,
     CONFIG,
-    approval_shas,
     OWNER_LIFT,
+    approval_shas,
     approvers_of,
-    authors_of,
     as_posted,
+    authors_of,
     chat_yes,
     confirmed_comments,
     head_before_comment,
@@ -1620,7 +1620,8 @@ def owner_lifted(comments: list, number: int, sha: str, signers: Signers | None)
     reading, `signers_of`), a comment `Owner lift: #<NUMBER> <SHA>` that the steward posted on the
     person's recorded chat yes (`reviewers.chat_yes`: the `Owner said` quote and the `Asked` line
     naming this head, `Who: ProductOwner` last) lifts a release or a protected-class hold for this
-    head alone, as `--owner` does; every other hold stands. A malformed `agent_apps` lifts nothing."""
+    head alone, as `--owner` does; every other hold stands. A malformed `agent_apps` lifts
+    nothing."""
     if signers is None or not signers.solo or not signers.person or signers.apps is None:
         return False
     for item in comments:

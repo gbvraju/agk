@@ -438,6 +438,8 @@ Say it plainly to everyone working on the project:
 - **No scheduled runs.** The drift audit, the metrics and the weekly report do not run until local mode ends.
 - **Every merge is the person's call.** The required check is missing, so a merge rests on the local evidence of the builder and
   the conductor. The person who merges posts one comment on the record issue: `Local merge: #<n> <head sha> <evidence>`.
+  In solo mode with one person listed and `auto_merge = true`, the person never posts it: the conductor's `Auto merge:` line
+  below takes its place, and the person's yes in the steward chat is the call (brief #2186, ADR-0908).
 
 With `auto_merge = true`, the conductor merges a cleared pull request itself through the guarded command, which in local mode
 needs the verdict's `Local evidence:` and `Evidence check: agrees` for the head and posts its `Auto merge:` line on this record
@@ -449,6 +451,10 @@ sweep runs the same guarded command on each cleared head. Such a merge needs the
 agrees` and every required check green on GitHub for that head, is never made while this record issue is open, and its
 `Auto merge:` line ends `merged by the sweep after a conductor lapse`. A release or a protected class still waits for the owner's
 `python3 scripts/agk/merge_cleared.py --pr <n> --owner`, which the sweep's `UNMERGED` line names (brief #1615, ADR-0684).
+In solo mode with one person listed, the person may instead say yes in the steward chat: `steward_owner.py approve` posts
+`Owner lift: #<n> <head sha>` with the person's `Owner said` quote and the `Asked` line naming that head, and the guarded command
+then lifts the release or protected-class hold for that head alone and merges with `auto_merge = true`; a new head needs a new
+yes, and with `auto_merge` off the owner's own command still merges it (brief #2186, ADR-0908).
 
 ## Leave local mode
 
