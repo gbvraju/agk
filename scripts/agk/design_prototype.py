@@ -10,7 +10,9 @@ it writes the next free version folder `docs/design/prototype/v<n>/` (`Q-S0037-4
 (the flows and the start of each demo path), one `<screen>--<state>.html` for each screen and each
 state marked `yes` in the inventory, `standard.css` (the kit's standard unchanged), `theme.css` (the
 theme block), `agk-prototype.js` (the kit's runtime unchanged), `demo.md` (one sentence for the
-presenter per step of each flow) and `README.md`. A page is the pattern's block of
+presenter per step of each flow) and `README.md`. With `[delivery] work_type = "mobile"` each page
+and `index.html` carry `data-platform="mobile"` on `html`, the standard's phone rules (brief #2183,
+ADR-0905); any other work type writes the pages as before. A page is the pattern's block of
 `kit/templates/design-patterns.md` for its state (a state the standard does not name uses the
 `default` block), its fixture slots filled from `kit/templates/design-prototype/fixtures.json`
 alone, inside `page.html`, with a state bar of plain relative links, plain relative links to the
@@ -43,6 +45,7 @@ import design_brand
 import design_inventory
 import design_signoff
 import design_standard
+import playbook_format
 from common import CheckError
 
 KIT = Path(__file__).resolve().parents[2]
@@ -504,8 +507,12 @@ def build(root: Path, version: str) -> tuple[dict[str, str], str | None, str]:
         if screen["pattern"] not in library:
             raise CheckError(f"rule 3: {screen['id']}: the pattern is not one of the standard's")
 
+    phone = playbook_format.declaration(root)[0] == design_standard.MOBILE_WORK_TYPE
+
     def shell(name: str) -> str:
         text = (PROTOTYPE_KIT / name).read_text(encoding="utf-8")
+        if phone:  # a phone screen in the standard's mobile rules (brief #2183, ADR-0905)
+            text = text.replace("<html ", f"<html {design_standard.PLATFORM_MARK} ", 1)
         return text.replace("{{density}}", density).replace("{{alignment}}", alignment)
 
     paths = flows(all_screens)
