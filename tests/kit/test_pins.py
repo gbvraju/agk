@@ -893,7 +893,10 @@ def test_req079_ac5_the_plugin_layout_reads_the_same_files(tmp_path: Path) -> No
 MULTI_WORD = [
     ("Parts: React Native 0.88.1 MIT.", ("React Native", "0.88.1", "MIT")),
     ("Parts: Ruby on Rails 7.2 MIT.", ("Ruby on Rails", "7.2", "MIT")),
-    ("Parts: Spring Boot 3.4.1 Apache License 2.0.", ("Spring Boot", "3.4.1", "Apache License 2.0")),
+    (
+        "Parts: Spring Boot 3.4.1 Apache License 2.0.",
+        ("Spring Boot", "3.4.1", "Apache License 2.0"),
+    ),
     ("Parts: Spring Boot v3.4.1 Apache-2.0.", ("Spring Boot", "v3.4.1", "Apache-2.0")),
     ("Parts: React Native 0.88.1 MIT (verify).", ("React Native", "0.88.1", "MIT")),
 ]
@@ -922,7 +925,7 @@ def test_req083_a_one_word_part_name_reads_as_today(parts: str, want: tuple[str,
 
 
 def test_req083_a_mobile_stack_record_passes_rule_5_as_written() -> None:
-    """Brief #2177 sentence: a Proposed record naming `React Native 0.88.1 MIT` has no rule 5 line."""
+    """Brief #2177 sentence: a Proposed record with `React Native 0.88.1 MIT` has no rule 5 line."""
     sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
     import engines  # noqa: PLC0415 - the stack record's checker
 
