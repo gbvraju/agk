@@ -6,7 +6,7 @@
 - Related: SPEC-0001, SPEC-0046, SPEC-0059, ADR-0828, ADR-0450, ADR-0326, REQ-066, brief #2143, brief #2129, brief #2136
 - Requirements: REQ-066
 
-Protected classes: `scripts/agk/`, `config/` and `tests/kit/`
+Protected classes: `scripts/agk/`, `config/`, `tests/kit/` and `agk.toml`
 
 ## Context
 
@@ -31,7 +31,8 @@ of every Approved rule against `Touches:` gives 47 to 67 hits per brief, too man
    number and the setting, never its text, exit 2. No file, or an empty one, is today's behaviour.
 4. The list is not installed (`kit/manifest.json` is unchanged): it names the kit's own specs, so it is a line of
    `config/kit-only.txt`, as `config/rule-plan.txt` is, and `tests/kit/test_parity.py` raises `KIT_ONLY_CEILING`
-   from 13 to 14. A project may write its own list for its own Approved specs; the check reads the file at `--root`,
+   from 13 to 14; `agk.toml` maps the list to `tests/kit/test_check_brief.py` in `[[testing.map]]`, as every data
+   file under `config/` is mapped (`tests/kit/test_impact_data_files.py`). A project may write its own list for its own Approved specs; the check reads the file at `--root`,
    and a sidecar's brief check its sidecar root's, absent by default.
 5. A miss seen on another governed file is closed by one more line of the list; no new code.
 
