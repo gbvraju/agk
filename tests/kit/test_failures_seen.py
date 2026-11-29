@@ -249,7 +249,8 @@ def test_req_053_ac6_the_symptom_must_name_the_test_as_a_whole_word(gh, capsys):
             {**recorded(19, 18, NAME), "body": f"Fixes-failure: #18\nSymptom: {NAME}"},
         ],
     )
-    assert seen(capsys, sig=OTHER, test=FULL)[1] == [f"seen before: #16 `{NAME}`, then; fixed by #17"]
+    lines = seen(capsys, sig=OTHER, test=FULL)[1]
+    assert lines == [f"seen before: #16 `{NAME}`, then; fixed by #17"]
 
 
 def test_req_053_ac6_a_file_id_matches_the_file_named_in_the_record(gh, capsys):
