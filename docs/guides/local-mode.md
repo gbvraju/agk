@@ -357,7 +357,7 @@ PowerShell lines) inside WSL 2, with the project on WSL's own disk; under `/mnt/
 slower, and `doctor.py` says so (brief #1376, ADR-0577). In the runtime on the Windows host run `/agk:wsl`: it shows a
 plan of five lines or fewer, sets up WSL and the clone on your yes (each step skips what is done, so a stopped run
 resumes), tells you when to do the GitHub and runtime sign-ins in your browser, and makes the one pull request that sets
-`launch_adapter` to `bash scripts/start-session-local.sh`; it never merges. After you merge it, `/agk:wsl` again moves
+`[autopilot] adapter` to `bash scripts/start-session-local.sh`, removing an old `[flow] launch_adapter` line (brief #2215, ADR-0916); it never merges. After you merge it, `/agk:wsl` again moves
 the watchdog into WSL and disables (never deletes) the Windows task; with `[autopilot]` set on the default branch it
 runs `agk autopilot on` inside WSL instead, which registers the one Windows task `agk-autopilot (WSL)` through
 `schtasks.exe` to run whether or not you are signed in (Windows itself asks for your sign-in; declined, the task runs

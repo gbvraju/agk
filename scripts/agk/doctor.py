@@ -875,6 +875,9 @@ def rule_params(rulesets: list[dict], kind: str) -> list[dict]:
     ]
 
 
+LOCAL_NOT_APPLICABLE = " (not applicable: execution is local; see local-mode-switch)"
+
+
 def has_rule(rulesets: list[dict], kind: str) -> bool:
     return any(r.get("type") == kind for d in rulesets for r in (d.get("rules") or []))
 
@@ -941,17 +944,24 @@ def ruleset_results(reads: Reads, repo_data: Any, branch: str, config: dict) -> 
         for c in (p.get("required_status_checks") or [])
         if isinstance(c, dict)
     ]
-    verdict("required-check-governance", "governance" in contexts)
+    if config.get("execution") == "local":  # brief #2214 answer 1: local-mode-switch judges it
+        out["required-check-governance"] = Result("ok", message=LOCAL_NOT_APPLICABLE)
+    else:
+        verdict("required-check-governance", "governance" in contexts)
     out["ruleset-up-to-date"] = up_to_date_result(active, config)
     return out
 
 
-def workflow_state_result(reads: Reads, report_installed: bool) -> Result:
+def workflow_state_result(reads: Reads, report_installed: bool, config: dict) -> Result:
     """Every scheduled workflow is active: the drift audit, and the product report where installed.
 
     A workflow that is not active fails the check even when the other could not be read; a file
-    that is absent from the repository is reported by `vendored-missing`, not read here.
+    that is absent from the repository is reported by `vendored-missing`, not read here. With
+    `execution = "local"` it reads nothing: `local-mode-switch` judges the disabled workflows
+    (brief #2214 answer 1).
     """
+    if config.get("execution") == "local":
+        return Result("ok", message=LOCAL_NOT_APPLICABLE)
     names = [("workflow-drift-audit", DRIFT_NAME)]
     if report_installed:
         names.append(("workflow-product-report", REPORT_NAME))
@@ -1086,7 +1096,7 @@ def remote_results(
     out: dict[str, Result] = {}
     repo_data, reason = reads.get("repo", "", raw=True)
     reason = admin_reason(reason, None) if reason else reason  # a failed admin read: brief #1223
-    out["drift-workflow-state"] = workflow_state_result(reads, report_installed)
+    out["drift-workflow-state"] = workflow_state_result(reads, report_installed, config)
     out["issues-disabled"] = issues_result(repo_data, reason, writers)
     if not isinstance(repo_data, dict):
         for check in [

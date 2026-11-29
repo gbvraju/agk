@@ -13,11 +13,12 @@
 
 Run from the plugin root, never installed into a project. FILE is the `-Json` table of
 `wsl_setup.ps1`. `plan` prints five lines or fewer and `status` one line per part; both read the
-default branch's `agk.toml` with one GET through `gh`. `pr` changes `launch_adapter` in the
-`[flow]` table of the project's `agk.toml`, writes the project's own ADR (Proposed) and prints the
-pull request body; it commits nothing. `open` posts the one draft pull request by REST and never
-merges. `engine` (brief #1379, ADR-0579) reads the project's files and the engines of this machine
-(`version` and `volume ls` only) and prints the container engine it recommends, with its reason.
+default branch's `agk.toml` with one GET through `gh`. `pr` sets `adapter` in the `[autopilot]`
+table of the project's `agk.toml`, removes a `[flow] launch_adapter` line (brief #2215), writes
+the project's own ADR (Proposed) and prints the pull request body; it commits nothing. `open`
+posts the one draft pull request by REST and never merges. `engine` (brief #1379, ADR-0579)
+reads the project's files and the engines of this machine (`version` and `volume ls` only) and
+prints the container engine it recommends, with its reason.
 Exit 0, 1 on a refusal, 2 on a usage error.
 """
 
@@ -42,7 +43,7 @@ USAGE = (
     "open --body FILE --branch NAME [--title TEXT] | "
     "engine [--state FILE] [--choose podman|docker|docker-desktop] [--rootless]  [--root DIR]"
 )
-SETTING = "(setting: launch_adapter in the flow table of agk.toml)"
+SETTING = "(setting: autopilot.adapter in agk.toml)"
 ADAPTERS = {  # the kit's two adapter commands, as doctor.ADAPTERS sets them
     "windows": "pwsh -NoProfile -File scripts/start-session-windows.ps1",
     "wsl": "bash scripts/start-session-local.sh",
@@ -153,14 +154,27 @@ def flow(config: dict | None) -> dict:
     return table if isinstance(table, dict) else {}
 
 
+def adapter_value(config: dict | None) -> str | None:
+    """The adapter the kit reads, as `launch.autopilot_adapter` does (brief #2215): with an
+    `[autopilot]` table its `adapter`, never `[flow] launch_adapter`; without one, that old key
+    (a project not yet moved). None when unset."""
+    config = config or {}
+    if "autopilot" in config:
+        table = config["autopilot"]
+        value = table.get("adapter") if isinstance(table, dict) else None
+    else:
+        value = flow(config).get("launch_adapter")
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 def adapter_kind(config: dict | None) -> str:
     """`wsl`, `windows`, `unset`, `other`, or `unknown` when the file was not read."""
     if config is None:
         return "unknown"
-    value = flow(config).get("launch_adapter")
-    if not isinstance(value, str) or not value.strip():
+    value = adapter_value(config)
+    if value is None:
         return "unset"
-    return next((k for k, v in ADAPTERS.items() if v == value.strip()), "other")
+    return next((k for k, v in ADAPTERS.items() if v == value), "other")
 
 
 def load_state(path: str | None) -> dict | None:
@@ -207,7 +221,8 @@ def plan(root: Path, state: dict | None, back: bool) -> list[str]:
         lines = [
             f"adapter: already the Windows adapter on {branch}"
             if kind == "windows"
-            else f"pull request: sets launch_adapter to the Windows adapter with its ADR; {never}"
+            else "pull request: sets [autopilot] adapter to the Windows adapter with its ADR; "
+            + never
         ]
         if not auto:
             lines.append("watchdog: none (auto_start is off, so no conductor runs here)")
@@ -236,7 +251,9 @@ def plan(root: Path, state: dict | None, back: bool) -> list[str]:
     if kind == "wsl":
         lines.append(f"adapter: already the WSL adapter on {branch}")
     else:
-        lines.append(f"pull request: sets launch_adapter to the WSL adapter with its ADR; {never}")
+        lines.append(
+            f"pull request: sets [autopilot] adapter to the WSL adapter with its ADR; {never}"
+        )
     if not auto:
         lines.append("watchdog: none (auto_start is off, so no conductor runs here)")
     elif kind == "wsl":
@@ -437,8 +454,9 @@ def engine_plan(root: Path, state: dict | None, choose: str | None, rootless: bo
     return lines
 
 
-def flow_bounds(lines: list[str]) -> tuple[int, int] | None:
-    start = next((i for i, ln in enumerate(lines) if ln.strip() == "[flow]"), None)
+def table_bounds(lines: list[str], name: str) -> tuple[int, int] | None:
+    head = f"[{name}]"
+    start = next((i for i, ln in enumerate(lines) if ln.split("#")[0].strip() == head), None)
     if start is None:
         return None
     end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), None)
@@ -446,15 +464,21 @@ def flow_bounds(lines: list[str]) -> tuple[int, int] | None:
 
 
 def set_adapter(text: str, value: str) -> str:
-    """The text with `launch_adapter` of the `[flow]` table set to `value`; the rest unchanged."""
+    """The text with `adapter` of the `[autopilot]` table set to `value` and any `[flow]
+    launch_adapter` line removed (brief #2215); the rest unchanged."""
     lines = text.splitlines(keepends=True)
-    line = f'launch_adapter = "{value}"\n'
-    bounds = flow_bounds(lines)
+    old = table_bounds(lines, "flow")
+    if old is not None:
+        gone = re.compile(r"\s*launch_adapter\s*=")
+        lines = [ln for i, ln in enumerate(lines) if not (old[0] < i < old[1] and gone.match(ln))]
+    text = "".join(lines)
+    line = f'adapter = "{value}"\n'
+    bounds = table_bounds(lines, "autopilot")
     if bounds is None:
-        return text + ("" if text.endswith("\n") or not text else "\n") + "\n[flow]\n" + line
+        return text + ("" if text.endswith("\n") or not text else "\n") + "\n[autopilot]\n" + line
     start, end = bounds
     for i in range(start + 1, end):
-        if re.match(r"\s*launch_adapter\s*=", lines[i]):
+        if re.match(r"\s*adapter\s*=", lines[i]):
             lines[i] = line
             return "".join(lines)
     last = max((i for i in range(start, end) if lines[i].strip()), default=start)
@@ -496,13 +520,14 @@ def adr_text(number: int, to: str, today: str) -> str:
             "",
             "## Context",
             "",
-            f"{why} `launch_adapter` is read from `agk.toml` in the checkout and on the default "
+            f"{why} The adapter is read from `agk.toml` in the checkout and on the default "
             "branch alike, so the change comes by pull request with this ADR.",
             "",
             "## Decision",
             "",
-            f'Set `launch_adapter = "{ADAPTERS[to]}"` in the `[flow]` table of `agk.toml`, the '
-            f"kit's {NAMES[to]} adapter. Nothing else changes.",
+            f'Set `adapter = "{ADAPTERS[to]}"` in the `[autopilot]` table of `agk.toml`, the '
+            f"kit's {NAMES[to]} adapter, the key the kit reads: `[autopilot] adapter`. A "
+            "line of the replaced setting in the flow table is removed. Nothing else changes.",
             "",
             "## Consequences",
             "",
@@ -529,9 +554,7 @@ def make_pr(root: Path, to: str, brief: str | None, today: str) -> list[str]:
     """Brief #1376 answer 3: the adapter change, the project's ADR and the body; no commit."""
     text = local_toml(root)
     if adapter_kind(read_toml(text)) == to:
-        raise Refusal(
-            f"launch_adapter is already the {NAMES[to]} adapter; nothing written {SETTING}"
-        )
+        raise Refusal(f"the adapter is already the {NAMES[to]} adapter; nothing written {SETTING}")
     slug = "the-workforce-runs-in-wsl-2" if to == "wsl" else "the-workforce-runs-on-windows-again"
     number, adr = next_adr(root, slug)
     adr.parent.mkdir(parents=True, exist_ok=True)
@@ -542,7 +565,7 @@ def make_pr(root: Path, to: str, brief: str | None, today: str) -> list[str]:
     lines += [
         f"Advances: {REQUIREMENT}",
         f"Summary: Moves this machine's AI workforce {where}.",
-        f"Build-state row: {today} {REQUIREMENT} unchanged, launch_adapter set to the kit's "
+        f"Build-state row: {today} {REQUIREMENT} unchanged, [autopilot] adapter set to the kit's "
         f"{NAMES[to]} adapter",
         f"Decisions taken: ADR-{number:04d} (Proposed) names the protected class `agk.toml`",
         "Questions: none",
@@ -555,7 +578,7 @@ def make_pr(root: Path, to: str, brief: str | None, today: str) -> list[str]:
     message = f"agk: the workforce runs {'in WSL 2' if to == 'wsl' else 'on Windows again'}"
     branch = git(root, "rev-parse", "--abbrev-ref", "HEAD") or "<branch>"
     return [
-        "changed: agk.toml (launch_adapter in the flow table)",
+        "changed: agk.toml (adapter in the autopilot table)",
         f"adr: wrote {rel} (ADR-{number:04d}, Proposed)",
         f"commit: {message}",
         f"body: {path}",
