@@ -883,3 +883,77 @@ def test_req079_ac5_the_plugin_layout_reads_the_same_files(tmp_path: Path) -> No
         py_files(root / "service", req="examplelib>=1\n")
     assert check(roots[0]).stdout == check(roots[1]).stdout
     assert pins.counts(roots[1], {}) == {"package.json": 1, "service/requirements.txt": 1}
+
+
+# REQ-083, brief #2177 (ADR-0901): a part's name is every word before its version, so a name of
+# two or more words (`React Native 0.88.1 MIT`) reads whole, with its version and licence.
+
+MULTI_WORD = [
+    ("Parts: React Native 0.88.1 MIT.", ("React Native", "0.88.1", "MIT")),
+    ("Parts: Ruby on Rails 7.2 MIT.", ("Ruby on Rails", "7.2", "MIT")),
+    ("Parts: Spring Boot 3.4.1 Apache License 2.0.", ("Spring Boot", "3.4.1", "Apache License 2.0")),
+    ("Parts: Spring Boot v3.4.1 Apache-2.0.", ("Spring Boot", "v3.4.1", "Apache-2.0")),
+    ("Parts: React Native 0.88.1 MIT (verify).", ("React Native", "0.88.1", "MIT")),
+]
+AS_TODAY = [
+    ("Parts: react-native 0.88.1 MIT.", ("react-native", "0.88.1", "MIT")),
+    ("Parts: @react-native/core 0.88.1 MIT.", ("@react-native/core", "0.88.1", "MIT")),
+    ("Parts: Node.js 22.11.0 MIT.", ("node", "22.11.0", "MIT")),
+    ("Parts: Python 3.13 PSF-2.0.", ("python", "3.13", "PSF-2.0")),
+    ("Parts: examplelib 1.2.3 MIT (verify).", ("examplelib", "1.2.3", "MIT")),
+    ("Parts: examplelib ^1.2 MIT.", ("examplelib", "^1.2", "MIT")),
+    ("Parts: examplelib.", ("examplelib", "", "")),
+]
+
+
+@pytest.mark.parametrize(("parts", "want"), MULTI_WORD)
+def test_req083_a_multi_word_part_name_reads_whole(parts: str, want: tuple[str, str, str]) -> None:
+    """Brief #2177 answers 1 and 4: the name is the words up to the first version word."""
+    assert pins_module().option_parts(parts) == [want]
+
+
+@pytest.mark.parametrize(("parts", "want"), AS_TODAY)
+def test_req083_a_one_word_part_name_reads_as_today(parts: str, want: tuple[str, str, str]) -> None:
+    """Brief #2177 answers 1 and 2: a package name, a runtime spelling and a part with no version
+    word read as before."""
+    assert pins_module().option_parts(parts) == [want]
+
+
+def test_req083_a_mobile_stack_record_passes_rule_5_as_written() -> None:
+    """Brief #2177 sentence: a Proposed record naming `React Native 0.88.1 MIT` has no rule 5 line."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import engines  # noqa: PLC0415 - the stack record's checker
+
+    mobile = record(a_parts="Parts: node 22.11.0 MIT, React Native 0.88.1 MIT (verify).")
+    options = [m for ln in mobile.splitlines() if (m := engines.OPTION.match(ln))]
+    assert options
+    assert engines.parts_problems(options) == []
+
+
+def stack_record_texts() -> list[tuple[str, str]]:
+    """Every stack record form the kit ships and every stack record it holds, by path."""
+    names = [
+        *sorted(KIT_ROOT.glob("config/forms/*.md")),
+        KIT_ROOT / "kit" / "templates" / "stack-adr.md",
+        *sorted(KIT_ROOT.glob("docs/adr/*-stack-options.md")),
+    ]
+    return [(p.relative_to(KIT_ROOT).as_posix(), p.read_text(encoding="utf-8")) for p in names]
+
+
+def test_req083_no_stack_record_form_splits_a_name_from_its_version() -> None:
+    """Brief #2177 answer 5: in every option of every form and record, a part that holds a version
+    word reads that word as its version and every word before it as its name."""
+    pins = pins_module()
+    seen = 0
+    for path, text in stack_record_texts():
+        for ln in text.splitlines():
+            m = pins.OPTION.match(ln)
+            if not m:
+                continue
+            seen += 1
+            for name, version, _ in pins.option_parts(m.group(2)) or []:
+                words = name.split()
+                assert not any(pins.VERSION_WORD.match(w) for w in words[1:]), (path, name)
+                if len(words) > 1:
+                    assert pins.VERSION_WORD.match(version), (path, name)
+    assert seen, "no stack record form was read"
