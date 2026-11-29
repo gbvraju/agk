@@ -26,7 +26,9 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
 
 import design_inventory as di  # noqa: E402
+import device_run  # noqa: E402
 import run_gates  # noqa: E402
+from gates import device_matrix  # noqa: E402
 
 PLAYBOOKS = KIT_ROOT / "config" / "playbooks"
 INVENTORY = "docs/design/inventory.md"
@@ -96,7 +98,16 @@ def project(
     if rows is not None:
         (root / "docs" / "test").mkdir(parents=True)
         (root / MATRIX).write_text("# Device matrix\n\n" + HEADER + rows, encoding="utf-8")
+        results(root)
     return root
+
+
+def results(root: Path) -> None:
+    """Brief #2179 (ADR-0903): a fresh `pass` for each matrix row, as device_run.py writes it."""
+    ids = [row[0] for row in device_matrix.rows((root / MATRIX).read_text(encoding="utf-8"))]
+    table = "".join(f"| {device} | pass |\n" for device in ids)
+    text = f"- Matrix: {device_run.matrix_digest(root)}\n\n| Device | Result |\n|---|---|\n{table}"
+    (root / device_run.RESULTS).write_text(text, encoding="utf-8")
 
 
 @pytest.fixture(autouse=True)
@@ -249,7 +260,7 @@ def test_the_mobile_gates_name_their_steps() -> None:
     assert gates["offline-states"]["kind"] == "check"
     assert gates["offline-states"]["step"] == "design"
     assert "reason" not in gates["device-matrix"] and "reason" not in gates["offline-states"]
-    assert gates["device-matrix-results"]["kind"] == "judgement"
+    assert gates["device-matrix-results"]["step"] == "device-results"  # brief #2179 (ADR-0903)
     assert gates["store-signing"]["kind"] == "judgement" and gates["store-signing"]["owner_only"]
 
 
