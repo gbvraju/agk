@@ -14,10 +14,13 @@ File reads only; no network.
 from __future__ import annotations
 
 import ast
+import importlib.util
+import subprocess  # nosec B404 - fixed argument lists only, no shell
+import sys
 import textwrap
 
 import pytest
-from conftest import KIT_ROOT, manifest
+from conftest import KIT_ROOT, clean_env, manifest
 
 SCRIPTS = "scripts/agk/"
 
@@ -183,3 +186,33 @@ def test_guard_follows_an_imported_constant_one_level():
 def test_guard_passes_a_resolved_or_project_read(source):
     """REQ-009: a resolved read, a project read and a non-kit folder pass."""
     assert _lines(source) == []
+
+
+def _stack_record() -> str:
+    """The stack record of `tests/kit/test_pins.py`, Python chosen (loaded by path: no conftest)."""
+    path = KIT_ROOT / "tests" / "kit" / "test_pins.py"
+    spec = importlib.util.spec_from_file_location("pins_record_2142", path)
+    assert spec and spec.loader
+    pins = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pins)
+    return pins.record(status="Accepted", chosen="Option A")
+
+
+def test_an_installed_project_writes_its_foundation_files(shared_copy):
+    """REQ-009: answer 6: a project installed by `init.py` (no `kit/`) writes its foundation files
+    with its own `basics.py`, the forms read from its `config/forms/`."""
+    root = shared_copy
+    assert not (root / "kit").exists()
+    with (root / "agk.toml").open("a", encoding="utf-8") as handle:
+        handle.write('\n[delivery]\nwork_type = "api-service"\n')
+    (root / "docs" / "adr" / "0002-stack-options.md").write_text(_stack_record(), encoding="utf-8")
+    done = subprocess.run(  # nosec B603 - the installed project's own script, no shell
+        [sys.executable, str(root / "scripts/agk/basics.py"), "write", "--root", str(root)],
+        capture_output=True,
+        text=True,
+        env=clean_env(),
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    for rel in (".env.example", "README.md", "docs/deploy.md", "api/app.py", "api/logs.py"):
+        assert f"wrote {rel}" in done.stdout.splitlines(), done.stdout
+    assert "{{" not in (root / "README.md").read_text(encoding="utf-8")
