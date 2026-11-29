@@ -121,7 +121,7 @@ from common import (
     temp_env,
     utf8_output,
 )
-from impact import impact
+from impact import impact, quick_selection
 from prepush import (
     LOCK,
     NO_RECORD_COMMENTS,
@@ -131,6 +131,7 @@ from prepush import (
     covers,
     digest,
     fetch_record_comments,
+    quick_selected_sets,
     quick_sets,
     regression_sets,
     safe_command,
@@ -148,6 +149,9 @@ HERE = Path(__file__).resolve().parent
 QUICK_NOTE = (
     "quick record: its tests step ran the whole tests only (prepush --quick); proof's runs and "
     "the regression set were not run"
+)
+QUICK_SELECTION_NOTE = (  # brief #2200 answer 2, in place of QUICK_NOTE
+    "quick record: whole tests and the selection ran; proof's runs were not run"
 )
 USAGE = (
     "usage: evidence.py check RECORD [--head SHA] [--sample N] [--body FILE] [--json]"
@@ -273,6 +277,8 @@ def valid_step(item) -> bool:
         return False
     if "quick" in item and item["quick"] is not True:  # brief #1971: only ever `true`
         return False
+    if "quick_selection" in item and (item["quick_selection"] is not True or "quick" not in item):
+        return False  # brief #2200: only ever `true`, and only in a quick step
     runs = item.get("runs")
     if runs is None:
         return True
@@ -599,11 +605,13 @@ def rebuild(
             units[name] = Unit(name, tree, item["exit"], item["output_sha256"], argv)
             planned = planned_runs(tree, argv, env, mb, limit)
             quick = item.get("quick") is True
+            selection = quick and item.get("quick_selection") is True
             if quick:  # brief #1971 fix list item 1: said, never read as a full run
-                notes.append(QUICK_NOTE)
+                notes.append(QUICK_SELECTION_NOTE if selection else QUICK_NOTE)
             for run in item.get("runs") or []:
                 key = (run.get("set") or "proof", run["name"])
-                if (key[0] == "whole") != quick:  # a whole run only in a quick record
+                wrong = (key[0] in ("whole", "selected")) != quick  # only in a quick record
+                if wrong or (key[0] == "selected" and not selection):  # selected: with its mark
                     differ(f"tests/{key[0]}/{run['name']}", "set")
                     continue
                 label = (
@@ -635,7 +643,8 @@ def planned_runs(
 ) -> dict[tuple[str, str], tuple[str, Path]]:
     """(set, name) -> (command, folder) of the test runs prepush makes on the head: the plan of
     `test_plan.py`, then the regression set where the head has a `[testing]` table, and the runs
-    of `--quick` (the set `whole`, from `prepush.quick_sets`; brief #1971, ADR-0825)."""
+    of `--quick` (the set `whole`, from `prepush.quick_sets`; brief #1971, ADR-0825, and the set
+    `selected`, from `prepush.quick_selected_sets`; brief #2200, ADR-0910)."""
     code, out = spawn(argv, tree, env, limit)
     if code != 0:
         return {}
@@ -656,6 +665,14 @@ def planned_runs(
         whole, _ = selected_workers(tree, quick_sets(tree, found, areas)[0])
         for name, command, cwd, _reason in whole:
             planned[("whole", name)] = (command, tree / cwd)
+        try:  # brief #2200: the selection, only where the head sets `quick_selection = "selected"`
+            chosen = quick_selection(tree) == "selected"
+            more = quick_selected_sets(tree, found, areas)[0] if chosen else []
+        except CheckError:
+            return planned
+        more, _ = selected_workers(tree, more)
+        for name, command, cwd, _reason in more:
+            planned[("selected", name)] = (command, tree / cwd)
     return planned
 
 
