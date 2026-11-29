@@ -45,7 +45,11 @@ cleared pull request goes back to a builder (ADR-0818 decision 4, ADR-0725). On 
    value, `paused = true`, `forge = "files"`, `pr_mode`, `auto_merge`, `merge_queue`, `[flow] max_behind_merges` and
    `conductor_lapse_minutes`: unchanged. `[flow] shared_indexes` still decides light against full; a bad value is
    refused naming `flow.shared_indexes`. No new key.
-7. **Session rule 31** gains the carried case as one clause beside the declared deferral.
+7. **Session rule 31** gains the carried case as one clause beside the declared deferral ("or the conductor's
+   light re-prove record passes `--carry-scan <old head>`"). That raises the rule budget by 11 words and
+   no rule line: `config/rule-budget.txt` (`config/session-rules.md 3605` to `3616`) and the ceiling of
+   `tests/kit/test_rule_budget.py` (15657 to 15668 words, 194 lines) change with this decision (ADR-0874, principle
+   11), because the brief's question 1 asks for the sentence.
 
 ## Consequences
 
