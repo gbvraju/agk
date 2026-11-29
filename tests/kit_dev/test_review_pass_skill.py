@@ -122,7 +122,7 @@ def test_the_template_carries_both_settings_off_and_names_their_adr():
     """REQ-041: brief #331 answer 2 (an optional setting, false by default, a protected change)."""
     text = TEMPLATE.read_text(encoding="utf-8")
     assert "# auto_start = false" in text and '# launch_adapter = ""' in text
-    flow = text[text.index("# [flow]") :]
+    flow = text[text.index("\n[flow]\n") :]  # a live header since brief #2170 (ADR-0897)
     assert "auto_start" in flow and "launch_adapter" in flow
     assert "protected" in flat(TEMPLATE)
 

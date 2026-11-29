@@ -120,13 +120,19 @@ def test_ac4_brief_result_warns_before_the_day(repo, monkeypatch):
 
 def test_ac4_the_study_day_ships_unset():
     """REQ-037 AC4: brief #1813 answer 5; brief #1815 answers 1 and 6 (the day is a setting of
-    agk.toml, no constant, and no project template sets one)."""
+    agk.toml, no constant); brief #2170 (ADR-0897): the two project templates set the install
+    day, the sidecar's sets none (Q-B2-2 stands for it)."""
     assert not hasattr(brief_study, "STUDY_FAILS_FROM")
     import config
 
-    for name in ("agk.toml", "agk.adopt.toml", "personal.toml"):
+    for name, line in (
+        ("agk.toml", 'brief_study_fails_from = "{{date}}"'),
+        ("agk.adopt.toml", 'brief_study_fails_from = "{{date}}"'),
+        ("personal.toml", None),
+    ):
         text = (KIT_ROOT / "kit" / "templates" / name).read_text(encoding="utf-8")
-        assert "brief_study_fails_from" not in text, name
+        found = [x for x in text.splitlines() if "brief_study_fails_from =" in x]
+        assert found == ([line] if line else []), name
     assert config.brief_study_fails_from(KIT_ROOT) is not None  # the kit's own day (answer 6)
 
 

@@ -91,8 +91,11 @@ governance = { level = "light" }
 # two keys from this file as committed on the default branch of the remote, never from a pull request's head, and `agk doctor` prints
 # `auto-merge: off` or `auto-merge: on, method squash`. Off (false) by default and when absent; any other value merges nothing. Turning
 # it on is the owner's change: an ADR in the same pull request (agk.toml is a protected path).
-# These keys belong in the [flow] table: uncomment the [flow] line with them, or `agk doctor` reports them (misplaced-settings).
-# [flow]
+# brief_study_fails_from: the day from which this project's briefs and fix records are held to their study and
+# root-cause lines, the install day; before it, or deleted, they only warn. A change needs an ADR (protected path).
+# These keys belong in the [flow] table: uncomment a key under the live [flow] line, or `agk doctor` reports it (misplaced-settings).
+[flow]
+brief_study_fails_from = "{{date}}"
 # claim_stale_hours = 24
 # builder_memory_gb = 6
 # auto_start = false
