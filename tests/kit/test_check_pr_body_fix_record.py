@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 BASE = (
@@ -157,26 +159,56 @@ def test_req053_a_body_without_fixes_failure_asks_no_root_cause(repo):
 BRIEF_RULE = (
     "rule 7: Fixes-failure names the brief; name the failure issue (setting: Fixes-failure:)"
 )
+RED = {
+    "number": 2123,
+    "title": "The default branch is red",
+    "user": {"login": "github-actions[bot]"},
+    "labels": [{"name": "agk-brief"}],
+}
+PLAIN = {"number": 2157, "title": "A fix of a red check", "labels": [{"name": "agk-brief"}]}
 
 
-@pytest.mark.parametrize(
-    "lines",
-    [
-        "Brief: #2157\nFinishes: #2157\n",  # the body of #2159, as merged on 2026-11-29
-        "Brief: #2157\n",
-    ],
-)
-def test_req053_a_fix_line_naming_its_brief_fails(repo, lines):
-    """REQ-053: brief #2162 answer 1: `Fixes-failure: #n` equal to `Brief: #n` or `Finishes: #n`."""
-    proc = repo.run("check_pr_body.py", "-", stdin=lines + body(fixes=("#2157",)) + CAUSE)
+def saved(repo, *issues: dict) -> str:
+    """A saved copy of the open briefs, as the workflow writes it for `--issues`."""
+    repo.write("briefs.json", json.dumps(list(issues)))
+    return "briefs.json"
+
+
+def lines_of_fix(number: int) -> str:
+    """The `Brief:`, `Finishes:` and `Fixes-failure:` lines of #2159 (2157) or #2125 (2123)."""
+    return f"Brief: #{number}\nFinishes: #{number}\n" + body(fixes=(f"#{number}",)) + CAUSE
+
+
+@pytest.mark.parametrize("finishes", [True, False])
+def test_req053_a_fix_line_naming_its_brief_fails(repo, finishes):
+    """REQ-053: brief #2162 answer 1: #2159's lines, `Fixes-failure:` equal to `Brief:` (and
+    `Finishes:`), with the saved copy CI passes, where #2157 is a brief but no red issue."""
+    text = lines_of_fix(2157) if finishes else lines_of_fix(2157).replace("Finishes: #2157\n", "")
+    proc = repo.run("check_pr_body.py", "--issues", saved(repo, PLAIN), "-", stdin=text)
     assert proc.returncode == 1, proc.stdout
     fails = [x for x in proc.stdout.splitlines() if x.startswith("FAIL")]
     assert len(fails) == 1 and BRIEF_RULE in fails[0], proc.stdout
     assert "2157" not in proc.stdout
 
 
+def test_req053_without_a_saved_copy_a_fix_line_naming_its_brief_warns(repo):
+    """REQ-053: brief #2162 answer 1 and fix list item 1 (Q-2162-2): with no saved issue copy
+    (prepush) the red-branch issue cannot be told from a brief, so the line warns; CI fails it."""
+    proc = repo.run("check_pr_body.py", "-", stdin=lines_of_fix(2157))
+    assert proc.returncode == 0, proc.stdout
+    assert f"WARN pr-body: SPEC-0046 {BRIEF_RULE}" in proc.stdout
+
+
+def test_req053_a_red_fix_naming_the_red_branch_issue_passes(repo):
+    """REQ-053: fix list item 1 on #2165: #2125's lines name the router's red-branch issue, which
+    is both its brief and its failure issue (merge_cleared.red_fix, brief #610)."""
+    proc = repo.run("check_pr_body.py", "--issues", saved(repo, RED), "-", stdin=lines_of_fix(2123))
+    assert proc.returncode == 0, proc.stdout
+    assert "Fixes-failure names the brief" not in proc.stdout
+
+
 def test_req053_a_fix_line_naming_a_failure_issue_passes(repo):
     """REQ-053: brief #2162 answer 1: a number other than the brief's is not refused here."""
     text = "Brief: #2157\nFinishes: #2157\n" + body(fixes=("#2155",)) + CAUSE
-    proc = repo.run("check_pr_body.py", "-", stdin=text)
+    proc = repo.run("check_pr_body.py", "--issues", saved(repo, PLAIN), "-", stdin=text)
     assert proc.returncode == 0, proc.stdout

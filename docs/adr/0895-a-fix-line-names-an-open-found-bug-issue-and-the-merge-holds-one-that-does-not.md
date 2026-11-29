@@ -21,11 +21,15 @@ issues #2155 and #2156 stayed open and their fix record is not found. Measured o
 
 1. `check_pr_body.py`, with no network, fails a body whose one `Fixes-failure: #n` equals the body's `Brief:` or
    `Finishes:` value: `SPEC-0046 rule 7: Fixes-failure names the brief; name the failure issue (setting: Fixes-failure:)`.
-   The message names the rule and the line, never the number.
+   The message names the rule and the line, never the number. The router's red-branch issue (title exactly
+   `The default branch is red`) is both the brief and the failure issue of a red fix (`merge_cleared.red_fix`, brief
+   #610), so a number that the saved issue copy (`--issues`, which CI passes) lists with that title passes. With no
+   saved copy (`prepush.py`) the two cannot be told apart, so the line prints a `WARN` and CI fails it.
 2. `merge_cleared.py`, among the holds of SPEC-0039 rule 5 after `depends-on`, reads with one GET (through the
    shared reader, retried as every read) the issue that each whole stripped `Fixes-failure: #n` line names. A pull
    request, an issue without the `found-bug` label, a closed issue, or one GitHub cannot answer holds the merge:
-   `held: Fixes-failure names no open found-bug issue (rule 7)`. The hold is not owner-only; `--owner` does not lift
+   `held: Fixes-failure names no open found-bug issue (rule 7)`. The open issue titled
+   `The default branch is red` does not hold, as in decision 1; a closed one holds. The hold is not owner-only; `--owner` does not lift
    it. A body with no such line reads nothing and is unchanged.
 3. One failure has one `found-bug` issue: the conductor closes a second one filed for a failure already open as a
    duplicate with the comment `Duplicate of #<first>`, so one `Fixes-failure:` line closes it, and lists it once in

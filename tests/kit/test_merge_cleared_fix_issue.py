@@ -24,6 +24,7 @@ ISSUES = {
     2157: {"number": 2157, "state": "open", "labels": [{"name": "agk-brief"}]},
     2159: {"number": 2159, "state": "open", "labels": BUG, "pull_request": {"url": "x"}},
     2156: {"number": 2156, "state": "closed", "labels": BUG},
+    2123: {"number": 2123, "state": "open", "title": "The default branch is red"},
 }
 HOLD = "Fixes-failure names no open found-bug issue (rule 7)"
 
@@ -61,6 +62,17 @@ def test_req053_an_open_found_bug_issue_does_not_hold(reads):
 def test_req053_a_brief_a_pull_request_or_a_closed_issue_holds(reads, number):
     """REQ-053: brief #2162 answers 2 and 5: no label, a pull request, closed by hand."""
     assert held(f"Brief: #2157\nFixes-failure: #{number}\n") is True
+
+
+def test_req053_a_red_fix_naming_the_open_red_branch_issue_does_not_hold(reads):
+    """REQ-053: fix list item 1 on #2165: #2125's lines name the open red-branch issue, which is
+    its brief and its failure issue; the red-branch path of `red_fix` (brief #610) still merges."""
+    assert held("Brief: #2123\nFinishes: #2123\nFixes-failure: #2123\n") is False
+    ISSUES[2123]["state"] = "closed"
+    try:
+        assert held("Brief: #2123\nFixes-failure: #2123\n") is True
+    finally:
+        ISSUES[2123]["state"] = "open"
 
 
 def test_req053_an_unreadable_issue_holds(reads):
