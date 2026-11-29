@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+-->
 # Parts
 
 The parts record of this project (SPEC-0076 rule 7): each library the product uses, chosen per need, with its reason,

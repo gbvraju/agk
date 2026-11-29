@@ -328,13 +328,13 @@ def test_ac4_a_missing_template_is_refused_naming_the_path_class(tmp_path, monke
     model(tmp_path, {})
     monkeypatch.setattr(domain_model, "TEMPLATES", tmp_path / "no-templates")
     assert run(tmp_path, "init", "--area", "orders") == 1
-    assert "(path class: kit/templates/)" in capsys.readouterr().out
+    assert "(path class: config/forms/)" in capsys.readouterr().out
     assert list((tmp_path / "docs" / "domain").iterdir()) == []
     assert run(tmp_path, "classify", "--item", "order total", "--class", "public") == 1
     assert run(tmp_path, "entity", "--name", "Order", "--meaning", "m") == 1
     args = ["--text", "t", "--source", "interview", "--where", "w", "--owner", "o"]
     assert run(tmp_path, "rule", "--area", "orders", *args) == 1
-    assert "(path class: kit/templates/)" in capsys.readouterr().out
+    assert "(path class: config/forms/)" in capsys.readouterr().out
 
 
 def test_ac4_guard_patterns_reach_the_writer_and_the_check(tmp_path, capsys):
@@ -364,12 +364,12 @@ def test_ac4_a_refused_guard_table_is_refused_naming_the_setting(tmp_path, capsy
 
 
 def test_ac4_the_plugin_layout_reads_the_templates_from_the_kit_root(tmp_path):
-    """REQ-081 AC4: answer 7, `[kit] layout = "plugin"`: the project holds no `kit/templates/`;
+    """REQ-081 AC4: answer 7, `[kit] layout = "plugin"`: the project holds no `config/forms/`;
     the templates come from the kit root beside the script, and the check reads the same."""
     model(tmp_path, {})
     settings(tmp_path, '[kit]\nlayout = "plugin"\n')
     assert not (tmp_path / "kit").exists()
-    assert domain_model.TEMPLATES == AGK.parents[1] / "kit" / "templates"
+    assert domain_model.TEMPLATES == AGK.parents[1] / "config" / "forms"
     assert run(tmp_path, "init", "--area", "orders") == 0
     assert domain_model.findings(tmp_path) == []
 
@@ -386,3 +386,43 @@ def test_ac4_review_mode_never_changes_what_confirm_writes(tmp_path, mode):
     assert run(tmp_path, "confirm", "--id", "BR-2") == 0
     after = before.replace("finance lead; inferred", "finance lead; confirmed")
     assert rules.read_text(encoding="utf-8") == after
+
+
+# --- an installed project (brief #2129, ADR-0881) ---
+
+SHIPPED = ("domain-entities.md", "domain-rules.md", "domain-data.md", "domain-regulations.md")
+
+
+def test_ac4_the_manifest_ships_the_domain_templates_verbatim():
+    """REQ-081 AC4: brief #2129 answer 2 (the installed layout copies the four templates)."""
+    import json
+
+    manifest = json.loads((KIT_ROOT / "kit/manifest.json").read_text(encoding="utf-8"))
+    for name in SHIPPED:
+        assert f"config/forms/{name}" in manifest["verbatim"], name
+
+
+def test_ac4_an_installed_project_writes_its_domain_model(tmp_path, capsys):
+    """REQ-081 AC4: brief #2129 answers 1 and 2: the project's own copy of `domain_model.py init`
+    finds the templates through `kit_root.kit_file` and writes `docs/domain/`."""
+    import subprocess  # nosec B404 - a fixed argument list of the project's own copy
+
+    import init
+
+    root = tmp_path / "project"
+    root.mkdir()
+    assert init.main([str(root), "--unreleased"]) == 0
+    capsys.readouterr()
+    proc = subprocess.run(  # nosec B603 - a fixed argument list of the project's own copy
+        [sys.executable, str(root / "scripts/agk/domain_model.py"), "init", "--area", "billing"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (root / "docs/domain/entities.md").is_file()
+    assert (root / "docs/domain/rules-billing.md").is_file()
+    for path in (root / "docs/domain").iterdir():
+        assert "SPDX-" not in path.read_text(encoding="utf-8"), path.name  # the project's own file

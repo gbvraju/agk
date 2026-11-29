@@ -70,6 +70,11 @@ SINGLES = {
     "config/domain-signals.toml",  # brief #1936 (ADR-0805)
     "config/domains/field-service.toml",  # brief #1935 (ADR-0804)
     "config/domains/payments.toml",
+    "config/forms/domain-data.md",  # brief #2129 (ADR-0881)
+    "config/forms/domain-entities.md",
+    "config/forms/domain-regulations.md",
+    "config/forms/domain-rules.md",
+    "config/forms/parts.md",
     "config/core-rules.md",
     "config/parts/needs.toml",  # brief #2068 (ADR-0858)
     "config/parts/node.toml",  # brief #2069 (ADR-0859)

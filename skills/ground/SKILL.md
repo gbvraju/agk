@@ -81,12 +81,14 @@ An empty sort: record the note of step 7 saying so; no brief, no pull request.
 
 ## 4. Packet
 
-One owner question: the three choices, the recommendation, the words and rule lines before and after, each row's
-class and evidence, the cost and how it is undone (a revert of one pull request; every number keeps a pointer), as
-kit impact and project impact in the kit, project impact only in a project:
+One owner question in `ASK.md` (one line: the choices and `I recommend`) and its decision packet in `PACKET.md`
+(ADR-0872): the three choices, the recommendation, the words and rule lines before and after, each row's class and
+evidence, the cost and how it is undone (a revert of one pull request; every number keeps a pointer), as kit impact
+and project impact in the kit, project impact only in a project. `steward_owner.py packet --template` prints its
+parts; the Q id is `Q-<grounding issue>-<n>` and `--on` names the grounding pull request:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/steward_owner.py" ask --qid Q-GROUND --file PACKET.md
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/steward_owner.py" ask --qid Q-<grounding issue>-<n> --on <grounding pull request> --file ASK.md --packet PACKET.md
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/steward_owner.py" park --pr N
 ```
 
