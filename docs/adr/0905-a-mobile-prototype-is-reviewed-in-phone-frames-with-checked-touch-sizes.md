@@ -70,3 +70,20 @@ home indicator before the person signs off. The phone padding uses the largest s
 so an Android page has more top space than its status bar needs. The static touch check reads simple selectors
 only and does not compute the cascade's specificity; the frame's measurement is the exact one where a browser
 runs. Native screenshots of the built app beside the prototype are later, with brief #2179 (`Q-2183-1`).
+
+## Alternatives
+
+- One stylesheet per platform, chosen by the size: rejected, since a version folder holds exactly `standard.css`
+  and `theme.css` (SPEC-0037 rule 5) and the same page must pass at all three sizes.
+- A frame page inside the version folder: rejected, since a frame is an `iframe`, which rule 5 forbids in a
+  version, and a version's pages are checked against the inventory; the frame lives in the renderer's
+  temporary wrapper, as the reflow wrapper does.
+- The touch check only in the browser: rejected, since `check_design.py` runs with no browser in CI and
+  governance; the static check catches an explicit small size, the frame measures the rest.
+
+## Residual
+
+- 2026-11-29: SPEC-0037 rule 1 does not yet name the six phone patterns, nor rule 8 the phone sizes and the
+  frame; its reviewers patch the text (principle 6: agents propose patches).
+- 2026-11-29: `design_compare.py` compares a build with a frozen version at the web widths; comparing a phone
+  version in the frame is open.
