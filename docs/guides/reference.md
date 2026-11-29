@@ -1436,7 +1436,7 @@ writing nothing; `design.py prototype` fills a new theme the same way.
 
     python3 scripts/agk/eval_run.py check [--root DIR]
     python3 scripts/agk/eval_run.py median DIR
-    python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N]
+    python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--resume]
 
 Three kit-only commands of SPEC-0077 rule 9 (brief #2042, ADR-0846), never run by CI, a check or a governance step, and refused
 outside the kit's own repository (path class `evals/`). `check` reads `evals/rubric.toml` and the two invented reference products,
@@ -1447,7 +1447,9 @@ complete)`, never 0. A run saved `not priced` is priced from its saved tokens by
 model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
 `spec_approvers` login as `--by`) and is refused under CI (setting `CI`); it then runs the product three times, each over a
 scratch files-forge sidecar with no GitHub token, through the person's own `--adapter` command on `strongest`, and has a fresh
-reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0.
+reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0. With `--resume` (brief #2164, ADR-0896) an `--out` that holds the product is allowed: each `run-<n>.json` that is a
+complete record of the same kit sha and tier model is kept (`run <n>: kept`) and the rest run again, a file that is not a record kept
+as `run-<n>.json.old`; all three kept prints `ok eval: <product>: 3 runs kept`.
 
     python3 scripts/agk/eval_record.py write --runs DIR [--date YYYY-MM-DD]
     python3 scripts/agk/eval_record.py accept <date> --said FILE --at <UTC time> [--by LOGIN]

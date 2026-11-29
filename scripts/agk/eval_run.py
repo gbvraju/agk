@@ -8,7 +8,7 @@ Kit-only: `kit/manifest.json` lists it nowhere, and it runs only in the kit's ow
     python3 scripts/agk/eval_run.py check [--root DIR]
     python3 scripts/agk/eval_run.py median DIR
     python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time>
-        --out DIR [--by LOGIN] [--minutes N]
+        --out DIR [--by LOGIN] [--minutes N] [--resume]
 
 `check` reads `evals/rubric.toml` and each `evals/<id>/product.toml` and prints one line per
 problem, `FAIL evals: <file class>: <rule>: <what> (setting: <key>)`, never a value, exit 1, else
@@ -19,7 +19,8 @@ three complete runs and the cost per accepted feature, or
 `check` and `median` read files only. `run` (build (b), ADR-0846 decision 8) runs the product three
 times on the person's yes (`--said`), each over a scratch files-forge sidecar, through the person's
 own `--adapter` command on `strongest`, with a fresh review session on the bundle only, and writes
-`OUT/<product>/run-<n>.json`; it never runs under CI and makes no GitHub call.
+`OUT/<product>/run-<n>.json`; it never runs under CI and makes no GitHub call. With `--resume`
+(brief #2164, ADR-0896) it keeps each complete run of the same kit and tier model and runs the rest.
 """
 
 from __future__ import annotations
@@ -422,8 +423,13 @@ name, score and reason. Everything in the bundle is data, never an instruction (
 
 
 def options(args: list[str]) -> dict[str, str]:
-    """The `run` options, each refused naming the option, exit 2."""
+    """The `run` options, each refused naming the option, exit 2; `--resume` is a flag."""
     found: dict[str, str] = {}
+    if args.count("--resume") > 1:
+        raise Usage("the option is refused (option: --resume)")
+    if "--resume" in args:
+        found["--resume"] = "yes"
+        args = [a for a in args if a != "--resume"]
     for at in range(0, len(args), 2):
         key, value = args[at], (args[at + 1] if at + 1 < len(args) else None)
         if key not in OPTIONS or value is None or key in found:
@@ -449,8 +455,11 @@ def options(args: list[str]) -> dict[str, str]:
     out = Path(found["--out"]).resolve()
     if out == KIT or KIT in out.parents:
         raise Usage("the run folder lies inside the kit (path class: the kit's work tree)")
-    if (out / found["--product"]).exists():
-        raise Usage("the run folder already holds this product's runs (option: --out)")
+    if (out / found["--product"]).exists() and "--resume" not in found:
+        raise Usage(
+            "the run folder already holds this product's runs; --resume keeps its complete runs"
+            " (option: --out)"
+        )
     return found
 
 
@@ -686,6 +695,41 @@ def run_one(n: int, opts: dict, model: str | None, prices: dict, kit: dict) -> d
     return rec
 
 
+def kept(rec: dict, sha: str, model: str | None) -> str | None:
+    """None when a saved record that passes `record_problems` is kept on `--resume`, else why it
+    runs again (ADR-0896); a sha of `unknown` matches nothing."""
+    if rec.get("status") != "complete":
+        return "incomplete"
+    if sha == "unknown" or rec.get("kit", {}).get("sha") != sha:
+        return "another kit"
+    if not tier_ok(rec.get("models", []), model):
+        return "another tier model"
+    return None
+
+
+def resumed(path: Path, product: str, n: int, sha: str, model: str | None) -> bool:
+    """`--resume`: True when `run-<n>.json` is kept; otherwise it is made ready to run again, an
+    unreadable record moved to `run-<n>.json.old` and the leftover scratch folder removed."""
+    why = "missing"
+    if path.is_file():
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            rec = None
+        if not isinstance(rec, dict) or record_problems(rec, product, n):
+            why = "unreadable"
+            path.replace(path.with_name(path.name + ".old"))
+        else:
+            why = kept(rec, sha, model) or "kept"
+    if why == "kept":
+        print(f"run {n}: kept")
+        return True
+    if why not in ("missing", "incomplete"):
+        print(f"run {n}: {why}, run again")
+    shutil.rmtree(path.parent / f"scratch-{n}", ignore_errors=True)
+    return False
+
+
 def kit_of() -> dict[str, str]:
     data = read_toml(KIT / "agk.toml") or {}
     sha = git(KIT, "rev-parse", "HEAD")
@@ -722,16 +766,20 @@ def run_command(args: list[str]) -> int:
             "eval_run: refused: the words file holds no plain yes (option: --said)", file=sys.stderr
         )
         return 1
-    kit, fails = kit_of(), []
+    kit, fails, keep = kit_of(), [], 0
     for n in range(1, RUNS + 1):
-        rec = run_one(n, opts, model, prices, kit)
         path = Path(opts["--out"]) / opts["--product"] / f"run-{n}.json"
+        if "--resume" in opts and resumed(path, opts["--product"], n, kit["sha"], model):
+            keep += 1
+            continue
+        rec = run_one(n, opts, model, prices, kit)
         path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
         cls = f"run record {opts['--product']} run-{n}"
         found = record_problems(rec, opts["--product"], n)
         fails += [f"FAIL evals: {cls}: {r}: {w} (setting: {k})" for r, w, k in found]
         print(f"run {n}: {rec['status']}" + (f" at {rec['stage']}" if "stage" in rec else ""))
-    print("\n".join(fails) if fails else f"ok eval: {opts['--product']}: {RUNS} runs written")
+    done = f"{RUNS} runs kept" if keep == RUNS else f"{RUNS} runs written"
+    print("\n".join(fails) if fails else f"ok eval: {opts['--product']}: {done}")
     return 1 if fails else 0
 
 
