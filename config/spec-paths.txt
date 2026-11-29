@@ -1,0 +1,5 @@
+# The files an Approved spec governs by name (brief #2143, ADR-0887): one line `<path> SPEC-<nnnn> rules <list>`.
+# `check_brief.py --root` reads it: a brief whose Touches: names a listed file (a glob entry matching it) names
+# each listed rule in that spec's Spec fit: line. A miss seen on another governed file adds one line here.
+kit/manifest.json SPEC-0001 rules 6, 7 and 8
+scripts/agk/failures.py SPEC-0046 rules 9, 12 and 15
