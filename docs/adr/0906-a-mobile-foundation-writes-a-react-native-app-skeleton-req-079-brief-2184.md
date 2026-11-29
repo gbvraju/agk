@@ -6,9 +6,9 @@
 - Related: brief #2184, ADR-0674 (brief #1594), ADR-0817, ADR-0886, ADR-0900 (brief #2176), ADR-0902, SPEC-0072,
   SPEC-0076, plan #661
 - Requirements: REQ-079
-- Amends: ADR-0674 (the shapes of the foundation's basics), ADR-0817 (the form of a standards entry's `rules`)
+- Amends: ADR-0674 (decision 1), ADR-0817 (decision 1)
 
-Protected classes: `scripts/agk/`, `config/`, `kit/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `config/`, `kit/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 
@@ -46,7 +46,8 @@ floor of `config/standards.toml` (ADR-0817) holds `eslint:recommended` only, wit
    `WORK_TYPES` without overlap.
 6. Path classes changed: `scripts/agk/` (`basics.py`, `gates/node_pack.py`, `playbook_format.py`,
    `check_playbooks.py`), `config/` (the forms, `standards.toml`, `parts/node.toml`), `kit/` (the forms listed
-   in `kit/manifest.json`) and `tests/kit/`. No workflow, label or check change; no network in any check.
+   in `kit/manifest.json`), `tests/kit/` and `tests/kit_dev/` (the manifest test's list of installed single files).
+   No workflow, label or check change; no network in any check.
 
 ## Consequences
 
