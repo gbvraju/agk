@@ -182,21 +182,70 @@ def unused_lines(issues: list[dict] | None) -> list[str]:
     ]
 
 
-def recurred_lines(comments: list[dict] | None, day: str) -> list[str]:
-    """Brief #2095 answer 5: one line per steward `Recurred:` comment of DAY, `none` or
-    `unknown` when the comments could not be read."""
+REPEAT_DAYS = 14  # brief #2128 answer 3 (ADR-0880): a cause seen again within this many days
+TEST_FILE = re.compile(r"(?<![\w/.-])(tests/[\w./-]+?\.py)\b")
+
+
+def fix_keys(body: str) -> list[str]:
+    """The exact keys of a merged fix record: its `Root cause:` key, then each test file its
+    `Reproduce:` line names; none without a `Fixes-failure:` line."""
+    from brief_study import fix_of  # ADR-0870's one reading of the line
+
+    lines = [x.rstrip() for x in body.splitlines()]
+    if not any(x.startswith("Fixes-failure:") for x in lines):
+        return []
+    cause = fix_of(body)[1]
+    files = [f for x in lines if x.startswith("Reproduce:") for f in TEST_FILE.findall(x)]
+    return list(dict.fromkeys([*([cause] if cause else []), *files]))
+
+
+def repeat_lines(pulls: list[dict] | tuple | None, day: str) -> list[str] | None:
+    """Brief #2128 answer 3: one line per key that the merged fixes of the `REPEAT_DAYS` days up
+    to DAY show twice or more, the newest merged on DAY; one line per set of pull requests, the
+    cause before a test file. None when the pull requests could not be read."""
+    if pulls is None:
+        return None
+    start = (date.fromisoformat(day) - timedelta(days=REPEAT_DAYS - 1)).isoformat()
+    seen: dict[str, list[tuple[str, int]]] = {}
+    for item in pulls:
+        when = str((item.get("pull_request") or {}).get("merged_at") or "")[:10]
+        if start <= when <= day:
+            for key in fix_keys(str(item.get("body") or "")):
+                seen.setdefault(key, []).append((when, int(item["number"])))
+    out, told = [], set()
+    for key, fixes in seen.items():
+        numbers = frozenset(n for _, n in fixes)
+        newest = max(fixes)
+        if len(numbers) > 1 and newest[0] == day and numbers not in told:
+            told.add(numbers)
+            out.append(
+                f"Root cause recurred ({day}): {key} {len(numbers)} times, newest #{newest[1]}"
+            )
+    return out
+
+
+def recurred_lines(
+    comments: list[dict] | None, day: str, pulls: list[dict] | tuple | None = ()
+) -> list[str]:
+    """Brief #2095 answer 5: one line per steward `Recurred:` comment of DAY, then brief #2128's
+    repeats of the merged fixes (PULLS, None when not read), `none` or `unknown` when the
+    comments, or the pull requests with nothing else found, could not be read."""
     if comments is None:
         return [f"Root cause recurred ({day}): unknown"]
+    repeats = repeat_lines(pulls, day)
     found = [
         (str(c.get("issue_url", "")).rsplit("/", 1)[-1], m)
         for c in comments
         if day_of(c) == day and WHO in (c.get("body") or "")
         if (m := RECURRED.match(first(c.get("body") or "")))
     ]
-    return [
+    lines = [
         f"Root cause recurred ({day}): #{number} {m[1]} times, newest #{m[2]}"
         for number, m in found
-    ] or [f"Root cause recurred ({day}): none"]
+    ] + (repeats or [])
+    if not lines and repeats is None:
+        return [f"Root cause recurred ({day}): unknown"]
+    return lines or [f"Root cause recurred ({day}): none"]
 
 
 def ask_lines(comments: list[dict] | None, day: str) -> list[str]:
@@ -332,9 +381,11 @@ def daily_text(
     memory: list[dict],
     issues: list[dict] | None,
     root: Path | None = None,
+    pulls: list[dict] | tuple | None = (),
 ) -> str:
     """The `Daily:` comment; `comments` or `issues` None when they could not be read. With ROOT,
-    the decision lines of brief #2096, read from files, follow the unused lines."""
+    the decision lines of brief #2096, read from files, follow the unused lines. PULLS are the
+    listing's pull requests (brief #2128), None when not read."""
     lines = [f"Daily: {today.isoformat()}"]
     if days and days[0] < today - timedelta(days=1):
         lines.append(f"Days listed: {', '.join(d.isoformat() for d in days)} (missed lists)")
@@ -383,7 +434,7 @@ def daily_text(
         over = [o for o in found if day_of(o) == day] if found is not None else None
         share = "unknown" if over is None or mine is None else f"{len(over)}/{len(mine)}"
         lines.append(f"Override share ({day}): {share}")
-        lines += recurred_lines(comments, day)
+        lines += recurred_lines(comments, day, pulls)
         lines += ask_lines(comments, day)
     for cls in sorted(warned(memory, datetime.combine(today, datetime.min.time(), UTC))):
         lines.append(
@@ -419,12 +470,14 @@ def post_daily(cache: dict, gh, now: datetime, root: Path | None = None) -> tupl
         return 0, [f"daily: already posted for {today.isoformat()}"]
     since = f"{(days[0] - WINDOW).isoformat()}T00:00:00Z"
     comments = read_all(gh, COMMENTS, since)
-    issues = read_all(gh, LISTED, f"{days[0].isoformat()}T00:00:00Z")
+    listed = days[0] - timedelta(days=REPEAT_DAYS)  # brief #2128: the merged fixes, same call
+    issues = read_all(gh, LISTED, f"{listed.isoformat()}T00:00:00Z")
     if issues is not None:  # brief #2098 answer 9 (Q-2098-2): a lesson's brief, with no new call
         cache["issues_read"] = {
             str(i["number"]): "not an issue" if "pull_request" in i else i.get("state", "")
             for i in issues
         }
+    pulls = None if issues is None else [i for i in issues if "pull_request" in i]
     issues = None if issues is None else [i for i in issues if "pull_request" not in i]
     if comments is not None:
         read = [*cache["comments"], *comments]  # a rolled-over memory issue's entries too
@@ -438,7 +491,7 @@ def post_daily(cache: dict, gh, now: datetime, root: Path | None = None) -> tupl
                     f"Override: {item['qid']} class {item['cls']}: owner comment {item['id']} "
                     f"changed steward answer {item['of']['id']}",
                 )
-    text = daily_text(today, days, comments, cache["comments"], issues, root=root)
+    text = daily_text(today, days, comments, cache["comments"], issues, root=root, pulls=pulls)
     try:
         post(gh, cache, text.removesuffix(f"\n\n{WHO}\n"))
     except Unreadable:

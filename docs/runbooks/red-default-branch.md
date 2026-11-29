@@ -17,13 +17,13 @@ The router opens the issue. A builder takes its brief. A person acts only when n
 
 1. Read the issue: it names the failing check, the head and the run. Start from that, not from a guess at the cause.
 2. Stop other merges. They are already held: [merge_cleared.py](../../scripts/agk/merge_cleared.py) refuses while the head is red, so start none by hand.
-3. When `[failures] issues` is on in `agk.toml`, look for a known fix, with the signature and test of the failure:
+3. When `[failures] issues` is on in `agk.toml` (the owner's switch; off by default), look for a known fix, with the signature and test of the failure:
 
    ```
    python3 scripts/agk/failures.py seen --signature <sig> --test <id>
    ```
 
-4. Fix it by one pull request that carries its fix record, which [check_pr_body.py](../../scripts/agk/check_pr_body.py) checks.
+4. Fix it by one pull request that carries its fix record with one `Fix type:` and one `Root cause:` line (ADR-0870's form), which [check_pr_body.py](../../scripts/agk/check_pr_body.py) checks. The steward's daily list counts a cause or a `Reproduce:` test file that a merged fix of the last 14 days already named.
 5. Let the merge of that fix turn the head green.
 
 ## Over when

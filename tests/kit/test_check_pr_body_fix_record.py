@@ -92,3 +92,61 @@ def test_ac4_a_finding_in_the_fixes_failure_body_is_not_echoed(repo):
     proc = repo.run("check_pr_body.py", "-", stdin=body(rec))
     assert proc.returncode == 1
     assert CARD not in proc.stdout and "'Symptom:'" in proc.stdout and "'Cause:'" in proc.stdout
+
+
+# --- brief #2128 (ADR-0880): the fix record names its root cause and fix type -------------------
+
+CAUSE = (
+    "Fix type: root\n"
+    "Root cause: reader-assumes-header: the reader took a header row as given; before: none: "
+    "grep header; removed by: the reader asks for the header row\n"
+)
+
+
+def flow_day(repo, day: str) -> None:
+    repo.write("agk.toml", f'[flow]\nbrief_study_fails_from = "{day}"\n')
+
+
+def test_req053_a_fix_record_without_root_cause_warns_before_the_day(repo):
+    """REQ-053: brief #2128 answers 1 and 4: no `[flow]` day, or a later one, warns only."""
+    for day in (None, "2999-01-01"):
+        if day:
+            flow_day(repo, day)
+        proc = repo.run("check_pr_body.py", "-", stdin=body())
+        assert proc.returncode == 0, proc.stdout
+        assert "WARN pr-body: SPEC-0046 rule 7:" in proc.stdout
+        assert "(setting: Fix type:)" in proc.stdout and "(setting: Root cause:)" in proc.stdout
+
+
+def test_req053_a_fix_record_without_root_cause_fails_from_the_day(repo):
+    """REQ-053: brief #2128 answers 1 and 4: from `[flow] brief_study_fails_from` it fails."""
+    flow_day(repo, "2000-01-01")
+    proc = repo.run("check_pr_body.py", "-", stdin=body())
+    assert proc.returncode == 1
+    assert "FAIL pr-body: SPEC-0046 rule 7: 0 Fix type: lines" in proc.stdout
+    assert "(setting: Root cause:)" in proc.stdout
+
+
+def test_req053_a_fix_record_with_its_root_cause_passes_without_a_warning(repo):
+    """REQ-053: brief #2128 answer 1: one `Fix type:` and one `Root cause:` of ADR-0870's form."""
+    flow_day(repo, "2000-01-01")
+    proc = repo.run("check_pr_body.py", "-", stdin=body() + CAUSE)
+    assert proc.returncode == 0, proc.stdout
+    assert "WARN" not in proc.stdout
+
+
+def test_req053_a_malformed_root_cause_names_the_line_never_its_value(repo):
+    """REQ-053: brief #2128 answer 1: a cause key outside its form fails, naming the line."""
+    flow_day(repo, "2000-01-01")
+    bad = CAUSE.replace("reader-assumes-header", "Reader_Assumes").replace("root\n", "rooted\n")
+    proc = repo.run("check_pr_body.py", "-", stdin=body() + bad)
+    assert proc.returncode == 1
+    assert "(setting: Root cause:)" in proc.stdout and "(setting: Fix type:)" in proc.stdout
+    assert "Reader_Assumes" not in proc.stdout and "rooted" not in proc.stdout
+
+
+def test_req053_a_body_without_fixes_failure_asks_no_root_cause(repo):
+    """REQ-053: brief #2128 answer 5: only a fix record is asked the lines."""
+    flow_day(repo, "2000-01-01")
+    proc = repo.run("check_pr_body.py", "-", stdin=BASE)
+    assert proc.returncode == 0 and "Root cause" not in proc.stdout

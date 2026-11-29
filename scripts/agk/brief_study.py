@@ -731,9 +731,13 @@ def fix_of(body: str) -> tuple[str | None, str | None, int | None]:
 
 def root_cause_problems(lines: list[str], root: Path) -> list[str]:
     """Answers 1 and 7: the line rules, each naming the line, never its text."""
+    return root_cause_line_problems(lines, root) if fix_brief(lines) else []
+
+
+def root_cause_line_problems(lines: list[str], root: Path) -> list[str]:
+    """ADR-0870's form of the `Fix type:` and `Root cause:` lines, asked of any text; the pull
+    request body's fix record asks it too (brief #2128 answer 1, ADR-0880)."""
     lines = [x.rstrip() for x in lines]
-    if not fix_brief(lines):
-        return []
     out = []
     for key in ("Fix type:", "Root cause:"):
         count = sum(1 for x in lines if x.startswith(key))
