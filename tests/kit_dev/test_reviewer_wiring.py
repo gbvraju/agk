@@ -22,9 +22,10 @@ SECTIONS = [
 
 
 def enable_reviewer(root):
-    """Opt in the way the README says: set the key, then run the kit's upgrade."""
-    with open(root / "agk.toml", "a", encoding="utf-8") as fh:
-        fh.write("experimental_reviewer = true\n")
+    """Opt in the way the README says: set the key, then run the kit's upgrade. The key goes at
+    the top level, above the template's tables (brief #2135, ADR-0883)."""
+    path = root / "agk.toml"
+    path.write_text("experimental_reviewer = true\n" + path.read_text(encoding="utf-8"), "utf-8")
     proc = subprocess.run(
         [sys.executable, str(KIT_ROOT / "scripts" / "agk" / "upgrade.py"), str(root)],
         capture_output=True,

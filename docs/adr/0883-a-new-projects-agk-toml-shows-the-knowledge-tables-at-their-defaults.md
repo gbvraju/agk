@@ -35,7 +35,7 @@ defaults (brief #2135).
 
 The template's last table is now `[domain]`, so a top-level line appended at the end of a new project's `agk.toml`
 would land in it; a top-level key goes before any `[table]`, as `docs/guides/reference.md` already says for `paused`
-(the experimental-reviewer test writes its key at the top). Three tests that pin `doctor.py`'s whole output on a
+(the two experimental-reviewer test helpers write their key at the top). Three tests that pin `doctor.py`'s whole output on a
 fixture without the tables now expect the note.
 
 A project sees the knowledge features and switches one on with one edit. The kit's own `agk.toml` keeps no table
