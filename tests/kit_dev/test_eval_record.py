@@ -455,3 +455,22 @@ def test_ac8_the_script_is_kit_only_and_refuses_outside_the_kit(tmp_path):
         env={"PATH": "/usr/bin:/bin"},
     )
     assert proc.returncode == 2 and "(path class: evals/)" in proc.stderr
+
+
+def test_ac8_write_prices_a_saved_two_model_run_at_most_as_the_median_does(kit):
+    """REQ-084 AC8: brief #2172 answer 5 (`write` uses the median's pricing; no run rewritten)."""
+    prices = "[cost.prices.model-a]\ninput = 1\noutput = 2\n[cost.prices.model-b]\ninput = 3\noutput = 4\n"
+    put(kit, "agk.toml", (kit / "agk.toml").read_text("utf-8") + prices)
+    cost = {"input": 1_000_000, "cache_write": 0, "cache_read": 0, "output": 1_000_000}
+    cost.update(other="unknown", total=2_000_000, usd="not priced (setting: cost.prices)")
+    old = [
+        record(n, p, models=["model-a", "model-b"], cost=dict(cost))
+        for p in ("booking-web", "payments-api")
+        for n in (1, 2, 3)
+    ]
+    folder = runs(kit, old)
+    before = {p: p.read_bytes() for p in folder.rglob("*.json")}
+    code, said = eval_record.write(kit, folder, DAY)
+    assert code == 0, said
+    assert "- Cost per accepted feature: at most 2.33 usd (priced at median)" in lines_of(kit)
+    assert {p: p.read_bytes() for p in folder.rglob("*.json")} == before
