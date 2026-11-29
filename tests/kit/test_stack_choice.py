@@ -473,3 +473,67 @@ def test_req_081_ac5_stack_write_leaves_a_domain_fit_slot_with_packs_set(tmp_pat
     lines = path.read_text(encoding="utf-8").splitlines()
     slots = [i for i, ln in enumerate(lines) if ln == "     Domain fit: TODO(architect)"]
     assert [lines[i - 1].lstrip()[:10] for i in slots] == ["- Option A", "- Option B"]
+
+
+# --- brief #2176: a mobile project is offered a mobile stack (ADR-0900) -------------------------
+
+
+def test_req_079_a_mobile_project_is_offered_react_native_on_node(tmp_path):
+    """REQ-079: brief #2176 answers 1 and 2, `work_type = "mobile"` takes the kit's mobile row."""
+    rows = {r["work_type"]: r for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"]}
+    assert rows["mobile"]["stack"] == "node"
+    line = write_option_a(tmp_path, "mobile")
+    assert "React Native" in line and "TypeScript" in line and "(recommended)" in line
+    assert "Python" not in line
+    assert line == write_option_a(tmp_path / "again", "mobile")
+
+
+def test_req_079_web_app_and_default_rows_are_unchanged(tmp_path):
+    """REQ-079: brief #2176 answer 2, every other work type keeps its row."""
+    rows = {r["work_type"]: r for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"]}
+    for shape, work_type in (("default", None), ("web-app", "web-app")):
+        assert rows[shape]["stack"] == "python-pyproject"
+        line = write_option_a(tmp_path / shape, work_type)
+        assert rows[shape]["description"] in line and "React Native" not in line
+
+
+def test_req_079_a_project_row_for_mobile_replaces_the_kits(tmp_path):
+    """REQ-079: brief #2176 answer 3, a later layer's `mobile` row replaces the kit's (SPEC-0077 rule 5)."""
+    kit = next(
+        r for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"] if r["work_type"] == "mobile"
+    )
+    own = {**kit, "description": "an invented phone app shape at example.com"}
+    root = project(tmp_path, None, '\n[delivery]\nwork_type = "mobile"\n')
+    text = "[[default]]\n" + "".join(f'{k} = "{v}"\n' for k, v in own.items())
+    (root / "config" / "stack-defaults.toml").write_text(text, encoding="utf-8")
+    start(root)
+    proc = engines(root, "stack-write", "--ref", "main", "--date", "2026-11-20")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    (path,) = (root / "docs" / "adr").glob("*-stack-options.md")
+    line = next(ln for ln in path.read_text("utf-8").splitlines() if "Option A" in ln)
+    assert own["description"] in line and kit["description"] not in line
+
+
+def test_req_079_a_flutter_tree_keeps_its_own_stack(tmp_path):
+    """REQ-079: brief #2176 answer 4, a committed Dart tree is kept, never rewritten (SPEC-0057)."""
+    root = project(tmp_path, None, '\n[delivery]\nwork_type = "mobile"\n')
+    (root / "pubspec.yaml").write_text("name: zz_app\ndependencies:\n  flutter:\n", encoding="utf-8")
+    start(root)
+    proc = engines(root, "stack-write", "--ref", "main", "--date", "2026-11-20")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    (path,) = (root / "docs" / "adr").glob("*-stack-options.md")
+    line = next(ln for ln in path.read_text("utf-8").splitlines() if "Option A" in ln)
+    assert "keep the stack already in this repository, dart-pub" in line
+    assert "React Native" not in line
+
+
+def test_req_079_every_screen_work_type_has_a_stack_row():
+    """REQ-079: brief #2176 answer 5, a work type that names a screen never falls back to the default row."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    from design_usability import SCREEN_WORK_TYPES
+    from playbook_format import WORK_TYPES
+
+    shapes = {r["work_type"] for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"]}
+    screens = [w for w in WORK_TYPES if w in SCREEN_WORK_TYPES]
+    assert screens and set(SCREEN_WORK_TYPES) <= set(WORK_TYPES)
+    assert [w for w in screens if w not in shapes] == []
