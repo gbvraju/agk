@@ -194,5 +194,5 @@ def test_req053_the_routers_red_body_passes_rule_4_with_a_plan_issue(tmp_path):
     (root / "docs" / "requirements.md").write_text("# Requirements\n", "utf-8")
     red = route.red_body("governance", "abc1234", "https://example.com/run/1")
     assert check_brief.body_problems(red, root, None) == []
-    other = red.replace("Advances: none\n", "Advances: new\n")
-    assert any("Wave:" in p for p in check_brief.body_problems(other, root, None))
+    assert check_brief.wave_problems(red, None)  # the exemption, not the body, lets it pass
+    assert not check_brief.router_pair(red.replace("Advances: none\n", "Advances: new\n"))
