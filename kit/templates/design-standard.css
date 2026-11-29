@@ -523,6 +523,87 @@ a {
   color: var(--color-on-accent);
 }
 
+/* A mobile prototype (brief #2183, ADR-0905): each page of a version for `work_type = "mobile"`
+   carries `data-platform="mobile"` on `html` and is a phone screen. Its content clears the safe
+   areas (the status bar, 59 px on iOS and 24 px on Android, and the home indicator, 34 px), every
+   control is at least 48 by 48 px (Android's 48 dp, above Apple's 44 pt), and the bottom tab bar
+   holds at most five tabs. */
+[data-platform="mobile"] body {
+  margin: 0 auto;
+  max-inline-size: 430px;
+  padding-block: 59px 34px;
+}
+
+[data-platform="mobile"] .page {
+  padding-inline: var(--space-4);
+}
+
+[data-platform="mobile"] button,
+[data-platform="mobile"] input,
+[data-platform="mobile"] select,
+[data-platform="mobile"] textarea,
+[data-platform="mobile"] .button,
+[data-platform="mobile"] .nav-link,
+[data-platform="mobile"] .tab {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+[data-platform="mobile"] .list-item {
+  min-height: 48px;
+}
+
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-bar h1 {
+  margin: 0;
+  font-size: var(--font-size-4);
+}
+
+.tab-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  gap: var(--space-1);
+  padding: var(--space-1) 0 34px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.tab {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+  border-radius: var(--radius-1);
+  text-decoration: none;
+}
+
+.tab[aria-current="page"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.fab {
+  position: sticky;
+  bottom: 46px;
+  align-self: flex-end;
+  border-radius: var(--radius-3);
+  box-shadow: var(--elevation-2);
+}
+
+.refresh {
+  text-align: center;
+}
+
 /* Breakpoints: 360 (phone), 600, 900, 1200 and 1440 px (wide desktop); set here, never by a project. */
 @media (min-width: 360px) {
   .page {

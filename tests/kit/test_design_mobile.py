@@ -73,7 +73,7 @@ def screen_id(pattern: str) -> str:
 
 def inventory(patterns: tuple[str, ...]) -> str:
     ids = [screen_id(p) for p in patterns]
-    states = "".join(f"- State {s}: yes\n" for s in ds.STATES)
+    states = "".join(f"- State {s}: yes\n" for s in (*ds.STATES, "offline"))
     blocks = []
     for number, (pattern, sid) in enumerate(zip(patterns, ids, strict=True)):
         following = ids[(number + 1) % len(ids)]
@@ -229,15 +229,16 @@ def test_ac5_the_kits_mobile_patterns_pass_the_mobile_checks(tmp_path):
     ("markup", "message"),
     [
         (
-            '<button type="button" class="button" style="width: 30px; height: 30px">Go</button>',
+            '<button type="button" class="button" style="width: 30px; height: 30px; '
+            'min-width: 30px; min-height: 30px">Go</button>',
             "a control is smaller than 44 x 44 CSS px at the iOS size",
         ),
         (
-            '<button type="button" style="max-height: 46px">Go</button>',
+            '<button type="button" style="height: 46px; min-height: 46px">Go</button>',
             "a control is smaller than 48 x 48 CSS px at the Android sizes",
         ),
         (
-            '<a class="nav-link" href="index.html" style="height: 1.5rem">Home</a>',
+            '<a class="nav-link" href="index.html" style="min-height: 1.5rem">Home</a>',
             "a control is smaller than 44 x 44 CSS px at the iOS size",
         ),
     ],
@@ -249,7 +250,7 @@ def test_ac5_a_small_control_fails_naming_the_screen(tmp_path, markup, message):
     proc = check(tmp_path)
     assert f"FAIL design: rule 7: {V1}/bottom-sheet--default: {message}" in proc.stdout
     assert proc.returncode == 1
-    assert "30px" not in proc.stdout and "46" not in proc.stdout
+    assert "30px" not in proc.stdout and "46" not in proc.stdout and "1.5rem" not in proc.stdout
 
 
 def test_ac5_an_inline_text_link_is_not_a_touch_target(tmp_path):
@@ -322,10 +323,11 @@ def test_ac5_a_measured_small_target_or_safe_area_fails(tmp_path, monkeypatch, k
     entries = reflow_without_browser(tmp_path, monkeypatch)
     for entry in entries:
         entry.update({"result": "ok", "touch": "ok", "safe-area": "ok"})
-    entries[0].update({"breakpoint": 393, "height": 852, key: value})
+    ios = next(e for e in entries if e["breakpoint"] == 393)
+    ios[key] = value
     record = tmp_path / V1 / "screenshots" / "reflow.json"
     record.write_text(json.dumps({"version": "v1", "entries": entries}), encoding="utf-8")
-    page = entries[0]["page"][:-5]
+    page = ios["page"][:-5]
     proc = check(tmp_path)
     assert f"FAIL design: rule 8: v1/{page}: {message}" in proc.stdout
     assert proc.returncode == 1
@@ -336,10 +338,18 @@ def test_ac5_every_mobile_pattern_measures_ok_in_the_frame(tmp_path):
     """REQ-080 AC5: brief #2183 answer 7 (rendered in the frame at the three sizes: all ok)."""
     prototype(project(tmp_path, patterns=MOBILE))
     folder = tmp_path / V1
-    browser = design_render.find_browser()
-    for name in ("bottom-tab-bar--default.html", "floating-action--long-content.html"):
-        for width, height, platform in ds.PHONE_SIZES:
-            found = design_render.measure_phone(browser, folder / name, width, height, platform)
+    # A wrapper adds `--no-sandbox`, as tests/kit_dev/test_design_offline_browser.py does: a root
+    # or CI machine cannot start Chromium's sandbox, which changes no layout; the kit never adds it.
+    browser_path = tmp_path / "browser"
+    browser_path.write_text(
+        f'#!/bin/sh\nexec "{design_render.find_browser()}" --no-sandbox "$@" 2>/dev/null\n',
+        encoding="utf-8",
+    )
+    browser_path.chmod(0o755)
+    browser = str(browser_path)
+    for name in [f"{screen_id(p)}--default.html" for p in MOBILE]:
+        for width, height, _platform in ds.PHONE_SIZES:
+            found = design_render.measure_phone(browser, folder / name, width, height)
             assert found == {"result": "ok", "touch": "ok", "safe-area": "ok"}, (name, width)
     shot = tmp_path / "shot.png"
     design_render.shoot(browser, folder / "bottom-tab-bar--default.html", 393, "light", shot, 852)
