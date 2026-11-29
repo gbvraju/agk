@@ -36,7 +36,7 @@ SPEC-0055 rule 6 (ADR-0359) could not see it. The fix so far was one test at a t
 ## Consequences
 
 A red of this class is caught on the pull request. A change under `scripts/agk/` or another snapshot folder is an
-installed change, so most kit pull requests run the readers (about 35 test files) beside today's selection: more CI
+installed change, so most kit pull requests run the readers (40 test files on main today) beside today's selection: more CI
 minutes on those runs, no workflow change. A project that does not set the key sees no change.
 
 ## Residual
