@@ -126,12 +126,15 @@ def own_table(tmp_path: Path, source: Path = ROOT) -> Path:
     table = {"releases": {plugin_version(): {"verbatim": verbatim}}}
     (plugin / "kit").mkdir()
     (plugin / "kit" / "hashes.json").write_text(json.dumps(table), encoding="utf-8")
+    # a plugin, so `kit_root.plugin_root` finds this copy's table (brief #2142, ADR-0886)
+    shutil.copytree(ROOT / ".claude-plugin", plugin / ".claude-plugin")
     return script
 
 
 def doctor_of(tmp_path: Path, side: Path, env: dict, source: Path = ROOT):
     """`doctor.py` on the sidecar, run from the copy of `own_table`."""
     script = own_table(tmp_path, source)
+    env = {k: v for k, v in env.items() if k != "CLAUDE_PLUGIN_ROOT"}  # the copy is the plugin
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, str(script), str(side)], capture_output=True, text=True, env=env
     )  # fmt: skip
