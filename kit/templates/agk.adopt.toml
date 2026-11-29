@@ -121,9 +121,9 @@ governance = { level = "light" }
 # strongest = { task = "builder-strongest" }
 # mid = { task = "builder-mid" }
 
-# The day from which this project's briefs and fix records are held to their study and root-cause lines (ADR-0757,
-# ADR-0897): the install day; briefs and pull requests of the adopted history are judged by their own dates and keep
-# warning. Deleted, they only warn. A change needs an ADR in the same pull request (agk.toml is a protected path).
+# The day from which this project's briefs and fix records are held to their study and root-cause lines: the install
+# day; briefs and pull requests of the adopted history are judged by their own dates and keep warning. Deleted, they
+# only warn. A change needs an ADR in the same pull request (agk.toml is a protected path).
 [flow]
 brief_study_fails_from = "{{date}}"
 
