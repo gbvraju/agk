@@ -43,9 +43,9 @@ optional `[testing]` table of `agk.toml` says, by rule, which tests guard which 
   is full only because a changed file matches `always_full` runs the mapped test files and leaves
   the full suite to CI's proof job, which runs it anyway; CI's runs are unchanged (brief #1031,
   ADR-0440; `local_full`, `prepush.left_to_ci`);
-- `quick_selection`: `"whole"` (the default) or `"selected"`; with `"selected"`, `prepush.py --quick`
-  runs, after the whole tests, the selection when it is not full, and leaves a full one to CI
-  (brief #2200, ADR-0910; `quick_selection`, `prepush.quick_selected_sets`);
+- `quick_selection`: `"whole"` (the default) or `"selected"`; with `"selected"`,
+  `prepush.py --quick` runs, after the whole tests, the selection when it is not full, and
+  leaves a full one to CI (brief #2200, ADR-0910; `quick_selection`, `prepush.quick_selected_sets`);
 - `slow_suite_seconds`: above it a single-process full run gets doctor's line (rule 7; 600);
 - `smoke`: a list of `{ kind = "frontend" | "contract", code = [<glob>, ...], command = "..." }`,
   one entry per kind, from which `smoke.py` chooses the after-merge smoke run (rule 8, brief #923);

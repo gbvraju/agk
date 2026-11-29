@@ -141,7 +141,7 @@ def test_a_selected_file_in_no_area_is_not_run_and_named(repo, outside):
 
 
 def test_proof_timeout_fails_a_selection_that_does_not_finish(repo, outside):
-    """REQ-062: brief #2200 answer 6 (past `proof_timeout`: prepush's timeout line, never a pass)."""
+    """REQ-062: brief #2200 answer 6 (past `proof_timeout`: the timeout line, never a pass)."""
     area = 'case "{files}" in *pay*) sleep 5;; esac; echo kit {files} >> LOG'
     text = "proof_timeout = 2\n" + toml(
         outside, area_cmd=area, testing=BASE + SELECTED + WHOLE + MAP
@@ -239,8 +239,9 @@ def test_a_full_selection_record_reads_as_todays_quick_record(repo, outside):
 
 def test_the_key_joins_both_testing_key_lists():
     """REQ-062: brief #2200 answer 5 (`impact.KEYS` and `config.TABLE_KEYS` agree)."""
-    import config
     import impact
+
+    import config
 
     assert "quick_selection" in impact.KEYS
     assert "quick_selection" in config.TABLE_KEYS["testing"]

@@ -31,11 +31,12 @@ with that step's own output:
    `[proof]` area, under the lock, and is `skipped`, naming the reason, when it selects none
    (brief #1971, ADR-0825); with `[testing] quick_selection = "selected"` it then runs the
    selection that is not full, one run named `selected` per area (`quick_selected_sets`), and a
-   full one prints `QUICK_LEFT` and is CI's (brief #2200, ADR-0910). With a `[testing]` table (brief #417, ADR-0227) it then runs the
-   regression set of `impact.py`: `project_tests` once when the set is full (or when no `[proof]`
-   table can take the selected files), otherwise each selected file through the command of the
-   `[proof]` area it lies in, with `{files}` filled in as proof fills it; a selected file in no
-   area is listed as `not run (in no [proof] area)`. Each run prints
+   full one prints `QUICK_LEFT` and is CI's (brief #2200, ADR-0910). With a `[testing]` table
+   (brief #417, ADR-0227) it then runs the regression set of `impact.py`: `project_tests` once
+   when the set is full (or when no `[proof]` table can take the selected files), otherwise each
+   selected file through the command of the `[proof]` area it lies in, with `{files}` filled in
+   as proof fills it; a selected file in no area is listed as `not run (in no [proof] area)`.
+   Each run prints
    `prepush: tests <area or full> ok|FAIL (<s>s): <reason>`. The whole step holds the heavy-step
    lock (`lock.py`, name `heavy`), with lock.py's wait lines; `--no-lock` leaves it out (for CI),
    and a run whose caller already holds it (`lock.py run --name heavy -- prepush.py`, session
