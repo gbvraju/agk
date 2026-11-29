@@ -1425,6 +1425,7 @@ OFFER_NAME = re.compile(
     r"(?:yes,? )?(?:file the (.+?) brief|file (.+?)|brief the (.+?)|brief (.+?))"
     r"(?: with amendments? [\d, and]+)?\.?"
 )
+OFFER_WORDS = re.compile(r"[a-z0-9][a-z0-9' -]*")  # a name is words, never a path
 OFFER_FORM = (
     "an offered filing line is not a named yes: offer Yes, file the <name> brief (ADR-0733)"
 )
@@ -1433,7 +1434,8 @@ OFFER_FORM = (
 def offer_problems(text: str) -> list[str]:
     """Brief #2151 answer 1 (ADR-0890): each backquoted filing line offered to the owner that
     `named_amendments` would not count, by its own name; one problem per line, naming the form,
-    never the line. A line quoted with `>` is the owner's words, not an offer, and is not read."""
+    never the line. A line quoted with `>` is the owner's words, not an offer, and is not read; a
+    span whose name is not words (a `#<n>`, a path or file name, an option) is not an offer."""
     out = []
     for line in text.splitlines():
         if line.lstrip().startswith(">"):
@@ -1443,7 +1445,9 @@ def offer_problems(text: str) -> list[str]:
                 continue
             found = OFFER_NAME.fullmatch(" ".join(span.lower().split()))
             name = next((x for x in found.groups() if x), "") if found else ""
-            if not name or named_amendments(span, name) is None:
+            if not OFFER_WORDS.fullmatch(name):
+                continue  # fix list item 1: a `#<n>` reference, a file name or an option
+            if named_amendments(span, name) is None:
                 out.append(OFFER_FORM)
     return out
 

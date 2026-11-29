@@ -484,5 +484,8 @@ def test_req066_a_list_with_no_filing_line_a_quote_and_other_comments_pass(tmp_p
     plain = "Owner list: 1 thing needs you\n\n1. Reply `Start #1556`.\n\nWho: AGK steward\n"
     quoted = "Owner list: noted\n\n> You said `File the lesson repeat brief`.\n\nWho: AGK steward\n"
     other = "Note: the owner said `File the lesson repeat brief` at 10:10.\n\nWho: AGK steward\n"
-    for text in (plain, quoted, other):
+    daily = "Daily: x\n- see `brief #2096` for it\n\nWho: AGK steward\n"  # fix list item 1
+    path = "Owner list:\n- `file BRIEF.md` then\n\nWho: AGK steward\n"
+    option = "Owner list:\n- `brief --root .`\n\nWho: AGK steward\n"
+    for text in (plain, quoted, other, daily, path, option):
         assert bash(root, body_file(root, text)) is None, text

@@ -21,7 +21,8 @@ steward guard read only reserved, approval, settled, maintainer-answer and maint
 1. `steward_owner.offer_problems(text)` reads each backquoted span that starts, ignoring case, with `file `,
    `brief `, or `yes` (comma optional) and then `file ` or `brief `, reads its name from the span and returns one
    problem for each span `named_amendments` would not count: `an offered filing line is not a named yes: offer Yes,
-   file the <name> brief (ADR-0733)`. It names the form, never the span. A line quoted with `>` is not read.
+   file the <name> brief (ADR-0733)`. It names the form, never the span. A line quoted with `>` is not read, and a span whose name is
+   not words (a `#<n>` reference, a path or file name, an option) is not an offer.
 2. The steward guard runs it on a comment whose first line starts `Owner list:`, `Morning list for the owner:` or
    `Daily:` and denies the post: `steward guard: SPEC-0059 rule 11 denies an owner list: <problem> (setting:
    --name)`. A check that cannot run denies.
