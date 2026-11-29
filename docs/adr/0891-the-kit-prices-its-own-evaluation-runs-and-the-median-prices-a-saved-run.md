@@ -33,6 +33,8 @@ project's `agk.toml` (`kit/templates/agk.toml`), and the kit's own `agk.toml` is
    when saved keeps its `usd`; a mix gives one median over all three runs, marked.
 4. **Closed.** `tests/kit_dev/test_eval_run.py` runs `median` over unpriced records with a priced row and asserts a
    number, so a change that drops the pricing fails the kit's tests.
+5. **Wiring.** The kit's `[testing]` map entry for `scripts/agk/metrics.py` names `tests/kit_dev/test_eval_run.py`,
+   which now imports it (`tests/kit/test_always_full_infra.py`).
 
 ## Consequences
 

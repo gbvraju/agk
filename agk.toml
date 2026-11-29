@@ -898,6 +898,7 @@ tests = [
   "tests/kit/test_usage_transcript.py", "tests/kit/test_verdict_authors.py", "tests/kit/test_verdict_forms.py", "tests/kit_dev/test_architect_review.py",
   "tests/kit_dev/test_facts_wiring.py", "tests/kit_dev/test_metrics_wiring.py", "tests/kit_dev/test_playbook.py",
   "tests/kit_dev/test_shadow_count.py",
+  "tests/kit_dev/test_eval_run.py",
 ]
 [[testing.map]]
 code = "scripts/agk/minutes.py"
