@@ -89,7 +89,9 @@ def call(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def grill_ids(root: Path, kind: str) -> list[str]:
     proc = call(GRILL, "questions", "--root", str(root), "--depth", "light", "--playbook", kind)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    return [ln.split()[0] for ln in proc.stdout.splitlines() if re.match(r"^\S+ (\(critical\)|-) ", ln)]
+    return [
+        ln.split()[0] for ln in proc.stdout.splitlines() if re.match(r"^\S+ (\(critical\)|-) ", ln)
+    ]
 
 
 def playbooks(root: Path) -> Path:
@@ -130,7 +132,9 @@ def screen_sections(text: str) -> dict[str, dict[str, str]]:
 def filled(text: str) -> str:
     """The skeleton with every slot filled as a person would, from invented answers."""
     text = text.replace("- Screens:\n", "- Screens: map-with-bottom-sheet, live-status\n")
-    text = text.replace("- Flow:\n", "- Flow: Riding\n").replace("- Links to:\n", "- Links to: none\n")
+    text = text.replace("- Flow:\n", "- Flow: Riding\n").replace(
+        "- Links to:\n", "- Links to: none\n"
+    )
     text = text.replace("- State default:\n", "- State default: yes\n")
     return re.sub(r"(?m)^- State ([a-z-]+):$", f"- State \\1: {NA}", text)
 
@@ -161,7 +165,9 @@ def test_ac1_a_work_type_with_screens_asks_for_an_inspiration_once(tmp_path, kin
     ids = grill_ids(playbooks(tmp_path), kind)
     assert ids.count("inspiration") == 1 and ids[-1] == "success"
     text = (PLAYBOOKS / f"{kind}.toml").read_text(encoding="utf-8")
-    assert "Is there an app or site whose feel you like? Name it and what you like about it." in text
+    assert (
+        "Is there an app or site whose feel you like? Name it and what you like about it." in text
+    )
 
 
 def test_ac1_a_work_type_without_screens_skips_the_question(tmp_path):
@@ -182,8 +188,18 @@ def test_ac1_a_none_answer_writes_no_record_and_proposes_no_screen(tmp_path):
     answers = put(root, "docs/discovery/answers.json", '{"answers": [], "grill": []}\n')
     words = put(root, "words.txt", "none\n")
     proc = call(
-        GRILL, "record", "--root", str(root), "--answers", str(answers), "--id", "inspiration",
-        "--stated", str(words), "--playbook", "mobile",
+        GRILL,
+        "record",
+        "--root",
+        str(root),
+        "--answers",
+        str(answers),
+        "--id",
+        "inspiration",
+        "--stated",
+        str(words),
+        "--playbook",
+        "mobile",
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert '"claim": "none"' in answers.read_text(encoding="utf-8")
@@ -295,4 +311,6 @@ def test_ac5_an_external_link_to_the_inspiration_s_site_fails(tmp_path):
     import design_inspiration
 
     found = design_inspiration.copy_problems(tmp_path)
-    assert found == ["rule 15: docs/design/imported/i1: external.txt links to the site of inspiration 1"]
+    assert found == [
+        "rule 15: docs/design/imported/i1: external.txt links to the site of inspiration 1"
+    ]

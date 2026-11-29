@@ -153,7 +153,9 @@ def _host(link: str) -> str:
         return ""
 
 
-def _version_problems(rel: str, folder: Path, sections: list[dict[str, str]], rule: int) -> list[str]:
+def _version_problems(
+    rel: str, folder: Path, sections: list[dict[str, str]], rule: int
+) -> list[str]:
     out: list[str] = []
     files = [p for p in sorted(folder.rglob("*")) if p.is_file()]
     for number, fields in enumerate(sections, 1):

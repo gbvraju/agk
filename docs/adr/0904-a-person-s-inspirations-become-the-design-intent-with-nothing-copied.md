@@ -3,9 +3,8 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2181, 2026-11-29T14:50Z: "Yes")
-- Related: brief #2181, SPEC-0037 rules 1, 3, 4 and 15, SPEC-0073 rule 1, ADR-0809 (brief #1953), plan #661
+- Related: brief #2181, SPEC-0037 rules 1, 3, 4 and 15 (rule 1's pattern list grows by decision 4), SPEC-0073 rule 1, ADR-0809 (brief #1953), plan #661
 - Requirements: REQ-080
-- Amends: SPEC-0037 rule 1 (the pattern library's list of patterns)
 
 Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `kit/`, `config/`
 
@@ -63,3 +62,10 @@ sign-off opens a new design version.
 
 - Import the inspiration through `design.py import`: refused, because the import copies files byte for byte.
 - Ask the question for every work type: refused by the brief, since a work type without screens has no design.
+
+## Residual
+
+- 2026-11-29: SPEC-0037 rule 1 still lists eleven patterns; its reviewers patch the text to name the seven
+  mobile patterns of decision 4 (principle 6: agents propose patches).
+- 2026-11-29: an inventory written before a record gains no proposed screen on its own; whether `inventory`
+  should append them to an unsigned inventory is open.
