@@ -8,7 +8,7 @@
 - Requirements: REQ-079
 - Amends: ADR-0666 (decision 4)
 
-Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `kit/`
+Protected classes: `config/`, `scripts/agk/`, `agk.toml`, `tests/kit/`, `kit/`
 
 ## Context
 
@@ -43,7 +43,8 @@ only a reviewer could catch it.
    steps read only files of the tree the gates run on, offline.
 8. Path classes changed: `config/` (the mobile playbook), `scripts/agk/` (the inventory check, the two steps, the
    runner's docstring), `tests/kit/` (the new tests, and the tests that held the two gates as judgement) and `kit/`
-   (the two steps listed in `kit/manifest.json`, and its hashes). No workflow, label or `required_checks` change.
+   (the two steps listed in `kit/manifest.json`), and `agk.toml` (its `testing.map` names the new test file for the
+   changed code). No workflow, label or `required_checks` change.
 
 ## Consequences
 
