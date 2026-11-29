@@ -8,7 +8,7 @@ Installed: `kit/manifest.json` lists it in `verbatim`.
     python3 parts_record.py draft --proposal FILE [--root DIR] [--today YYYY-MM-DD]
 
 Reads the steward's TOML proposal (outside `docs/`), whose health values were read on the person's
-recorded `Setup: web-research: yes`, and writes `docs/parts.md` once from `kit/templates/parts.md`:
+recorded `Setup: web-research: yes`, and writes `docs/parts.md` once from `config/forms/parts.md`:
 one `## <runtime>` section per runtime of the Accepted stack record, one row per need, the first
 candidate that meets the floor kept (the licence list, `[parts]` `max_age_months` and
 `advisories`, neither deprecated nor archived). It records `Setup: parts: drafted ...` in the
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from common import repo_root, utf8_output  # noqa: E402
 
 RECORD = "docs/parts.md"
-TEMPLATE_REL = "kit/templates/parts.md"
+TEMPLATE_REL = "config/forms/parts.md"
 TEMPLATE = Path(__file__).resolve().parents[2] / TEMPLATE_REL  # beside this script: the fallback
 COLUMNS = (
     "Need",
@@ -386,10 +386,12 @@ def template_path(root: Path) -> Path:
 
 
 def _render(sections: dict[str, list[str]], asks: list[str], root: Path) -> str:
-    template = _text(template_path(root))
+    from check_licence_notice import without_header
+
+    template = without_header(_text(template_path(root)))  # the kit's header is not the record's
     if "\n## " not in template:
         raise Refused(
-            "refused: SPEC-0076 rule 7: the template is missing (path class: kit/templates/);"
+            "refused: SPEC-0076 rule 7: the template is missing (path class: config/forms/);"
             " nothing is written"
         )
     out = [template.split("\n## ", 1)[0].rstrip("\n"), ""]

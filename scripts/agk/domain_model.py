@@ -44,7 +44,7 @@ from guard import scan_text  # noqa: E402
 FOLDER = "docs/domain"
 RULE = "rule 7"
 ENTITIES, DATA, REGULATIONS = "entities.md", "data.md", "regulations.md"
-TEMPLATES_REL = "kit/templates"
+TEMPLATES_REL = "config/forms"
 TEMPLATES = Path(__file__).resolve().parents[2] / TEMPLATES_REL  # beside this script: the fallback
 AREA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 RULES_FILE = re.compile(r"^rules-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
@@ -313,8 +313,10 @@ def _template(root: Path, name: str) -> str:
     if not path.is_file():
         path = TEMPLATES / name
     if not path.is_file():
-        raise Refused("no domain model template (path class: kit/templates/)")
-    return path.read_text(encoding="utf-8")
+        raise Refused("no domain model template (path class: config/forms/)")
+    from check_licence_notice import without_header
+
+    return without_header(path.read_text(encoding="utf-8"))  # the kit's header is not the model's
 
 
 # --- the writer (answer 2) --------------------------------------------------------------------

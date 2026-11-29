@@ -1,7 +1,7 @@
 """Tests of the parts record's draft (SPEC-0076 rules 3, 4, 6, 7 and 11; REQ-083 AC2 and AC3; brief
 #2070, ADR-0860).
 
-`parts_record.py draft --proposal FILE` writes `docs/parts.md` once from `kit/templates/parts.md`:
+`parts_record.py draft --proposal FILE` writes `docs/parts.md` once from `config/forms/parts.md`:
 one `## <runtime>` section per runtime of the Accepted stack record, one row per need the steward's
 proposal names, each citing a requirement or `engineering`; `stdlib` adds no version and no health;
 a stack with no catalogue marks its rows `catalogue: none`; a candidate that misses the floor
@@ -498,9 +498,9 @@ def test_a_reader_of_the_record_takes_its_path_from_the_one_writer():
 
 
 def test_the_template_holds_the_columns_and_the_last_line():
-    """REQ-083 AC2: SPEC-0076 rule 7 (`kit/templates/parts.md`)."""
+    """REQ-083 AC2: SPEC-0076 rule 7 (`config/forms/parts.md`)."""
     assert pr is not None, "scripts/agk/parts_record.py is missing"
-    text = (KIT_ROOT / "kit/templates/parts.md").read_text(encoding="utf-8")
+    text = (KIT_ROOT / "config/forms/parts.md").read_text(encoding="utf-8")
     assert "| " + " | ".join(pr.COLUMNS) + " |" in text
     assert "example.com" in text and "Questions for the person:" in text
     assert text.rstrip().splitlines()[-1] == "Confirmed by: none yet"
@@ -535,9 +535,9 @@ def test_amendment_258_is_applied_word_for_word_to_spec_0029_rule_5():
 
 
 def test_ac2_the_manifest_ships_the_parts_template_verbatim():
-    """REQ-083 AC2: brief #2129 answer 2 (the installed layout copies `kit/templates/parts.md`)."""
+    """REQ-083 AC2: brief #2129 answer 2 (the installed layout copies `config/forms/parts.md`)."""
     manifest = json.loads((KIT_ROOT / "kit/manifest.json").read_text(encoding="utf-8"))
-    assert "kit/templates/parts.md" in manifest["verbatim"]
+    assert "config/forms/parts.md" in manifest["verbatim"]
 
 
 def test_ac2_an_installed_project_drafts_its_parts_record(tmp_path, monkeypatch, capsys):
@@ -549,9 +549,11 @@ def test_ac2_an_installed_project_drafts_its_parts_record(tmp_path, monkeypatch,
     root.mkdir()
     assert init.main([str(root), "--unreleased"]) == 0
     capsys.readouterr()
-    assert (root / "kit/templates/parts.md").is_file()
+    assert (root / "config/forms/parts.md").is_file()
     root = project(tmp_path, monkeypatch)  # the record's inputs, over the installed project
     monkeypatch.setattr(pr, "TEMPLATE", tmp_path / "not-the-kit" / "parts.md")
     code, lines = draft(root, [web_api(), TIME])
     assert code == 0, lines
-    assert (root / RECORD).read_text(encoding="utf-8").rstrip().endswith("Confirmed by: none yet")
+    text = (root / RECORD).read_text(encoding="utf-8")
+    assert text.rstrip().endswith("Confirmed by: none yet")
+    assert text.startswith("# Parts") and "SPDX-" not in text  # the header is not the record's
