@@ -88,6 +88,10 @@ ADRs and no record accepts them (`check_adrs.hand_merges`, `check_adrs.lost_fina
 come from local `git`; only those pull requests' comments are read, with GET. A read that fails
 prints `lost-record: #<n> unknown (cannot be read)`. It is a warning: no exit code changes; the
 JSON report carries the lines as `lost_record`.
+
+Brief #2179 (ADR-0903): where a `[proof]` area has a `device` level whose `env` names something
+`AGK_TEST_ENV` lacks, it prints once `device level: not run (set AGK_TEST_ENV=emulator when an
+Android emulator is running)`; it never fails.
 """
 
 from __future__ import annotations
@@ -138,6 +142,7 @@ from common import (  # noqa: E402
     minutes_warn,
     paused,
     personal_table,
+    proof_areas,
     proof_timeout,
     router_names,
     router_wanted,
@@ -2115,6 +2120,27 @@ def wsl_lines(
     return []
 
 
+DEVICE_NOT_RUN = (
+    "device level: not run (set AGK_TEST_ENV=emulator when an Android emulator is running)"
+)
+
+
+def device_level_lines(root: Path) -> list[str]:
+    """Brief #2179 answer 3 (ADR-0903): one line, never failing, when a `[proof]` area has a level
+    named `device` whose `env` this machine's `AGK_TEST_ENV` lacks; nothing otherwise, and nothing
+    for a `[proof]` table that cannot be read (its own check names it)."""
+    try:
+        areas = proof_areas(root) or []
+    except (CheckError, OSError, ValueError):
+        return []
+    have = {n.strip() for n in impact.machine_env().split(",") if n.strip()}
+    for area in areas:
+        for level in area.get("levels") or []:
+            if level["name"] == "device" and any(n not in have for n in level["env"]):
+                return [DEVICE_NOT_RUN]
+    return []
+
+
 def machine_wsl_lines(root: Path) -> list[str]:
     import launch
 
@@ -3561,6 +3587,7 @@ def main(argv: list[str] | None = None) -> int:
             + main_folder_lines(root.resolve())
             + line_ending_lines(root.resolve())
             + machine_wsl_lines(root.resolve())
+            + device_level_lines(root.resolve())
             + kit_in_repository_lines(
                 root.resolve(), Path(options["kit"]) if options["kit"] else None
             )

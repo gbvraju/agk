@@ -25,6 +25,12 @@ drawn states with an offline banner, `app.json` (the project's name only), a str
 `engines.py stack-files` writes into `package.json`; `write` names the ones the record lacks. A
 personal sidecar (`[personal]`) is proposed to, as `adopt` is, and never written into. A Flutter
 tree gets no skeleton. `NO_SKELETON` says each other work type plainly.
+
+The same mobile write (brief #2179, ADR-0903) appends `DEVICE_LEVELS["mobile"]` to `agk.toml`, only
+when no `[proof.app]` exists: the `[proof.app]` area of the skeleton's Jest tests, its `unit` level
+on every event and its `device` level (`device_run.py`, `env = ["emulator"]`, on `main`, `nightly`
+and `release`, with the flow tool's `flows`). An existing `[proof.app]` is never rewritten: without
+a device level the levels are proposed as one plain question, as in adopt and personal mode.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from __future__ import annotations
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -77,6 +84,33 @@ NO_SKELETON = (
     "multi-agent",
     "voice-agent",
     "pilot",
+)
+# Brief #2179 (ADR-0903): the test levels each work type's foundation writes into `agk.toml`, so
+# every work type with a device gate has a device level (answer 7).
+DEVICE_LEVELS = {
+    "mobile": """
+# The app's test levels (brief #2179, ADR-0903; SPEC-0055 rules 3 and 4): the unit level runs on
+# every change; the device level runs the app's flows on each row of docs/test/device-matrix.md
+# whose kind AGK_TEST_ENV names (emulator, simulator), and is `not run` without it.
+[proof.app]
+dirs = ["src"]
+patterns = ["*.test.tsx", "*.test.ts"]
+command = "npx jest {files}"
+
+[proof.app.levels.unit]
+command = "npx jest {files}"
+when = ["pr", "main", "nightly", "release"]
+junit = "reports/junit.xml"
+
+[proof.app.levels.device]
+command = "python3 scripts/agk/device_run.py"
+env = ["emulator"]
+when = ["main", "nightly", "release"]
+flows = "maestro test .maestro/ --device {device} --format junit --output {out}"
+""",
+}
+LEVELS_ASK = (
+    "Your app has no unit and device test level. Shall I add them? Yes (recommended) · later"
 )
 STACK_OF = {"server": "python-pyproject", "job": "python-pyproject", "app": "node"}
 APP = "skeleton/react-native"
@@ -342,6 +376,8 @@ def write(root: Path) -> list[str]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(text.encode("utf-8"))
             out.append(f"wrote {target}")
+    if work_type in DEVICE_LEVELS:
+        out.append(levels_line(root, work_type, adopt))
     lacking = missing_parts(root) if shape[0] == "app" else []
     if lacking:
         out.append(
@@ -349,6 +385,25 @@ def write(root: Path) -> list[str]:
             "then run `engines.py stack-files` and `npm install`"
         )
     return out
+
+
+def levels_line(root: Path, work_type: str, adopt: bool) -> str:
+    """Brief #2179 answers 1 and 6: append the levels to `agk.toml` when it has no `[proof.app]`,
+    keep an area that has a device level, and otherwise propose them; the line that says which."""
+    path = root / "agk.toml"
+    try:
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        proof = tomllib.loads(text).get("proof", {})
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return "not written: agk.toml cannot be read (setting: proof)"
+    app = proof.get("app") if isinstance(proof, dict) else None
+    if isinstance(app, dict) and "device" in (app.get("levels") or {}):
+        return "kept agk.toml: [proof.app]"
+    if adopt or app is not None:
+        return f"proposed: agk.toml: {LEVELS_ASK}"
+    gap = "\n" if text and not text.endswith("\n") else ""
+    path.write_bytes((text + gap + DEVICE_LEVELS[work_type]).encode("utf-8"))
+    return "wrote agk.toml: the app's unit and device test levels"
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -23,6 +23,7 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
 
 import device_run  # noqa: E402
+import doctor  # noqa: E402
 import run_gates  # noqa: E402
 from gates import device_results  # noqa: E402
 
@@ -51,9 +52,7 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "create_connection", refuse)
 
 
-def project(
-    tmp: Path, flows: str | None = FLOWS, fail_on: str = "", rows: str = ROWS
-) -> Path:
+def project(tmp: Path, flows: str | None = FLOWS, fail_on: str = "", rows: str = ROWS) -> Path:
     root = tmp / "app"
     (root / "docs" / "test").mkdir(parents=True)
     (root / device_run.MATRIX).write_text("# Device matrix\n\n" + HEADER + rows, encoding="utf-8")
@@ -245,4 +244,23 @@ def test_the_mobile_playbook_runs_the_results_gate(
     code = run_gates.main(["--root", str(root)])
     out = capsys.readouterr().out
     assert code == 1
-    assert "device-matrix-results" in out and "phone-ios" not in out
+    line = next(
+        ln for ln in out.splitlines() if ln.startswith("FAIL gates: device-matrix-results:")
+    )
+    assert device_results.FAILED in line and f"(path class: {device_run.RESULTS})" in line
+    assert "phone-ios" not in out
+
+
+def test_doctor_names_a_device_level_not_run_once_and_never_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-062: brief #2179 answer 3 (one line, never failing)."""
+    root = project(tmp_path)
+    monkeypatch.delenv("AGK_TEST_ENV", raising=False)
+    assert doctor.device_level_lines(root) == [doctor.DEVICE_NOT_RUN]
+    assert "AGK_TEST_ENV=emulator" in doctor.DEVICE_NOT_RUN
+    monkeypatch.setenv("AGK_TEST_ENV", "emulator")
+    assert doctor.device_level_lines(root) == []
+    (root / "agk.toml").write_text('mode = "init"\n', encoding="utf-8")
+    monkeypatch.delenv("AGK_TEST_ENV", raising=False)
+    assert doctor.device_level_lines(root) == []

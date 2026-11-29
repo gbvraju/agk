@@ -1909,7 +1909,9 @@ def proof_timeout(root: Path) -> int:
 AREA_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 AREA_KEYS = {"dirs", "patterns", "command", "cwd", "levels"}
 # A level of an area (SPEC-0055 rule 3): `[proof.<area>.levels.<level>]`.
-LEVEL_KEYS = {"command", "when", "env", "dirs", "patterns", "cwd", "junit", "rerun"}
+LEVEL_KEYS = {"command", "when", "env", "dirs", "patterns", "cwd", "junit", "rerun", "flows"}
+# `flows` (brief #2179, ADR-0903): the flow tool's command of a device level, with both of these.
+FLOWS_HOLES = ("{device}", "{out}")
 EVENTS = ("pr", "main", "nightly", "release")
 
 
@@ -1943,7 +1945,7 @@ def _level(name: str, spec: object, area: dict, setting: str) -> dict:
     where = f"{setting}.{name}"
     if not isinstance(spec, dict) or set(spec) - LEVEL_KEYS:
         raise CheckError(
-            "a level is a table of command, when, env, dirs, patterns, cwd, junit and rerun "
+            "a level is a table of command, when, env, dirs, patterns, cwd, junit, rerun and flows "
             f"(setting: {where})"
         )
     command = spec.get("command")
@@ -1970,6 +1972,14 @@ def _level(name: str, spec: object, area: dict, setting: str) -> dict:
     rerun = spec.get("rerun")
     if rerun is not None and (not isinstance(rerun, str) or "{id}" not in rerun):
         raise CheckError(f"rerun must be a command with {{id}} (setting: {where}.rerun)")
+    flows = spec.get("flows")
+    if "flows" in spec and (
+        not isinstance(flows, str) or not all(hole in flows for hole in FLOWS_HOLES)
+    ):
+        raise CheckError(
+            f"flows must be a command with {{device}} and {{out}} (setting: {where}.flows)"
+        )
+    extra = {"flows": flows} if "flows" in spec else {}
     return {
         "name": name,
         "command": command,
@@ -1980,6 +1990,7 @@ def _level(name: str, spec: object, area: dict, setting: str) -> dict:
         "cwd": cwd.strip("/") or ".",
         "junit": spec.get("junit"),
         "rerun": rerun,
+        **extra,
     }
 
 

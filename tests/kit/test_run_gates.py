@@ -21,6 +21,7 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 AGK = KIT_ROOT / "scripts" / "agk"
 sys.path.insert(0, str(AGK))
 
+import device_run  # noqa: E402
 import run_gates  # noqa: E402
 
 PLAYBOOKS = KIT_ROOT / "config" / "playbooks"
@@ -30,6 +31,7 @@ IMPLEMENTED |= {"contract-tests", "mock-parity"}  # brief #1597
 IMPLEMENTED.add("tests-floor")  # brief #1590 (ADR-0670)
 IMPLEMENTED.add("injection-set")  # brief #1712 (ADR-0717)
 IMPLEMENTED |= {"device-matrix", "design"}  # brief #2178 (ADR-0902)
+IMPLEMENTED.add("device-results")  # brief #2179 (ADR-0903)
 # a sample with no architecture record has no merged foundation (brief #1590, Q-1590-3)
 NOT_FOUNDED = "not run tests-first: no foundation yet\n"
 FOUNDATION_STEPS = ("tests-first", "prompt-injection-set")  # brief #1712 (ADR-0717)
@@ -52,6 +54,12 @@ def _project(tmp_path: Path, work_type: str | None) -> Path:
         rows = "| id | platform | size | os | kind |\n|---|---|---|---|---|\n"
         rows += "| a | android | small | 14 | emulator |\n| b | android | large | 15 | device |\n"
         (tmp_path / "docs" / "test" / "device-matrix.md").write_text(rows, encoding="utf-8")
+        # brief #2179 (ADR-0903): a fresh result for each row, as device_run.py writes it
+        digest = device_run.matrix_digest(tmp_path)
+        results = (
+            f"- Matrix: {digest}\n\n| Device | Result |\n|---|---|\n| a | pass |\n| b | pass |\n"
+        )
+        (tmp_path / device_run.RESULTS).write_text(results, encoding="utf-8")
     return tmp_path
 
 

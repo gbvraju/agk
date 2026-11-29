@@ -36,8 +36,9 @@ owner_only = false
 
 [[gates]]
 id = "device-matrix-results"
-kind = "judgement"
+kind = "check"
 text = "The results of the device and simulator matrix, recorded per entry; the matrix results are the evidence."
+step = "device-results"
 owner_only = false
 
 [[gates]]

@@ -33,7 +33,9 @@ change the exit code.
 
 The mobile check gates (brief #2178, ADR-0902) run as every gate's step: `device-matrix` reads
 `docs/test/device-matrix.md`, and `offline-states` runs `design`, the inventory's offline reader;
-both count per file, so an adopted project's first run holds them on its baseline.
+both count per file, so an adopted project's first run holds them on its baseline. Since brief
+#2179 (ADR-0903) `device-matrix-results` runs `device-results`, which reads
+`docs/test/device-results.md` (written by `device_run.py`) and notes each matrix row not run.
 
 The `architecture-quality` step (SPEC-0073 rule 8, amendment 236; brief #1952, ADR-0808) follows
 `architecture-record`: a record with none of its quality sections prints `not run`, never `ok`.

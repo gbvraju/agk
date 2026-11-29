@@ -636,6 +636,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/doctor.py"
 tests = [
+  "tests/kit/test_device_run.py",
   "tests/kit/test_parts_settings.py",
   "tests/kit/test_domain_settings.py",
   "tests/kit/test_packs_stale.py",
@@ -1127,6 +1128,12 @@ tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests
 code = "scripts/agk/gates/device_matrix.py"
 tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
+code = "scripts/agk/gates/device_results.py"
+tests = ["tests/kit/test_device_run.py", "tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = "scripts/agk/device_run.py"
+tests = ["tests/kit/test_device_run.py", "tests/kit/test_basics_mobile.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/gates/domain_scenarios.py"
 tests = ["tests/kit/test_domain_architecture.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
@@ -1185,7 +1192,7 @@ code = "scripts/agk/gates/mock_parity.py"
 tests = ["tests/kit/test_contracts.py", "tests/kit/test_run_gates.py"]
 [[testing.map]]
 code = "scripts/agk/basics.py"
-tests = ["tests/kit/test_skeleton_basics.py", "tests/kit_dev/test_kit_manifest.py"]
+tests = ["tests/kit/test_skeleton_basics.py", "tests/kit/test_basics_mobile.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "config/forms/skeleton/**"
 tests = ["tests/kit/test_skeleton_basics.py"]
@@ -1303,6 +1310,7 @@ tests = ["tests/kit/test_scorecard.py", "tests/kit/test_minutes_budget.py", "tes
 [[testing.map]]
 code = "scripts/agk/common.py"
 tests = [
+  "tests/kit/test_device_run.py",
   "tests/kit/test_reprove_accept_carry.py",
   "tests/kit/test_verdict_form_cleared.py",
   "tests/kit/test_merger_spec_record.py",
@@ -1558,7 +1566,7 @@ tests = [
   "tests/kit/test_playbook_web_app.py", "tests/kit/test_run_gates.py", "tests/kit/test_session_plan_lanes.py",
   "tests/kit/test_python_pack.py", "tests/kit/test_node_pack.py",
   "tests/kit_dev/test_engines_discovery.py", "tests/kit_dev/test_kit_manifest.py",
-  "tests/kit_dev/test_stack_playbook.py", "tests/kit/test_mobile_gates.py",
+  "tests/kit_dev/test_stack_playbook.py", "tests/kit/test_mobile_gates.py", "tests/kit/test_device_run.py",
 ]
 [[testing.map]]
 code = "config/core-rules.md"

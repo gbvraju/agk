@@ -67,9 +67,9 @@ def test_exactly_the_mobile_gates_of_rule_10() -> None:
     assert matrix["kind"] == "check" and matrix["step"] == "device-matrix"
     assert "matrix" in matrix["text"] and "minimum entries" in matrix["text"]
     assert "simulator" in matrix["text"]
-    # ... with its results judgement
+    # ... with its results: a check of `device-results` since ADR-0903 (brief #2179)
     results = by_id["device-matrix-results"]
-    assert results["kind"] == "judgement"
+    assert results["kind"] == "check" and results["step"] == "device-results"
     assert "results" in results["text"] and "matrix" in results["text"]
     # offline states: a check of the `design` step since ADR-0902 (each screen lists `offline`)
     offline = by_id["offline-states"]
@@ -97,6 +97,7 @@ def test_check_gates_name_a_step_and_judgement_gates_none() -> None:
     checks = {gid: g for gid, g in by_id.items() if g["kind"] == "check"}
     assert {gid: g["step"] for gid, g in checks.items()} == {
         "device-matrix": "device-matrix",
+        "device-matrix-results": "device-results",  # brief #2179 (ADR-0903)
         "offline-states": "design",
     }
     assert all("reason" not in g for g in checks.values())
@@ -142,8 +143,20 @@ def test_the_playbook_names_no_vendor_device_store_or_tool() -> None:
     assert all(host.endswith("example.com") for host in re.findall(r"@([\w.-]+)", text))
     assert not re.search(r"\b\d+\.\d+(\.\d+)?\b", text.replace("format = 1", ""))
     lowered = text.lower()
-    for word in ("android", "ios", "iphone", "ipad", "pixel", "galaxy", "xcode", "gradle",
-                 "play store", "app store", "testflight", "emulator"):
+    for word in (
+        "android",
+        "ios",
+        "iphone",
+        "ipad",
+        "pixel",
+        "galaxy",
+        "xcode",
+        "gradle",
+        "play store",
+        "app store",
+        "testflight",
+        "emulator",
+    ):
         assert not re.search(rf"\b{re.escape(word)}\b", lowered), word
     assert "reviewed" not in data(), "rule 2 allows no key outside the format (Q-651-1)"
 

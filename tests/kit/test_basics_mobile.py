@@ -1,7 +1,8 @@
 """Tests of the mobile foundation's test levels (SPEC-0055 rules 3 and 4, SPEC-0072 rule 3; REQ-062;
 brief #2179, ADR-0903).
 
-For `[delivery] work_type = "mobile"` on the `node` stack, `basics.py write` adds to `agk.toml`, only
+For `[delivery] work_type = "mobile"` on the `node` stack, `basics.py write` adds to `agk.toml`,
+only
 when no `[proof.app]` exists, a `unit` level that runs on every event and a `device` level that
 needs `emulator` and runs on `main`, `nightly` and `release`. An existing `[proof.app]` is never
 rewritten: the levels are proposed as one plain question, as in `mode = "adopt"`. The class stays
@@ -109,7 +110,7 @@ def test_an_adopted_project_is_asked_and_never_written(
 
 
 def test_a_bad_flows_setting_is_refused_naming_the_setting(tmp_path: Path) -> None:
-    """REQ-062: brief #2179 answer 5 (any other form refused naming the setting, never the value)."""
+    """REQ-062: brief #2179 answer 5 (another form is refused naming the setting, not the value)."""
     root = project(tmp_path)
     basics.write(root)
     path = root / "agk.toml"
