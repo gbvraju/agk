@@ -518,3 +518,84 @@ def test_req004_2096_a_kit_class_holds_the_template_sources(tmp_path):
     assert daily.decision_lines(tmp_path, TODAY)[0].startswith(
         "Waiting decision: ADR-0100 (27 days; impact: kit and projects): "
     )
+
+
+# --- brief #2128 (ADR-0880): a repeated root cause of merged fixes is counted ------------------
+
+
+def merged(number, day, cause, test):
+    body = (
+        f"Fixes-failure: #{number - 1}\nSymptom: the default branch is red\nCause: a test\n"
+        f"Reproduce: python3 -m pytest -q {test}::test_one\nFixed-by: the test reads its clock\n"
+        f"Fix type: root\nRoot cause: {cause}: why; before: none: grep x; removed by: design\n"
+    )
+    return {
+        "number": number,
+        "created_at": f"{day}T06:00:00Z",
+        "body": body,
+        "pull_request": {"merged_at": f"{day}T10:00:00Z"},
+    }
+
+
+TWO = [
+    merged(2106, "2026-11-27", "clock-in-test", "tests/kit/test_overcap.py"),
+    merged(2114, "2026-11-28", "handover-cleanup", "tests/kit/test_overcap.py"),
+]
+
+
+def test_req066_two_merged_fixes_of_one_test_file_print_one_recurred_line():
+    """REQ-066: brief #2128 answer 3: one cause key or one `Reproduce:` test file seen twice."""
+    text = daily.daily_text(
+        date(2026, 11, 29), [date(2026, 11, 28)], REPO, MEMORY, ISSUES, pulls=TWO
+    )
+    found = [x for x in text.splitlines() if x.startswith("Root cause recurred")]
+    assert found == [
+        "Root cause recurred (2026-11-28): tests/kit/test_overcap.py 2 times, newest #2114"
+    ]
+    same = [TWO[0], merged(2114, "2026-11-28", "clock-in-test", "tests/kit/test_overcap.py")]
+    text = daily.daily_text(
+        date(2026, 11, 29), [date(2026, 11, 28)], REPO, MEMORY, ISSUES, pulls=same
+    )
+    found = [x for x in text.splitlines() if x.startswith("Root cause recurred")]
+    assert found == ["Root cause recurred (2026-11-28): clock-in-test 2 times, newest #2114"]
+
+
+def test_req066_a_fix_outside_14_days_or_a_differing_cause_is_not_a_repeat():
+    """REQ-066: brief #2128 answers 3 and 5: exact keys only, within 14 days."""
+    old = [merged(2000, "2026-11-10", "clock-in-test", "tests/kit/test_a.py"), TWO[1]]
+    near = [
+        merged(2106, "2026-11-27", "clock-in-test", "tests/kit/test_a.py"),
+        merged(2114, "2026-11-28", "clock-in-tests", "tests/kit/test_b.py"),
+    ]
+    for pulls in (old, near):
+        text = daily.daily_text(
+            date(2026, 11, 29), [date(2026, 11, 28)], REPO, MEMORY, ISSUES, pulls=pulls
+        )
+        assert "Root cause recurred (2026-11-28): none" in text.splitlines()
+
+
+def test_req066_unread_pull_requests_are_unknown():
+    """REQ-066: brief #2128 answer 3: a listing not read is `unknown`, never `none`."""
+    text = daily.daily_text(
+        date(2026, 11, 29), [date(2026, 11, 28)], REPO, MEMORY, None, pulls=None
+    )
+    assert "Root cause recurred (2026-11-28): unknown" in text.splitlines()
+
+
+def test_req066_the_daily_reads_the_merged_fixes_from_its_one_listing():
+    """REQ-066: brief #2128 answer 3: the listing reads 14 days back; no new call."""
+    calls: list[str] = []
+
+    def gh(method, endpoint, fields=None):
+        calls.append(endpoint)
+        if method == "POST":
+            return {"id": 990, "body": fields["body"], "created_at": "2026-11-29T09:00:00Z"}
+        return REPO if "issues/comments" in endpoint else [*ISSUES, *TWO]
+
+    cache = {"issue": 9, "comments": [c(101, "Daily: 2026-11-28", "2026-11-28T07:00:00Z", 9)]}
+    now = datetime(2026, 11, 29, 9, 0, tzinfo=UTC)
+    code, _ = daily.post_daily(cache, gh, now)
+    listed = [x for x in calls if "issues?state=all" in x]
+    assert code == 0 and len(listed) == 1 and "since=2026-11-14T00:00:00Z" in listed[0]
+    daily_body = cache["comments"][-1]["body"] if cache["comments"][-1]["id"] == 990 else ""
+    assert "tests/kit/test_overcap.py 2 times, newest #2114" in daily_body

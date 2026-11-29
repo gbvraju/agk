@@ -177,3 +177,22 @@ def test_ac4_strong_hits_come_first_ranked_by_terms_then_the_newer_number(tmp_pa
     out = study(tmp_path, root)
     order = [x.split(" ", 1)[0] for x in out.stdout.splitlines() if x.startswith("ADR-")]
     assert order == ["ADR-0042", "ADR-0043", "ADR-0041", "ADR-0040"], out.stdout
+
+
+# --- brief #2128 (ADR-0880): the router's red brief passes rule 4 --------------------------------
+
+
+def test_req053_the_routers_red_body_passes_rule_4_with_a_plan_issue(tmp_path):
+    """REQ-053: brief #2128 answer 2: the router's pair asks no `Wave:` line; another brief does."""
+    sys.path.insert(0, str(SCRIPTS))
+    import check_brief
+    import route
+
+    root = tmp_path / "root"
+    (root / "docs").mkdir(parents=True)
+    (root / "agk.toml").write_text("[flow]\nplan_issue = 661\n", "utf-8")
+    (root / "docs" / "requirements.md").write_text("# Requirements\n", "utf-8")
+    red = route.red_body("governance", "abc1234", "https://example.com/run/1")
+    assert check_brief.body_problems(red, root, None) == []
+    other = red.replace("Advances: none\n", "Advances: new\n")
+    assert any("Wave:" in p for p in check_brief.body_problems(other, root, None))
