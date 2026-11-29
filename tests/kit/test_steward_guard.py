@@ -432,3 +432,60 @@ def test_req066_fix_list_the_router_reading_of_a_maintainers_question_is_checked
     assert found is not None and found["permissionDecision"] == "deny"
     assert bash(root, body_file(root, f"{first}\n{PACKET}\n\nWho: AGK steward\n")) is None
     assert bash(root, body_file(root, "A note for the maintainers: thanks.\n")) is None
+
+
+# Brief #2151 (ADR-0890): an owner list offers each filing line in the named yes `file-brief`
+# counts (ADR-0733); the 10:10 IST list of 2026-11-29 offered two lines without the `Yes, `.
+OFFERED = (
+    "Owner list: 2 things need you\n\n"
+    "1. Reply `{a}` to file the install list spec fit brief.\n"
+    "2. Reply `{b}` to file the lesson repeat brief.\n\nWho: AGK steward\n"
+)
+OFFER_DENIED = "an offered filing line is not a named yes"
+
+
+@pytest.mark.parametrize("first", ["Owner list:", "Morning list for the owner:", "Daily:"])
+def test_req066_an_owner_list_offering_a_filing_line_without_its_yes_is_denied(tmp_path, first):
+    """REQ-066: brief #2151 answers 2 and 7, red on main: the two lines are denied by form."""
+    root = project(tmp_path)
+    text = OFFERED.format(
+        a="File the install list spec fit brief", b="File the lesson repeat brief"
+    )
+    found = bash(root, body_file(root, text.replace("Owner list:", first, 1)))
+    assert found and found["permissionDecision"] == "deny"
+    said = found["permissionDecisionReason"]
+    assert f"{RULE} denies an owner list" in said and OFFER_DENIED in said
+    assert "ADR-0733" in said and "(setting: --name)" in said and "lesson repeat" not in said
+    morning = OFFERED.format(
+        a="File the tests every change must run brief", b="File the CI variables brief"
+    )
+    for text in (morning, morning.replace("Owner list:", "Morning list for the owner:", 1)):
+        assert bash(root, body_file(root, text))["permissionDecision"] == "deny"  # 05:27 and 07:00
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("Yes, file the install list spec fit brief", "Yes, file the lesson repeat brief"),
+        ("yes, file install list spec fit", "Yes file lesson repeat"),
+        ("Yes, brief the install list spec fit", "yes, brief lesson repeat"),
+        ("Yes, file the install list spec fit brief with amendment 3", "Start #1556"),
+    ],
+)
+def test_req066_an_owner_list_offering_each_named_form_passes(tmp_path, a, b):
+    """REQ-066: brief #2151 answers 5 and 7: ADR-0733's four forms and a non-filing line."""
+    root = project(tmp_path)
+    assert bash(root, body_file(root, OFFERED.format(a=a, b=b))) is None
+
+
+def test_req066_a_list_with_no_filing_line_a_quote_and_other_comments_pass(tmp_path):
+    """REQ-066: brief #2151 answer 5: no filing line, a quoted line and a non-list comment pass."""
+    root = project(tmp_path)
+    plain = "Owner list: 1 thing needs you\n\n1. Reply `Start #1556`.\n\nWho: AGK steward\n"
+    quoted = "Owner list: noted\n\n> You said `File the lesson repeat brief`.\n\nWho: AGK steward\n"
+    other = "Note: the owner said `File the lesson repeat brief` at 10:10.\n\nWho: AGK steward\n"
+    daily = "Daily: x\n- see `brief #2096` for it\n\nWho: AGK steward\n"  # fix list item 1
+    path = "Owner list:\n- `file BRIEF.md` then\n\nWho: AGK steward\n"
+    option = "Owner list:\n- `brief --root .`\n\nWho: AGK steward\n"
+    for text in (plain, quoted, other, daily, path, option):
+        assert bash(root, body_file(root, text)) is None, text
