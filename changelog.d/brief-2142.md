@@ -1,0 +1,1 @@
+- Kit reads: a check fails any shipped kit script that reads the kit folder beside itself, and the doctor reads the plugin's manifest through the one resolver (brief #2142, ADR-0886)

@@ -2603,19 +2603,25 @@ def clean_layout(root: Path) -> bool:
     return layout_of(config) == "plugin"
 
 
+MANIFEST_REL = "kit/manifest.json"
+
+
 def kit_in_repository_lines(root: Path, kit: Path | None = None) -> list[str]:
     """SPEC-0071 rule 7 (brief #1458, ADR-0616): in a clean project, one warning naming the path
     class of each kit manifest file (`verbatim`, `experimental`, `kit_tests`) found in it, other
     than rule 2's kept files; never a file's content. The manifest is the plugin's (`kit`, else
-    the plugin this file runs from). Nothing in an installed project; a warning, never a failure."""
+    the plugin `kit_root.kit_file` finds, ADR-0886). Nothing in an installed project; a warning,
+    never a failure."""
     if not clean_layout(root):
         return []
-    plugin = kit or Path(__file__).resolve().parents[2]
+    import kit_root  # noqa: PLC0415 - the one resolver, never the copy beside this file
+
     try:
-        manifest = json.loads((plugin / "kit" / "manifest.json").read_text(encoding="utf-8"))
+        found = kit / "kit" / "manifest.json" if kit else kit_root.kit_file(root, MANIFEST_REL)
+        manifest = json.loads(found.read_text(encoding="utf-8"))
         listed = [*manifest.get("verbatim", []), *manifest.get("experimental", [])]
         tests = str(manifest.get("kit_tests") or "").strip("/")
-    except (OSError, UnicodeDecodeError, ValueError, AttributeError, TypeError):
+    except (OSError, UnicodeDecodeError, ValueError, AttributeError, TypeError, kit_root.Refused):
         return [
             KIT_IN_REPOSITORY + "cannot be checked, the plugin's kit manifest cannot be read "
             "(path class: kit/manifest.json)"
