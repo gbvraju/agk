@@ -29,7 +29,8 @@ once, of 1 to 300 characters and with no finding of the data guard's built-in de
 (`guard.scan_text`); a body without it is checked as before, and the issue's kind is not checked
 (no network). Brief #2128 (ADR-0880): a body with the fix record also carries one `Fix type:` and
 one `Root cause:` of ADR-0870's form; they fail from `[flow] brief_study_fails_from` and are printed
-as `WARN` lines before it. Messages name the rule, never a value or a word of the body. Files and git only."""
+as `WARN` lines before it. Messages name the rule, never a value or a word of the body. Files and
+git only."""
 
 from __future__ import annotations
 
