@@ -77,16 +77,57 @@ def no_gh_path(root: Path) -> str:
 
 
 def configure(root: Path, **settings: str) -> None:
+    """Set top-level keys of agk.toml: replace above the first table, else insert above it."""
     text = (root / "agk.toml").read_text(encoding="utf-8")
     for key, value in settings.items():
         line = f"{key} = {value}"
+        table = re.search(r"(?m)^\[", text)
+        cut = table.start() if table else len(text)
+        head, tail = text[:cut], text[cut:]
         pattern = rf"(?m)^{key}\s*=.*$"
-        text = (
-            re.sub(pattern, lambda _m, line=line: line, text)
-            if re.search(pattern, text)
-            else (text.rstrip("\n") + "\n" + line + "\n")
-        )
+        if re.search(pattern, head):
+            head = re.sub(pattern, lambda _m, line=line: line, head)
+        elif table:
+            head = head.rstrip("\n") + ("\n" if head.strip() else "") + line + "\n\n"
+        else:
+            head = head.rstrip("\n") + "\n" + line + "\n"
+        text = head + tail
     (root / "agk.toml").write_text(text, encoding="utf-8")
+
+
+def test_configure_puts_a_new_key_above_the_first_table_of_agk_toml(tmp_path: Path):
+    """REQ-050"""
+    import tomllib
+
+    (tmp_path / "agk.toml").write_text(
+        'name = "demo"\n\n# a comment\n[flow]\npr_mode = "strict"\n\n[domain]\nlayers = []\n',
+        encoding="utf-8",
+    )
+    configure(tmp_path, test_dirs='["tests"]', name='"other"')
+    doc = tomllib.loads((tmp_path / "agk.toml").read_text(encoding="utf-8"))
+    assert doc["test_dirs"] == ["tests"]
+    assert doc["name"] == "other"
+    assert "test_dirs" not in doc["domain"]
+    assert doc["flow"] == {"pr_mode": "strict"}
+
+
+def test_configure_appends_when_the_file_has_no_table(tmp_path: Path):
+    """REQ-050"""
+    (tmp_path / "agk.toml").write_text('name = "demo"\n', encoding="utf-8")
+    configure(tmp_path, test_dirs='["tests"]')
+    text = (tmp_path / "agk.toml").read_text(encoding="utf-8")
+    assert text == 'name = "demo"\ntest_dirs = ["tests"]\n'
+
+
+def test_configure_does_not_match_a_key_set_inside_a_table(tmp_path: Path):
+    """REQ-050"""
+    import tomllib
+
+    (tmp_path / "agk.toml").write_text('[domain]\ntest_dirs = ["x"]\n', encoding="utf-8")
+    configure(tmp_path, test_dirs='["tests"]')
+    doc = tomllib.loads((tmp_path / "agk.toml").read_text(encoding="utf-8"))
+    assert doc["test_dirs"] == ["tests"]
+    assert doc["domain"]["test_dirs"] == ["x"]
 
 
 def commit(root: Path, message: str) -> str:
