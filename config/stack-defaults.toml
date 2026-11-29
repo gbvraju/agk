@@ -38,3 +38,13 @@ build_speed = "quick, one job and its tests; code checks for this choice come la
 security = "no server open to the internet; only the job reads the files"
 uptime = "nothing runs between jobs; a failed run is run again at the next scheduled time"
 reason = "a data or report tool runs on a schedule and needs no server waiting for people"
+
+[[default]]
+work_type = "mobile"
+stack = "node"
+description = "one React Native app in TypeScript for Android and iOS, with its data kept on the phone and working offline"
+cost = "no server to pay for until one is needed"
+build_speed = "one code base for both phones; code checks for this choice come later"
+security = "the data stays on the device behind the phone's own lock"
+uptime = "the app works without a connection, so no server outage stops it"
+reason = "a phone app runs on the person's phone and must work offline, so one app for both phones that keeps its data on the device needs no web server"
