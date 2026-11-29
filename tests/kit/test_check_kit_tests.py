@@ -485,3 +485,14 @@ def test_a_quick_record_fails_at_governance_with_the_same_five_steps(repo, tmp_p
     assert names[-1] == "governance"
     governance = next(s for s in data["steps"] if s["name"] == "governance")
     assert governance["outcome"] == "FAIL" and data["result"] == "failed"
+
+
+def test_the_kit_runs_the_selection_in_its_quick_prepush():
+    """REQ-062: brief #2200 answer 4 (the kit's `agk.toml` sets `quick_selection = "selected"`)."""
+    from pathlib import Path
+
+    import impact
+
+    root = Path(__file__).resolve().parents[2]
+    impact.testing_table(root)  # the kit's own table is accepted
+    assert impact.quick_selection(root) == "selected"
