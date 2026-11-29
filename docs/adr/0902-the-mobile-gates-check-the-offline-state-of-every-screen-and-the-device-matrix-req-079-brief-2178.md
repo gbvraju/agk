@@ -6,7 +6,7 @@
 - Related: brief #2178, ADR-0666 (brief #1586), ADR-0677 (brief #1597), ADR-0809, ADR-0337 (brief #721), SPEC-0038,
   SPEC-0037, SPEC-0072, plan #661
 - Requirements: REQ-079
-- Amends: ADR-0666 (the `device-matrix` and `offline-states` gates of `config/playbooks/mobile.toml`)
+- Amends: ADR-0666 (decision 4)
 
 Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `kit/`
 
@@ -14,7 +14,8 @@ Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `kit/`
 
 SPEC-0038 rule 10 marks two mobile gates `check`: the device and simulator matrix lists the playbook's minimum
 entries, and each screen of the inventory lists an `offline` state. ADR-0666 restated both as `judgement` with the
-reason "No path is named ... yet", since no step could read a file. The standard's states have no `offline`, so the
+reason "No path is named ... yet", since no step could read a file; its decision 4 says a build that adds a step restates
+the gate as `check` again, which this ADR does for the two mobile gates. The standard's states have no `offline`, so the
 live mobile pilot's signed-off inventory deferred every offline state as `n/a ... drawn later` (#1770, 25 Nov), and
 only a reviewer could catch it.
 
