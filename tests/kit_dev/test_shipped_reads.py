@@ -1,23 +1,22 @@
-"""No shipped kit script reads the kit folder beside itself (brief #2142, ADR-0886; SPEC-0001 rule 7;
-REQ-009).
+"""No shipped kit script reads the kit folder beside itself (brief #2142, ADR-0886;
+SPEC-0001 rule 7; REQ-009).
 
-An installed project holds no `kit/` (SPEC-0001 rule 7), so a shipped script (a `scripts/agk/` file of
-the manifest's `verbatim`) that builds a path to `kit/` from its own location meets a file the install
-never copied. This test parses each shipped script and fails, naming the script and the line, on a `/`
-join or a `joinpath` whose left side starts at `__file__` (directly, through a name assigned from it in
-the module or the function, or through another kit module's constant one level away) and whose first
-added segment is `kit` (a string literal or a module constant holding one). A kit-only script is not
-checked, and there is no allow list: every shipped script passes. File reads only; no network.
+An installed project holds no `kit/` (SPEC-0001 rule 7), so a shipped script (a `scripts/agk/`
+file of the manifest's `verbatim`) that builds a path to `kit/` from its own location meets a file
+the install never copied. This test parses each shipped script and fails, naming the script and
+the line, on a `/` join or a `joinpath` whose left side starts at `__file__` (directly, through a
+name assigned from it in the module or the function, or through another kit module's constant one
+level away) and whose first added segment is `kit` (a string literal or a module constant holding
+one). A kit-only script is not checked, and there is no allow list: every shipped script passes.
+File reads only; no network.
 """
 
 from __future__ import annotations
 
 import ast
 import textwrap
-from pathlib import Path
 
 import pytest
-
 from conftest import KIT_ROOT, manifest
 
 SCRIPTS = "scripts/agk/"
@@ -56,7 +55,9 @@ class _Module:
 
     def starts_here(self, node: ast.AST, local: set[str]) -> bool:
         for sub in ast.walk(node):
-            if isinstance(sub, ast.Name) and (sub.id == "__file__" or sub.id in self.rooted | local):
+            if isinstance(sub, ast.Name) and (
+                sub.id == "__file__" or sub.id in self.rooted | local
+            ):
                 return True
             if isinstance(sub, ast.Attribute) and sub.attr == "__file__":
                 return True
@@ -151,7 +152,8 @@ def _lines(source: str, others: dict[str, str] | None = None) -> list[int]:
         'X = Path(__file__).resolve().parents[2] / "kit" / "templates"\n',
         'KIT = Path(__file__).resolve().parents[2]\nT = KIT / "kit/hashes.json"\n',
         'REL = "kit/templates/a.md"\nT = Path(__file__).parents[2] / REL\n',
-        'def f(kit=None):\n    p = kit or Path(__file__).parents[2]\n    return p / "kit" / "manifest.json"\n',
+        "def f(kit=None):\n    p = kit or Path(__file__).parents[2]\n"
+        '    return p / "kit" / "manifest.json"\n',
         'R = Path(__file__).parents[2]\nT = R.joinpath("kit", "a.md")\n',
         'import survey\nT = Path(survey.__file__).parents[2] / "kit"\n',
     ],
