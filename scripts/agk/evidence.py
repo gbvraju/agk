@@ -121,7 +121,7 @@ from common import (
     temp_env,
     utf8_output,
 )
-from impact import impact
+from impact import impact, quick_selection
 from prepush import (
     LOCK,
     NO_RECORD_COMMENTS,
@@ -665,10 +665,12 @@ def planned_runs(
         whole, _ = selected_workers(tree, quick_sets(tree, found, areas)[0])
         for name, command, cwd, _reason in whole:
             planned[("whole", name)] = (command, tree / cwd)
-        try:  # brief #2200: the selection of `quick_selection = "selected"`
-            more, _ = selected_workers(tree, quick_selected_sets(tree, found, areas)[0])
+        try:  # brief #2200: the selection, only where the head sets `quick_selection = "selected"`
+            chosen = quick_selection(tree) == "selected"
+            more = quick_selected_sets(tree, found, areas)[0] if chosen else []
         except CheckError:
             return planned
+        more, _ = selected_workers(tree, more)
         for name, command, cwd, _reason in more:
             planned[("selected", name)] = (command, tree / cwd)
     return planned
