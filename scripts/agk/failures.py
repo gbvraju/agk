@@ -41,8 +41,8 @@ closed by hand) takes the record of the newest merged pull request that names it
 when that record's `Symptom:` names the test as a whole word: the id or its last part (brief #2136,
 Q-2136-1). The issues titled `The default branch is red` opened in the last 14 days, open or closed,
 are read the same way (one more listing call, Q-2136-1 (a)), and each of them with no record prints
-`seen: #<n> (no fix record)` after the other lines, at most three. No match prints nothing; a read that fails prints one line naming what could not be read
-and exits 4.
+`seen: #<n> (no fix record)` after the other lines, at most three. No match prints nothing; a read
+that fails prints one line naming what could not be read and exits 4.
 
 Brief #768, build (h) (rules 6 and 13): `files` is the one subcommand that writes, and only below
 `.agk-failures/` at the top of the work tree. `--from DIR` copies the regular files that
@@ -437,7 +437,9 @@ def fixed_by(pulls: list) -> dict[int, int]:
     return {n: value[0] for n, value in fix_records(pulls).items()}
 
 
-def seen_before(sig: str, test_id: str, issues: list, pulls: list, reds: list = ()) -> list[str]:
+def seen_before(
+    sig: str, test_id: str, issues: list, pulls: list, reds: list | tuple = ()
+) -> list[str]:
     """Rule 9's lines, then `seen: #<n> (no fix record)` for each red issue with none (brief #2136
     answer 4), newest first, at most `SEEN_MAX` of each."""
     records = fix_records(pulls)

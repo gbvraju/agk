@@ -344,9 +344,8 @@ def test_req_053_ac6_the_red_issues_are_one_listing_call(gh, capsys, clock):
 
 
 def test_req_053_ac6_the_red_title_is_the_router_s():
-    import session
-
-    assert failures.RED_TITLE == session.RED_TITLE
+    """The router's title, which `tests/kit/test_next_red.py` pins for its own constant."""
+    assert failures.RED_TITLE == "The default branch is red"
 
 
 KIT = Path(__file__).resolve().parents[2]
