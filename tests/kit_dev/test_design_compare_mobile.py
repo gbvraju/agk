@@ -64,7 +64,8 @@ if last.startswith("file://"):
 imported = src.startswith("http://{host}/")
 body = None
 if imported and opt("--proxy-server") and conf["fetch"]:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({{"http": opt("--proxy-server")}}))
+    proxy = urllib.request.ProxyHandler({{"http": opt("--proxy-server")}})
+    opener = urllib.request.build_opener(proxy)
     body = opener.open(src, timeout=10).read()
 target = opt("--screenshot")
 w, h = (int(n) for n in opt("--window-size").split(","))
@@ -144,7 +145,8 @@ def scale(call: str) -> int:
 
 def snapshot(root: Path) -> dict[str, bytes]:
     folder = root / "docs" / "design" / "imported"
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    found = (p for p in folder.rglob("*") if p.is_file())
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in found}
 
 
 def test_a_mobile_imported_page_is_shot_in_the_phone_frame_at_each_phone_size(tmp_path):
@@ -209,7 +211,7 @@ def test_another_picture_keeps_its_own_size_shot(tmp_path, size):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout == "home/empty match\n"
     assert [window(c) for c in calls] == [size, size]
-    assert all(scale(c) == 1 and c.split()[-1] != "" for c in calls)
+    assert all(scale(c) == 1 for c in calls)
     assert calls[0].split()[-1].endswith("--empty.html")
 
 
