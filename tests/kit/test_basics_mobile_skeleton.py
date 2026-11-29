@@ -303,3 +303,37 @@ def test_req079_every_work_type_with_a_stack_row_has_a_shape_or_a_said_reason():
     assert set(basics.NO_SKELETON) <= set(playbook_format.WORK_TYPES)
     assert not set(basics.NO_SKELETON) & set(basics.SHAPES)
     assert set(basics.SHAPES) | set(basics.NO_SKELETON) == set(playbook_format.WORK_TYPES)
+
+
+def test_req079_an_older_playbook_copy_keeps_the_react_rules_in_the_composed_floor(tmp_path):
+    """Answer 3: a project's own `mobile.toml` with a node entry of codes only (the form main
+    shipped before ADR-0817) composes with no refusal and keeps the React rules."""
+    root = project(tmp_path)
+    (root / "package.json").write_text('{"name": "sample"}\n', encoding="utf-8")
+    shipped = next(
+        e
+        for e in tomllib.loads((KIT_ROOT / "config/standards.toml").read_text("utf-8"))["standards"]
+        if e["stack"] == "node"
+    )
+    codes = ", ".join(f'"{c}"' for c in shipped["rules"]["codes"])
+    book = root / "config/playbooks/mobile.toml"
+    book.write_text(
+        book.read_text(encoding="utf-8")
+        + '\n[[standards]]\nstack = "node"\nlint = "node-lint"\nformat = "node-format"\n'
+        + 'type = "node-type"\nconfig = "package.json"\n'
+        + f'rules = {{ tool = "eslint", codes = [{codes}] }}\n',
+        encoding="utf-8",
+    )
+    _, entries, problems = check_playbooks.standard(playbook_format.path(root, "mobile"), root)
+    assert problems == []
+    node = next(e for e in entries if e["stack"] == "node")
+    assert node["rules"]["work_types"] == {"mobile": list(REACT_RULES)}
+    dropped = book.read_text(encoding="utf-8").replace(
+        f"codes = [{codes}] }}", f"codes = [{codes}], work_types = {{ mobile = [] }} }}"
+    )
+    book.write_text(dropped, encoding="utf-8")
+    problems = check_playbooks.standard(playbook_format.path(root, "mobile"), root)[2]
+    assert problems == [
+        "SPEC-0072 rule 2: config/playbooks/mobile.toml: a pack's `rules` drops a rule code "
+        "(key: standards.rules)"
+    ]
