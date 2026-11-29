@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's direction on brief #2185, 2026-11-29, quoted below)
-- Related: brief #2185, SPEC-0065 rule 2, SPEC-0055 rule 4, ADR-0618, ADR-0620, ADR-0622, ADR-0624, brief #2178,
+- Related: brief #2185, SPEC-0065 rules 2 and 7, SPEC-0055 rule 4, ADR-0618, ADR-0620, ADR-0622, ADR-0624, brief #2178,
   brief #2179, plan #661
 - Requirements: REQ-072
 
@@ -44,7 +44,12 @@ do machine work after the person's plain yes. The owner's direction, quoted as d
 7. **The class stays closed.** `ENV_STEPS` maps each test environment name (`emulator`, `simulator`) to the setup
    step that provides it, and a test fails when a playbook, a kit template or the foundation names an `env` that
    map lacks.
-8. Path classes changed: `scripts/agk/` (`setup.py`), `skills/` (`skills/setup/SKILL.md`), `agk.toml` (the
+8. **A change to SPEC-0065 rule 7's list of installs** (Q-2185-4). For a mobile project, setup also installs a JDK,
+   the Android SDK packages by the command-line tools' `sdkmanager` and an emulator image, after the person's yes;
+   rule 7's list (Python, Node.js, git, GitHub CLI, Claude Code, PowerShell 7 and the container engine) gains these
+   for that work type only. The maintainer's answer on #2188 (comment 7258606683), quoted as data: "Maintainer
+   answer: Q-2185-4 (a) accept the mobile installs, recorded in ADR-0907 as a change to SPEC-0065 rule 7".
+9. Path classes changed: `scripts/agk/` (`setup.py`), `skills/` (`skills/setup/SKILL.md`), `agk.toml` (the
    test map's new file) and `tests/kit/` (`test_setup_mobile.py`).
 
 ## Consequences
