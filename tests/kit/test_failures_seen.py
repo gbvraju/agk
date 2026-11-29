@@ -267,6 +267,88 @@ def test_req_053_ac6_the_issue_s_own_record_comes_before_the_pull_request_s(gh, 
     assert [ln.split()[2] for ln in seen(capsys, test=FULL)[1]] == ["#12", "#30"]
 
 
+NOW = "2026-11-29T03:00:00Z"
+
+
+def red(number: int, created: str = "2026-11-28T09:11:19Z", state: str = "closed", **extra) -> dict:
+    """An issue the router opens on a red default branch: no label of `found-bug`, no record."""
+    item = {
+        "number": number,
+        "title": "The default branch is red",
+        "state": state,
+        "labels": [{"name": "agk-brief"}],
+        "created_at": created,
+        "body": "Answers:\n1. Failing check: governance\n2. Head: c1162b7\n3. Run: example.com",
+    }
+    item.update(extra)
+    return item
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    import datetime
+
+    now = datetime.datetime.fromisoformat(NOW.replace("Z", "+00:00"))
+    monkeypatch.setattr(failures, "utc_now", lambda: now)
+
+
+def test_req_053_ac6_a_red_branch_issue_is_found_by_its_fix_record(gh, capsys, clock):
+    """Brief #2136 answers 2 and 5, Q-2136-1 (a): the 28 Nov repeat as it happened, a red issue
+    (#2105) fixed by #2106 whose `Symptom:` names the test, is found by that test."""
+    gh.serve(
+        [red(2105)],
+        [recorded(2106, 2105, f"governance red on main: {NAME} saw two more reads.")],
+    )
+    code, lines = seen(capsys, sig=OTHER, test=FULL)
+    assert (code, lines) == (
+        0,
+        [f"seen before: #2105 governance red on main: {NAME} saw two more reads.; fixed by #2106"],
+    )
+
+
+def test_req_053_ac6_only_red_issues_of_the_last_14_days_with_the_exact_title(gh, capsys, clock):
+    gh.serve(
+        [
+            red(10, created="2026-11-14T02:59:59Z"),  # older than 14 days
+            red(12, title="The default branch is red again"),
+            red(14, pull_request={"url": "https://example.com/pr/14"}),
+            red(16, created="2026-11-15T03:00:00Z"),  # 14 days old: inside
+        ],
+        [recorded(n + 1, n, f"{NAME} failed") for n in (10, 12, 14, 16)],
+    )
+    assert seen(capsys, sig=OTHER, test=FULL)[1] == [
+        f"seen before: #16 {NAME} failed; fixed by #17"
+    ]
+
+
+def test_req_053_ac6_a_red_issue_with_no_fix_record_is_listed_after(gh, capsys, clock):
+    gh.serve(
+        [red(20, state="open"), red(18), red(16), bare(14)],
+        [recorded(17, 16, f"{NAME} failed"), pull(19, 18)],  # 18: a pull request, no record
+    )
+    assert seen(capsys, sig=OTHER, test=FULL)[1] == [
+        f"seen before: #16 {NAME} failed; fixed by #17",
+        "seen: #20 (no fix record)",
+        "seen: #18 (no fix record)",
+    ]
+
+
+def test_req_053_ac6_the_red_issues_are_one_listing_call(gh, capsys, clock):
+    gh.serve([red(16)], [recorded(17, 16, f"{NAME} failed")])
+    seen(capsys, sig=OTHER, test=FULL)
+    issue_calls = [c for c in gh.calls() if any(a.startswith(f"repos/{REPO}/issues") for a in c)]
+    endpoints = [next(a for a in c if a.startswith("repos/")) for c in issue_calls]
+    assert any("state=closed&labels=found-bug" in e for e in endpoints)
+    red_calls = [e for e in endpoints if "state=all" in e]
+    assert len(red_calls) == 1 and "since=2026-11-15T03:00:00Z" in red_calls[0]
+
+
+def test_req_053_ac6_the_red_title_is_the_router_s():
+    import session
+
+    assert failures.RED_TITLE == session.RED_TITLE
+
+
 KIT = Path(__file__).resolve().parents[2]
 
 

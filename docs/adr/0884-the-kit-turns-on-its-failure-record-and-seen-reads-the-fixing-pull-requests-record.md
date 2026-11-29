@@ -28,15 +28,22 @@ record is only in the merged pull request that names it with `Fixes-failure:` (#
    around the word aside. Nothing else in the issue's body is read for a match (Q-2136-1: no text search).
 3. The order and the limit of rule 9 are unchanged: the exact signature first, then the same test, newest first,
    at most three lines. An issue's own record is read before a pull request's.
-4. Reading the issues titled `The default branch is red` beside the `found-bug` issues (brief answer 2) is not built:
-   it goes beyond SPEC-0046 rule 9 and waits for the owner's ruling on Q-2136-1.
+4. `seen` also reads the issues titled exactly `The default branch is red` (`session.RED_TITLE`), open or closed,
+   opened in the last 14 days, with one more listing call (`issues?state=all&since=`), as decision 2 reads a
+   `found-bug` issue: by its record, from its body or from the fixing pull request. This changes SPEC-0046 rule 9,
+   which named the closed `found-bug` issues only, by the owner's ruling (Q-2136-1 (a), comment 7250283464).
+5. A red issue of that window with no fix record, in its body or in a pull request, prints
+   `seen: #<n> (no fix record)` after the `seen before:` lines, newest first, at most three (brief answer 4).
 
 ## Consequences
 
 A builder on a red default branch of the kit now runs runbook step 3. A found bug closed by hand, whose fix record
 names its test, is found as seen before. `failures.py run` and `issue-body` act in the kit as SPEC-0046 describes for a
-project that turns the setting on. A record whose `Symptom:` names no test (as #2115's) still matches nothing.
+project that turns the setting on. A new `found-bug` issue opened by `run` carries the same lines. A record whose `Symptom:` names no test (as #2115's) still matches nothing.
+
+On main of 2026-11-29, `seen` with the 28 Nov test id names #2105, fixed by #2106. A record-less red issue, such as one
+closed by a re-run, is still listed as having no record.
 
 ## Residual
 
-- 2026-11-29: the owner's ruling on Q-2136-1, whether `seen` also reads the `The default branch is red` issues.
+None.
