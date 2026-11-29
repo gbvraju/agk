@@ -784,7 +784,9 @@ def test_req066_2002_the_warnings_stay_after_the_fail_day(tmp_path):
 # --- brief #2143 (ADR-0887): a file an Approved rule governs asks that rule's Spec fit ------------
 
 KIT = SCRIPTS.parents[1]
-GOVERNED = "Touches: scripts/agk/parts_record.py, kit/manifest.json, docs/adr/0881-*, changelog.d/*\n"
+GOVERNED = (
+    "Touches: scripts/agk/parts_record.py, kit/manifest.json, docs/adr/0881-*, changelog.d/*\n"
+)
 SEEN = "Touches: agk.toml, scripts/agk/failures.py, docs/adr/0884-*, changelog.d/*\n"
 FIT_2129 = "Spec fit: SPEC-0076 rule 7 within\n"
 FIT_2136 = "Spec fit: SPEC-0046 rule 7 within\n"
@@ -792,13 +794,15 @@ WHERE = "; name it in Spec fit: (setting: config/spec-paths.txt)"
 
 
 def governed_root(tmp_path: Path, paths: str | None = None, day: str = "") -> Path:
-    """A root with the kit's own SPEC-0001 and SPEC-0046 and the kit's list, or PATHS."""
+    """A root with the kit's own SPEC-0001, SPEC-0046 and SPEC-0076 and the kit's list, or PATHS."""
     root = fit_root(tmp_path, day=day)
-    for number in ("0001", "0046"):
+    for number in ("0001", "0046", "0076"):
         for spec in (KIT / "docs" / "specs").glob(f"{number}-*.md"):
             (root / "docs" / "specs" / spec.name).write_bytes(spec.read_bytes())
     (root / "config").mkdir()
-    text = (KIT / "config" / "spec-paths.txt").read_text(encoding="utf-8") if paths is None else paths
+    text = (
+        (KIT / "config" / "spec-paths.txt").read_text(encoding="utf-8") if paths is None else paths
+    )
     (root / "config" / "spec-paths.txt").write_text(text, encoding="utf-8")
     return root
 
@@ -836,7 +840,9 @@ def test_req066_2143_brief_2136s_lines_warn_naming_spec_0046_rule_9(tmp_path):
     assert [w for w in fit(body, governed_root(tmp_path))[1] if "governed" in w] == [
         f"spec fit: scripts/agk/failures.py is governed by SPEC-0046 rule 9{WHERE}"
     ]
-    assert "SPEC-0046 rule 9" in " ".join(fit(governed(SEEN, FIT_2136), governed_root(tmp_path / "b"))[1])
+    assert "SPEC-0046 rule 9" in " ".join(
+        fit(governed(SEEN, FIT_2136), governed_root(tmp_path / "b"))[1]
+    )
 
 
 def test_req066_2143_a_brief_fitting_both_and_a_glob_entry(tmp_path):
@@ -869,7 +875,9 @@ def test_req066_2143_an_absent_or_empty_list_changes_nothing(tmp_path, paths):
         ("kit/manifest.json SPEC-0999 rule 1\n", "line 2 names a rule SPEC-0999 does not have"),
     ],
 )
-def test_req066_2143_a_bad_line_is_refused_naming_the_setting_never_the_text(tmp_path, line, message):
+def test_req066_2143_a_bad_line_is_refused_naming_the_setting_never_the_text(
+    tmp_path, line, message
+):
     """REQ-066: answer 3: refused with exit 2, naming the line number, never its text."""
     root = governed_root(tmp_path, paths="# the kit's list\n" + line)
     out = check(tmp_path, governed(GOVERNED), "--root", str(root))
@@ -894,4 +902,6 @@ def test_req066_2143_the_check_runs_from_the_command_line(tmp_path):
     """REQ-066: answer 2: the one reading every writer reaches carries it (`brief_result`)."""
     out = check(tmp_path, governed(GOVERNED, FIT_2129), "--root", str(governed_root(tmp_path)))
     assert out.returncode == 0, out.stdout
-    assert f"warning: spec fit: kit/manifest.json is governed by SPEC-0001 rule 7{WHERE}" in out.stdout
+    assert (
+        f"warning: spec fit: kit/manifest.json is governed by SPEC-0001 rule 7{WHERE}" in out.stdout
+    )

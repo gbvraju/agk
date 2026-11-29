@@ -1,0 +1,1 @@
+- Brief check: a brief whose `Touches:` names a file listed in `config/spec-paths.txt` must name that Approved spec's listed rules in its `Spec fit:` line; it warns, then fails from `[flow] brief_study_fails_from` (brief #2143, ADR-0887)
