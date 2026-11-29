@@ -50,8 +50,10 @@ def run_upgrade(root, *args):
 
 
 def opt_in(root):
-    with open(root / "agk.toml", "a", encoding="utf-8") as fh:
-        fh.write("experimental_reviewer = true\n")
+    """The top-level key set above the template's tables (brief #2135, ADR-0883: the template
+    ends with `[packs]`, `[parts]` and `[domain]`, so an appended line would land in `[domain]`)."""
+    path = root / "agk.toml"
+    path.write_text("experimental_reviewer = true\n" + path.read_text(encoding="utf-8"), "utf-8")
 
 
 def test_ac3_manifest_lists_the_four_experimental_paths_outside_the_verbatim_set():

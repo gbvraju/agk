@@ -120,3 +120,30 @@ governance = { level = "light" }
 # [models.routes]
 # strongest = { task = "builder-strongest" }
 # mid = { task = "builder-mid" }
+
+# The knowledge tables (brief #2135, REQ-084), live at the defaults the readers apply when a table is absent, so one edit switches
+# a feature on; each value's form and its other values are in docs/guides/reference.md. Any other key or value is refused, naming
+# the setting (packs.<key>, parts.<key>, domain.<key>). A change needs an ADR in the same pull request (agk.toml is protected).
+[packs]
+# The packs in use, each { id, version, sha256 } of config/packs/<id>/agk-pack.toml; [] reads agk-core only (docs/guides/reference.md).
+use = []
+# The lowest pack tier accepted: official, curated or community (docs/guides/reference.md).
+trust = "curated"
+# Months, 1 to 60, after which a pack's as_of date is reported stale (docs/guides/reference.md).
+stale_months = 12
+# The documentation servers by name, each declared in a used pack's permissions.mcp; [] allows none (docs/guides/reference.md).
+mcp = []
+
+[parts]
+# optional reports a missing parts record; required holds a plan until the record exists (docs/guides/reference.md).
+record = "optional"
+# Months, 1 to 60, after which a part's record is reported old (docs/guides/reference.md).
+max_age_months = 12
+# The advisories that count: critical-high, critical or any (docs/guides/reference.md).
+advisories = "critical-high"
+
+[domain]
+# The domain packs in order, each a pack under config/domains/ that passes check_domains.py; [] reads none (docs/guides/reference.md).
+packs = []
+# Months, 1 to 60, after which a domain pack is reported stale (docs/guides/reference.md).
+stale_months = 12
