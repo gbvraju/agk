@@ -171,6 +171,7 @@ whole_tests = [
   "tests/kit_dev/test_intelligent_testing.py",  # whole: every test file and map entry of the kit
   "tests/kit/test_core_contradictions.py",  # whole: every core rule file of the kit (Q-F7-1)
   "tests/kit_dev/test_kit_paths_resolved.py",  # whole: every kit script and hook's kit-file lookups
+  "tests/kit_dev/test_shipped_reads.py",  # whole: every shipped script's reads of kit/ (ADR-0886)
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
@@ -354,6 +355,9 @@ tests = [
 [[testing.map]]
 code = "config/forms/domain-*.md"
 tests = ["tests/kit/test_domain_model.py"]
+[[testing.map]]
+code = "config/forms/glossary.md"
+tests = ["tests/kit/test_glossary_step.py"]
 [[testing.map]]
 code = "config/forms/parts.md"
 tests = ["tests/kit/test_parts_record.py"]
@@ -1168,13 +1172,13 @@ tests = ["tests/kit/test_contracts.py", "tests/kit/test_run_gates.py"]
 code = "scripts/agk/basics.py"
 tests = ["tests/kit/test_skeleton_basics.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
-code = "kit/templates/skeleton/**"
+code = "config/forms/skeleton/**"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
-code = "kit/templates/project-*"
+code = "config/forms/project-*"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
-code = "kit/templates/deploy.md"
+code = "config/forms/deploy.md"
 tests = ["tests/kit/test_skeleton_basics.py"]
 [[testing.map]]
 code = "kit/templates/contract-openapi.json"
@@ -1183,7 +1187,7 @@ tests = ["tests/kit/test_contracts.py"]
 code = "kit/templates/data-model.md"
 tests = ["tests/kit/test_contracts.py"]
 [[testing.map]]
-code = "kit/templates/architecture.md"
+code = "config/forms/architecture.md"
 tests = [
   "tests/kit/test_layers_step.py", "tests/kit/test_contracts.py", "tests/kit/test_architecture_record.py",
   "tests/kit/test_domain_architecture.py",

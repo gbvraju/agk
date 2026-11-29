@@ -145,7 +145,7 @@ def test_req079_a_request_id_is_never_read_as_personal_data():
     The id stays random and 12 characters long, but is letters only, so the log's own guard
     (`scrub`) never changes it, and the log lines keep the id the user is shown.
     """
-    source = KIT_ROOT / "kit" / "templates" / "skeleton" / "python" / "common" / "logs.py"
+    source = KIT_ROOT / "config" / "forms" / "skeleton" / "python" / "common" / "logs.py"
     spec = importlib.util.spec_from_file_location("skeleton_logs_1655", source)
     assert spec and spec.loader
     logs = importlib.util.module_from_spec(spec)

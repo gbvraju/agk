@@ -23,3 +23,9 @@ annotation, the one the kit's REUSE.toml holds:
     path: docs/adr/TEMPLATE.md
     path: docs/briefs/TEMPLATE.md
     path: docs/specs/TEMPLATE.md
+    path: config/forms/architecture.md
+    path: config/forms/deploy.md
+    path: config/forms/glossary.md
+    path: config/forms/project-readme.md
+    path: config/forms/project-settings-example.txt
+    path: config/forms/skeleton/**
