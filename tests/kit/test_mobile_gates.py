@@ -129,6 +129,17 @@ def test_a_mobile_inventory_without_offline_fails_and_with_it_passes(tmp_path: P
     assert di.inventory_problems(project(tmp_path / "b", offline="yes")) == []
 
 
+def test_a_no_screen_requirement_needs_no_offline_state(tmp_path: Path) -> None:
+    """REQ-079: brief #2178 answer 5 (a requirement read `no screen:` has no screen to draw)."""
+    root = project(tmp_path)
+    text = (root / INVENTORY).read_text(encoding="utf-8")
+    text = text.replace("- Screens: books", "- Screens: no screen: a nightly job")
+    text = text.split("## Screens", 1)[0] + "## Screens\n"
+    (root / INVENTORY).write_text(text, encoding="utf-8")
+    assert di.offline_problems(root) == []
+    assert not [p for p in di.inventory_problems(root) if "offline" in p]
+
+
 def test_a_web_app_inventory_without_offline_passes(tmp_path: Path) -> None:
     """REQ-079: brief #2178 answer 1 (other work types unchanged)."""
     assert di.inventory_problems(project(tmp_path, work_type="web-app", offline=None)) == []
