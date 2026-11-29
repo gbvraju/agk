@@ -256,7 +256,7 @@ def test_req079_no_work_type_and_other_shapes_are_said_plainly(tmp_path, capsys)
     assert basics.main(["write", "--root", str(root)]) == 0
     assert capsys.readouterr().out.strip() == "basics: not run: no work type (setting: work_type)"
     assert not (root / "README.md").exists()
-    other = project(tmp_path / "other", work_type="mobile")
+    other = project(tmp_path / "other", work_type="rag-app")
     assert basics.main(["write", "--root", str(other)]) == 0
     out = capsys.readouterr().out
     assert "not written: basics: no skeleton for this work type yet (setting: work_type)" in out
