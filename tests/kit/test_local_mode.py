@@ -599,7 +599,7 @@ def test_req069_a_refused_record_after_the_disables_exits_3(repo, tmp_path):
 
 
 def test_req069_a_refused_disable_opens_no_record(repo, tmp_path):
-    """REQ-069: brief #2216 answer 2, the conservative reading: a workflow still on is no local mode."""
+    """REQ-069: brief #2216 answer 2, the conservative reading: a workflow still on records none."""
     folder = api(tmp_path, ACTIVE, issues=OTHER_ISSUES)
     refuse(folder, "put-102-disable", 403)
     proc = local_mode(repo, folder, "enter", "--write")
