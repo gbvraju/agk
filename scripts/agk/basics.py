@@ -102,6 +102,7 @@ def rendered(root: Path, shape: str, pkg: str, what: str) -> dict[str, tuple[str
     check = f"Check it: `python3 -m {pkg} --check` (asks the health address once)\n"
     variables = {
         "project": slug(root.resolve().name),
+        "plugin": kit_root.PLUGIN_ROOT,  # the resolver alone names the variable (ADR-0630)
         "settings": "\n".join(f"# {SETTING[n][0]}\n{n}=<{SETTING[n][1]}>" for n in names),
         "what": f"{what}. The foundation wrote its settings check, its safe log"
         + (" and its health address." if shape == "server" else " and its run line."),

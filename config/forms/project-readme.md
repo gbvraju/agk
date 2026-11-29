@@ -17,7 +17,7 @@ Test it (PowerShell): `py -m pytest -q`
 
 The kit's standards check needs its pinned tools once in this Python: `python3 -m pip install -r config/ci-tools.txt`,
 or in a project that uses the kit as a plugin
-`python3 -m pip install -r "${CLAUDE_PLUGIN_ROOT}/config/ci-tools.txt"`.
+`python3 -m pip install -r "{{plugin}}/config/ci-tools.txt"`.
 
 ## Deploy it
 
