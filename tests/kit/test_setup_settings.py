@@ -31,8 +31,7 @@ TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0",
 SECRET = re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}|github_pat_|password\s*[=:]", re.IGNORECASE)
 SET = 'execution = "local"\nreview_mode = "solo"\npr_mode = "flow"\n'
 SET += '[flow]\nmax_builders = 2\nbuilder_memory_gb = 3\n'
-SET += 'launch_adapter = "bash scripts/start-session-local.sh"\n'
-SET += '[autopilot]\nmode = "assist"\n'
+SET += '[autopilot]\nmode = "assist"\nadapter = "bash scripts/start-session-local.sh"\n'
 
 
 def machine(**over) -> dict:
@@ -215,7 +214,8 @@ def test_ac5_the_windows_answer_maps_to_the_adapter(tmp_path, capsys):
         extra = ["--yes", *answers("where=local", f"windows={pick}")]
         code, _ = run(root, capsys, "settings", fake, extra)
         config = setup.tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
-        assert code == 0 and config["flow"]["launch_adapter"] == setup.wsl.ADAPTERS[kind]
+        assert code == 0 and config["autopilot"]["adapter"] == setup.wsl.ADAPTERS[kind]
+        assert "launch_adapter" not in config["flow"]  # brief #2215: the key the kit reads now
         assert config["flow"]["max_builders"] == 2  # one person: this machine's figure
 
 
@@ -312,3 +312,43 @@ def test_ac5_a_change_that_would_not_parse_makes_no_branch(tmp_path, capsys, mon
     assert code == 1 and "would not parse" in out
     assert git(root, "branch", "--show-current") == "main"
     assert git(root, "branch", "--list", "agk/*") == ""
+
+
+def test_ac5_a_local_linux_project_gets_the_autopilot_adapter():
+    """REQ-072 AC5: brief #2215 answer 1: `[autopilot] adapter`, never `[flow] launch_adapter`,
+    with `[autopilot] mode = "assist"` when the project has no `[autopilot]` table."""
+    builders = {"figure": 1, "per_builder_gb": 3}
+    got = setup.proposals({"execution": "local"}, {"where": "local"}, builders, machine())
+    assert ("autopilot", "adapter", setup.wsl.ADAPTERS["wsl"]) in got
+    assert ("autopilot", "mode", "assist") in got
+    assert not any(key == "launch_adapter" for _, key, _ in got)
+    table = {"execution": "local", "autopilot": {"mode": "on"}}
+    got = setup.proposals(table, {"where": "local"}, builders, machine())
+    assert ("autopilot", "adapter", setup.wsl.ADAPTERS["wsl"]) in got
+    assert not any(key == "mode" for _, key, _ in got)  # answer 3: proposed only when absent
+    for held in ({"autopilot": {"adapter": "bash x.sh"}}, {"flow": {"launch_adapter": "bash x.sh"}}):
+        got = setup.proposals({"execution": "local", **held}, {}, builders, machine())
+        assert not any(key in ("adapter", "launch_adapter") for _, key, _ in got)  # kept as set
+
+
+@pytest.mark.parametrize(
+    "where, fake, extra",
+    [
+        ("local", machine(), {}),
+        ("local", machine(os="Windows", wsl="present", admin=True), {"windows": "wsl"}),
+        ("local", machine(os="Windows", wsl="present", admin=True), {"windows": "native"}),
+        ("hosted", machine(), {}),
+        ("personal", machine(), {}),
+    ],
+)
+def test_ac5_no_proposal_is_a_setting_the_autopilot_replaced(tmp_path, where, fake, extra):
+    """REQ-072 AC5: brief #2215 answer 5: every proposal setup makes, applied to the file, passes
+    `config.legacy_autopilot`, so doctor's autopilot-settings check is ok on the first run."""
+    import config as kit_config
+
+    builders = {"figure": 2, "per_builder_gb": 3}
+    answers_ = {"where": where, "team": "solo", **extra}
+    text = 'review_mode = "solo"\n'
+    for item in setup.proposals(setup.tomllib.loads(text), answers_, builders, fake):
+        text = setup.set_key(text, *item)
+    assert kit_config.legacy_autopilot(setup.tomllib.loads(text)) == []
