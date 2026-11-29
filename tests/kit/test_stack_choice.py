@@ -498,9 +498,11 @@ def test_req_079_web_app_and_default_rows_are_unchanged(tmp_path):
 
 
 def test_req_079_a_project_row_for_mobile_replaces_the_kits(tmp_path):
-    """REQ-079: brief #2176 answer 3, a later layer's `mobile` row replaces the kit's (SPEC-0077 rule 5)."""
+    """REQ-079: brief #2176 answer 3, a later `mobile` row replaces the kit's (SPEC-0077 rule 5)."""
     kit = next(
-        r for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"] if r["work_type"] == "mobile"
+        r
+        for r in tomllib.loads(DEFAULTS.read_text("utf-8"))["default"]
+        if r["work_type"] == "mobile"
     )
     own = {**kit, "description": "an invented phone app shape at example.com"}
     root = project(tmp_path, None, '\n[delivery]\nwork_type = "mobile"\n')
@@ -517,7 +519,9 @@ def test_req_079_a_project_row_for_mobile_replaces_the_kits(tmp_path):
 def test_req_079_a_flutter_tree_keeps_its_own_stack(tmp_path):
     """REQ-079: brief #2176 answer 4, a committed Dart tree is kept, never rewritten (SPEC-0057)."""
     root = project(tmp_path, None, '\n[delivery]\nwork_type = "mobile"\n')
-    (root / "pubspec.yaml").write_text("name: zz_app\ndependencies:\n  flutter:\n", encoding="utf-8")
+    (root / "pubspec.yaml").write_text(
+        "name: zz_app\ndependencies:\n  flutter:\n", encoding="utf-8"
+    )
     start(root)
     proc = engines(root, "stack-write", "--ref", "main", "--date", "2026-11-20")
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -528,7 +532,7 @@ def test_req_079_a_flutter_tree_keeps_its_own_stack(tmp_path):
 
 
 def test_req_079_every_screen_work_type_has_a_stack_row():
-    """REQ-079: brief #2176 answer 5, a work type that names a screen never falls back to the default row."""
+    """REQ-079: brief #2176 answer 5, a screen work type never takes the default row."""
     sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
     from design_usability import SCREEN_WORK_TYPES
     from playbook_format import WORK_TYPES
