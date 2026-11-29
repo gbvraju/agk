@@ -201,3 +201,18 @@ def test_req_053_ac6_a_bad_signature_is_a_usage_error(gh, capsys):
     assert code == 2
     assert "not-a-sig" not in "\n".join(lines)
     assert gh.calls() == []
+
+
+KIT = Path(__file__).resolve().parents[2]
+
+
+def test_req_053_ac6_the_kit_turns_its_failure_record_on():
+    """Brief #2136 answer 1: the kit's own `agk.toml` sets `[failures] issues = true`, so its
+    runbook's `seen` step runs; artifacts stay off and no artifact path is set."""
+    import config
+
+    assert config.failures_settings(KIT) == {
+        "issues": True,
+        "artifacts": False,
+        "artifact_paths": [],
+    }
