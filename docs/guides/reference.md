@@ -1444,7 +1444,11 @@ outside the kit's own repository (path class `evals/`). `check` reads `evals/rub
 <what> (setting: <key>)` line per problem, never a value. `median DIR` checks each run record `DIR/<product>/run-<n>.json` and prints
 per product and layer the median of three complete runs and the cost per accepted feature, or `<product> incomplete (<k> of 3 runs
 complete)`, never 0. A run saved `not priced` is priced from its saved tokens by the kit's `[cost.prices]` rows when it names one
-model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
+model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. A run
+saves its tokens by model too (`cost.by_model`), and such a run is priced exactly per model; a saved run of two or more models
+without it is priced at the dearest row of its models and reads `at most <x> usd (priced at median)`, and a cost that includes
+Claude Haiku 5.5 tokens, whose row is its price for prompts over 100,000 tokens, reads `at most` too; a model with no row stays
+`unknown` (brief #2172, ADR-0898). `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
 `spec_approvers` login as `--by`) and is refused under CI (setting `CI`); it then runs the product three times, each over a
 scratch files-forge sidecar with no GitHub token, through the person's own `--adapter` command on `strongest`, and has a fresh
 reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0. With `--resume` (brief #2164, ADR-0896) an `--out` that holds the product is allowed: each `run-<n>.json` that is a
@@ -1456,7 +1460,8 @@ as `run-<n>.json.old`; all three kept prints `ok eval: <product>: 3 runs kept`.
 
 Two kit-only commands of SPEC-0077 rule 10 (brief #2043, ADR-0847), never run by CI or a check. `write` turns the run records under
 `DIR` into `docs/runs/evals/<date>.md` (`- Status: proposed`): the kit and the rubric's hash, `tolerance`, one table row per product and
-layer with the three runs and the median (an incomplete run shown with its stage, never 0), the cost per accepted feature, and
+layer with the three runs and the median (an incomplete run shown with its stage, never 0), the cost per accepted feature priced as
+`median` prices it, and
 `- Regressions:` naming each median below the last accepted record's by more than `tolerance`; it never overwrites. `accept` sets
 `- Status: accepted` only on the person's plain yes in `--said` (in team mode a `spec_approvers` login as `--by`) and records one
 `Setup` entry; any other reply changes no file, and a record with a regression is never accepted. Where `evals/rubric.toml` is on the

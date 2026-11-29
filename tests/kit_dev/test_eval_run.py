@@ -742,7 +742,7 @@ def test_ac8_a_mix_of_saved_and_median_priced_runs_gives_one_marked_median(tmp_p
 @pytest.mark.parametrize(
     "over",
     [
-        {"models": ["model-a", "model-b"]},
+        {"models": ["model-a", "model-z"]},  # brief #2172: two models with rows give `at most`
         {"models": ["model-z"]},
         {"cost": {"cache_read": "unknown"}},
     ],
@@ -781,3 +781,107 @@ def test_ac8_the_kit_prices_its_own_runs_and_ships_no_price():
     )
     shipped = tomllib.loads((KIT_ROOT / "kit" / "templates" / "agk.toml").read_text("utf-8"))
     assert "prices" not in shipped.get("cost", {})
+
+
+# Brief #2172: a two-model run saves its tokens by model; a saved run is priced at most (REQ-084).
+TWO = ["model-a", "model-b"]
+DEAR = {"input": 3, "output": 4, "cache_write": 3.75, "cache_read": 0.3}
+
+
+def by_model(n: int, **over) -> dict:
+    """A two-model run saved not priced with its tokens by model: 1M input and 1M output each."""
+    each = {"input": 1_000_000, "output": 1_000_000, "cache_write": 0, "cache_read": 0}
+    rec = unpriced(n, models=TWO, cost={"input": 2_000_000, "output": 2_000_000})
+    rec["cost"]["by_model"] = {m: dict(each) for m in TWO}
+    rec.update(over)
+    return rec
+
+
+def test_ac8_a_two_model_run_saves_its_tokens_by_model():
+    """REQ-084 AC8: brief #2172 answer 1 (the totals unchanged; a figure not read is `unknown`)."""
+    eval_run = eval_module()
+    tokens = {"input": 10, "output": 20, "cache_write": 0, "cache_read": 5}
+    replies = [{"model": m, "tokens": tokens} for m in (*TWO, "model-a")]
+    replies.append({"model": "model-b", "tokens": dict(tokens, output=None)})
+    cost = eval_run.cost_of(replies, {})
+    assert cost["input"] == 40 and cost["output"] == "unknown"
+    assert cost["by_model"]["model-a"] == {
+        "input": 20,
+        "output": 40,
+        "cache_write": 0,
+        "cache_read": 10,
+    }
+    assert cost["by_model"]["model-b"]["output"] == "unknown"
+    assert eval_run.record_problems(record(1, cost=cost | {"total": 0}), "booking-web", 1) == []
+
+
+def test_ac8_the_record_form_refuses_a_bad_by_model_row_naming_it():
+    """REQ-084 AC8: brief #2172 answer 1 (each row's four kinds checked as `cost` is)."""
+    eval_run = eval_module()
+    for bad in ({"model-a": {"input": "lots"}}, {"model-a": 7}, []):
+        cost = dict(record(1)["cost"], by_model=bad)
+        found = eval_run.record_problems(record(1, cost=cost), "booking-web", 1)
+        assert ("rule 9", "a value of the wrong type", "cost.by_model") in found
+
+
+def test_ac8_a_two_model_run_with_by_model_is_priced_exactly(tmp_path):
+    """REQ-084 AC8: brief #2172 answers 2 and 8 (red on main: `unknown`)."""
+    eval_run = eval_module()
+    runs = write_runs(tmp_path / "runs", [by_model(1), by_model(2), by_model(3)])
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW, "model-b": DEAR}))
+    # (1 + 2) + (3 + 4) usd over three accepted features
+    assert "booking-web cost per accepted feature 3.33 usd (priced at median)" in report
+
+
+def test_ac8_a_saved_two_model_run_without_by_model_is_priced_at_most(tmp_path):
+    """REQ-084 AC8: brief #2172 answers 3 and 8 (the dearest row; the file never rewritten)."""
+    eval_run = eval_module()
+    old = [unpriced(n, models=TWO) for n in (1, 2, 3)]
+    runs = write_runs(tmp_path / "runs", old)
+    before = {p: p.read_bytes() for p in runs.rglob("*.json")}
+    _, report = eval_run.median(runs, prices_of(**{"model-a": ROW, "model-b": DEAR}))
+    # 1M input at 3 usd and 1M output at 4 usd over three accepted features
+    assert "booking-web cost per accepted feature at most 2.33 usd (priced at median)" in report
+    assert {p: p.read_bytes() for p in runs.rglob("*.json")} == before
+    mixed = write_runs(tmp_path / "mixed", [by_model(1), by_model(2), old[2]])
+    _, report = eval_run.median(mixed, prices_of(**{"model-a": ROW, "model-b": DEAR}))
+    assert "booking-web cost per accepted feature at most 3.33 usd (priced at median)" in report
+
+
+@pytest.mark.parametrize("rows", [{"model-a": ROW}, {"model-b": DEAR}])
+def test_ac8_a_model_with_no_row_stays_unknown_with_or_without_by_model(tmp_path, rows):
+    """REQ-084 AC8: brief #2172 answer 7 (never a guess, never 0)."""
+    eval_run = eval_module()
+    for name, rec in (("new", by_model), ("old", lambda n: unpriced(n, models=TWO))):
+        runs = write_runs(tmp_path / name, [rec(1), rec(2), rec(3)])
+        _, report = eval_run.median(runs, prices_of(**rows))
+        assert "booking-web cost per accepted feature unknown" in report
+
+
+def test_ac8_the_kit_prices_the_haiku_model_its_runs_use():
+    """REQ-084 AC8: brief #2172 answer 4 (`Q-2172-1`: the row's prices are `(verify)`)."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import metrics
+
+    assert {"claude-haiku-5-5", "claude-opus-5-5"} <= set(metrics.cost_prices(KIT_ROOT))
+
+
+def test_ac8_a_cost_that_includes_haiku_tokens_reads_at_most(tmp_path):
+    """REQ-084 AC8: brief #2172 `Q-2172-1` (answered: the long-prompt row reads `at most`)."""
+    eval_run = eval_module()
+    haiku = "claude-haiku-5-5"
+    saved = [record(n, models=[haiku]) for n in (1, 2, 3)]  # priced when saved
+    _, report = eval_run.median(write_runs(tmp_path / "saved", saved), {})
+    assert "booking-web cost per accepted feature at most 2.00 usd" in report
+    new = [by_model(n, models=["model-a", haiku]) for n in (1, 2, 3)]
+    for rec in new:
+        rec["cost"]["by_model"] = {
+            haiku: rec["cost"]["by_model"].pop("model-b"),
+            **rec["cost"]["by_model"],
+        }
+    _, report = eval_run.median(
+        write_runs(tmp_path / "new", new), prices_of(**{"model-a": ROW, haiku: DEAR})
+    )
+    assert "booking-web cost per accepted feature at most 3.33 usd (priced at median)" in report
+    _, report = eval_run.median(write_runs(tmp_path / "plain", [record(n) for n in (1, 2, 3)]), {})
+    assert "booking-web cost per accepted feature 2.00 usd" in report
