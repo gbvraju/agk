@@ -36,8 +36,13 @@ nothing and writes no file. It reads the closed `found-bug` issues whose body ho
 `Fixes-failure: #<issue>`, and prints at most three lines
 `seen before: #<issue> <symptom>; fixed by #<pull request>`: the exact signature first, then the
 same test id, newest issue first within each; an issue that no merged pull request names is
-skipped, and nothing is matched by text similarity. No match prints nothing; a read that fails
-prints one line naming what could not be read and exits 4.
+skipped, and nothing is matched by text similarity. An issue whose own body holds no record (one
+closed by hand) takes the record of the newest merged pull request that names it, and matches only
+when that record's `Symptom:` names the test as a whole word: the id or its last part (brief #2136,
+Q-2136-1). The issues titled `The default branch is red` opened in the last 14 days, open or closed,
+are read the same way (one more listing call, Q-2136-1 (a)), and each of them with no record prints
+`seen: #<n> (no fix record)` after the other lines, at most three. No match prints nothing; a read
+that fails prints one line naming what could not be read and exits 4.
 
 Brief #768, build (h) (rules 6 and 13): `files` is the one subcommand that writes, and only below
 `.agk-failures/` at the top of the work tree. `--from DIR` copies the regular files that
@@ -63,6 +68,7 @@ pull request the issue stays open and one line says so. It exits 0 on a green ru
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import os
@@ -106,6 +112,8 @@ NORMALISE = (  # rule 3, in this order, on the lower-cased line
 
 
 RECORD = ("Symptom:", "Cause:", "Reproduce:", "Fixed-by:")  # rule 7
+RED_TITLE = "The default branch is red"  # session.RED_TITLE, the router's issue (brief #2136)
+RED_DAYS = 14
 SEEN_MAX = 3
 PAGE = 100
 ORIGIN = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
@@ -308,61 +316,141 @@ def field(lines: list[str], name: str) -> str | None:
     return values[0] if len(values) == 1 and values[0] else None
 
 
-def candidates(sig: str, test_id: str, issues: list) -> list[tuple[int, str]]:
+def names_test(symptom: str, test_id: str) -> bool:
+    """The record's `Symptom:` names the test as one whole word: the id itself, or its last part
+    (the name after `::`; a file id is its path). Quotes and punctuation around a word are not
+    part of it; nothing is matched by text similarity (rule 9, Q-2136-1)."""
+    wanted = {test_id, test_id.rsplit("::", 1)[-1]}
+    return any(word.strip("`'\"(),.;:!?") in wanted for word in symptom.split())
+
+
+def candidates(
+    sig: str,
+    test_id: str,
+    issues: list,
+    records: dict[int, list[str]] | None = None,
+    reds: list | tuple = (),
+) -> list[tuple[int, str]]:
     """(issue, symptom) of the closed `found-bug` issues with a fix record, in rule 9's order:
-    the exact signature first, then the same test id, newest issue first within each."""
+    the exact signature first, then the same test id, newest issue first within each. An issue
+    whose own body holds no record takes the record of the merged pull request that names it
+    (`records`, brief #2136), which matches only when its `Symptom:` names the test; the red
+    default branch issues (`reds`, Q-2136-1 (a)) are read the same way."""
     exact: list[tuple[int, str]] = []
     same_test: list[tuple[int, str]] = []
-    for item in issues:
-        if (
-            not isinstance(item, dict)
-            or "pull_request" in item
-            or item.get("state") != "closed"
-            or not isinstance(item.get("number"), int)
-            or not any(
-                isinstance(lb, dict) and lb.get("name") == "found-bug"
-                for lb in item.get("labels", [])
-            )
-        ):
+    done: set[int] = set()
+    for item in [i for i in issues if closed_found_bug(i)] + list(reds):
+        if item["number"] in done:
             continue
+        done.add(item["number"])
         lines = body_lines(item)
+        record = lines
         if any(field(lines, name) is None for name in RECORD):
-            continue
-        symptom = field(lines, "Symptom:") or ""
+            record = (records or {}).get(item["number"], [])
+            if any(field(record, name) is None for name in RECORD):
+                continue
+        symptom = field(record, "Symptom:") or ""
+        same = field(lines, "Test:") == test_id or (
+            record is not lines and names_test(symptom, test_id)
+        )
         if scan_text(symptom):
             symptom = "(symptom withheld)"
         if field(lines, "Failure-signature:") == sig:
             exact.append((item["number"], symptom))
-        elif field(lines, "Test:") == test_id:
+        elif same:
             same_test.append((item["number"], symptom))
     return sorted(exact, reverse=True) + sorted(same_test, reverse=True)
 
 
-def fixed_by(pulls: list) -> dict[int, int]:
-    """Issue number -> the newest merged pull request whose body has `Fixes-failure: #<issue>`."""
-    newest: dict[int, tuple[str, int]] = {}
+def utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
+
+
+def red_issues(items: list, now: datetime.datetime) -> list[dict]:
+    """The issues titled exactly `RED_TITLE`, open or closed, opened in the last `RED_DAYS` days."""
+    found = []
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or "pull_request" in item
+            or item.get("title") != RED_TITLE
+            or not isinstance(item.get("number"), int)
+        ):
+            continue
+        try:
+            opened = datetime.datetime.fromisoformat(
+                str(item.get("created_at")).replace("Z", "+00:00")
+            )
+        except ValueError:
+            continue
+        if opened.tzinfo is not None and opened >= now - datetime.timedelta(days=RED_DAYS):
+            found.append(item)
+    return found
+
+
+def no_record(issues: list, records: dict[int, list[str]]) -> list[int]:
+    """The issues of `issues` with a fix record neither in their body nor in a pull request's."""
+
+    def recorded(item: dict) -> bool:
+        return any(
+            all(field(lines, name) is not None for name in RECORD)
+            for lines in (body_lines(item), records.get(item["number"], []))
+        )
+
+    return sorted({i["number"] for i in issues if not recorded(i)}, reverse=True)
+
+
+def closed_found_bug(item) -> bool:
+    return (
+        isinstance(item, dict)
+        and "pull_request" not in item
+        and item.get("state") == "closed"
+        and isinstance(item.get("number"), int)
+        and any(
+            isinstance(lb, dict) and lb.get("name") == "found-bug" for lb in item.get("labels", [])
+        )
+    )
+
+
+def fix_records(pulls: list) -> dict[int, tuple[int, list[str]]]:
+    """Issue number -> (pull request, its body lines): the newest merged pull request whose body
+    has `Fixes-failure: #<issue>`."""
+    newest: dict[int, tuple[str, int, list[str]]] = {}
     for pr in pulls:
         if not isinstance(pr, dict) or not pr.get("merged_at"):
             continue
         if not isinstance(pr.get("number"), int):
             continue
         key = (str(pr["merged_at"]), pr["number"])
-        for ln in body_lines(pr):
+        lines = body_lines(pr)
+        for ln in lines:
             match = re.fullmatch(r"Fixes-failure: #(\d+)", ln)
             if match:
                 n = int(match.group(1))
-                newest[n] = max(newest.get(n, key), key)
-    return {n: key[1] for n, key in newest.items()}
+                if n not in newest or key > newest[n][:2]:
+                    newest[n] = (*key, lines)
+    return {n: (value[1], value[2]) for n, value in newest.items()}
 
 
-def seen_before(sig: str, test_id: str, issues: list, pulls: list) -> list[str]:
-    fixed = fixed_by(pulls)
+def fixed_by(pulls: list) -> dict[int, int]:
+    """Issue number -> the newest merged pull request whose body has `Fixes-failure: #<issue>`."""
+    return {n: value[0] for n, value in fix_records(pulls).items()}
+
+
+def seen_before(
+    sig: str, test_id: str, issues: list, pulls: list, reds: list | tuple = ()
+) -> list[str]:
+    """Rule 9's lines, then `seen: #<n> (no fix record)` for each red issue with none (brief #2136
+    answer 4), newest first, at most `SEEN_MAX` of each."""
+    records = fix_records(pulls)
+    lines = {n: value[1] for n, value in records.items()}
     found = [
-        f"seen before: #{n} {symptom}; fixed by #{fixed[n]}"
-        for n, symptom in candidates(sig, test_id, issues)
-        if n in fixed
+        f"seen before: #{n} {symptom}; fixed by #{records[n][0]}"
+        for n, symptom in candidates(sig, test_id, issues, lines, reds)
+        if n in records
     ]
-    return found[:SEEN_MAX]
+    missing = [f"seen: #{n} (no fix record)" for n in no_record(list(reds), lines)]
+    return found[:SEEN_MAX] + missing[:SEEN_MAX]
 
 
 def seen_command(root: Path, sig: str, test_id: str) -> str:
@@ -370,10 +458,23 @@ def seen_command(root: Path, sig: str, test_id: str) -> str:
     issues = gh_pages(
         f"repos/{repo}/issues?state=closed&labels=found-bug", "the closed found-bug issues"
     )
-    if not candidates(sig, test_id, issues):
-        return ""
+    now = utc_now()
+    since = (now - datetime.timedelta(days=RED_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reds = red_issues(
+        gh_pages(f"repos/{repo}/issues?state=all&since={since}", "the red default branch issues"),
+        now,
+    )
+    if (
+        not reds
+        and not candidates(sig, test_id, issues)
+        and not any(
+            closed_found_bug(item) and any(field(body_lines(item), n) is None for n in RECORD)
+            for item in issues
+        )
+    ):
+        return ""  # no candidate, and no issue whose record a pull request could hold
     pulls = gh_pages(f"repos/{repo}/pulls?state=closed", "the merged pull requests")
-    return "\n".join(seen_before(sig, test_id, issues, pulls))
+    return "\n".join(seen_before(sig, test_id, issues, pulls, reds))
 
 
 def options(args: list[str], allowed: set[str]) -> dict[str, str]:
