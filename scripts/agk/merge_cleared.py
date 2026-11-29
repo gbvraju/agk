@@ -208,6 +208,12 @@ that account only when the would-be merge passes; otherwise it prints the hold's
 of the would-be merge is kept in `agk-would-be-merge.json` in the git folder, keyed by the
 head, the default branch's commit, the body and the run's settings, and reused while they stand.
 `--owner` runs with `[flow] auto_merge` off too (the maintainer answer Q-1358-1 (a)).
+
+Brief #2173 (ADR-0899, SPEC-0059 rule 7): for a body with `Brief: #n` the brief's comments are read
+(GET, page by page), and a `Correction:` by a listed verdict author newer than the brief's first
+`Started:` or `taken:` comment that the body's `Corrections applied:` line does not name holds:
+`held: brief correction <id> not applied (SPEC-0059 rule 7)`; an unreadable thread holds. `--owner`
+never lifts it.
 """
 
 from __future__ import annotations
@@ -244,6 +250,7 @@ import lock  # noqa: E402
 import session  # noqa: E402
 import session_plan  # noqa: E402
 from check_final_clearance import rows_unapproved  # noqa: E402
+from check_pr_body import unapplied_correction  # noqa: E402
 from common import (  # noqa: E402
     CHECKOUT,
     DEFAULT_CONFIG,
@@ -1491,6 +1498,25 @@ def fix_issue_unmet(repo: str, pull: dict) -> bool:
     return False
 
 
+CORRECTION_UNREAD = "the brief's comments cannot be read (SPEC-0059 rule 7)"
+
+
+def brief_correction_unmet(repo: str, pull: dict, authors: list[str] | None) -> str | None:
+    """Brief #2173 answer 2 (ADR-0899): the hold line when the brief that the body's `Brief: #n`
+    names holds a `Correction:` the body does not name (`unapplied_correction`), or when its
+    comments cannot be read (fail closed); None otherwise, and with no `Brief: #n` line."""
+    body = str(pull.get("body") or "")
+    brief = brief_of(body)
+    if brief is None:
+        return None
+    try:
+        comments = read_pages(f"repos/{repo}/issues/{brief}/comments", "the brief's comments")
+    except Unreadable:
+        return CORRECTION_UNREAD
+    cid = unapplied_correction(comments, body, authors)
+    return None if cid is None else f"brief correction {cid} not applied (SPEC-0059 rule 7)"
+
+
 def holds_record(text: str) -> bool:
     """Whether TEXT has a line that `common.final_records` would read as a record: an
     `ADR-nnnn Accepted (Final <id>)` line or the line `MERGED_BY` (rule 3a). Only this command
@@ -1513,6 +1539,7 @@ def hold_list(
     report: bool = False,
     records: list[str] | None = None,
     signers: Signers | None = None,
+    authors: list[str] | None = None,
 ) -> str | None:
     """The holds of SPEC-0039 rule 5 after the red branch and paused, in the rule's order; first,
     each ADR a Final line ACCEPTS must be one the pull request adds or changes (rule 3). The first
@@ -1571,6 +1598,8 @@ def hold_list(
         hold("depends-on (rule 5)")
     if fix_issue_unmet(repo, pull):
         hold(FIX_HOLD)
+    if correction := brief_correction_unmet(repo, pull, authors):  # brief #2173, ADR-0899
+        hold(correction)
     state = pull.get("mergeable_state")
     if not isinstance(state, str) or state in CONFLICT:
         hold("conflict (rule 5)")
@@ -2989,6 +3018,7 @@ def verdict_state(root: Path, repo: str, number: int, sha: str, rules: Rules) ->
             root,
             records=records,
             signers=signers_of(rules),
+            authors=allowed,
         )
     except Held as err:
         text = str(err)
@@ -3236,6 +3266,7 @@ def holds(
         report,
         records,
         signers_of(rules),
+        allowed,
     )
     if records:  # brief #1520: the spec records beside the ADR lines, then MERGED_BY
         accepted = [ln for ln in accepted if ln != MERGED_BY] + records + [MERGED_BY]

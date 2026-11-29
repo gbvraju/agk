@@ -31,8 +31,12 @@ names the body's `Brief: #n` or `Finishes: #n` but the router's red-branch issue
 (`--issues`; with none it warns); the issue's kind is read only by the merge
 (`merge_cleared.py`), never here (no network). Brief #2128 (ADR-0880): a body with the fix record
 also carries one `Fix type:` and one `Root cause:` of ADR-0870's form; they fail from `[flow]
-brief_study_fails_from` and are printed as `WARN` lines before it. Messages name the rule, never a
-value or a word of the body. Files and git only."""
+brief_study_fails_from` and are printed as `WARN` lines before it. Brief #2173 (ADR-0899): an
+optional line `Corrections applied: <comment id>[, <comment id>]` names the brief corrections the
+pull request applied, ids as digits, each once; its form only is checked here, and the merge
+(`merge_cleared.py`) and `prepush.py --body` compare it with the brief's thread
+(`unapplied_correction`). Messages name the rule, never a value or a word of the body. Files and
+git only."""
 
 from __future__ import annotations
 
@@ -251,6 +255,49 @@ def fix_brief_problem(text: str, issues: str | None) -> tuple[str | None, bool]:
     return (None, False) if fixes[0] in reds else (FIX_BRIEF, True)
 
 
+APPLIED = "Corrections applied:"
+APPLIED_BAD = (
+    "SPEC-0059 rule 7: one 'Corrections applied:' line of comment ids as digits, each once, "
+    "comma separated (setting: Corrections applied:)"
+)
+APPLIED_IDS = re.compile(r"\d+(?:, ?\d+)*")
+STARTS = ("Started:", "taken:")
+
+
+def applied_ids(text: str) -> list[str] | None:
+    """Brief #2173 answer 1 (ADR-0899): the ids of the one whole `Corrections applied:` line, []
+    with none; None when the line repeats, is empty, is not digits or repeats an id."""
+    found = lines_of(text, APPLIED)
+    if not found:
+        return []
+    if len(found) > 1 or not APPLIED_IDS.fullmatch(found[0]):
+        return None
+    ids = [i.strip() for i in found[0].split(",")]
+    return ids if len(set(ids)) == len(ids) else None
+
+
+def unapplied_correction(comments: list, text: str, authors: list[str] | None) -> int | None:
+    """Brief #2173 answer 2 (SPEC-0059 rule 7): the id of the first `Correction:` on a brief's
+    COMMENTS by a listed author in AUTHORS, newer than the first `Started:` or `taken:` comment
+    (every one when there is none), that TEXT's `Corrections applied:` line does not name."""
+    names = {a.lstrip("@").lower() for a in authors or []}
+    done = set(applied_ids(text) or [])
+    said = []
+    for item in (c for c in comments if isinstance(c, dict)):
+        lines = str(item.get("body") or "").strip().splitlines()
+        user = item.get("user") if isinstance(item.get("user"), dict) else {}
+        cid = item.get("id")
+        if isinstance(cid, int) and not isinstance(cid, bool):
+            said.append((cid, lines[0].strip() if lines else "", str(user.get("login") or "")))
+    said.sort()
+    floor = next((cid for cid, first, _ in said if first.startswith(STARTS)), -1)
+    for cid, first, who in said:
+        if first.startswith("Correction:") and cid > floor and who.lower() in names:
+            if str(cid) not in done:
+                return cid
+    return None
+
+
 def root_cause_record_problems(text: str) -> tuple[list[str], bool]:
     """Brief #2128 answer 1 (ADR-0880): a body with a fix record carries one `Fix type:` and one
     `Root cause:` of ADR-0870's form; (problems, enforced): they fail from `[flow]
@@ -318,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
         problems.append(named)
     elif named:
         print(f"WARN {NAME}: {named}")
+    if applied_ids(text) is None:
+        problems.append(APPLIED_BAD)
     causes, fails = root_cause_record_problems(text)
     problems.extend(causes if fails else [])
     for warning in [] if fails else causes:

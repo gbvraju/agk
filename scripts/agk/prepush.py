@@ -10,7 +10,11 @@
 Runs, in order, the checks CI would fail a pull request on first, and stops at the first failure
 with that step's own output:
 
-1. `pr-body`: `check_pr_body.py --draft false FILE`, when `--body FILE` is given;
+1. `pr-body`: `check_pr_body.py --draft false FILE`, when `--body FILE` is given; then, for a body
+   with `Brief: #n`, the brief's comments (GitHub and local mode: `gh api` GETs page by page for a
+   GitHub origin; personal mode: the sidecar's `forge/comments-<n>.json`, no GitHub call) and a
+   `Correction:` by a listed verdict author newer than its first `Started:` or `taken:` that the
+   body's `Corrections applied:` line does not name fails the step (brief #2173, ADR-0899);
 2. `lint`: `make lint`, when the project's Makefile has a `lint` target;
 3. `governance`: `make -f agk.mk agk-governance` with `AGK_BASE` set to the base (the governance
    checks that need no network), and `AGK_PR_BODY` set to the body file when `--body` is given, so
@@ -179,13 +183,16 @@ from common import (
     load_config,
     main_folder_refusal,
     merge_base,
+    personal_table,
     proof_areas,
     proof_timeout,
     resolve_base,
     temp_env,
     utf8_output,
 )
+from check_pr_body import unapplied_correction
 from guard import scan_text
+from reviewers import verdict_authors
 from impact import (
     NAMED,
     WHOLE,
@@ -387,7 +394,79 @@ def pr_body(root: Path, body: Path | None) -> Step:
     if body is None:
         return Step("skipped", "no body file given (--body FILE)")
     cmd = [sys.executable, str(HERE / "check_pr_body.py"), "--draft", "false", str(body)]
-    return ran_step(cmd, root)
+    step = ran_step(cmd, root)
+    if step.outcome == "ok":
+        try:
+            text = body.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return step  # check_pr_body.py has already read it
+        if (problem := brief_correction(root, text)) is not None:
+            return Step("FAIL", f"{step.text}\n{problem}".lstrip("\n"), ran=step.ran)
+    return step
+
+
+BRIEF_LINE = re.compile(r"Brief: #(\d+)")
+CORRECTION_UNREAD = "prepush: the brief's comments cannot be read (setting: Brief:)"
+
+
+def github_comments(root: Path, number: int) -> list | None:
+    """Every comment of issue NUMBER of the GitHub origin, `gh api` GETs page by page; [] without a
+    GitHub origin or `gh` (nothing to read), None when an answer cannot be read."""
+    code, url = run(["git", "remote", "get-url", "origin"], root)
+    match = ORIGIN.search(url.strip()) if code == 0 else None
+    if match is None or shutil.which("gh") is None:
+        return []
+    found: list = []
+    for page in range(1, 101):
+        endpoint = f"repos/{match.group(1)}/issues/{number}/comments?per_page=100&page={page}"
+        try:
+            proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+                ["gh", "api", "--method", "GET", endpoint],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            chunk = json.loads(proc.stdout) if proc.returncode == 0 else None
+        except (OSError, ValueError):
+            chunk = None
+        if not isinstance(chunk, list):
+            return None
+        found += chunk
+        if len(chunk) < 100:
+            return found
+    return None
+
+
+def sidecar_comments(root: Path, number: int) -> list | None:
+    """Personal mode: the sidecar's `forge/comments-<n>.json`; [] when absent, None unreadable."""
+    path = root / "forge" / f"comments-{number}.json"
+    if not path.is_file():
+        return []
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, list) else None
+
+
+def brief_correction(root: Path, text: str) -> str | None:
+    """Brief #2173 answer 3 (ADR-0899): the failing line when the body's brief holds a correction
+    its `Corrections applied:` line does not name, or its thread cannot be read; else None."""
+    found = next((m for ln in text.splitlines() if (m := BRIEF_LINE.fullmatch(ln.strip()))), None)
+    if found is None:
+        return None
+    number = int(found.group(1))
+    try:
+        personal = personal_table(root) is not None
+    except CheckError:
+        personal = False  # its own check refuses the setting
+    comments = sidecar_comments(root, number) if personal else github_comments(root, number)
+    if comments is None:
+        return CORRECTION_UNREAD
+    cid = unapplied_correction(comments, text, verdict_authors(root))
+    return None if cid is None else f"prepush: a brief correction {cid} is not named in Corrections applied:"
 
 
 def has_lint(root: Path) -> bool:
