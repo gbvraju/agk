@@ -787,7 +787,8 @@ def load_record(root: Path) -> dict:
         found = None
     tasks = found.get("tasks", []) if isinstance(found, dict) else None
     settings = found.get("settings", []) if isinstance(found, dict) else None
-    lists = [found.get(k, []) for k in ("avds", "profile", "packages")] if tasks is not None else []
+    keys = ("avds", "profile", "packages", "env_before")  # the mobile part's (brief #2185)
+    lists = [found.get(k, []) for k in keys] if tasks is not None else []
     if not (isinstance(tasks, list) and all(isinstance(t, str) for t in tasks)
             and isinstance(settings, list) and all(isinstance(s, dict) for s in settings)
             and all(isinstance(v, list) and all(isinstance(i, str) for i in v) for v in lists)):
@@ -1532,7 +1533,7 @@ def mobile_setup(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int,
     tool = (m.get("paths") or {}).get
     os_name, manager = machine.get("os"), str(machine.get("package_manager"))
     done: dict[str, dict] = {}
-    record: dict[str, list] = {"packages": [], "avds": [], "profile": []}
+    record: dict[str, list] = {"packages": [], "avds": [], "profile": [], "env_before": []}
     stop = None
     if "java" in waiting:
         route = MOBILE_ROUTES.get("Windows" if os_name == "Windows" else manager, {}).get("java")
@@ -1576,6 +1577,8 @@ def mobile_setup(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int,
             record["avds"].append(name)
     if not stop and "test_env" in waiting:
         done["test_env"], record["profile"] = set_test_env(root, machine, env_wanted(machine, repo))
+        if record["profile"] == [WINDOWS_ENV]:  # the names the person had before, for back
+            record["env_before"] = [",".join(m.get("test_env") or [])]
     for key, items in record.items():
         remember(root, key, items)
     steps = [done.get(r["step"], r) for r in rows]
@@ -1596,7 +1599,8 @@ def undo_mobile(root: Path, record: dict, yes: bool) -> tuple[list[dict], list[s
         out = [row("avds", "waiting", f"would delete {', '.join(avds)}")] if avds else []
         out += [row("profile", "waiting", "would remove the AGK_TEST_ENV line")] if profile else []
         return out, lines, {}
-    kept = [n for n in avds if run_cmd(["avdmanager", "delete", "avd", "-n", n], root) != 0]
+    avdmanager = sdk_tool("avdmanager")[0] or "avdmanager"  # the tool that made them
+    kept = [n for n in avds if run_cmd([avdmanager, "delete", "avd", "-n", n], root) != 0]
     steps = []
     if avds:
         gone = [n for n in avds if n not in kept]
@@ -1605,7 +1609,9 @@ def undo_mobile(root: Path, record: dict, yes: bool) -> tuple[list[dict], list[s
     left = []
     for entry in profile:
         if entry == WINDOWS_ENV:
-            args = ["reg", "delete", r"HKCU\Environment", "/v", "AGK_TEST_ENV", "/f"]
+            before = next(iter(record.get("env_before") or []), "")  # the person's own names
+            args = (["setx", "AGK_TEST_ENV", before] if before else
+                    ["reg", "delete", r"HKCU\Environment", "/v", "AGK_TEST_ENV", "/f"])  # fmt: skip
             left += [entry] if run_cmd(args, root) else []
             continue
         path = Path(entry)
@@ -1619,7 +1625,8 @@ def undo_mobile(root: Path, record: dict, yes: bool) -> tuple[list[dict], list[s
         steps.append(row("profile", "failed", "the AGK_TEST_ENV line stays; run /agk:setup back "
                          "again") if left else row("profile", "done", "the AGK_TEST_ENV line "
                          "is removed"))  # fmt: skip
-    return steps, lines, {"avds": kept, "profile": left}
+    restored: dict[str, list] = {} if left else {"env_before": []}
+    return steps, lines, {"avds": kept, "profile": left} | restored
 
 
 def load(path: str | None):

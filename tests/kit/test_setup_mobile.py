@@ -304,3 +304,50 @@ def test_ac1_java_17_or_newer_is_met(text):
 def test_ac1_an_old_or_unread_java_is_not_met(text):
     """REQ-072 AC1: brief #2185 answer 1: Java 8, or a notice with no version, is not met."""
     assert not setup.java_met(setup.java_of(text))
+
+
+def test_ac8_back_deletes_the_avds_with_the_sdk_tool_it_found(tmp_path, capsys, monkeypatch):
+    """REQ-072 AC8: brief #2185 answer 5: with avdmanager only under ANDROID_HOME (not on the
+    PATH), back deletes the AVDs with that same tool."""
+    root = project(tmp_path)
+    sdk = tmp_path / "sdk"
+    tool = sdk / "cmdline-tools" / "latest" / "bin" / "avdmanager"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("example\n", encoding="utf-8")
+    monkeypatch.setenv("ANDROID_HOME", str(sdk))
+    monkeypatch.setattr(setup.shutil, "which", lambda *a, **k: None)
+    (root / ".git" / "agk").mkdir(parents=True)
+    (root / ".git" / "agk" / "setup.json").write_text(json.dumps({
+        "tasks": [], "settings": [], "avds": ["agk-small"]}), encoding="utf-8")  # fmt: skip
+    monkeypatch.setattr(setup.wsl, "git", lambda r, *a: str(root / ".git") if a else None)
+    code, text, calls = run(root, capsys, monkeypatch, form="back", extra=["--yes"])
+    assert code == 0, text
+    assert [str(tool), "delete", "avd", "-n", "agk-small"] in calls
+    record = json.loads((root / ".git" / "agk" / "setup.json").read_text(encoding="utf-8"))
+    assert record["avds"] == []
+
+
+@pytest.mark.parametrize("before", [["example"], []])
+def test_ac8_back_on_windows_restores_the_names_the_person_had(
+    tmp_path, capsys, monkeypatch, before
+):
+    """REQ-072 AC8: brief #2185 answer 5: setx appended emulator to the person's own names;
+    back sets those names again, and deletes the variable only when there were none."""
+    root = project(tmp_path)
+    monkeypatch.setattr(setup.wsl, "git", lambda r, *a: str(root / ".git") if a else None)
+    fake = machine(ready() | {"test_env": before}, os="Windows", winget="allowed", admin=True)
+    code, text, calls = run(root, capsys, monkeypatch, form="mobile", fake=fake,
+                            extra=["--yes"])  # fmt: skip
+    assert code == 0, text
+    assert ["setx", "AGK_TEST_ENV", ",".join([*before, "emulator"])] in calls
+    record = json.loads((root / ".git" / "agk" / "setup.json").read_text(encoding="utf-8"))
+    assert record["profile"] == [setup.WINDOWS_ENV]
+    code, text, calls = run(root, capsys, monkeypatch, form="back", extra=["--yes"])
+    assert code == 0, text
+    delete = ["reg", "delete", r"HKCU\Environment", "/v", "AGK_TEST_ENV", "/f"]
+    if before:
+        assert ["setx", "AGK_TEST_ENV", "example"] in calls and delete not in calls
+    else:
+        assert delete in calls and not [c for c in calls if c[:1] == ["setx"]]
+    record = json.loads((root / ".git" / "agk" / "setup.json").read_text(encoding="utf-8"))
+    assert record["profile"] == [] and record.get("env_before", []) == []
