@@ -348,6 +348,9 @@ tests = [
 code = "config/forms/domain-*.md"
 tests = ["tests/kit/test_domain_model.py"]
 [[testing.map]]
+code = "config/forms/glossary.md"
+tests = ["tests/kit/test_glossary_step.py"]
+[[testing.map]]
 code = "config/forms/parts.md"
 tests = ["tests/kit/test_parts_record.py"]
 [[testing.map]]
