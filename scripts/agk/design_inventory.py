@@ -19,6 +19,7 @@ SPEC-0037 rule 3 and the path class `docs/design/`, when a discovery document of
 says `- Screens: yes` or `open` outside its quoted blocks (brief #1756), read by `screens_line`,
 the one reader of that line, past a quoted problem with its own `## ` lines (brief #1889).
 A screen section may carry `- Sources:`, the page it was written from on the prototype path,
+and `- Inspiration:`, the inspiration of `docs/design/inspirations.md` it follows (brief #2181),
 and `all_out_problems(root)`, run by `check_design.py`, fails each imported version whose
 `map.md` rows are all `out:` while the inventory lists no screen or is absent, naming SPEC-0037
 rule 15 and the path class `docs/design/imported/` (amendment 219, brief #1779). While the
@@ -56,7 +57,7 @@ DISCOVERY_SCREENS = re.compile(r"^- Screens: (yes|no|open)$")
 QUOTE_START = re.compile(r"^<!-- agk:(problem|answer) sha256=[0-9a-f]{64} -->$")
 QUOTE_END = ("<!-- agk:problem-end -->", "<!-- agk:answer-end -->")
 SCREEN_FIELDS = ("Flow", "Pattern", "Links to")
-OPTIONAL_SCREEN_FIELDS = ("Sources",)  # a page's file on the prototype path (amendment 219)
+OPTIONAL_SCREEN_FIELDS = ("Sources", "Inspiration")  # amendment 219; brief #2181, ADR-0904
 
 
 def _parts(text: str) -> dict[str, list[tuple[str, list[str]]]]:

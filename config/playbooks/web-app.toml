@@ -137,3 +137,11 @@ text = "Which environments must it run in, from a developer's machine to product
 [[discovery]]
 id = "non-functional"
 text = "Which needs of page speed, uptime, security and accessibility must it meet?"
+
+# The person's inspirations (brief #2181, ADR-0904): asked once for a work type with screens, and
+# not once a design is signed off; the steward writes the answer to docs/design/inspirations.md.
+[[discovery]]
+id = "inspiration"
+text = "Is there an app or site whose feel you like? Name it and what you like about it."
+depth = "light"
+critical = false

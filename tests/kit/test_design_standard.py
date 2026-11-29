@@ -309,10 +309,11 @@ def pattern_sections():
 
 
 def test_ac1_every_pattern_has_its_seven_states_in_order():
-    """REQ-044 AC1: SPEC-0037 rule 1 (eleven patterns, `default` and the six required states)."""
+    """REQ-044 AC1: SPEC-0037 rule 1 (eleven patterns and, by ADR-0904, seven mobile patterns,
+    each with `default` and the six required states)."""
     sections = pattern_sections()
     assert tuple(sections) == ds.PATTERNS
-    assert len(ds.PATTERNS) == 11
+    assert len(ds.PATTERNS) == 18
     assert ds.REQUIRED_STATES == (
         "empty",
         "loading",

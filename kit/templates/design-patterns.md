@@ -851,3 +851,525 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <div class="dialog-actions"><button type="button" class="button">Close</button></div>
 </dialog>
 ```
+
+## map with bottom sheet
+
+### default
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p>Map of the area around {{address.line}}</p></div>
+  <section class="sheet stack" aria-labelledby="sheet-title">
+    <h2 id="sheet-title">Where to?</h2>
+    <div class="field"><label for="destination">Destination</label><input class="input" id="destination" name="destination" type="search"></div>
+    <ul class="list">
+      <li class="list-item"><a href="{{link.item}}">{{item.title}}</a> <span class="muted">{{amount.value}}</span></li>
+      <li class="list-item"><a href="{{link.item}}">{{item.title_2}}</a> <span class="muted">{{amount.value_2}}</span></li>
+    </ul>
+    <a class="button button-primary" href="{{link.next}}">Confirm</a>
+  </section>
+</div>
+```
+
+### empty
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p>Map of the area around {{address.line}}</p></div>
+  <section class="sheet empty">
+    <h2>Nothing nearby yet</h2>
+    <p>Try another place or a later time.</p>
+  </section>
+</div>
+```
+
+### loading
+
+```html
+<div class="map-sheet" aria-busy="true">
+  <div class="map-area"><p class="muted" role="status">Loading the map…</p></div>
+  <section class="sheet stack">
+    <div class="skeleton"></div>
+    <div class="skeleton"></div>
+  </section>
+</div>
+```
+
+### error
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p>The map is not shown.</p></div>
+  <section class="sheet alert alert-danger" role="alert">
+    <p><strong>Error.</strong> The map could not be loaded.</p>
+    <button type="button" class="button">Try again</button>
+  </section>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p>The map is not shown.</p></div>
+  <section class="sheet alert alert-info" role="status">
+    <p><strong>No location.</strong> Allow the location in settings, or type the place.</p>
+  </section>
+</div>
+```
+
+### long-content
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p class="long-text">{{address.long}}</p></div>
+  <section class="sheet stack">
+    <h2 class="long-text">{{text.long_title}}</h2>
+    <p class="long-text">{{text.long_paragraph}}</p>
+  </section>
+</div>
+```
+
+### success
+
+```html
+<div class="map-sheet">
+  <div class="map-area"><p>Map of the area around {{address.line}}</p></div>
+  <section class="sheet alert alert-success" role="status">
+    <p><strong>Booked.</strong> {{person.name}} is on the way.</p>
+  </section>
+</div>
+```
+
+## live status
+
+### default
+
+```html
+<section class="stack" aria-labelledby="status-title">
+  <h2 id="status-title">{{item.title}}</h2>
+  <p role="status"><span class="badge">On the way</span> Arrives in about 5 minutes.</p>
+  <ol class="steps" aria-label="Progress">
+    <li class="step">Booked</li>
+    <li class="step" aria-current="step">On the way</li>
+    <li class="step">Arrived</li>
+  </ol>
+  <dl class="detail-list">
+    <dt>Driver</dt><dd>{{person.name}}</dd>
+    <dt>Pick-up</dt><dd>{{address.line}}</dd>
+  </dl>
+  <a class="button" href="{{link.contact}}">Contact {{person.name}}</a>
+</section>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>Nothing in progress</h2>
+  <p>A booking shows its progress here.</p>
+  <a class="button button-primary" href="{{link.create}}">Book now</a>
+</div>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading the latest status…</p>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The status could not be updated. The last known status is shown.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> Only the person who booked can follow it. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<section class="stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text"><span class="badge">On the way</span> {{text.long_paragraph}}</p>
+</section>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Arrived.</strong> {{item.title}} is complete.</p>
+</div>
+```
+
+## list and detail
+
+### default
+
+```html
+<div class="grid">
+  <ul class="list" aria-label="Items">
+    <li class="list-item"><a href="{{link.item}}" aria-current="true">{{item.title}}</a> <span class="muted">{{item.date}}</span></li>
+    <li class="list-item"><a href="{{link.item}}">{{item.title_2}}</a> <span class="muted">{{item.date_2}}</span></li>
+  </ul>
+  <article class="stack">
+    <h2>{{item.title}}</h2>
+    <dl class="detail-list">
+      <dt>Owner</dt><dd>{{person.name}}</dd>
+      <dt>Amount</dt><dd>{{amount.value}}</dd>
+    </dl>
+  </article>
+</div>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>No items yet</h2>
+  <p>An item shows its details here once it is added.</p>
+  <a class="button button-primary" href="{{link.create}}">Add an item</a>
+</div>
+```
+
+### loading
+
+```html
+<div class="grid" aria-busy="true">
+  <p class="muted" role="status">Loading items…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The items could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> You do not have permission to see these items. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<div class="grid">
+  <ul class="list"><li class="list-item long-text"><a href="{{link.item}}">{{text.long_title}}</a></li></ul>
+  <article class="stack"><h2 class="long-text">{{text.long_title}}</h2><p class="long-text">{{text.long_paragraph}}</p></article>
+</div>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Saved.</strong> The item is updated.</p>
+</div>
+```
+
+## booking steps
+
+### default
+
+```html
+<form class="stack" action="{{link.next}}">
+  <ol class="steps" aria-label="Steps">
+    <li class="step" aria-current="step">Choose</li>
+    <li class="step">Time</li>
+    <li class="step">Confirm</li>
+  </ol>
+  <h2>Choose an option</h2>
+  <div class="field"><label for="option">Option</label>
+    <select class="input" id="option" name="option"><option>{{item.title}}</option><option>{{item.title_2}}</option></select></div>
+  <div class="field"><label for="when">Date</label><input class="input" id="when" name="when" type="date"></div>
+  <button type="submit" class="button button-primary">Continue</button>
+</form>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>No times free</h2>
+  <p>Choose another date to see free times.</p>
+</div>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Finding free times…</p>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The booking could not be saved. Nothing was charged.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> You cannot book this. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<section class="stack">
+  <ol class="steps" aria-label="Steps"><li class="step long-text" aria-current="step">{{text.long_label}}</li><li class="step long-text">{{text.long_label_2}}</li></ol>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</section>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Booked.</strong> {{item.title}} on {{item.date}} is confirmed.</p>
+</div>
+```
+
+## chat
+
+### default
+
+```html
+<section class="stack" aria-labelledby="chat-title">
+  <h2 id="chat-title">{{person.name}}</h2>
+  <ul class="messages">
+    <li class="message">{{notice.text}}</li>
+    <li class="message" data-from="me">{{notice.text_2}}</li>
+  </ul>
+  <form class="toolbar" action="{{link.send}}">
+    <div class="field"><label for="message">Message</label><input class="input" id="message" name="message" type="text"></div>
+    <button type="submit" class="button button-primary">Send</button>
+  </form>
+</section>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>No messages yet</h2>
+  <p>Write the first message below.</p>
+</div>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading messages…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The message was not sent.</p>
+  <button type="button" class="button">Send again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> You are not part of this conversation. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<ul class="messages">
+  <li class="message long-text">{{text.long_paragraph}}</li>
+  <li class="message long-text" data-from="me">{{text.long_title}}</li>
+</ul>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Sent.</strong> {{person.name}} has the message.</p>
+</div>
+```
+
+## feed
+
+### default
+
+```html
+<section class="stack" aria-labelledby="feed-title">
+  <h2 id="feed-title">Latest</h2>
+  <article class="card stack">
+    <h3><a href="{{link.item}}">{{item.title}}</a></h3>
+    <p class="muted">{{person.name}}, {{item.date}}</p>
+    <p>{{notice.text}}</p>
+  </article>
+  <article class="card stack">
+    <h3><a href="{{link.item}}">{{item.title_2}}</a></h3>
+    <p class="muted">{{organisation.name}}, {{item.date_2}}</p>
+    <p>{{notice.text_2}}</p>
+  </article>
+</section>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>Nothing new</h2>
+  <p>New posts show here as they arrive.</p>
+</div>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading the feed…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The feed could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> This feed is private. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<article class="card stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</article>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Posted.</strong> Your post is in the feed.</p>
+</div>
+```
+
+## checkout
+
+### default
+
+```html
+<form class="stack" action="{{link.next}}">
+  <h2>Your order</h2>
+  <dl class="detail-list">
+    <dt>{{item.title}}</dt><dd>{{amount.value}}</dd>
+    <dt>{{item.title_2}}</dt><dd>{{amount.value_2}}</dd>
+    <dt>Total</dt><dd><strong>{{amount.total}}</strong></dd>
+  </dl>
+  <div class="field"><label for="deliver">Deliver to</label><input class="input" id="deliver" name="deliver" type="text" value="{{address.line}}"></div>
+  <button type="submit" class="button button-primary">Pay {{amount.total}}</button>
+</form>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>Your basket is empty</h2>
+  <p>Add an item to check out.</p>
+  <a class="button button-primary" href="{{link.list}}">See items</a>
+</div>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Taking the payment…</p>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The payment did not go through. Nothing was charged.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> You cannot pay for this order. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<section class="stack">
+  <dl class="detail-list"><dt class="long-text">{{text.long_title}}</dt><dd>{{amount.value}}</dd></dl>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</section>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Paid.</strong> Order total {{amount.total}}. A receipt is on its way to {{person.email}}.</p>
+</div>
+```

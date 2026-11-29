@@ -29,6 +29,21 @@ is absent, use the kit's templates. Either way the text is written in the kit's 
 An engine never decides, never approves, and never edits a protected file by itself: the owner gives every brand value and
 its source, and a value the owner did not give stays in brackets.
 
+**When the person names an app they like.** The grill asks a `web-app` or `mobile` project once, while no design is
+signed off: "Is there an app or site whose feel you like? Name it and what you like about it." An answer of none writes
+nothing. Otherwise write `docs/design/inspirations.md` (in personal mode, the sidecar's design records), one `## ` section
+per inspiration with `- Source:` (its name and, if given, ` — <https link>`), `- Liked:` (layout, navigation, density,
+tone, motion or colour mood, in the person's words), `- Patterns:` (names of the design standard's patterns, such as
+`map-with-bottom-sheet`, `live-status` or `list-and-detail`) and `- Not taken:` (logos, artwork, text, brand names,
+markup), and play it back for the person's yes (brief #2181, ADR-0904). When no pattern fits, write
+`- Patterns: ask: <what they like>` and ask the person which pattern is closest; never guess one. Two inspirations that
+disagree, such as a dense one and a calm one, are put to the person as one choice. A screenshot the person shares stays
+outside the repository unless they say it may be committed. `/agk:design inventory` then proposes one screen per
+pattern, its `- Inspiration:` naming the section it follows, so the sign-off shows which screen follows which
+inspiration. Nothing of the other app is copied: `check_design.py` fails a version holding a file the record names, the
+`Source:` name on a page, or an `external.txt` link to its site. The record adds to the brand inputs and never replaces
+the owner's own brand. An inspiration given after sign-off opens a new design version and never edits the signed one.
+
 ## /agk:design prototype
 
 `/agk:design prototype` writes the next version folder `docs/design/prototype/v<n>/` (`v1`, `v2` and so on, never

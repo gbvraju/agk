@@ -22,7 +22,9 @@ followed by `Recommended: <steward fills>`, the placeholder the grill skill fill
 type's (SPEC-0074 rule 6; brief #1937, ADR-0806): a regulated pack's critical items at every depth,
 its others at `standard` and `deep`; once the answers file holds the budget's number of asked
 items, only those critical items are printed, then the line `PAST_BUDGET`. An id the answers
-file holds (its `answers` list, and its `grill` list) is never printed. Without `--depth` the
+file holds (its `answers` list, and its `grill` list) is never printed. The `inspiration` item of
+the `web-app` and `mobile` playbooks is not printed once `docs/design/signoffs.md` holds a `design`
+row (brief #2181, ADR-0904). Without `--depth` the
 depth is `[quality] grill`. Reads files only: no network, no model. Exit 0 ok, 1 refused, 2 usage.
 
 `record` appends one row to the answers file's `grill` list, the claim quoted as given, and never
@@ -39,6 +41,7 @@ while a critical item is open with no accepted risk.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -65,6 +68,9 @@ BUDGET = {"light": 5, "standard": 12, "deep": 20}  # SPEC-0073 rule 11
 RECOMMENDED = "Recommended: <steward fills>"
 SUCCESS = "success"  # SPEC-0073 rule 3: a discovery id, the fifth critical item
 WORK_TYPE = "(setting: work-type)"
+SIGNOFFS = "docs/design/signoffs.md"
+DESIGN_ROW = re.compile(r"^\|\s*design\s*\|")
+INSPIRATION = "inspiration"  # brief #2181, ADR-0904: a work type with screens asks it
 PAST_BUDGET = "A few more questions are needed for the rules of this business."  # SPEC-0074 rule 6
 
 
@@ -174,6 +180,16 @@ def grill_ids(root: Path) -> set[str]:
         return set()
 
 
+def design_signed(root: Path) -> bool:
+    """Brief #2181 answer 6: a `design` row in `docs/design/signoffs.md` (its first cell, read here
+    so the grill imports no design module); a file that cannot be read is no sign-off."""
+    try:
+        text = (Path(root) / SIGNOFFS).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return any(DESIGN_ROW.match(line) for line in text.splitlines())
+
+
 def questions(root: Path, depth: str | None, kind: str | None, answers: str | None) -> list[str]:
     """The lines `questions` prints, the budget line last."""
     depth = depth or quality_settings(root)["grill"]
@@ -183,8 +199,11 @@ def questions(root: Path, depth: str | None, kind: str | None, answers: str | No
     spent = len({r.get("id") for r in kept if "status" in r}) >= BUDGET[depth]
     always = pack_items(root, held_ids(root, kind))[1] if spent else set()  # the pack's own ids
     lines = []
+    signed = INSPIRATION in {i[0] for i in composed(root, kind)} and design_signed(root)
     for item_id, text, item_depth, critical in composed(root, kind):
         if item_id in done or playbook_format.GRILL_DEPTHS.index(item_depth) > rank:
+            continue
+        if item_id == INSPIRATION and signed:  # brief #2181: asked only with no design signed
             continue
         if spent and item_id not in always:  # rule 6: past the budget, the rules' items only
             continue
