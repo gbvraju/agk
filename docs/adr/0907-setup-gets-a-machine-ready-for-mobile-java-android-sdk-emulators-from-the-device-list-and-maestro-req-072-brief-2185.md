@@ -52,3 +52,9 @@ do machine work after the person's plain yes. The owner's direction, quoted as d
 A mobile project's machine can run its device level the same day, and `back` undoes what setup made. The tools with
 no package route here still need the person's own step; a later brief can add a checked download for them. The
 Android SDK licences are the person's to accept (`sdkmanager --licenses`); setup never accepts them for the person.
+
+## Residual
+
+- 2026-11-29: the Android command-line tools, Maestro, Xcode's tools, the iOS runtime and a JDK on macOS have no
+  package route here and stay `waiting` with how to get them (Q-2185-2, Q-2185-3); the sizes, the system image, the
+  JDK packages and the AVD hardware profiles are marked `(verify)`.
