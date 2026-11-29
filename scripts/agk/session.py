@@ -162,6 +162,10 @@ maintainers (not blocking): ...` that the newest verdict on the head also calls 
 item `nb:<Q-id>`: listed, never parked; a park written for it is lifted with one
 `Unparked-by: not-blocking Q-<id>`.
 
+Brief #2137 (ADR-0885): `Owner ask withdrawn: <comment id>: <reason>`, by the listed author of that
+`Owner needed:`, closes it in the router and the owner wait; a park held only by it is lifted with
+one `Unparked-by: withdrawn <comment id>`, the withdrawal's id.
+
 Brief #1968 (ADR-0815): an owner-wait park holds until every Q id its `Owner needed:` asks is
 answered after it, an approval ask is the wait's item from the comments (never from the
 `agk:approve` label the park makes the router remove), and `ask-lines` prints one line per open id.
@@ -4523,10 +4527,13 @@ def parked(root, repo: str, pr: dict, comments: list | None) -> bool:
 # --- the owner's waits (brief #1282, ADR-0543) --------------------------------------------------
 
 PARKED_BY = re.compile(r"Parked-by: wait (\S+)")
-UNPARKED_BY = re.compile(r"Unparked-by: (?:answer|report|not-blocking) (\S+)")  # ADR-0747
+# ADR-0747; `withdrawn <comment id>`: brief #2137 (ADR-0885)
+UNPARKED_BY = re.compile(r"Unparked-by: (?:answer|report|not-blocking|withdrawn) (\S+)")
 ANSWER_UNPARK = re.compile(r"Unparked-by: answer (\S+)")  # owed to a builder; a report's is not
 OWNER_CHANGE = re.compile(r"^Flow: owner change\b", re.MULTILINE)  # brief #1567: a hand change
 OWNER_NEEDED = "Owner needed:"
+# brief #2137 (ADR-0885): the ask's author withdraws one ask by its comment id, with a reason
+OWNER_WITHDRAWN = re.compile(r"Owner ask withdrawn: (\d+): \S")
 OWNER_ANSWERS = ("Maintainer answer:", "Answer:", "Approve:", "Correction:")
 OWNER_LABELS = {"agk:approve": "approve", "agk:owner-merge": "owner-merge"}
 REPROVE_LABEL = "agk:reprove"  # route.REPROVE (brief #1740); route imports this file
@@ -4696,6 +4703,7 @@ def open_owner_items(
     own: bool = False,
     carried: Callable[[str, str], bool] | None = None,
     left: dict | None = None,
+    withdrawn: dict | None = None,
 ) -> dict:
     """{key: since} of every open item that waits on the owner: a `Question:` for the maintainers
     (key: its Q id) until an `Answer:`, a `Maintainer answer:` or a `Correction:` naming that id by
@@ -4732,7 +4740,11 @@ def open_owner_items(
     until an answerer's approval, accept of the head or general answer after its `Parked-by:`.
     With `pr["settles"]` (`owner_read`, `[steward] settle_amendments` on), the settled line by a
     `pr["settlers"]` account closes that amendment's approval (ADR-0813 answer 3). LEFT, when
-    given, gets {key: (open ids, open approvals)} of each open ask."""
+    given, gets {key: (open ids, open approvals)} of each open ask.
+    Brief #2137 (ADR-0885): an `OWNER_WITHDRAWN` line by the listed author of an earlier
+    `Owner needed:`, naming its comment id, closes that ask while it is its key's newest (its
+    offered approvals too, none given); a Q id it was keyed by stays the question's. WITHDRAWN,
+    when given, gets {key: the withdrawal's comment id}."""
     from check_amendments import settled_key  # here, as route: read only by the owner wait
     from route import answer_step, approval_answer, approval_ask  # route imports this file
 
@@ -4746,6 +4758,8 @@ def open_owner_items(
     offers: dict[str, set[str]] = {}  # the approvals each key's newest ask offers
     settles = pr.get("settles") if isinstance(pr.get("settles"), dict) else None  # brief #1968
     settlers = {str(a).lstrip("@").lower() for a in pr.get("settlers") or []}
+    ask_of: dict[str, tuple[str, str]] = {}  # brief #2137: an ask's comment id -> (key, author)
+    newest: dict[str, str] = {}  # each key's newest ask, by comment id
 
     def closed(key: str) -> bool:  # brief #1968 answer 1: an ask closes with its last open item
         return not asks.get(key) and not offers.get(key, set()) & pending
@@ -4766,9 +4780,25 @@ def open_owner_items(
                 if closed(key):
                     open_items.pop(key, None)
             continue
+        if (gone := OWNER_WITHDRAWN.match(line)) and who in listed:  # brief #2137 answer 1
+            key, by = ask_of.get(gone.group(1), ("", ""))
+            if by == who and newest.get(key) == gone.group(1):
+                if key == "owner-merge":
+                    merge_at = None
+                elif key in open_items and not QUESTION_ID.fullmatch(key):
+                    open_items.pop(key)
+                asks.pop(key, None)
+                kept = set().union(*(offers[k] for k in offers if k in open_items and k != key))
+                pending -= offers.pop(key, set()) - kept
+                newest.pop(key)
+                if withdrawn is not None:
+                    withdrawn[key] = str(c.get("id"))
+            continue
         if line.startswith(OWNER_NEEDED) and who in listed and command and command in body:
             if not approval_ask(body, files):
                 merge_at = when
+                ask_of[str(c.get("id"))] = ("owner-merge", who)
+                newest["owner-merge"] = str(c.get("id"))
                 continue
         if for_the_maintainers(line):
             found = QUESTION_ID.search(line)
@@ -4782,6 +4812,8 @@ def open_owner_items(
             asks[named or "owner-needed"] = list(dict.fromkeys(QUESTION_ID.findall(body)))
             offers[named or "owner-needed"] = approval_ask(body, files)
             pending |= offers[named or "owner-needed"]
+            ask_of[str(c.get("id"))] = (named or "owner-needed", who)
+            newest[named or "owner-needed"] = str(c.get("id"))
         elif own and who == author and (done := READY_REPORT.match(line)):
             if head and head.startswith(done.group(1)):
                 open_items.pop("owner-needed", None)
@@ -5095,6 +5127,8 @@ def owner_apply(
             done = unpark_pull(repo, number, key, labelled, why=f"report {sha}")
         elif f"nb:{key}" in open_owner_items(*fresh, *people, carried=carried):  # brief #1784
             done = unpark_pull(repo, number, key, labelled, why=f"not-blocking {key}")
+        elif key in (gone := withdrawals(fresh, people, carried)):  # brief #2137 answer 4
+            done = unpark_pull(repo, number, key, labelled, why=f"withdrawn {gone[key]}")
         else:
             done = unpark_pull(repo, number, key, labelled=labelled)
         return found if done else None
@@ -5106,6 +5140,13 @@ def owner_apply(
         if then is not None and then[0] == "unpark" and unpark_pull(repo, number, then[1]):
             return then
     return found
+
+
+def withdrawals(fresh: tuple[dict, list], people: tuple[set[str], set[str]], carried) -> dict:
+    """{key: comment id} of the asks withdrawn in FRESH (brief #2137 answer 4, ADR-0885)."""
+    gone: dict = {}
+    open_owner_items(fresh[0], fresh[1], people[0], people[1], carried=carried, withdrawn=gone)
+    return gone
 
 
 def owner_people(root, pr: dict) -> tuple[set[str], set[str]]:

@@ -134,6 +134,7 @@ from reviewers import (
 )
 from session import (
     ANSWER_LINE,  # brief #1901: the owner wait's id match, one reading
+    OWNER_WITHDRAWN,  # brief #2137: the withdrawal line, one reading
     QUESTION_ID,
     READY_REPORT,
     READY_REPORTS,  # noqa: F401 - route.READY_REPORTS is the one list (brief #1568)
@@ -563,7 +564,10 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
     settled line (`check_amendments.settled_key`, for an amendment `settles` holds as settleable
     at the head with the line's `Text:` digest) by a spec approver closes that amendment's open
     approval only; the `Owner needed:` closes with it only when nothing else is open (no other
-    approval, and no ask with no approval line or with a Q id), and questions stay open."""
+    approval, and no ask with no approval line or with a Q id), and questions stay open.
+    Brief #2137 (ADR-0885): an `OWNER_WITHDRAWN` line by the listed author of an earlier open
+    `Owner needed:`, naming its comment id, closes that ask only (a merge ask too), with the
+    approvals it alone offers, giving none; questions stay open."""
     approvers = {str(a).lower() for a in f.get("approvers") or []}
     listed = {str(a).lstrip("@").lower() for a in authors or []}
     pushed = str(
@@ -576,6 +580,8 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
     questions: set[str] = set()  # open maintainers questions by Q id: an answer or a newer head
     answerers = approvers | {str(a).lstrip("@").lower() for a in f.get("authors") or []}
     merge_at: str | None = None  # an open merge ask, when it was posted (brief #1733)
+    merge_id = merge_by = ""  # its comment id and author (brief #2137)
+    open_asks: dict[str, tuple[str, set[str], bool]] = {}  # id -> (author, approvals, plain)
     for c in comments:
         line = first_line(c)
         body = str(c.get("body") or "")
@@ -584,15 +590,29 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
         if key in pending and login_of(c) in approvers:  # brief #1957 answer 3 (ADR-0813)
             pending.discard(key)  # its own approval only (fix list item 1)
             owner_open = owner_open and bool(pending or plain_open)
+            open_asks = open_asks if owner_open else {}
+            continue
+        if (gone := OWNER_WITHDRAWN.match(line)) and login_of(c) in listed:  # brief #2137
+            cid = gone.group(1)
+            if cid == merge_id and merge_at is not None and login_of(c) == merge_by:
+                merge_at = None
+            elif cid in open_asks and open_asks[cid][0] == login_of(c):
+                offered = open_asks.pop(cid)[1]
+                pending -= offered - set().union(*(a[1] for a in open_asks.values()))
+                owner_open = bool(open_asks)
+                plain_open = any(a[2] for a in open_asks.values())
             continue
         if line.startswith("Owner needed:") and login_of(c) in listed:
             asked = approval_ask(body, files)
             if merge_ask(body, f.get("number")) and not asked:
                 merge_at = str(c.get("created_at") or "")
+                merge_id, merge_by = str(c.get("id")), login_of(c)
                 continue
             owner_open = True
-            plain_open = plain_open or not asked or QUESTION_ID.search(body) is not None
+            plain = not asked or QUESTION_ID.search(body) is not None
+            plain_open = plain_open or plain
             pending |= asked
+            open_asks[str(c.get("id"))] = (login_of(c), set(asked), plain)
         elif for_maintainers(line):
             if not pushed or str(c.get("created_at") or "") >= pushed:
                 found = QUESTION_ID.search(line)
@@ -606,7 +626,7 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
             if not pending:
                 merge_at = None
             owner_open = plain_open = False
-            questions, pending = set(), set()
+            questions, pending, open_asks = set(), set(), {}
     if owner_open and pending:
         return "agk:approve"
     if owner_open or questions:
