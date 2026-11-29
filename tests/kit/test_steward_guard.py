@@ -473,7 +473,7 @@ def test_req066_an_owner_list_offering_a_filing_line_without_its_yes_is_denied(t
     ],
 )
 def test_req066_an_owner_list_offering_each_named_form_passes(tmp_path, a, b):
-    """REQ-066: brief #2151 answers 5 and 7: each of ADR-0733's four forms, and a non-filing line."""
+    """REQ-066: brief #2151 answers 5 and 7: ADR-0733's four forms and a non-filing line."""
     root = project(tmp_path)
     assert bash(root, body_file(root, OFFERED.format(a=a, b=b))) is None
 
