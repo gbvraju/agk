@@ -406,9 +406,11 @@ def test_req079_the_tests_floor_reads_every_spelling(
 
 
 def test_req079_a_two_word_runtime_stays_two_words() -> None:
-    """Brief #1843 answer 3: `Node JS 22.11.0` is the name `node` and the version `JS`."""
+    """Brief #1843 answer 3, as brief #2177 answer 1 reads it (ADR-0901): `Node JS 22.11.0` is the
+    two-word name `Node JS`, no `RUNTIME_NAMES` spelling, so it is no runtime."""
     pins = pins_module()
-    assert pins.option_parts("Parts: Node JS 22.11.0 MIT.")[0] == ("node", "JS", "22.11.0 MIT")
+    assert pins.option_parts("Parts: Node JS 22.11.0 MIT.")[0] == ("Node JS", "22.11.0", "MIT")
+    assert picked("Parts: Node JS 22.11.0 MIT, example-web 4.21.1 MIT.") is None
 
 
 @pytest.mark.parametrize("name", ["Deno", "examplelib", "Node-RED"])
