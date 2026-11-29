@@ -1,5 +1,9 @@
 # The files an Approved spec governs by name (brief #2143, ADR-0887): one line `<path> SPEC-<nnnn> rules <list>`.
 # `check_brief.py --root` reads it: a brief whose Touches: names a listed file (a glob entry matching it) names
 # each listed rule in that spec's Spec fit: line. A miss seen on another governed file adds one line here.
+# A line `[<table glob>] SPEC-<nnnn> rule <n> keys <k>, ...` (brief #2198, ADR-0911): a backquoted `[<table>] <key>` of a
+# brief's Answers whose table the glob matches and whose key is not listed asks that rule as a change by amendment.
 kit/manifest.json SPEC-0001 rules 6, 7 and 8
 scripts/agk/failures.py SPEC-0046 rules 9, 12 and 15
+scripts/agk/setup.py SPEC-0065 rule 7
+[proof.*.levels.*] SPEC-0055 rule 3 keys command, when, env, dirs, patterns, cwd, junit, rerun

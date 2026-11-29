@@ -1663,7 +1663,11 @@ A `Reserved:` line whose path classes leave out a named `agk.toml` warns as rule
 of the root's `config/spec-paths.txt` (one line `<path> SPEC-<nnnn> rules <list>`, a glob entry matching it; brief #2143,
 ADR-0887) asks each listed rule of that Approved spec in its `Spec fit:` line: `spec fit: <path> is governed by
 SPEC-<nnnn> rule <r>` warns, and fails from `[flow] brief_study_fails_from`; a malformed line, or one naming a rule the
-spec lacks, is refused naming its line number (exit 2); no file is an empty list. Files only.
+spec lacks, is refused naming its line number (exit 2); no file is an empty list. A line `[<table glob>] SPEC-<nnnn>
+rule <n> keys <k>, ...` (brief #2198, ADR-0911) reads each backquoted `` `[<table>] <key>` `` of the Answers whose table the
+glob matches: a key it does not list is `spec fit: a setting the Answers add is not a key SPEC-<nnnn> rule <n> lists`,
+warned then failed as above, unless that spec's `Spec fit:` line changes the rule by amendment; a `keys` line with no
+key, or a second one for a table glob, is refused naming its line number. Keys in prose are not read.
 
 ## Plan names
 
