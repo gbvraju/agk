@@ -588,7 +588,7 @@ tests = [
   "tests/kit/test_design_inventory_check.py", "tests/kit/test_design_standard.py",
   "tests/kit_dev/test_design_inventory.py", "tests/kit_dev/test_design_prototype.py",
   "tests/kit_dev/test_design_write.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_pr_bodies_kit.py",
-  "tests/kit/test_design_inventory_update.py",
+  "tests/kit/test_design_inventory_update.py", "tests/kit/test_mobile_gates.py",
 ]
 [[testing.map]]
 code = "scripts/agk/design_prototype.py"
@@ -1113,7 +1113,14 @@ tests = [
   "tests/kit/test_adopt_first_run.py", "tests/kit/test_run_gates_touched.py",
   "tests/kit/test_kit_step_governance.py", "tests/kit/test_stack_choice.py",
   "tests/kit/test_standards_stack.py", "tests/kit/test_parts_step.py", "tests/kit/test_parts_harvest.py",
+  "tests/kit/test_mobile_gates.py",
 ]
+[[testing.map]]
+code = "scripts/agk/gates/design.py"
+tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = "scripts/agk/gates/device_matrix.py"
+tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/gates/domain_scenarios.py"
 tests = ["tests/kit/test_domain_architecture.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
@@ -1546,7 +1553,7 @@ tests = [
   "tests/kit/test_playbook_web_app.py", "tests/kit/test_run_gates.py", "tests/kit/test_session_plan_lanes.py",
   "tests/kit/test_python_pack.py", "tests/kit/test_node_pack.py",
   "tests/kit_dev/test_engines_discovery.py", "tests/kit_dev/test_kit_manifest.py",
-  "tests/kit_dev/test_stack_playbook.py",
+  "tests/kit_dev/test_stack_playbook.py", "tests/kit/test_mobile_gates.py",
 ]
 [[testing.map]]
 code = "config/core-rules.md"
