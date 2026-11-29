@@ -26,10 +26,13 @@ asked. Files only: no network, no model, nothing written.
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import design_standard
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
+
+import design_standard  # noqa: E402
 
 RECORD = "docs/design/inspirations.md"
 FIELDS = ("Source", "Liked", "Patterns", "Not taken")
