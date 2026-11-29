@@ -181,6 +181,9 @@ def problems(text: str, terms: dict[str, str] | None = None, known=frozenset()) 
     ):
         out.append(f"voice: rule 5: a status is three lines: {', '.join(STATUS)} ({ADR})")
     out += planted
+    from steward_owner import offer_problems  # brief #2151 answer 3 (ADR-0890)
+
+    out += [f"voice: {x}" for x in dict.fromkeys(offer_problems(text))]
     if not planted and kit_terms().search(masked):
         out.append("voice: rule 8: a kit term (setting: the plain-words list, SPEC-0062 rule 5)")
     return out

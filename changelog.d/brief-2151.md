@@ -1,0 +1,1 @@
+- Steward: an owner list, a morning list or a daily list whose offered filing line is not the named yes `file-brief` counts is refused by the steward guard and named by `steward_voice.py check`, so the owner's pasted line files the brief the first time (brief #2151, ADR-0890)
