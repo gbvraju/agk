@@ -5,7 +5,7 @@
 - Deciders: maintainers (the owner's direction on brief #2186, 2026-11-29, quoted below)
 - Related: brief #2186, SPEC-0059 rules 5 and 11, SPEC-0062 rule 13, SPEC-0039 rule 5, ADR-0570, ADR-0704, ADR-0733,
   brief #1691, plan #661
-- Amends: ADR-0704 (the cloud reading of Q-1691-3)
+- Amends: ADR-0704 (decision 1)
 - Requirements: REQ-066
 
 Protected classes: `scripts/agk/`, `.claude/`, `agk.toml`, `tests/kit/`
@@ -59,3 +59,10 @@ with the person's words and time. This changes who may lift an owner-only hold (
 rule 11, SPEC-0062 rule 13's cloud sentence): the owner rules it at the pull request (Q-2186-1). Any session under the
 owner's account could still post a well-formed line by hand; the guards and the trail are what hold it, as for
 `Confirmed:` today.
+
+## Residual
+
+- 2026-11-29: SPEC-0062 rule 13's cloud sentence still says `approve` prints an `Approve:` or `Confirmed:` to paste in
+  a cloud session; this ADR replaces that reading for solo mode with one person, and the spec text waits for an
+  amendment by its reviewers (principle 6, Q-2186-3). The steward turning `auto_merge` on at setup on the person's yes
+  (brief answer 4) is not built here: `auto_merge` is read as it is.

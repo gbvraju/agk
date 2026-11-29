@@ -1112,9 +1112,9 @@ def ask_target(
     shown = chat_form(sentence, packet).splitlines()[1:]
     if personal or number is None:
         return 0, [f"ask the person: {sentence}", *shown, f"post: {asked}", *said]
-    found = post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
-    if isinstance(found.get("id"), int):  # brief #2186 answer 1: the posted line names the ask
-        asks[-1]["comment"] = found["id"]
+    posted = post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
+    if isinstance(posted.get("id"), int):  # brief #2186 answer 1: the posted line names the ask
+        asks[-1]["comment"] = posted["id"]
         save_asks(root, asks)
     return 0, [f"ask the person: {sentence}", *shown, f"asked on #{number}", *said]
 
