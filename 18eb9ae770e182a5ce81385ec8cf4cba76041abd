@@ -1,0 +1,96 @@
+{
+  "base": "990fde6eeabe31f7cb6198e8a1e10781f5be4abd",
+  "head": "18eb9ae770e182a5ce81385ec8cf4cba76041abd",
+  "not_run": [],
+  "notes": [],
+  "result": "passed",
+  "schema": 1,
+  "started": "2026-11-29T13:00:56Z",
+  "steps": [
+    {
+      "argv": [
+        "python3",
+        "scripts/agk/check_pr_body.py",
+        "--draft",
+        "false",
+        "<outside>/body.md"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "name": "pr-body",
+      "not_run": false,
+      "outcome": "ok",
+      "output_bytes": 10,
+      "output_sha256": "f86401c3ed19dfab1e16b042f300d6f9482254193dac0a4a7744e8b8e75032d9",
+      "seconds": 0.032
+    },
+    {
+      "argv": [
+        "make",
+        "lint"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "name": "lint",
+      "not_run": false,
+      "outcome": "ok",
+      "output_bytes": 133,
+      "output_sha256": "a0a6e25fd710084cd43bb4f1277196999cf4f5a73106eca13e6a075477cf086d",
+      "seconds": 0.286
+    },
+    {
+      "argv": [
+        "make",
+        "-f",
+        "agk.mk",
+        "agk-governance"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "name": "governance",
+      "not_run": false,
+      "outcome": "ok",
+      "output_bytes": 1443,
+      "output_sha256": "4e3b098b66f4cbc2fd99fe349da451e9091ea81158e9d0e9e9075dff1197efca",
+      "seconds": 18.996
+    },
+    {
+      "argv": [
+        "<outside>/gitleaks",
+        "git",
+        "--no-banner",
+        "--redact",
+        "--exit-code",
+        "1",
+        "--log-opts=990fde6eeabe31f7cb6198e8a1e10781f5be4abd..18eb9ae770e182a5ce81385ec8cf4cba76041abd",
+        "."
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "name": "secret-scan",
+      "not_run": false,
+      "outcome": "ok",
+      "output_bytes": 183,
+      "output_sha256": "93a4152b53f443bd8cdc6647c012c79593b4a5c38d18dcfb21f0c51ba9c30086",
+      "seconds": 0.345
+    },
+    {
+      "argv": [],
+      "cwd": ".",
+      "exit": null,
+      "name": "tests",
+      "not_run": false,
+      "outcome": "skipped",
+      "output_bytes": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seconds": 0.162
+    }
+  ],
+  "tree_clean": true,
+  "versions": {
+    "git": "git version 2.53.0",
+    "gitleaks": "8.30.1",
+    "make": "GNU Make 4.4.1",
+    "python3": "3.14.4"
+  }
+}
