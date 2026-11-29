@@ -50,6 +50,14 @@ PATTERNS = (
     "settings",
     "notifications",
     "confirmation dialog",
+    # The mobile patterns an inspiration maps to (brief #2181, ADR-0904).
+    "map with bottom sheet",
+    "live status",
+    "list and detail",
+    "booking steps",
+    "chat",
+    "feed",
+    "checkout and payment",
 )
 REQUIRED_STATES = ("empty", "loading", "error", "no-permission", "long-content", "success")
 STATES = ("default", *REQUIRED_STATES)

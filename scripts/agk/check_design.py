@@ -4,8 +4,8 @@
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
 """The design check (SPEC-0029 rule 7; SPEC-0037 rules 2, 3). Installed: `kit/manifest.json` lists
 it in `verbatim`, with the modules it imports, `design_standard.py`, `design_inventory.py`,
-`design_prototype_check.py`, `design_signoff.py`, `design_import.py`, `design_usability.py` and
-`front_door.py`.
+`design_prototype_check.py`, `design_signoff.py`, `design_import.py`, `design_usability.py`,
+`design_inspiration.py` and `front_door.py`.
 
 First, while `[quality] grill_hold` is true, a design `docs/design/architecture/<slug>.md` whose
 `docs/discovery/<slug>.md` has a `## Readiness` line with a critical item open and no accepted risk
@@ -48,6 +48,11 @@ With an inventory and a declared `web-app` or `mobile` work type, `design_usabil
 `docs/design/usability.md` (SPEC-0038 rule 10 by amendment 237, brief #1953, ADR-0809): each screen
 lists the ten usability heuristics for the newest version; any other work type reads
 `design: usability not applicable (work type)`.
+`docs/design/inspirations.md`, the person's inspirations (brief #2181, ADR-0904), is checked by
+`design_inspiration.py`: a malformed section fails naming its field, and a design version holding
+an image or font file a section names, a section's `Source:` name in a page, or an `external.txt`
+link to its site fails naming the version and the section's number, never a value; a section
+whose closest pattern is to be asked reads `design: inspiration <n>: ask the person ...`.
 Files only: no network, no model, nothing written.
 """
 
@@ -60,6 +65,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 import design_import
+import design_inspiration
 import design_inventory
 import design_prototype_check
 import design_signoff
@@ -303,7 +309,9 @@ def cmd_check(root: Path) -> int:
     signoffs = (root / design_signoff.SIGNOFFS).is_file()
     imported = design_import.versions(root)
     held = front_door.design_holds(root)  # SPEC-0073 rule 6, before the no-record return
-    if not (theme.is_file() or folders or inventory or versions or signoffs or imported or held):
+    liked = (root / design_inspiration.RECORD).is_file()  # brief #2181, ADR-0904
+    records = (theme.is_file(), folders, inventory, versions, signoffs, imported, held, liked)
+    if not any(records):
         print("ok design (no design record)")
         return 0
     problems: list[str] = list(held)
@@ -339,6 +347,10 @@ def cmd_check(root: Path) -> int:
     problems += design_import.imported_problems(root)  # rule 15: rules 5 to 7 do not apply
     problems += design_inventory.all_out_problems(root)  # rule 15: amendment 219
     problems += design_signoff.frozen_problems(root)  # rule 9: a signed-off version is frozen
+    problems += design_inspiration.problems(root)  # brief #2181: the record, by its field
+    problems += design_inspiration.copy_problems(root)  # brief #2181: nothing copied
+    for line in design_inspiration.notes(root):  # information, beside any failure
+        print(line)
     for line in notes if not problems else []:
         print(line)
     for problem in problems:
