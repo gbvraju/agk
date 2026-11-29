@@ -25,7 +25,11 @@ rule 15 and the path class `docs/design/imported/` (amendment 219, brief #1779).
 inventory's digest has its `inventory` sign-off row, a product requirement with no section waits
 for an inventory pull request and is no problem (`waiting_requirements`, amendment 243, brief
 #1930); a changed or unsigned inventory is checked in full. It names the
-rule and the screen, never a value. Files only: no network, no model, nothing written.
+rule and the screen, never a value. With `[delivery] work_type = "mobile"` every screen needs a
+`- State offline: yes`, never `n/a` (brief #2178, ADR-0902); `offline_problems(root)`, the one
+reader of that line, is also the mobile `offline-states` gate's `design` step, and in
+`mode = "adopt"` that gate's baseline holds it instead (SPEC-0072 rule 7). Files only: no
+network, no model, nothing written.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import design_signoff
 import design_standard
-from common import PROJECT_FIRST_REQ, load_config, parse_requirements
+from common import PROJECT_FIRST_REQ, config_source, load_config, parse_requirements
 
 INVENTORY = "docs/design/inventory.md"
 REQUIREMENTS = "docs/requirements.md"
@@ -57,6 +61,9 @@ QUOTE_START = re.compile(r"^<!-- agk:(problem|answer) sha256=[0-9a-f]{64} -->$")
 QUOTE_END = ("<!-- agk:problem-end -->", "<!-- agk:answer-end -->")
 SCREEN_FIELDS = ("Flow", "Pattern", "Links to")
 OPTIONAL_SCREEN_FIELDS = ("Sources",)  # a page's file on the prototype path (amendment 219)
+# brief #2178 (ADR-0902): a required state of every screen of a mobile project, drawn (`yes`)
+OFFLINE = "State offline"
+MOBILE = "mobile"
 
 
 def _parts(text: str) -> dict[str, list[tuple[str, list[str]]]]:
@@ -259,6 +266,32 @@ def waiting_requirements(root: Path) -> list[str]:
     ]
 
 
+def offline_required(root: Path) -> bool:
+    """True when `[delivery] work_type` is `mobile` (brief #2178); an unreadable file is False,
+    its own check names it."""
+    try:
+        delivery = config_source(root).get("delivery")
+    except (OSError, ValueError):
+        return False
+    return isinstance(delivery, dict) and delivery.get("work_type") == MOBILE
+
+
+def offline_problems(root: Path) -> list[str]:
+    """Brief #2178: one `<screen>: ...` per screen of the inventory whose offline state is not
+    drawn (missing, or anything but `yes`); [] with no inventory. Names the screen, never a value."""
+    path = root / INVENTORY
+    if not path.is_file():
+        return []
+    out = []
+    for heading, lines in _parts(path.read_text(encoding="utf-8")).get("Screens", []):
+        found = [m.group(2).strip() for m in map(FIELD.match, lines) if m and m.group(1) == OFFLINE]
+        if not found:
+            out.append(f"{heading}: the state offline is missing")
+        elif found[0] != "yes":
+            out.append(f"{heading}: the state offline is not yes (setting: work_type)")
+    return out
+
+
 def inventory_problems(root: Path) -> list[str]:
     """The rule 3 problems of `docs/design/inventory.md`; an empty list when it passes. A product
     requirement that waits for an inventory pull request (`waiting_requirements`) is none."""
@@ -274,6 +307,8 @@ def inventory_problems(root: Path) -> list[str]:
     names = {h for h, _ in screens}
     _requirement_problems(parts.get("Requirements", []), known, names, out, waiting)
     _screen_problems(screens, out)
+    if offline_required(root) and load_config(root)["mode"] != "adopt":
+        out += [p for p in offline_problems(root) if p not in out]
     found = [f"rule 3: {INVENTORY}: {problem}" for problem in out]
     if not screens and {"yes", "open"} & {value for _, value in discovery_screens(root)}:
         found.append(

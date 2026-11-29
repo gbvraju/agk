@@ -29,6 +29,7 @@ IMPLEMENTED = {"cut-over-order", "rollback-order", "committed-secrets", "environ
 IMPLEMENTED |= {"contract-tests", "mock-parity"}  # brief #1597
 IMPLEMENTED.add("tests-floor")  # brief #1590 (ADR-0670)
 IMPLEMENTED.add("injection-set")  # brief #1712 (ADR-0717)
+IMPLEMENTED |= {"device-matrix", "design"}  # brief #2178 (ADR-0902)
 # a sample with no architecture record has no merged foundation (brief #1590, Q-1590-3)
 NOT_FOUNDED = "not run tests-first: no foundation yet\n"
 FOUNDATION_STEPS = ("tests-first", "prompt-injection-set")  # brief #1712 (ADR-0717)
@@ -43,6 +44,14 @@ def _project(tmp_path: Path, work_type: str | None) -> Path:
     # brief #1597 (ADR-0677): a contract with no operation, so the contract steps run and pass
     (tmp_path / "contracts").mkdir()
     (tmp_path / "contracts" / "openapi.json").write_text('{"openapi": "3.1.0", "paths": {}}')
+    if work_type == "mobile":  # brief #2178 (ADR-0902): a drawn offline state and two Android rows
+        (tmp_path / "docs" / "design").mkdir(parents=True)
+        screen = "## Screens\n\n### home\n\n- State offline: yes\n"
+        (tmp_path / "docs" / "design" / "inventory.md").write_text(screen, encoding="utf-8")
+        (tmp_path / "docs" / "test").mkdir()
+        rows = "| id | platform | size | os | kind |\n|---|---|---|---|---|\n"
+        rows += "| a | android | small | 14 | emulator |\n| b | android | large | 15 | device |\n"
+        (tmp_path / "docs" / "test" / "device-matrix.md").write_text(rows, encoding="utf-8")
     return tmp_path
 
 
@@ -91,8 +100,9 @@ def test_the_restated_gates_are_judgement_with_a_reason_and_no_step() -> None:
                 assert len(gate["reason"]) >= 20, gate["id"]
             if gate["kind"] == "judgement":
                 assert "step" not in gate, gate["id"]
-    # brief #1593 made 4 checks, brief #1597 three (ADR-0677), brief #1712 one (ADR-0717)
-    assert restated == 20
+    # brief #1593 made 4 checks, brief #1597 three (ADR-0677), brief #1712 one (ADR-0717),
+    # brief #2178 two (ADR-0902)
+    assert restated == 18
 
 
 def test_the_kit_without_a_work_type_runs_default_only(
