@@ -3298,6 +3298,23 @@ def pack_server_lines(root: Path) -> list[str]:
         return []
 
 
+KNOWLEDGE_TABLES = ("packs", "parts", "domain")  # brief #2135 (ADR-0883): the template's tables
+
+
+def knowledge_table_lines(root: Path) -> list[str]:
+    """Brief #2135 (ADR-0883): one note naming each knowledge table the project's `agk.toml` does
+    not hold, whose reader's defaults apply; nothing when all are set or the file is unreadable
+    (other rows report that). Never a warning, never a value, no exit code."""
+    try:
+        source = models.config_source(root)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return []
+    absent = [f"[{name}]" for name in KNOWLEDGE_TABLES if name not in source]
+    if not absent:
+        return []
+    return [f"note: knowledge tables absent: {', '.join(absent)} (defaults apply)"]
+
+
 def _count(n: int) -> str:
     return f"{n} problem" if n == 1 else f"{n} problems"
 
@@ -3369,6 +3386,7 @@ def render_text(
     licence: list[str] | None = None,
     governance: str | None = None,
     lost: list[str] | None = None,
+    knowledge: list[str] | None = None,
 ) -> str:
     lines = [f"agk doctor {version}"]
     marks = {"ok": "ok", "fail": "FAIL", "cannot-check": "??"}
@@ -3388,6 +3406,7 @@ def render_text(
     lines += licence or []  # the licence grant (ADR-0596), a warning only
     lines += [scan] if scan else []
     lines += [governance] if governance else []  # SPEC-0041 rule 31, after the secret scan
+    lines += knowledge or []  # brief #2135 (ADR-0883): the absent knowledge tables, a note
     lines += [work] if work else []
     lines += skills or []
     lines += design or []  # SPEC-0037 rule 15: the imported versions, information only
@@ -3409,6 +3428,7 @@ def render_json(
     licence: list[str] | None = None,
     governance: str | None = None,
     lost: list[str] | None = None,
+    knowledge: list[str] | None = None,
 ) -> str:
     data: dict[str, Any] = {"doctor": version, "checks": report, "summary": summary(report)}
     if scan:
@@ -3417,6 +3437,8 @@ def render_json(
         data["governance_level"] = governance
     if work:
         data["work_type"] = work
+    if knowledge:  # brief #2135 (ADR-0883)
+        data["knowledge"] = knowledge
     if skills:
         data["skills"] = skills
         history = [s for s in skills if s.split(" ", 2)[1:2] == ["history-scan:"]]
@@ -3534,6 +3556,7 @@ def main(argv: list[str] | None = None) -> int:
         skills += pack_stale_lines(root.resolve())
         skills += pack_server_lines(root.resolve())
         design = design_import_lines(root.resolve())
+        knowledge = knowledge_table_lines(root.resolve())
     except Refusal as exc:
         print(f"refused: {exc}")
         return exc.code
@@ -3554,6 +3577,7 @@ def main(argv: list[str] | None = None) -> int:
             licence,
             governance=governance,
             lost=lost,
+            knowledge=knowledge,
         )
     )
     return 1 if work_failed else exit_code(report)

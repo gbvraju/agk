@@ -219,3 +219,94 @@ def test_ac5_the_kit_itself_has_no_packs_table():
     """REQ-084 AC5: SPEC-0077 rule 12 (the kit's own repository: `agk-core` only)."""
     assert "packs" not in config.config_source(KIT_ROOT)
     assert config.packs_settings(KIT_ROOT) == DEFAULTS
+
+
+# --- the three knowledge tables in a new project's agk.toml (brief #2135, ADR-0883) ------------
+
+TEMPLATES = ("kit/templates/agk.toml", "kit/templates/agk.adopt.toml")
+VARIABLES = {
+    "kit_version": "0.0.1",
+    "date": "2026-11-29",
+    "default_branch": "main",
+    "test_dirs": '["tests"]',
+    "test_patterns": '["test_*.py"]',
+    "project": "zz-shop",
+}
+
+
+def rendered(tmp_path: Path, rel: str) -> Path:
+    """The template REL rendered into `tmp_path/agk.toml` as init and adopt render it."""
+    import init  # noqa: PLC0415 - the renderer of both templates
+
+    text = (KIT_ROOT / rel).read_text(encoding="utf-8")
+    (tmp_path / "agk.toml").write_text(init.render(text, VARIABLES, rel), encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("rel", TEMPLATES)
+def test_ac5_a_new_project_shows_the_three_tables_at_the_defaults(tmp_path, rel):
+    """REQ-084 AC5: brief #2135 answers 1, 2 and 5 (live, equal to the readers' defaults)."""
+    root = rendered(tmp_path, rel)
+    source = config.config_source(root)
+    assert source["packs"] == DEFAULTS
+    assert source["parts"] == config.PARTS_DEFAULTS
+    assert source["domain"] == config.DOMAIN_DEFAULTS
+    assert config.packs_settings(root) == DEFAULTS
+    assert config.parts_settings(root) == config.PARTS_DEFAULTS
+    assert config.domain_settings(root) == config.DOMAIN_DEFAULTS
+    assert config.misplaced_settings(source) == []
+
+
+@pytest.mark.parametrize("rel", TEMPLATES)
+def test_ac5_each_key_of_the_tables_has_one_comment_line(rel):
+    """REQ-084 AC5: brief #2135 answer 1 (one comment line per key, naming the guide)."""
+    lines = (KIT_ROOT / rel).read_text(encoding="utf-8").splitlines()
+    heads = [i for i, line in enumerate(lines) if line in ("[packs]", "[parts]", "[domain]")]
+    assert len(heads) == 3
+    for head in heads:
+        keys = [i for i in range(head + 1, len(lines)) if lines[i] and lines[i][0].isalpha()]
+        table = [i for i in keys if all(j not in heads for j in range(head + 1, i + 1))]
+        for i in table:
+            assert lines[i - 1].startswith("# ") and "docs/guides/reference.md" in lines[i - 1]
+
+
+@pytest.mark.parametrize("rel", TEMPLATES)
+def test_ac5_the_clean_layout_keeps_the_kit_table_last(tmp_path, rel):
+    """REQ-084 AC5: brief #2135 answer 4 (`[kit] layout` reads the same template)."""
+    import init  # noqa: PLC0415
+
+    root = rendered(tmp_path, rel)
+    text = (root / "agk.toml").read_text(encoding="utf-8")
+    if 'execution = "' in text:
+        text = init.clean_toml(text, "0.0.1")
+        (root / "agk.toml").write_text(text, encoding="utf-8")
+        assert text.rstrip().splitlines()[-3] == "[kit]"
+    assert config.packs_settings(root) == DEFAULTS
+
+
+def test_ac5_doctor_notes_absent_tables_never_as_a_warning(tmp_path):
+    """REQ-084 AC5: brief #2135 answers 3 and 6 (one note line; none when all three are set)."""
+    (tmp_path / "agk.toml").write_text('[flow]\nassign = "next"\n', encoding="utf-8")
+    assert doctor.knowledge_table_lines(tmp_path) == [
+        "note: knowledge tables absent: [packs], [parts], [domain] (defaults apply)"
+    ]
+    (tmp_path / "agk.toml").write_text("[parts]\n", encoding="utf-8")
+    assert doctor.knowledge_table_lines(tmp_path) == [
+        "note: knowledge tables absent: [packs], [domain] (defaults apply)"
+    ]
+    assert doctor.knowledge_table_lines(rendered(tmp_path, TEMPLATES[0])) == []
+    (tmp_path / "agk.toml").write_text("not = toml = at all\n", encoding="utf-8")
+    assert doctor.knowledge_table_lines(tmp_path) == []
+
+
+def test_ac5_doctor_prints_the_note_in_text_and_json_and_keeps_the_exit(tmp_path):
+    """REQ-084 AC5: brief #2135 answer 3 (a note before the work type; `knowledge` in JSON)."""
+    note = "note: knowledge tables absent: [packs], [parts], [domain] (defaults apply)"
+    text = doctor.render_text([], "0.0.1", work="work type: none (no playbook)", knowledge=[note])
+    lines = text.splitlines()
+    assert lines.count(note) == 1
+    assert lines.index(note) < lines.index("work type: none (no playbook)")
+    found = doctor.json.loads(doctor.render_json([], "0.0.1", knowledge=[note]))
+    assert found["knowledge"] == [note]
+    assert "knowledge" not in doctor.json.loads(doctor.render_json([], "0.0.1"))
+    assert doctor.exit_code([]) == 0

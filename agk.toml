@@ -131,8 +131,8 @@ shared_indexes = ["kit/manifest.json", "agk.toml", "config/rule-budget.txt", "do
 # work_type = "web-app"
 # Intelligent testing (brief #578, ADR-0285; the owner's decision of 2026-11-05): a builder's prepush runs a change's own tests
 # and the tests its change can affect, while a push to main and a release run the full suite. `balanced`: a changed file that no
-# entry covers selects the tests that name it, and makes the selection full only when no test names it (SPEC-0055 rule 6). `pr_tests = "selected"` is the owner's setting; this repository's `Project tests` step
-# stays skipped (kit/agk-kit.mk), so its pull requests' CI still runs the full suite as "Tests of the checks". `always_full` is
+# entry covers selects the tests that name it, and makes the selection full only when no test names it (SPEC-0055 rule 6). `pr_tests = "selected"` is the owner's setting; a pull request's "Tests of the checks"
+# runs that selection, with the tests that sweep a changed script's folder (brief #2127, ADR-0879) and `whole_tests`; main and a release run the full suite. `always_full` is
 # the test system's own files only (brief #878, ADR-0393); any other entry needs an adjacent `# full: <reason>` comment. A
 # core script selects its map entry's tests and the tests of the files that import it. The map was built from the code: each test file under tests/kit/ and tests/kit_dev/ that imports a script or names it
 # as `<script>.py`, closed over the scripts' own imports. A change of any of this needs an ADR (agk.toml is protected).

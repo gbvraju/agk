@@ -653,6 +653,12 @@ nothing; else `ok packs (<n> packs)`. The built-in pack `agk-core` is the kit's 
 pack in use declares); a refusal is `the [packs] table is refused (setting: packs.<key>)`. Reads files only. Exit 0 ok, 1 a
 problem, 2 usage.
 
+A new project's `agk.toml` (both templates, `init` and `adopt`; brief #2135, ADR-0883) carries the `[packs]`, `[parts]`
+and `[domain]` tables live at these defaults, each key with one comment line, so one edit switches a feature on and nothing
+changes until it does. `upgrade` never adds a table to a project's own `agk.toml`; for a project without one, `doctor.py`
+prints one `note: knowledge tables absent: [packs], [parts], [domain] (defaults apply)` line naming the absent ones, never a
+warning and no exit code.
+
     python3 scripts/agk/packs.py verify [--root DIR]
     python3 scripts/agk/packs.py add SOURCE [--tag TAG] --said FILE --at TIME [--by LOGIN] [--root DIR]
     python3 scripts/agk/packs.py update --check --said FILE --at TIME [--by LOGIN] [--root DIR]
