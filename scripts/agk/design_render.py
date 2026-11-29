@@ -94,7 +94,7 @@ PHONE_SCRIPT = (  # @name@ marks are replaced by `phone_wrapper`; braces are the
 PHONE_WRAPPER = (
     '<!doctype html><html><body style="margin:0;background:#1f1f1f">'
     '<div style="position:relative;margin:{bezel}px;width:{width}px;height:{height}px;'
-    'overflow:hidden;border-radius:24px">'
+    'overflow:hidden;border-radius:{radius}px">'
     '<iframe id="agk-screen" style="display:block;width:{width}px;height:{height}px;border:0" '
     'src="{src}"></iframe>'
     '<div style="position:absolute;left:0;right:0;top:0;height:{top}px;'
@@ -163,8 +163,10 @@ def platform_of(width: int, height: int) -> str:
     )
 
 
-def phone_wrapper(page: Path, width: int, height: int) -> str:
-    """The phone frame page around PAGE at WIDTH x HEIGHT, measuring as it loads."""
+def phone_wrapper(page: Path | str, width: int, height: int, bezel: int = BEZEL) -> str:
+    """The phone frame page around PAGE (a file, or a URL as `design_compare.py` serves an
+    imported page) at WIDTH x HEIGHT, measuring as it loads; BEZEL 0 leaves out the bezel and the
+    rounded corners, so a shot of the frame is the screen alone (brief #2202)."""
     platform = platform_of(width, height)
     top, bottom = design_standard.SAFE_AREA[platform]
     script = PHONE_SCRIPT
@@ -176,9 +178,17 @@ def phone_wrapper(page: Path, width: int, height: int) -> str:
         ("height", height),
     ):
         script = script.replace(f"@{name}@", str(value))
-    src = html.escape(page.resolve().as_uri(), quote=True)
+    uri = page if isinstance(page, str) else page.resolve().as_uri()
+    src = html.escape(uri, quote=True)
     return PHONE_WRAPPER.format(
-        bezel=BEZEL, width=width, height=height, src=src, top=top, bottom=bottom, script=script
+        bezel=bezel,
+        radius=24 if bezel else 0,
+        width=width,
+        height=height,
+        src=src,
+        top=top,
+        bottom=bottom,
+        script=script,
     )
 
 
