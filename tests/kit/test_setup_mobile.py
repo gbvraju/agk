@@ -206,7 +206,7 @@ def test_ac1_macos_adds_xcode_and_the_ios_simulator_when_ios_is_built(
 def test_ac1_the_mobile_form_installs_nothing_without_a_yes(tmp_path, capsys, monkeypatch):
     """REQ-072 AC1: SPEC-0065 rule 2: nothing runs without the person's yes."""
     root = project(tmp_path)
-    home = tmp_path.parent / "home"
+    home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     code, text, calls = run(root, capsys, monkeypatch, form="mobile")
@@ -220,7 +220,7 @@ def test_ac1_after_the_yes_it_installs_creates_the_avds_and_sets_the_name(
     """REQ-072 AC1: brief #2185 answers 3 and 4: the AVDs are made, none started; the profile
     line is written and recorded."""
     root = project(tmp_path)
-    home = tmp_path.parent / "home"
+    home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(setup.wsl, "git", lambda r, *a: str(root / ".git") if a else None)
@@ -247,7 +247,7 @@ def test_ac8_back_removes_the_avds_and_the_profile_line_and_lists_the_packages(
     """REQ-072 AC8: brief #2185 answer 5: back deletes the AVDs and the profile line it made;
     SDK packages are listed for the person, never removed."""
     root = project(tmp_path)
-    home = tmp_path.parent / "home"
+    home = tmp_path / "home"
     home.mkdir()
     profile = home / ".profile"
     profile.write_text(f"export EXAMPLE=1\n{setup.PROFILE_LINE}\n", encoding="utf-8")
@@ -292,7 +292,15 @@ def test_ac1_the_skill_names_the_mobile_form():
     assert "AGK_TEST_ENV" in text
 
 
-@pytest.mark.parametrize("text", ["17.0.9", 'openjdk version "17.0.9" 2023-10-17', "21"])
+@pytest.mark.parametrize("text", ["17.0.9", 'openjdk version "17.0.9" 2023-10-17', "21",
+                                  'Picked up JAVA_TOOL_OPTIONS: -Dexample=127.0.0.1\n'
+                                  'openjdk version "21.0.2" 2024-01-16'])
 def test_ac1_java_17_or_newer_is_met(text):
     """REQ-072 AC1: brief #2185 answer 1: a JDK of at least 17 is met."""
     assert setup.java_met(setup.java_of(text))
+
+
+@pytest.mark.parametrize("text", ['java version "1.8.0_391"', "Picked up OPTIONS: -Dx=127.0.0.1"])
+def test_ac1_an_old_or_unread_java_is_not_met(text):
+    """REQ-072 AC1: brief #2185 answer 1: Java 8, or a notice with no version, is not met."""
+    assert not setup.java_met(setup.java_of(text))
