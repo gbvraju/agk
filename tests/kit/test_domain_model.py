@@ -386,3 +386,41 @@ def test_ac4_review_mode_never_changes_what_confirm_writes(tmp_path, mode):
     assert run(tmp_path, "confirm", "--id", "BR-2") == 0
     after = before.replace("finance lead; inferred", "finance lead; confirmed")
     assert rules.read_text(encoding="utf-8") == after
+
+
+# --- an installed project (brief #2129, ADR-0881) --------------------------------------------------
+
+SHIPPED = ("domain-entities.md", "domain-rules.md", "domain-data.md", "domain-regulations.md")
+
+
+def test_ac4_the_manifest_ships_the_domain_templates_verbatim():
+    """REQ-081 AC4: brief #2129 answer 2 (the installed layout copies the four templates)."""
+    import json
+
+    manifest = json.loads((KIT_ROOT / "kit/manifest.json").read_text(encoding="utf-8"))
+    for name in SHIPPED:
+        assert f"kit/templates/{name}" in manifest["verbatim"], name
+
+
+def test_ac4_an_installed_project_writes_its_domain_model(tmp_path, capsys):
+    """REQ-081 AC4: brief #2129 answers 1 and 2: the project's own copy of `domain_model.py init`
+    finds the templates through `kit_root.kit_file` and writes `docs/domain/`."""
+    import subprocess  # nosec B404 - a fixed argument list of the project's own copy
+
+    import init
+
+    root = tmp_path / "project"
+    root.mkdir()
+    assert init.main([str(root), "--unreleased"]) == 0
+    capsys.readouterr()
+    proc = subprocess.run(  # nosec B603 - a fixed argument list of the project's own copy
+        [sys.executable, str(root / "scripts/agk/domain_model.py"), "init", "--area", "billing"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (root / "docs/domain/entities.md").is_file()
+    assert (root / "docs/domain/rules-billing.md").is_file()

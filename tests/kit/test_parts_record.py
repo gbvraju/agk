@@ -529,3 +529,29 @@ def test_amendment_258_is_applied_word_for_word_to_spec_0029_rule_5():
     assert "Applied: 2026-11-28, item 1 word for word to SPEC-0029 rule 5" in amendment
     skill = (KIT_ROOT / "skills/stack/SKILL.md").read_text(encoding="utf-8")
     assert "the runtime, the framework and the database engine only" in skill
+
+
+# --- an installed project (brief #2129, ADR-0881) --------------------------------------------------
+
+
+def test_ac2_the_manifest_ships_the_parts_template_verbatim():
+    """REQ-083 AC2: brief #2129 answer 2 (the installed layout copies `kit/templates/parts.md`)."""
+    manifest = json.loads((KIT_ROOT / "kit/manifest.json").read_text(encoding="utf-8"))
+    assert "kit/templates/parts.md" in manifest["verbatim"]
+
+
+def test_ac2_an_installed_project_drafts_its_parts_record(tmp_path, monkeypatch, capsys):
+    """REQ-083 AC2: brief #2129 answers 1 and 2: the template is read through `kit_root.kit_file`
+    from the project's shipped copy, not from beside the kit's own script."""
+    import init
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    assert init.main([str(root), "--unreleased"]) == 0
+    capsys.readouterr()
+    assert (root / "kit/templates/parts.md").is_file()
+    root = project(tmp_path, monkeypatch)  # the record's inputs, over the installed project
+    monkeypatch.setattr(pr, "TEMPLATE", tmp_path / "not-the-kit" / "parts.md")
+    code, lines = draft(root, [web_api(), TIME])
+    assert code == 0, lines
+    assert (root / RECORD).read_text(encoding="utf-8").rstrip().endswith("Confirmed by: none yet")
