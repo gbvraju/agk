@@ -6,7 +6,7 @@
 - Related: brief #2181, SPEC-0037 rules 1, 3, 4 and 15 (rule 1's pattern list grows by decision 4), SPEC-0073 rule 1, ADR-0809 (brief #1953), plan #661
 - Requirements: REQ-080
 
-Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `kit/`, `config/`
+Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `kit/`, `config/`, `agk.toml`
 
 ## Context
 
@@ -48,7 +48,8 @@ copied, so the import is not its door.
 7. Path classes changed: `scripts/agk/` (the new module, `grill.py`, `design.py`, `check_design.py`,
    `design_standard.py`, `design_inventory.py`), `skills/` (`design`), `tests/kit/` (the new tests and the
    pattern count of `test_design_standard.py`), `kit/` (the pattern library, the standard's stylesheet, the
-   manifest and the hashes) and `config/` (the two playbooks). No workflow, label or required check changes.
+   manifest), `config/` (the two playbooks) and `agk.toml` (one `[[testing.map]]` entry for the new
+   module). No workflow, label or required check changes.
 
 ## Consequences
 
