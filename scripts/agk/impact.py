@@ -1339,10 +1339,17 @@ def installed_changes(root: Path, base: str, head: str, changed: list[str]) -> l
 
 def helper_readers(root: Path, head: str, tests: list[str], helpers: list[str]) -> list[str]:
     """The TESTS at HEAD that import one of HELPERS or take one as a fixture argument, read by
-    `ast` (no import, no run), so a name in a string or a comment is not a use (brief #2161)."""
+    `ast` (no import, no run), so a name in a string or a comment is not a use (brief #2161).
+    One read per commit, test list and helper list in a process (a caller may select often)."""
+    sha = git(root, "rev-parse", head + "^{commit}").strip()
+    return list(_readers(root, sha, tuple(tests), tuple(helpers)))
+
+
+@cache
+def _readers(root: Path, sha: str, tests: tuple[str, ...], helpers: tuple[str, ...]) -> tuple:
     wanted = set(helpers)
     found = []
-    for test, source in _blobs(root, head, tests):
+    for test, source in _blobs(root, sha, list(tests)):
         try:
             tree = ast.parse(source)
         except (SyntaxError, ValueError):
@@ -1358,7 +1365,7 @@ def helper_readers(root: Path, head: str, tests: list[str], helpers: list[str]) 
             if used & wanted:
                 found.append(test)
                 break
-    return sorted(found)
+    return tuple(sorted(found))
 
 
 def stripped_copy(
