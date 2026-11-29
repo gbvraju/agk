@@ -641,7 +641,8 @@ def test_ac8_a_mix_of_saved_and_median_priced_runs_gives_one_marked_median(tmp_p
     _, report = eval_run.median(runs, prices_of(**{"model-a": ROW}))
     # per feature: 1.00 (saved 3.0), 3.00 (saved 9.0) and 1.00 (priced): median 1.00
     assert "booking-web cost per accepted feature 1.00 usd (priced at median)" in report
-    _, saved = eval_run.median(write_runs(tmp_path / "saved", [record(1), record(2), record(3)]), {})
+    saved_runs = write_runs(tmp_path / "saved", [record(1), record(2), record(3)])
+    _, saved = eval_run.median(saved_runs, {})
     assert "booking-web cost per accepted feature 2.00 usd" in saved  # no mark when none priced
 
 
@@ -662,7 +663,7 @@ def test_ac8_two_models_a_missing_row_or_an_unknown_kind_stay_unknown(tmp_path, 
 
 
 def test_ac8_a_negative_price_is_refused_naming_the_setting(tmp_path, monkeypatch, capsys):
-    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: the setting, never the value, exit 2)."""
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2153 answer 3: the setting, never the value)."""
     eval_run = eval_module()
     kit = tmp_path / "kit"
     (kit / "kit").mkdir(parents=True)
@@ -682,7 +683,8 @@ def test_ac8_the_kit_prices_its_own_runs_and_ships_no_price():
     import metrics
 
     prices = metrics.cost_prices(KIT_ROOT)
-    assert prices and all(set(row) == {"input", "output", "cache_write", "cache_read"}
-                          for row in prices.values())
+    assert prices and all(
+        set(row) == {"input", "output", "cache_write", "cache_read"} for row in prices.values()
+    )
     shipped = tomllib.loads((KIT_ROOT / "kit" / "templates" / "agk.toml").read_text("utf-8"))
     assert "prices" not in shipped.get("cost", {})
