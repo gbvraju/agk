@@ -162,7 +162,7 @@ def test_windows_line_ends_and_paths_compare_by_forward_slash(tmp_path: Path, ca
 
 def test_the_foundation_writes_the_record_from_the_template_once(tmp_path: Path, capsys) -> None:
     """REQ-079 AC4: the layers, their paths, the allowed directions and the stack record's ADR."""
-    template = (KIT_ROOT / "kit/templates/architecture.md").read_text(encoding="utf-8")
+    template = (KIT_ROOT / "config/forms/architecture.md").read_text(encoding="utf-8")
     assert "{{layers}}" in template and "{{allow}}" in template and "{{stack_adr}}" in template
     root = _project(tmp_path)
     (root / "docs" / "adr").mkdir(parents=True)
@@ -348,12 +348,12 @@ def test_req080_write_record_refuses_a_template_without_a_quality_section(
 ) -> None:
     """Fix list on a9780186 item 2 (brief #1952 answer 10): the writer reads the one tuple, so a
     template that lacks one of the quality sections writes nothing and names the path class."""
-    template = (KIT_ROOT / "kit/templates/architecture.md").read_text(encoding="utf-8")
+    template = (KIT_ROOT / "config/forms/architecture.md").read_text(encoding="utf-8")
     cut = tmp_path / "architecture.md"
     cut.write_text(template.replace(f"\n## {section}\n", "\n## Other\n"), encoding="utf-8")
     monkeypatch.setattr(layers, "TEMPLATE", cut)
     root = _project(tmp_path / "project")
     assert layers.main(["--root", str(root), "--write-record"]) == 1
     out = capsys.readouterr().out
-    assert "the template lacks a section (path class: kit/templates/)" in out
+    assert "the template lacks a section (path class: config/forms/)" in out
     assert not (root / "docs/architecture.md").exists()

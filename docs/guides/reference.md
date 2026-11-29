@@ -819,7 +819,7 @@ The `layers` step (SPEC-0072 rule 5; `default.toml`'s gate `layers`) reads each 
 `allow` entry from the first to the second, naming the rule, both layers and the layer's glob, never a file or a module.
 One layer (`default.toml`'s `src`, a project with no work type) constrains nothing; an Accepted stack record whose runtime
 is not Python gives `not run: no reader for <stack>`. `--write-record` is the foundation's: it writes
-`docs/architecture.md` (a protected path of every project) from `kit/templates/architecture.md` once, with the layers,
+`docs/architecture.md` (a protected path of every project) from `config/forms/architecture.md` once, with the layers,
 their paths, the allowed directions and the stack record's ADR, and is refused with no work type (setting: `work_type`).
 With `mode = "adopt"` (brief #1842, ADR-0767) two or more layers that hold no source file fail, `no source file is in
 any layer (key: architecture.layers)`, held by no baseline, and `--write-record` refuses them, naming `layers.py --draft`;
@@ -864,7 +864,7 @@ The `glossary` step (SPEC-0073 rule 8; brief #1951, ADR-0812) of `run_gates.py`'
 product steps only where `docs/glossary.md` exists: one table `| Term | Meaning | In code | Synonyms |`, a term and a
 meaning in each row, no term twice (case-folded, against every synonym of another row), at most `[quality]
 glossary_terms` rows (40; several `In code` names are one row). Each failure names the rule, `docs/glossary.md` and the
-row number, never a term. `--write` writes the glossary from `kit/templates/glossary.md` once, never over one.
+row number, never a term. `--write` writes the glossary from `config/forms/glossary.md` once, never over one.
 A build brief of a work-type project other than its foundation carries one line `Layer: <layer>, ...` naming every layer
 its `Touches:` meets; `check_brief.py --root` refuses one without it or with an unknown layer (SPEC-0072 rule 8).
 
@@ -1443,7 +1443,8 @@ outside the kit's own repository (path class `evals/`). `check` reads `evals/rub
 `evals/booking-web/` and `evals/payments-api/`, and prints `ok evals: 2 products, 8 layers` or one `FAIL evals: <file class>: <rule>:
 <what> (setting: <key>)` line per problem, never a value. `median DIR` checks each run record `DIR/<product>/run-<n>.json` and prints
 per product and layer the median of three complete runs and the cost per accepted feature, or `<product> incomplete (<k> of 3 runs
-complete)`, never 0. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
+complete)`, never 0. A run saved `not priced` is priced from its saved tokens by the kit's `[cost.prices]` rows when it names one
+model with a row, and the cost line then ends `(priced at median)` (brief #2153, ADR-0891); the record is never rewritten. `run` (build (b)) starts nothing without the person's plain yes in `--said` (in team mode a
 `spec_approvers` login as `--by`) and is refused under CI (setting `CI`); it then runs the product three times, each over a
 scratch files-forge sidecar with no GitHub token, through the person's own `--adapter` command on `strongest`, and has a fresh
 reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0.

@@ -255,7 +255,7 @@ def test_req079_a_held_record_with_markers_stays_not_run(tmp_path):
 
 
 def test_req_079_ac1_the_template_carries_every_section():
-    text = (KIT_ROOT / "kit" / "templates" / "architecture.md").read_text(encoding="utf-8")
+    text = (KIT_ROOT / "config" / "forms" / "architecture.md").read_text(encoding="utf-8")
     heads = [ln[3:].strip() for ln in text.split("\n") if ln.startswith("## ")]
     assert all(s in heads for s in SECTIONS)
     assert "{{layers}}" in text
@@ -534,7 +534,7 @@ def test_req_080_ac5_check_design_reads_the_quality_sections(tmp_path, capsys):
 
 def test_req_080_ac5_the_template_carries_the_quality_sections_with_markers():
     """REQ-080 AC5: the one tuple is read by the template test, the writer and the check."""
-    text = (KIT_ROOT / "kit" / "templates" / "architecture.md").read_text(encoding="utf-8")
+    text = (KIT_ROOT / "config" / "forms" / "architecture.md").read_text(encoding="utf-8")
     body = dict(front_door.sections_of(text.split("\n")))
     heads = list(body)
     assert heads.index("Diagram") < heads.index("Quality scenarios")

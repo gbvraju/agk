@@ -1,7 +1,7 @@
 """Tests of the product glossary and its `glossary` step (SPEC-0073 rule 8; REQ-080 AC5 and AC6;
 brief #1951, ADR-0812).
 
-`glossary.py --write` writes `docs/glossary.md` from `kit/templates/glossary.md` once and refuses a
+`glossary.py --write` writes `docs/glossary.md` from `config/forms/glossary.md` once and refuses a
 second time; the step fails a table missing or with other columns, a row with no term or meaning,
 a term twice (case-folded, trimmed, against every synonym of another row), more rows than
 `[quality] glossary_terms` and a refused cap, each naming `SPEC-0073 rule 8` (or the setting), the
@@ -51,7 +51,7 @@ def test_write_writes_the_template_once_and_refuses_a_second_time(
 ) -> None:
     """REQ-080 AC5."""
     assert glossary.main(["--root", str(tmp_path), "--write"]) == 0
-    template = (KIT_ROOT / "kit" / "templates" / "glossary.md").read_text(encoding="utf-8")
+    template = (KIT_ROOT / "config" / "forms" / "glossary.md").read_text(encoding="utf-8")
     assert (tmp_path / "docs" / "glossary.md").read_text(encoding="utf-8") == template
     assert "ok glossary: wrote docs/glossary.md" in capsys.readouterr().out
     (tmp_path / "docs" / "glossary.md").write_text("kept\n", encoding="utf-8")
@@ -63,7 +63,7 @@ def test_write_writes_the_template_once_and_refuses_a_second_time(
 
 def test_the_template_is_one_empty_table_that_passes(tmp_path: Path) -> None:
     """REQ-080 AC5: an empty table passes (0 rows); the header keeps the steward's notes."""
-    text = (KIT_ROOT / "kit" / "templates" / "glossary.md").read_text(encoding="utf-8")
+    text = (KIT_ROOT / "config" / "forms" / "glossary.md").read_text(encoding="utf-8")
     assert HEAD.splitlines()[0] in text and "Term:" in text
     root = _root(tmp_path, None)
     (root / "docs").mkdir()

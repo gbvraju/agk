@@ -336,8 +336,24 @@ def per_feature(rec: dict) -> float | None:
     return usd / len(accepted)
 
 
-def median(folder: Path) -> tuple[list[str], list[str]]:
-    """(FAIL lines, report lines) of a saved run tree."""
+def priced(rec: dict, prices: dict) -> float | None:
+    """A complete run saved `not priced` priced from its saved token sums (brief #2153 answer 2):
+    one model with a row and the four kinds numbers, else None; the record is never rewritten."""
+    import metrics
+
+    cost, models = rec["cost"], rec["models"]
+    if cost["usd"] != NOT_PRICED or len(models) != 1 or models[0] not in prices:
+        return None
+    kinds = [kind for kind, _ in metrics.COST_KINDS]
+    if not all(_is(cost.get(kind), INT) for kind in kinds):
+        return None
+    usd = metrics.usd_of(models[0], {kind: cost[kind] for kind in kinds}, prices)
+    return None if usd is None else round(float(usd), 4)
+
+
+def median(folder: Path, prices: dict | None = None) -> tuple[list[str], list[str]]:
+    """(FAIL lines, report lines) of a saved run tree; `prices` (`metrics.cost_prices`) prices a
+    run saved before them, marked `(priced at median)`."""
     fails: list[str] = []
     report: list[str] = []
     for product in sorted(p for p in folder.iterdir() if p.is_dir()):
@@ -366,9 +382,16 @@ def median(folder: Path) -> tuple[list[str], list[str]]:
         for layer in LAYERS:
             value = statistics.median(rec["review"][layer] for rec in complete)
             report.append(f"{product.name} {layer} {value:g}")
-        costs = [per_feature(rec) for rec in complete]
+        costs, marked = [], False
+        for rec in complete:
+            cost = per_feature(rec)
+            usd = None if cost is not None or not rec["accepted"] else priced(rec, prices or {})
+            if usd is not None:
+                cost, marked = usd / len(rec["accepted"]), True
+            costs.append(cost)
         known = [c for c in costs if c is not None]
         money = f"{statistics.median(known):.2f} usd" if len(known) == len(costs) else "unknown"
+        money += " (priced at median)" if marked and known == costs else ""
         report.append(f"{product.name} cost per accepted feature {money}")
     return fails, report
 
@@ -725,7 +748,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args[:1] == ["median"] and len(args) == 2:
             if not Path(args[1]).is_dir():
                 raise Usage("the run folder is not a folder (option: DIR)")
-            fails, report = median(Path(args[1]))
+            import metrics
+            from common import CheckError
+
+            try:
+                prices = metrics.cost_prices(KIT)
+            except CheckError as exc:
+                raise Usage(str(exc)) from None
+            fails, report = median(Path(args[1]), prices)
             ok = "\n".join(report)
         elif args[:1] == ["run"]:
             return run_command(args[1:])

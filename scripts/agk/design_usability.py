@@ -39,7 +39,6 @@ import playbook_format
 
 RECORD = "docs/design/usability.md"
 TEMPLATE_REL = "kit/templates/usability.md"
-TEMPLATE = Path(__file__).resolve().parents[2] / TEMPLATE_REL
 WHERE = f"SPEC-0038 rule 10: {RECORD}"
 HEURISTICS = (
     "status",
