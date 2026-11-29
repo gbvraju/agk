@@ -166,3 +166,29 @@ def test_finishes_is_skipped_on_a_draft(repo):
     """REQ-039: brief #302 answer 2 (a draft is not checked, as before)."""
     proc = repo.run("check_pr_body.py", "--draft", "true", "-", stdin="Finishes: #12\n")
     assert proc.returncode == 0
+
+
+# --- the line that names the brief corrections a pull request applied (brief #2173) --------------
+
+
+def test_req066_a_corrections_applied_line_of_comment_ids_passes(repo):
+    """REQ-066: brief #2173 answer 1: ids as digits, comma separated, each once."""
+    body = GOOD + "Brief: #12\nCorrections applied: 7251589835, 7251589900\n"
+    assert repo.run("check_pr_body.py", "-", stdin=body).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Corrections applied: 7251589835, 7251589835\n",
+        "Corrections applied: #7251589835\n",
+        "Corrections applied:\n",
+        "Corrections applied: 1\nCorrections applied: 2\n",
+    ],
+)
+def test_req066_a_bad_corrections_applied_line_fails_naming_the_line(repo, line):
+    """REQ-066: brief #2173 answer 1 (the message names the line, never an id)."""
+    proc = repo.run("check_pr_body.py", "-", stdin=GOOD + line)
+    assert proc.returncode == 1, proc.stdout
+    assert "Corrections applied:" in proc.stdout and "SPEC-0059 rule 7" in proc.stdout
+    assert "7251589835" not in proc.stdout

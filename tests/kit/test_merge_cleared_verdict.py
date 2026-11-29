@@ -645,7 +645,8 @@ def test_a_cleared_verdict_on_the_second_page_counts(tmp_path):
     comments.append(cleared(at=30))
     proc, made = merge_cleared_run(tmp_path, toml(ON), comments)
     assert one_line(proc).endswith(f": merged {MERGE12}")
-    assert len([c for c in made if c[2] == "GET" and any("/comments" in a for a in c)]) == 2
+    pages = [c for c in made if c[2] == "GET" and any("/issues/7/comments" in a for a in c)]
+    assert len(pages) == 2  # the brief's thread (#500, brief #2173) is read beside it
 
 
 def test_a_sha_that_is_not_the_head_is_refused(tmp_path):
@@ -824,6 +825,8 @@ def test_the_reads_are_rest_gets_as_argument_lists_with_no_jq(tmp_path):
         ["api", "--method", "GET", f"repos/{REPO}/pulls/7/commits?per_page=100&page=1", "-i"],
         # brief #1709 answer 2: the author's permission, one GET
         ["api", "--method", "GET", f"repos/{REPO}/collaborators/{BUILDER}/permission", "-i"],
+        # brief #2173 answer 2: the brief's comments, page by page
+        ["api", "--method", "GET", f"repos/{REPO}/issues/500/comments?per_page=100&page=1", "-i"],
         merge_call(),
         made[-2],
         ["api", "--method", "GET", f"repos/{REPO}/issues/500", "-i"],
