@@ -666,9 +666,7 @@ COVERED_ADR = (
     "- Status: Accepted\n- Date: 2026-01-01\n- Deciders: maintainers\n- Related: none\n"
     "- Requirements: REQ-001\n\n## Decision\n\nThe build changes `scripts/agk/`.\n"
 )
-REAL_GATE = (
-    f'agk-governance:\n\t@"{sys.executable}" "{SCRIPTS / "check_protected_changes.py"}"\n'
-)
+REAL_GATE = f'agk-governance:\n\t@"{sys.executable}" "{SCRIPTS / "check_protected_changes.py"}"\n'
 NO_BODY = "evidence: the pull request body cannot be read (option: --body)"
 
 
@@ -809,7 +807,11 @@ def test_without_the_option_no_body_reaches_governance(repo, outside):
     temp = outside / "tmp"
     temp.mkdir(exist_ok=True)
     proc = repo.run(
-        "evidence.py", "check", str(record), PATH=path_with(None), TMPDIR=str(temp),
+        "evidence.py",
+        "check",
+        str(record),
+        PATH=path_with(None),
+        TMPDIR=str(temp),
         AGK_PR_BODY=str(body),
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -953,9 +955,7 @@ def gh_calls(outside: Path) -> list[list[str]]:
 def check_with(repo, outside: Path, tools: Path, *args: str, **env: str):
     temp = outside / "tmp"
     temp.mkdir(exist_ok=True)
-    return repo.run(
-        "evidence.py", "check", *args, PATH=path_with(tools), TMPDIR=str(temp), **env
-    )
+    return repo.run("evidence.py", "check", *args, PATH=path_with(tools), TMPDIR=str(temp), **env)
 
 
 @pytest.mark.parametrize("execution", ["", 'execution = "local"\n'], ids=["github", "local"])
@@ -1032,7 +1032,9 @@ def test_the_fetch_is_prepushs_own_function():
 
 
 def field_of(stdout: str) -> str:
-    found = re.search(r"^Evidence check: .*, governance [^,]+, (tests [^,]+|docs only), ", stdout, re.M)
+    found = re.search(
+        r"^Evidence check: .*, governance [^,]+, (tests [^,]+|docs only), ", stdout, re.M
+    )
     return found.group(1) if found else ""
 
 
@@ -1081,8 +1083,11 @@ def entry_of(**fields) -> dict:
             "tests whole only",
         ),
         (
-            {"quick": True, "quick_selection": True,
-             "runs": [{"set": "whole", "name": "w"}, {"set": "selected", "name": "selected"}]},
+            {
+                "quick": True,
+                "quick_selection": True,
+                "runs": [{"set": "whole", "name": "w"}, {"set": "selected", "name": "selected"}],
+            },
             False,
             "tests ran",
         ),  # fmt: skip
@@ -1131,7 +1136,8 @@ def test_the_local_merge_takes_a_head_whose_tests_ran(tests):
 
 
 @pytest.mark.parametrize(
-    "tests", ["tests skipped (no [testing] table)", "tests skipped (no tests step)", "tests whole only"]
+    "tests",
+    ["tests skipped (no [testing] table)", "tests skipped (no tests step)", "tests whole only"],
 )
 def test_the_local_merge_holds_a_head_whose_tests_did_not_run(tests):
     """REQ-046: brief #2217 answers 2 and 6, Q-2217-1 (whole only is held too)."""
@@ -1167,8 +1173,8 @@ def test_a_local_head_goes_through_prepush_evidence_and_the_merge(repo, outside,
     proc = check(repo, outside, str(record), scan=scan)
     line = next(x for x in proc.stdout.splitlines() if x.startswith("Evidence check: agrees"))
     sha = repo.git("rev-parse", "HEAD").strip()
-    verdict = {"id": 5, "created_at": "2026-11-30T10:00:00Z", "user": {"login": "c-example"},
-               "body": f"Verdict: cleared {sha}\n\nLocal evidence: {sha[:12]} {line}\n"}  # fmt: skip
+    body = f"Verdict: cleared {sha}\n\nLocal evidence: {sha[:12]} {line}\n"
+    verdict = {"id": 5, "created_at": "2026-11-30T10:00:00Z", "user": {"login": "c"}, "body": body}
     if merges:
         merge_cleared.local_evidence(verdict, [verdict], sha, [])
     else:

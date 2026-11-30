@@ -237,7 +237,7 @@ from test_map import refresh
 
 HERE = Path(__file__).resolve().parent
 QUICK = "--quick"  # the step text of the quick run (brief #1971)
-SKIP_CLASSES = (  # a skipped tests step's reason, as its text ends, and the record's class (brief #2217)
+SKIP_CLASSES = (  # a skipped tests step's text ending, and its record class (brief #2217)
     ("no [testing] table", "no [testing] table"),
     ("testing.whole_tests is not set", "whole_tests not set"),
     ("only documentation changed", "docs only"),
@@ -1670,7 +1670,7 @@ def step_record(name: str, result: Step, seconds: float, root: Path) -> dict:
 
 
 def skip_class(text: str) -> str:
-    """The reason class of a skipped tests step's TEXT (brief #2217, ADR-0918), `other` if unknown."""
+    """The reason class of a skipped tests step's TEXT (brief #2217, ADR-0918), else `other`."""
     return next((cls for end, cls in SKIP_CLASSES if text.endswith(end)), "other")
 
 

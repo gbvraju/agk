@@ -2401,7 +2401,9 @@ def has_testing(tree: Path) -> bool:
     """Whether TREE's agk.toml has a `[testing]` table (brief #2217 answer 3, ADR-0918): without
     one a quick record runs no test, so the re-prove record is the full prepush run."""
     try:
-        return isinstance(tomllib.loads((tree / "agk.toml").read_text("utf-8")).get("testing"), dict)
+        return isinstance(
+            tomllib.loads((tree / "agk.toml").read_text("utf-8")).get("testing"), dict
+        )
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return True  # as before: prepush itself refuses an agk.toml it cannot read
 

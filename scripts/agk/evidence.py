@@ -681,7 +681,9 @@ def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
     if runs:
         if item.get("quick") is not True:
             return "tests ran"
-        chosen = item.get("quick_selection") is True and any(r.get("set") == "selected" for r in runs)
+        chosen = item.get("quick_selection") is True and any(
+            r.get("set") == "selected" for r in runs
+        )
         return "tests ran" if chosen else "tests whole only"
     if old is not None:
         return tests_field(old, docs_only)
@@ -695,8 +697,8 @@ def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
 
 
 def tests_in(tree: Path, record: dict, mb: str) -> str:
-    """`tests_field` of RECORD in the worktree TREE of its head: the change read by `impact`, and the
-    old head's record when the scan is carried and holds (`carried_holds`)."""
+    """`tests_field` of RECORD in the worktree TREE of its head: the change read by `impact`, and
+    the     old head's record when the scan is carried and holds (`carried_holds`)."""
     try:
         docs = impact(tree, mb, "HEAD").docs_only
     except CheckError:
