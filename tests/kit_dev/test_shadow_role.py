@@ -29,7 +29,10 @@ def test_ac2_the_front_matter_gives_read_tools_and_the_guard_in_shadow_mode():
 def test_ac2_the_protocol_is_the_architects_verbatim():
     """REQ-042 AC2"""
     text = ROLE.read_text(encoding="utf-8")
-    assert PROTOCOL.search(text).group(1) == PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1)
+    steps = PROTOCOL.search(text).group(1).splitlines()[2:]
+    pointer = "{n}. Merged into .claude/agents/architect-review.md {n}."
+    assert steps == [pointer.format(n=n) for n in range(1, 10)]
+    assert PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1).splitlines()[2:] == steps
 
 
 def test_ac2_the_role_states_the_comment_the_heads_and_the_blindness():

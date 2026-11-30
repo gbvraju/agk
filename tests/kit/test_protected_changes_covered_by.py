@@ -294,12 +294,14 @@ def test_req001_principle_1_changed_by_exactly_the_one_sentence():
 
 
 def test_req001_claude_md_item_3_changed_by_exactly_the_one_sentence():
-    """REQ-001: brief #545 answer 1 (item 3 of the core rules page carries the clause)."""
+    """REQ-001: brief #545 answer 1; since brief #2254 (ADR-0931) item 3 of the core rules page
+    points at principle 1, which carries the clause, so the page restates it nowhere."""
     page = (ROOT / "config" / "core-rules.md").read_text(encoding="utf-8")
     m = re.search(r"(?ms)^3\. (.*?)\n(?=\S)", page)
     assert m
-    assert flat(m.group(1)) == flat(ITEM_3)
-    assert page.count("`Covered-by:`") == 1
+    assert flat(m.group(1)) == "Merged into constitution/principles.md 1."
+    assert flat(ITEM_3) not in flat(page)
+    assert page.count("`Covered-by:`") == 0
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "Covered-by" not in claude
 

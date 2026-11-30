@@ -46,12 +46,9 @@ OLD_CLAUDE_ITEMS = {
         "solo mode you print its text and the person posts it (the solo steward's recorded "
         "yes aside, session rule 29)."  # brief #1691 (ADR-0704, Q-1691-2)
     ),
-    # Item 3 carries the clause of ADR-0271 (brief #545, owner ruling D1 on plan #542).
-    3: (
-        "Protected paths (`config/protected-paths.txt`) change only with an ADR in the "
-        "same PR that names each changed path class, or, for a build of an Approved spec, "
-        "a `Covered-by:` line naming that spec's Accepted ADR, which names the class."
-    ),
+    # Item 3 carried the clause of ADR-0271 (brief #545); the grounding of brief #2254 merged it
+    # into principle 1, which says the same, keeping its number (ADR-0931).
+    3: "Merged into constitution/principles.md 1.",
     4: "Tests first. Every check ships with tests of the check. You never mark anything done.",
     5: "No secrets anywhere, ever; no network calls in checks; no new ignore entries for scanners.",
     6: "Dates from `date -u`. Refusal messages name the setting or path class, never a value.",
@@ -62,7 +59,7 @@ OLD_CLAUDE_ITEMS = {
     ),
     8: (
         "No token listed in config/neutrality.txt appears in tracked files "
-        "(check_neutrality.py); refusals name the setting, never the value."
+        "(check_neutrality.py)."  # its repeat of item 6 and principle 8 dropped (ADR-0931)
     ),
     9: (
         "Unsure of a Claude Code fact: mark it `(verify)` in the file and in the PR "
