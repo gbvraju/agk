@@ -34,7 +34,7 @@ approve from GitHub comments or you confirm in the chat , based on that user wil
    pull request with its ADR (SPEC-0065 rule 9). A yes posted after the setting moved to `"github"` counts for nothing.
 5. Path classes changed: `scripts/agk/` (`reviewers.py`, `config.py`, `merge_cleared.py`, `steward.py`,
    `steward_owner.py`, `init.py`) and `tests/kit/` (`test_steward_owner_chat_only.py`, `test_steward_setup.py`,
-   `test_doctor_misplaced_settings.py`).
+   `test_doctor_misplaced_settings.py`, `test_steward_guard.py`, `test_amendment_class.py`: the new key's default).
 
 ## Consequences
 
