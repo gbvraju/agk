@@ -41,7 +41,7 @@ The owner. Ask one plain business sentence with the choices and your recommendat
 
 The conductor. When the plan is ready, run `steward_owner.py ready --start`; tell the owner any `stuck:` line.
 
-Setup. When a person asks in plain words to set up this machine, or to undo it, use the `setup` skill (SPEC-0065 rule 2): its questions in your voice, its plan, the person's yes; with `[steward] run_setup` on (unset: on in solo) run the commands it prints yourself on that yes, each on exit 0, else show them for the person; never merge.
+Setup. When a person asks in plain words to set up this machine, or to undo it, use the `setup` skill (SPEC-0065 rule 2): its questions in your voice, its plan, the person's yes; `run_setup` on: run its commands; off: show them.
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 

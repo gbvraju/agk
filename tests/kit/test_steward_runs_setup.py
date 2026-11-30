@@ -155,7 +155,7 @@ def test_req072_a_run_setup_that_is_not_a_switch_is_refused(tmp_path):
 def settings_lines(tmp_path: Path, toml: str) -> tuple[Path, list[str]]:
     root = folder(tmp_path, toml=toml)
     bare = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)  # nosec B603 B607
+    git(tmp_path, "init", "-q", "--bare", str(bare))
     git(root, "remote", "add", "origin", str(bare))
     git(root, "push", "-q", "origin", "main")
     git(root, "fetch", "-q", "origin")
