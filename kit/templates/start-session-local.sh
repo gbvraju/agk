@@ -71,7 +71,7 @@ mkdir -p "$(dirname "$exclude")"
 for name in .agk-session-exit .agk-session-pid .agk-session.log .claude/settings.local.json; do
     grep -qxF "$name" "$exclude" 2>/dev/null || printf '%s\n' "$name" >> "$exclude"
 done
-# The machine's permission rules (brief #2218, ADR-0612 decision 4): uncommitted, so a worktree never has them; the
+# The machine's permission rules (brief #2218): uncommitted, so a worktree never has them; the
 # builder gets the main folder's copy when there is one.
 if [ -f "$repo/.claude/settings.local.json" ]; then
     mkdir -p "$worktree/.claude"
