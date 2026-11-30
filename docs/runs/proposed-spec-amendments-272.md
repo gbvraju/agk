@@ -15,6 +15,13 @@ rule that contradicts principle 2, changing no behaviour."
 Read on main at 9489e75 (2026-11-30): the nine protocol steps stand word for word in `.claude/agents/architect-review.md`,
 `architect.md`, `conductor.md` and `shadow.md` (294 words each), and tests compare the copies.
 
+## Approach
+
+Follows: ADR-0243's pointer form (`<n>. Merged into <file> <n>.`), so every step keeps its number and a tag on it
+still resolves.
+Lasting because: one text in one file cannot drift, and `tests/kit/test_rule_copies.py` fails on a new copy.
+Rejected: a new shared protocol file (it would need `[rules] files` and the plugin manifest to change)
+
 ## Items
 
 1. **SPEC-0023 rule 1, one protocol.** Replace "Both files carry the nine steps of rule 3, in that order, word for word

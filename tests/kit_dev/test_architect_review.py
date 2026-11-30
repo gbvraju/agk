@@ -63,7 +63,8 @@ def test_ac1_the_review_agent_forbids_editing_building_merging_and_a_commit():
         assert needle in body, needle
 
 
-POINTERS = "".join(f"{n}. Merged into .claude/agents/architect-review.md {n}.\n" for n in range(1, 10))
+POINTER = "{n}. Merged into .claude/agents/architect-review.md {n}.\n"
+POINTERS = "".join(POINTER.format(n=n) for n in range(1, 10))
 
 
 def test_ac2_both_files_carry_the_same_nine_steps_in_order():

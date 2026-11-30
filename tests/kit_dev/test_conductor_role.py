@@ -34,7 +34,8 @@ def test_ac5_the_protocol_is_the_architects_verbatim():
     """REQ-037 AC5"""
     _, body = split()
     steps = PROTOCOL.search(body).group(1).splitlines()[2:]
-    assert steps == [f"{n}. Merged into .claude/agents/architect-review.md {n}." for n in range(1, 10)]
+    pointer = "{n}. Merged into .claude/agents/architect-review.md {n}."
+    assert steps == [pointer.format(n=n) for n in range(1, 10)]
     assert PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1).splitlines()[2:] == steps
 
 

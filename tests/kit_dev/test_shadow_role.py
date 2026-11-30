@@ -30,7 +30,8 @@ def test_ac2_the_protocol_is_the_architects_verbatim():
     """REQ-042 AC2"""
     text = ROLE.read_text(encoding="utf-8")
     steps = PROTOCOL.search(text).group(1).splitlines()[2:]
-    assert steps == [f"{n}. Merged into .claude/agents/architect-review.md {n}." for n in range(1, 10)]
+    pointer = "{n}. Merged into .claude/agents/architect-review.md {n}."
+    assert steps == [pointer.format(n=n) for n in range(1, 10)]
     assert PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1).splitlines()[2:] == steps
 
 
