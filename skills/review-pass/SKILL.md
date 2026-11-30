@@ -129,4 +129,9 @@ and one line `#<brief> question on a brief` per waiting question, or `empty`; wi
    re-plan and any `started` lines; then, in local mode, the router's lines of step 8; then the `NEEDS-YOU:` lines, if any. Nothing else follows, except the ready-to-paste
    prompts of a re-plan with `auto_start` off.
 
+Fixed bugs (SPEC-0046 rule 8, brief #2247). After each merge whose body has `Fixes-failure: #<n>`, run
+`python3 scripts/agk/failures.py close --issue <n>`, and `python3 scripts/agk/failures.py close` once per pass. It closes
+an open `found-bug` issue only when its fix merged onto the default branch and each test the issue names passed alone
+there; put its `failures: #<n> closed` and `stays open:` lines in the last lines, before the `NEEDS-YOU:` lines.
+
 A pass keeps no state of its own: GitHub holds it (the heads, the labels, the comments), so the next pass reads it again.

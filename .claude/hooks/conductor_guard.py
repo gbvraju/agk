@@ -57,6 +57,9 @@ needs no brief sections (brief #2245, ADR-0927). It may promote that record to a
 file> --at <UTC time>`, the project's own regular file, which adds `agk-brief` once the brief check
 passes. Any other label or a second one, another field or flag, another repository, an issue
 edit, a label write, a label creation and an inline body stay denied; the shadow mode files nothing.
+Without `--shadow` it may also close a fixed found-bug issue with exactly `python3|python
+scripts/agk/failures.py close`, with `--issue <n>` or nothing, the project's own regular file
+(brief #2247, ADR-0928); every other subcommand of that script stays denied.
 Without `--shadow` the conductor may also try a wave before filing it (amendment 141 item 6):
 exactly `python3 scripts/agk/session.py plan --what-if <dir>`, the dir a scratch directory.
 Without `--shadow` the conductor may also read its queue (brief 284, ADR-0175) with the project's
@@ -242,6 +245,7 @@ LAUNCH_SCRIPT = os.path.join("scripts", "agk", "launch.py")
 MERGE_SCRIPT = os.path.join("scripts", "agk", "merge_cleared.py")
 CONDUCTOR_SCRIPT = os.path.join("scripts", "agk", "conductor.py")
 ROUTE_SCRIPT = os.path.join("scripts", "agk", "route.py")
+FAILURES_SCRIPT = os.path.join("scripts", "agk", "failures.py")  # brief #2247 (ADR-0928)
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
@@ -570,6 +574,18 @@ def promote_allowed(words: list[str], cwd: object) -> bool:
     ):
         return False
     return own_script(words[1], cwd, STEWARD_OWNER_SCRIPT)
+
+
+def close_allowed(words: list[str], cwd: object) -> bool:
+    """`python3|python scripts/agk/failures.py close`, with `--issue <n>` or nothing, the project's
+    own regular file: the conductor closes a fixed found-bug issue (brief #2247, ADR-0928)."""
+    if words[0] not in ("python3", "python") or words[2:3] != ["close"]:
+        return False
+    if words[3:] and not (
+        len(words) == 5 and words[3] == "--issue" and MERGE_PR.fullmatch(words[4])
+    ):
+        return False
+    return len(words) in (3, 5) and own_script(words[1], cwd, FAILURES_SCRIPT)
 
 
 def tell_form(args: list[str]) -> bool:
@@ -981,6 +997,7 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             or evidence_allowed(words, cwd)
             or stuck_check_allowed(words, cwd)
             or promote_allowed(words, cwd)
+            or close_allowed(words, cwd)
         )
     return False
 
