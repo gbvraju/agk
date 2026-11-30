@@ -70,7 +70,7 @@ def test_ac2_both_files_carry_the_same_nine_steps_in_order():
     """REQ-030 AC2: rules 1 and 3 as amendment 272 words rule 1 (the review agent's file holds
     the nine steps in order; the other three role files point at each step by its number)."""
     for name in ("architect.md", "conductor.md", "shadow.md"):
-        assert protocol(AGENTS / name).split("\n", 1)[1] == POINTERS, name
+        assert protocol(AGENTS / name).split("\n\n", 1)[1] == POINTERS, name
     text = protocol(REVIEW)
     numbered = re.findall(r"(?m)^(\d)\. ", text)
     assert numbered == [str(n) for n in range(1, 10)]

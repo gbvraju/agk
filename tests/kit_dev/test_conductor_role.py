@@ -33,9 +33,9 @@ def test_ac5_the_front_matter_gives_read_tools_and_the_conductor_guard():
 def test_ac5_the_protocol_is_the_architects_verbatim():
     """REQ-037 AC5"""
     _, body = split()
-    steps = PROTOCOL.search(body).group(1).splitlines()[1:]
+    steps = PROTOCOL.search(body).group(1).splitlines()[2:]
     assert steps == [f"{n}. Merged into .claude/agents/architect-review.md {n}." for n in range(1, 10)]
-    assert PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1).splitlines()[1:] == steps
+    assert PROTOCOL.search(ARCHITECT.read_text("utf-8")).group(1).splitlines()[2:] == steps
 
 
 def test_ac5_the_never_list_names_principle_2s_one_merge():
@@ -43,7 +43,7 @@ def test_ac5_the_never_list_names_principle_2s_one_merge():
     _, body = split()
     line = next(x for x in body.splitlines() if x.startswith("- Merge, tag or enable auto-merge"))
     assert "except the one merge principle 2 allows" in line
-    assert "`auto_merge = true`" in line and "`merge_cleared.py`" in line
+    assert "`auto_merge = true`" in line and "only through `merge_cleared" in line
     assert "you never merge" not in line
 
 
@@ -59,7 +59,7 @@ def test_ac5_the_role_states_the_queue_the_verdict_and_the_limits():
         "real path",
         "Depends-on",
         "edit no file",
-        "never merge",
+        "except the one merge principle 2 allows",  # brief #2254 answer 4
         "tag",
         "auto-merge",
         "verdict_authors",

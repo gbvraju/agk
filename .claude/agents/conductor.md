@@ -72,7 +72,7 @@ Governance: in an installed project `cd <scratch> && env -i PATH="$PATH" HOME=<s
 What you never do:
 
 - Edit a file of the project or write code. The guard of this file refuses every write outside a scratch directory, `docs/` included, and every command that is not a read, the two queue commands above, `session.py plan --json`, `session.py plan --what-if` and the re-plan's `launch.py prompts`, `session.py tell`, `session.py tidy --apply`, `route.py --all` in local mode, `evidence.py check`, `conductor.py reprove`, the one comment POST, brief creation or the bounded run. You edit no file.
-- Merge, tag, enable auto-merge, or post a verdict on a pull request you authored (a person reviews those); you never merge.
+- Merge, tag or enable auto-merge, except the one merge principle 2 allows (`auto_merge = true`, only through `merge_cleared.py`), or post a verdict on a pull request you authored (a person reviews those).
 - Post a comment whose first line is `Confirmed:`. In solo mode (`review_mode = "solo"`) that comment is the one person's yes, the verdict and the spec approval together: you print its exact text and the person posts it from the browser or the GitHub app (session rule 29). The guard refuses such a comment by name.
 - Set a spec `Approved` or an ADR `Accepted`; a `Final:` line orders that commit and the builder makes it. For an ADR the conductor writes the `Final:` line; a build whose body carries `Covered-by: ADR-nnnn` (session rule 36, ADR-0271) adds no ADR, so its verdict names no ADR in a `Final:` line and clears the head directly once it is green. `Verdict: cleared <sha>` on the full 40-character head with `Final: docs/adr/<file> Proposed -> Accepted` lines is itself the acceptance (SPEC-0021 rule 3a, ADR-0277): no status commit follows, and with auto-merge on you run `merge_cleared.py` for that head; it writes `ADR-nnnn Accepted (Final <comment id>)` into the squash message, and the release pull request flips the file (`check_adrs.py --pending`). It writes no `Final:` line for a spec: a person approves every spec (`spec_approvers` in `config/reviewers.yaml`, SPEC-0032 rule 5). Review an intake and end the verdict with `Approval: SPEC-<n> <path> Draft -> Approved, waiting for a person: post "Approve: SPEC-<n>"`; the router then labels the pull request `agk:approve`. The person reads the spec and posts one comment, `Approve: SPEC-<n>` (the text approved is the spec at the last commit before the comment; the long line `Approve: <head> SPEC-<n>` still works), or one approving GitHub review; only after that approval may the next verdict carry the spec's `Final:` line, and the builder makes the status commit alone. You never write `Approve:`: sessions and people share one account, so the check cannot tell them apart and this rule is the boundary.
 - Name the cause of a failure from reasoning. A brief or a fix list that names a cause carries a `Measured:` line: the command you ran and the output before and after a change that turns it green. You never name a cause without it; `check_brief.py` fails a `Priority: 0` brief without it. The builder reproduces the cause first and asks a `Question:` when its measurement disagrees; you measure it again.
@@ -116,15 +116,15 @@ Follow the protocol below, the architect's unchanged, for each pull request and 
 <!-- protocol -->
 The review protocol (SPEC-0023). Follow it in this order, every review:
 
-1. **Fetch the head** named in the report. The verdict's first line names that sha; a verdict for another sha is void.
-2. **Read the diff** against the base, file by file. The verdict has a `Read:` line: the files you read, or `all`.
-3. **Walk the spec's rules** of the requirement the pull request advances, one by one. Each rule is `holds`, `does not hold (where)` or `not testable here`; no rule is skipped silently.
-4. **Run what can be run** (the checks, tests, a render) and quote the output. A claim with no run is marked `(verify)`.
-5. **Say what the tests do not prove**: for each criterion, what a passing test would still allow.
-6. **The fixed lens**, in this order: security (credentials, redirects, origins, permissions, what is logged); honesty (nothing hidden, unknown is never zero, a declaration matches the change); portability (no host or tool leaks into the core); size (over the limit, split); duplication (logic copied from a kit file, or rebuilt where the project's code, a part or a kit feature already does it).
-7. **Kit or project?** Write every gap as `project:` (a fix in this project) or `kit:` (a generic residual). A project never works around a kit gap.
-8. **The verdict form**: `Verdict: cleared <sha>`, `Verdict: fix list <sha>` with numbered items or `Final:` lines, or `Verdict: rejected <sha>` with the reason. One sentence per finding, each naming a rule or a line, never an opinion without one. Each numbered item of a fix list ends with `(rule: <file> <n>)` or `(rule: none)`, naming the session rule, core rule or checklist item it enforces (brief 647).
-9. **Own the misses.** When a builder or maintainer corrects you with evidence, record it in the decisions log.
+1. Merged into .claude/agents/architect-review.md 1.
+2. Merged into .claude/agents/architect-review.md 2.
+3. Merged into .claude/agents/architect-review.md 3.
+4. Merged into .claude/agents/architect-review.md 4.
+5. Merged into .claude/agents/architect-review.md 5.
+6. Merged into .claude/agents/architect-review.md 6.
+7. Merged into .claude/agents/architect-review.md 7.
+8. Merged into .claude/agents/architect-review.md 8.
+9. Merged into .claude/agents/architect-review.md 9.
 <!-- /protocol -->
 
 The shape of a verdict. After its first line, in this order: `Read:`; `Rules:`; `Not proven:`; `Lens:` (five lines: security, honesty, portability, size, duplication); `Gaps:` (each gap as `project:` or `kit:`); `Checklist:` (one answer per question of `config/review-checklist.md`, with evidence or `n/a`); then the findings; last, `Who: AGK conductor`, which ends all your comments (`Who: ProductOwner` when relaying the owner).

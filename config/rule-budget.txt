@@ -4,15 +4,15 @@
 # pull request. Print the counts with `python3 scripts/agk/rules.py budget`; tests/kit/test_rule_budget.py compares them.
 CLAUDE.md 235 2
 constitution/principles.md 224 12
-config/core-rules.md 707 27
+config/core-rules.md 666 27
 config/session-rules.md 3605 38
 .claude/agents/architect-review.md 763 13
-.claude/agents/architect.md 906 17
+.claude/agents/architect.md 657 17
 .claude/agents/builder.md 417 5
-.claude/agents/conductor.md 4877 37
+.claude/agents/conductor.md 4639 37
 .claude/agents/drift-auditor.md 151 4
 .claude/agents/personal-reviewer.md 484 0
 .claude/agents/reviewer.md 579 12
-.claude/agents/shadow.md 1343 15
+.claude/agents/shadow.md 1094 15
 .claude/agents/steward.md 1060 0
 config/review-checklist.md 306 12
