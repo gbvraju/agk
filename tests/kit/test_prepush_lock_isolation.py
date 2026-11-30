@@ -44,7 +44,7 @@ def prepush_files() -> list[Path]:
 
 def host_env(repo) -> dict:
     """The host's values that the conftest captured at import."""
-    return sys.modules[type(repo).__module__].HOST_ENV
+    return type(repo).env.__globals__["HOST_ENV"]  # its own module: two conftest files share a name
 
 
 def test_req053_a_script_gets_a_temp_folder_of_the_tests_own(repo, tmp_path, monkeypatch):
