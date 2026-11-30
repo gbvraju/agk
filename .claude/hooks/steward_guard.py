@@ -10,10 +10,11 @@ a denial prints {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissi
 "permissionDecisionReason": ...}} and exits 0; an allow prints nothing.
 
 Denies: a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, `Final:`,
-`Correction:` or `Merge:`, zero-width characters read as nothing (brief #1732, ADR-0727), except, in
-solo mode with one person listed, an `Approve:` or `Confirmed:` body read from a file that closes
-with the `Owner said`, `Asked` and `Who: ProductOwner` lines of `steward_owner.py approve`
-(SPEC-0062 rule 13, brief #1691, ADR-0704; never with `AGK_STEWARD_START=conductor`); a `Maintainer
+`Correction:`, `Merge:` or `Owner lift:`, zero-width characters read as nothing (brief #1732,
+ADR-0727), except, in solo mode with one person listed, an `Approve:`, `Confirmed:` or `Owner lift:`
+(brief #2186, ADR-0908) body read from a file that closes with the `Owner said`, `Asked` and `Who:
+ProductOwner` lines of `steward_owner.py approve` (SPEC-0062 rule 13, brief #1691, ADR-0704; never
+with `AGK_STEWARD_START=conductor`); a `Maintainer
 answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `merge_cleared.py`,
 auto-merge, a push to the default branch, a force push, a tag (any refspec form, `--follow-tags`, a
 push setting, a `git config` or `-c` that writes one, an alias and `update-ref`, read with the local
@@ -46,11 +47,14 @@ from pathlib import Path
 
 RULE = "SPEC-0059 rule 11"
 POWERSHELL_RULE = f"steward guard: {RULE} denies the PowerShell tool; use Bash (tool: PowerShell)"
-RESERVED = ("Approve:", "Confirmed:", "Verdict:", "Final:", "Correction:", "Merge:")
+RESERVED = ("Approve:", "Confirmed:", "Verdict:", "Final:", "Correction:", "Merge:", "Owner lift:")
 # Brief #1732 (ADR-0727): read as nothing before the first-line checks, as `session.ZERO_WIDTH`.
 ZERO_WIDTH = re.compile("[\u200b-\u200f\u2060\ufeff]")
-APPROVALS = ("Approve:", "Confirmed:")  # brief #1691: the solo steward's post on a recorded yes
-ASKED = re.compile(r'Asked \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+"(?: \S+)?')
+# Brief #1691: the solo steward's post on a recorded yes; `Owner lift:` (brief #2186, ADR-0908).
+APPROVALS = ("Approve:", "Confirmed:", "Owner lift:")
+ASKED = re.compile(
+    r'Asked \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+"(?: \S+)?(?: [0-9a-f]{40})?'
+)
 OWNER_WHO = "Who: ProductOwner"
 OWNER_LISTS = ("Owner list:", "Morning list for the owner:", "Daily:")  # brief #2151 (ADR-0890)
 SETTLED_START = re.compile(r"Answer: amendment \d+ settled\b")  # brief #1957 (ADR-0813)

@@ -497,10 +497,15 @@ def test_req069_solo_with_one_person_posts_the_approval_and_reads_it_back(root, 
 
 def test_req069_an_app_marked_post_is_printed_to_paste_and_recorded(root):
     """REQ-069 AC7: answer 2, a post GitHub marks with an app of `agent_apps` does not count:
-    the line naming the setting, the exact body, a `Decision:`; nothing is deleted."""
+    the line naming the setting, the exact body, a `Decision:`; nothing is deleted. Brief #2186
+    (ADR-0908): only where the post is not a chat yes, here an ask whose comment id was not kept,
+    so its `Asked` line names no head (`reviewers.chat_yes`)."""
     base, records, gh = root
     one_person(base, gh, app="claude")
     ask(base, f"Approve: {HEAD} SPEC-0062")
+    state = json.loads(steward_owner.asks_file(base).read_text(encoding="utf-8"))
+    del state[-1]["comment"]
+    steward_owner.asks_file(base).write_text(json.dumps(state), encoding="utf-8")
     code, lines = approve(base)
     assert code == 1
     assert lines[0] == (
@@ -521,14 +526,15 @@ def test_req069_an_empty_agent_apps_counts_a_marked_post(root):
     assert code == 0 and lines[0].startswith("posted on #7")
 
 
-def test_req069_a_cloud_session_still_prints_and_posts_nothing(root, monkeypatch):
-    """REQ-069 AC7: Q-1691-3, `common.REMOTE_RUNTIME` set: rule 13's cloud sentence holds."""
+def test_req069_a_cloud_session_posts_the_chat_yes(root, monkeypatch):
+    """REQ-069 AC7: brief #2186 answer 2 (ADR-0908) replaces Q-1691-3's reading: with
+    `common.REMOTE_RUNTIME` set the solo steward posts the approval, which counts as a chat yes."""
     base, _, gh = root
-    one_person(base, gh)
+    one_person(base, gh, app="claude")
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     ask(base, f"Approve: {HEAD} SPEC-0062")
     code, lines = approve(base)
-    assert code == 0 and lines[0].startswith("paste on #7") and len(gh.bodies) == 1
+    assert code == 0 and lines[0].startswith("posted on #7") and len(gh.bodies) == 2
 
 
 def test_req069_team_mode_refuses_an_approve_naming_the_setting(root, monkeypatch):
