@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
@@ -302,8 +303,14 @@ def nxt(proj, stub, who: str = "s-me"):
     return session(proj, stub, "next", "--session", who, "--take")
 
 
+RUN = re.compile(r"(body=taken: \S+ \d{4}-\d{2}-\d{2}(?: build \([\w.-]+\))?) run [0-9a-f]{12}")
+
+
 def posts(stub: Stub) -> list[list]:
-    return [call for call in stub.calls() if call[0] == "POST"]
+    """The posts, a take's random run mark left out (brief #2239: test_session_claim_twice
+    checks the mark from `stub.calls()`), so a take reads as the fixed line it was."""
+    calls = [call for call in stub.calls() if call[0] == "POST"]
+    return [[m, e, [RUN.sub(r"\1", a) for a in args]] for m, e, args in calls]
 
 
 def claim_posts(stub: Stub) -> list[list]:
