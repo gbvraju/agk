@@ -42,6 +42,7 @@ def plugin(tmp_path_factory) -> Path:
     stub = tmp_path_factory.mktemp("plugin")
     for part in (".claude-plugin", ".claude/hooks", ".claude/agents", "scripts/agk"):
         shutil.copytree(ROOT / part, stub / part, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(ROOT / ".claude" / "settings.json", stub / ".claude" / "settings.json")
     return stub
 
 
@@ -393,3 +394,99 @@ def test_ac1_each_guarded_role_file_matches_the_powershell_tool():
             if ln.strip().startswith("- matcher:")
         ]
         assert matchers and all("PowerShell" in m.split("|") for m in matchers), name
+
+
+# --- the safety floor of a clean project (brief #2218, ADR-0919) --------------------------------
+
+FLOOR = {
+    "git push --force origin main": "git history",
+    "git reset --hard": "git history",
+    "gh pr merge 3 --squash": "direct merge",
+    "gh api -X PUT repos/example/shop/pulls/3/merge": "direct merge",
+}
+
+
+def deny_rules() -> list[str]:
+    data = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    return [r[5:-1] for r in data["permissions"]["deny"] if r.startswith("Bash(")]
+
+
+def sample(rule: str) -> str:
+    """A command the rule matches: `x` for each wildcard, `:*` as a following word."""
+    body = rule[:-2] + " x" if rule.endswith(":*") else rule
+    return body.replace("*", "x")
+
+
+@pytest.mark.parametrize("agent", [None, "agk:builder"])
+@pytest.mark.parametrize("command", sorted(FLOOR))
+def test_req078_a_clean_project_denies_the_floor_commands_in_every_session(
+    tmp_path, plugin, agent, command
+):
+    """REQ-078: brief #2218 answers 1 and 6 (with or without an agent; the class, not the command)."""
+    root = project(tmp_path, "clean")
+    line = reason(plugin_pre(plugin, root, pre(root, "Bash", agent, command=command)))
+    assert line and FLOOR[command] in line
+    assert command not in line
+
+
+@pytest.mark.parametrize("command", sorted(FLOOR))
+def test_req078_an_installed_project_keeps_its_own_settings_for_the_floor(
+    tmp_path, plugin, command
+):
+    """REQ-078: brief #2218 answer 3 (installed: `.claude/settings.json` decides; nothing twice)."""
+    root = project(tmp_path, "installed", plugin)
+    assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command))) is None
+
+
+@pytest.mark.parametrize("rule", deny_rules())
+def test_req078_each_bash_deny_entry_of_the_settings_is_denied_in_a_clean_project(
+    tmp_path, plugin, rule
+):
+    """REQ-078: brief #2218 answer 5 (one list: a new deny rule holds in both layouts)."""
+    root = project(tmp_path, "clean")
+    command = sample(rule)
+    line = reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command)))
+    assert line and line.startswith("plugin hooks: refused"), command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status && git push --force origin main",
+        "git fetch origin; git reset --hard origin/main",
+        "  git   push   --force  origin main",
+    ],
+)
+def test_req078_a_floor_command_inside_a_longer_line_is_denied(tmp_path, plugin, command):
+    """REQ-078: brief #2218 answer 1 (each part of a compound line is matched)."""
+    root = project(tmp_path, "clean")
+    assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command)))
+
+
+def test_req078_the_floor_holds_for_the_powershell_tool(tmp_path, plugin):
+    """REQ-078: brief #2218 answer 1 (a Bash or PowerShell command)."""
+    root = project(tmp_path, "clean")
+    line = reason(plugin_pre(plugin, root, pre(root, "PowerShell", None, command=PUSH + " -f")))
+    assert line and "git history" in line
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status",
+        "git push origin claude/brief-1",
+        "python3 /opt/example/plugin/scripts/agk/merge_cleared.py --pr 3",
+    ],
+)
+def test_req078_ordinary_commands_and_merge_cleared_pass_the_floor(tmp_path, plugin, command):
+    """REQ-078: brief #2218 answer 4 (the plugin's `merge_cleared.py` is the one merge path)."""
+    root = project(tmp_path, "clean")
+    assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command))) is None
+
+
+def test_req078_an_unreadable_agk_toml_fails_closed(tmp_path, plugin):
+    """REQ-078: brief #2218 answer 4 (`agk.toml` that cannot be read: the fixed `DENY` line)."""
+    root = project(tmp_path, "clean")
+    (root / "agk.toml").write_text("[kit\nlayout = ", encoding="utf-8")
+    line = reason(plugin_pre(plugin, root, pre(root, "Bash", None, command="git status")))
+    assert line and line.startswith("plugin hooks: cannot-judge")
