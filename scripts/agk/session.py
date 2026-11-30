@@ -2506,17 +2506,19 @@ def take_marks(comments: list) -> dict:
     return found
 
 
-def twice(comments: list, live: list, me: str, build: str | None, run: tuple | None) -> list:
-    """Brief #2239 answer 2: the live takes of this session and build that another run posted
-    (a mark that differs from this clone's) within `[flow] silent_minutes`, oldest first. An
-    unmarked take, and every take when this clone has no mark, is never another run's (Q-1)."""
+def twice(comments: list, live: list, me: str, build: str | None, run: tuple | None) -> bool:
+    """Brief #2239 answers 2 and 5: whether another run holds this session's take of the brief
+    and build. The holder is the run of the oldest marked live take of the same session and build
+    within `[flow] silent_minutes` (a newer take of another run never refuses it); it is another
+    run's when its mark differs from this clone's. An unmarked take, and every take when this
+    clone has no mark, is never another run's (Q-1)."""
     if run is None or run[0] is None:
-        return []
+        return False
     marks, since = take_marks(comments), datetime.now(UTC) - timedelta(minutes=run[1])
-    return [
-        t for t in live
-        if t[2] == me and t[5] == build and marks.get(t[1]) not in (None, run[0]) and t[0] > since
+    inside = [
+        t for t in live if t[2] == me and t[5] == build and t[1] in marks and t[0] > since
     ]  # fmt: skip
+    return bool(inside) and marks[inside[0][1]] != run[0]
 
 
 def take(
@@ -2545,10 +2547,11 @@ def take(
 
     live = live_takes(comments, number, s.prs, s.hours)
     own = [t for t in live if t[2] == me and t[5] == build]
-    if twice(comments, own[-1:], me, build, run):
+    if twice(comments, live, me, build, run):
         return started
     marks = take_marks(comments)
-    if not own or (run and run[0] and marks.get(own[-1][1]) not in (None, run[0])):
+    held_here = run and run[0] and any(marks.get(t[1]) == run[0] for t in own)
+    if not own or (not held_here and run and run[0] and marks.get(own[-1][1])):
         if build is not None and (other := [t for t in rivals(live) if t[2] != me]):
             return f"taken by {other[0][2]}"
         if gate is not None and (why := gate()):
@@ -2568,10 +2571,7 @@ def take(
         if gh(f"repos/{s.repo}/issues/{number}/comments", "-f", body, method="POST") is None:
             return "the take cannot be posted"
         comments = pages(f"repos/{s.repo}/issues/{number}/comments") or []
-        marks = take_marks(comments)
-        ours = [t for t in live_takes(comments, number, s.prs, s.hours) if t[2] == me]
-        mine_ = [t for t in ours if run and run[0] and marks.get(t[1]) == run[0]]
-        if mine_ and any(t[:2] < mine_[-1][:2] for t in twice(comments, ours, me, build, run)):
+        if twice(comments, live_takes(comments, number, s.prs, s.hours), me, build, run):
             return f"lost the take to {me}"  # answer 5: two runs in one second, the oldest wins
     oldest = rivals(live_takes(comments, number, s.prs, s.hours))
     if oldest and oldest[0][2] != me:

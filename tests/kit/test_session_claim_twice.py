@@ -152,6 +152,44 @@ def test_the_same_build_from_another_run_refuses(proj, stub):
     assert posts(stub) == []
 
 
+def race(stub) -> None:
+    """Two runs of s-me post in the same second: OTHER's take (id 1) is older than OURS (id 2).
+    The first read shows no take; the read after the post shows both."""
+    when = iso(timedelta(seconds=-1))
+    both = [
+        comment(1, "me", f"taken: s-me {DAY} run {OTHER}", when),
+        comment(2, "me", f"taken: s-me {DAY} run {OURS}", when),
+    ]
+    stub.serve(f"{ISSUES}/6/comments", [], nth=1)
+    stub.serve(f"{ISSUES}/6/comments", both)
+
+
+def test_the_newer_run_of_a_same_second_race_loses_the_take(proj, stub):
+    """REQ-057 answer 5: the run whose take is newer stops with `lost the take to <session>`."""
+    keep(proj, OURS)
+    race(stub)
+    out = claim(proj, stub)
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert out.stdout.strip() == "skip #6: lost the take to s-me"
+    [post] = claim_posts(stub)
+    assert post[2][1].startswith(f"body=taken: s-me {DAY} run {OURS}"), post
+
+
+def test_the_winner_of_the_race_claims_again_and_passes(proj, stub):
+    """REQ-057 answer 5 (fix list item 1): the loser's newer take never refuses the holder, the
+    run of the oldest marked take within the window; it claims again without a post."""
+    keep(proj, OTHER)
+    when = iso(timedelta(seconds=-1))
+    both = [
+        comment(1, "me", f"taken: s-me {DAY} run {OTHER}", when),
+        comment(2, "me", f"taken: s-me {DAY} run {OURS}", when),
+    ]
+    stub.serve(f"{ISSUES}/6/comments", both)  # the race is over: both takes are posted
+    out = claim(proj, stub)
+    assert out.returncode == 0 and out.stdout.strip() == "claimed #6", out.stdout + out.stderr
+    assert claim_posts(stub) == []
+
+
 @pytest.mark.parametrize("value", ["0", '"thirty"'])
 def test_a_bad_window_is_refused_naming_the_setting_never_the_value(proj, stub, value):
     """REQ-057 answer 4: silent_minutes must be a whole number, 1 or more."""

@@ -22,16 +22,18 @@ only on the scripted `jobs --claim` path.
    is a random hex token of 12 characters, made once per brief and build and kept in `<git dir>/agk/run-<n>[-<x>]`
    of the clone (`git rev-parse --git-dir`, so per worktree), never tracked or pushed. `TAKE` reads the mark as
    optional, so every older take still parses.
-2. In `take`, the one function `claim` and `next --take` run, the newest live take of the same session and build
-   whose mark differs from this clone's, younger than `[flow] silent_minutes` (a whole number, 1 or more, default
-   30), refuses the claim: `skip #<n>: started twice: <session> already holds this brief from another run
+2. In `take`, the one function `claim` and `next --take` run, the holder of a brief and build is the run of the
+   oldest marked live take of the same session and build younger than `[flow] silent_minutes` (a whole number, 1
+   or more, default 30); a newer take of another run never refuses it. When the holder's mark differs from this
+   clone's, the claim is refused: `skip #<n>: started twice: <session> already holds this brief from another run
    (setting: [flow] silent_minutes)`, exit 1, nothing posted. The same mark passes without a post, as before. A take
    older than the window lets the claim post a new take with its own mark and ` retakes`, the sweep's `SILENT`
    restart (ADR-0322). A value of the setting outside its form is refused by the existing reader, naming the
    setting and never the value.
 3. A take without a mark never refuses (Q-2239-1), and a clone outside a git work tree posts an unmarked take as
    before. A take of another build is not judged against this one. When two runs of one name post within the same
-   window, the run whose take is newer stops with `lost the take to <session>`.
+   window, the run whose take is newer stops with `lost the take to <session>`, and the older run's later claims
+   pass.
 4. `kit/templates/runtime/builder.txt`: on `skip #<N>: started twice`, the builder builds nothing, posts
    `Report: none handing over: to <session>` on the brief and ends, so session rule 17 holds.
 
