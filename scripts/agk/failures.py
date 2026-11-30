@@ -12,6 +12,7 @@ Usage: python3 scripts/agk/failures.py signature --output FILE [--step NAME]
        python3 scripts/agk/failures.py files --delete --signature SIG
        python3 scripts/agk/failures.py files --prune --issues FILE
        python3 scripts/agk/failures.py run --on default|release
+       python3 scripts/agk/failures.py close [--issue N]
 
 Brief #634, build (b) of SPEC-0046 (ADR-0303). `signature` prints `<sig> <test id>` for each
 failed test of a run: the ids come from the JUnit reports at `[testing] junit`, a path or a glob
@@ -64,6 +65,15 @@ A failure opens one `found-bug` issue or comments on its open one, the evidence 
 A green run of the default branch closes an open issue whose test it ran and passed, with the fix
 record of the merged pull request naming it, after deleting its evidence comments; with no such
 pull request the issue stays open and one line says so. It exits 0 on a green run, 1 on a red one.
+
+Brief #2247 (amendment 267 of rule 8, ADR-0928): `close` closes an open `found-bug` issue (or issue
+N) in every mode and inside an agent session, run by the conductor after a merge whose
+`Fixes-failure:` names the issue and once per pass, and by the steward at its start. It acts only
+when the newest merged pull request with the whole line `Fixes-failure: #N` whose merge commit is
+an ancestor of HEAD, the default branch's head as last fetched on a clean tree, is not reverted
+there, and each id of the issue's `Test: <id>` lines (or the `- <id>` lines under `Test ids:`) run
+alone after `git fetch` of the tags passed in that run's own JUnit report: not skipped, not absent.
+A `step:` id is closed only by the full run. Anything else prints `failures: #N stays open: <why>`.
 """
 
 from __future__ import annotations
@@ -73,9 +83,11 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+import tempfile
 import time
 import xml.parsers.expat
 from pathlib import Path
@@ -83,7 +95,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 import guard_logs
-from common import CheckError, execution, load_config, personal_table, utf8_output
+from common import CheckError, execution, load_config, personal_table, proof_timeout, utf8_output
 from guard import scan_text
 from impact import junit_setting, report_files
 from local_mode import RECORD_TITLE, SESSION_SETTING
@@ -869,7 +881,8 @@ def close_issue(root: Path, repo: str, item: dict, sig: str, pull: dict) -> None
         {"body": body, "state": "closed", "state_reason": "completed"},
         "the failure issue",
     )
-    delete_evidence(root, sig)
+    if SIGNATURE.fullmatch(sig):  # a session's issue has no folder; "" would name the whole one
+        delete_evidence(root, sig)
     print(f"failures: #{number} closed")
 
 
@@ -928,6 +941,201 @@ def run_command(rest: list[str]) -> int:
     return 1 if code != 0 else 0
 
 
+def issue_tests(item: dict) -> list[str]:
+    """The ids of every `Test: <id>` line, then those of the `- <id>` list under `Test ids:`."""
+    ids, listed = [], False
+    for line in body_lines(item):
+        if line.startswith("Test:"):
+            ids.append(line[5:])
+        elif line == "Test ids:":
+            listed = True
+        elif listed and line.startswith("- "):
+            ids.append(line[2:])
+        elif line:
+            listed = False
+    return list(dict.fromkeys(i.strip().strip("`") for i in ids if i.strip().strip("`")))
+
+
+def alone_runner(root: Path):
+    """(command for one test id, its folder, its report glob or None for our own pytest report)."""
+    from project_tests import alone_command
+
+    project = str(load_config(root)["project_tests"] or "")
+    head, sep, tail = project.rpartition(";")
+    for command in (project, tail if sep and "#" not in head else ""):
+        if alone_command(command, "x") is not None:
+            return (lambda t, c=command: alone_command(c, t) or ""), root, None
+    from common import proof_areas
+    from impact import report_of
+
+    levels = [
+        (f"{a['name']}:{lv['name']}", lv["rerun"], root / a.get("cwd", "."))
+        for a in proof_areas(root) or []
+        for lv in a.get("levels", [])
+        if lv.get("rerun")
+    ]
+    if len(levels) != 1:
+        return None
+    name, template, folder = levels[0]
+    junit = report_of(proof_areas(root), name, junit_setting(root))
+    if not junit:
+        return None
+    return (lambda t: template.replace("{id}", shlex.quote(t))), folder, junit
+
+
+def case_outcomes(data: bytes) -> list[tuple[str, str]]:
+    """(name, passed|skipped|failed) of each testcase of a JUnit report."""
+    found: list[list[str]] = []
+
+    def refuse(*_args) -> None:
+        raise ValueError
+
+    def start(name: str, attrs: dict[str, str]) -> None:
+        if name == "testcase":
+            found.append([attrs.get("name", ""), "passed"])
+        elif name in ("failure", "error") and found:
+            found[-1][1] = "failed"
+        elif name == "skipped" and found and found[-1][1] == "passed":
+            found[-1][1] = "skipped"
+
+    parser = xml.parsers.expat.ParserCreate()
+    parser.SetParamEntityParsing(xml.parsers.expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    parser.StartElementHandler = start
+    parser.Parse(data, True)
+    return [(n, o) for n, o in found]
+
+
+def alone_outcome(root: Path, runner, test_id: str) -> str:
+    """`passed`, `skipped`, `failed`, `not found` or `not finished` of one test run alone."""
+    command, folder, junit = runner
+    with tempfile.TemporaryDirectory() as scratch:
+        report = Path(scratch) / "alone.xml"
+        line = command(test_id)
+        if junit is None:
+            line += f" -p no:cacheprovider --junit-xml={shlex.quote(str(report))}"
+        started = time.time()
+        try:
+            subprocess.run(  # nosec B603 B607 - the project's own test command, as project_tests
+                ["sh", "-c", line], cwd=folder, capture_output=True, timeout=proof_timeout(root)
+            )
+        except subprocess.TimeoutExpired:
+            return "not finished"
+        reports = [report] if junit is None else report_files(folder, junit, started)
+        leaf = test_id.rsplit("::", 1)[-1]
+        outcomes = []
+        for path in reports:
+            try:
+                outcomes += [
+                    o for n, o in case_outcomes(path.read_bytes())
+                    if n == leaf or n.startswith(leaf + "[")
+                ]  # fmt: skip
+            except (OSError, ValueError, xml.parsers.expat.ExpatError):
+                continue
+    for state in ("failed", "skipped"):
+        if state in outcomes:
+            return state
+    return "passed" if outcomes else "not found"
+
+
+def is_ancestor(root: Path, sha: str) -> bool:
+    proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True
+    )
+    return proc.returncode == 0
+
+
+def merged_on_branch(root: Path, number: int, pulls: list) -> tuple[dict | None, str]:
+    """The newest merged pull request naming the issue whose merge commit is on HEAD, or why not."""
+    naming = sorted(
+        (
+            p
+            for p in pulls
+            if isinstance(p, dict)
+            and p.get("merged_at")
+            and f"Fixes-failure: #{number}" in body_lines(p)
+        ),
+        key=lambda p: (str(p["merged_at"]), p.get("number", 0)),
+        reverse=True,
+    )
+    if not naming:
+        return None, "no merged fix"
+    for pull in naming:
+        sha = str(pull.get("merge_commit_sha") or "")
+        if re.fullmatch(r"[0-9a-f]{40}", sha) and is_ancestor(root, sha):
+            reverted = f"This reverts commit {sha}" in git_out(
+                root, "log", "--format=%B", f"{sha}..HEAD"
+            )
+            return (None, "fix reverted") if reverted else (pull, "")
+    return None, "fix not on the default branch"
+
+
+def close_why(root: Path, item: dict, pulls: list, runner) -> tuple[dict | None, str]:
+    """(the fixing pull request, "") when ITEM may close, else (None, why it stays open)."""
+    ids = issue_tests(item)
+    if not ids:
+        return None, "no test id"
+    step = next((i for i in ids if i.startswith("step:")), None)
+    if step:
+        return None, f"{step} closes only by the full run"
+    pull, why = merged_on_branch(root, item["number"], pulls)
+    if pull is None:
+        return None, why
+    if runner is None:
+        return None, "no way to run a test alone (setting: project_tests)"
+    for test_id in ids:
+        outcome = alone_outcome(root, runner, test_id)
+        if outcome != "passed":
+            return None, f"{test_id} {outcome}"
+    return pull, ""
+
+
+def close_command(rest: list[str]) -> int:
+    """Brief #2247: close each open found-bug issue whose fix merged and whose tests pass alone."""
+    opts = options(rest, {"--issue"})
+    if "--issue" in opts and not re.fullmatch(r"[1-9][0-9]*", opts["--issue"]):
+        raise Usage("an issue number is needed (option: --issue)")
+    root = work_tree()
+    if personal_table(root) is not None:
+        raise refuse(12, "a sidecar has no issue to close (setting: personal.forge)")
+    if not config.failures_settings(root)["issues"]:
+        print("failures: close is off (setting: failures.issues)")
+        return 0
+    base = load_config(root)["default_branch"]
+    if git_out(root, "status", "--porcelain") or git_out(root, "rev-parse", "HEAD") != git_out(
+        root, "rev-parse", "--verify", f"refs/remotes/origin/{base}"
+    ):
+        raise refuse(
+            12, "the work tree is not clean or HEAD is not the default branch's fetched head"
+        )
+    repo = own_repository(root)
+    if "--issue" in opts:
+        one = gh_send("GET", f"repos/{repo}/issues/{opts['--issue']}", None, "the issue")
+        issues = [one]
+    else:
+        issues = gh_pages(
+            f"repos/{repo}/issues?state=open&labels=found-bug", "the found-bug issues"
+        )
+    targets = [i for i in issues if found_bug(i) and i.get("state") == "open"]
+    if not targets:
+        return 0
+    subprocess.run(  # nosec B603 B607 - fixed argument list: the tags only, so a gated test runs
+        ["git", "-C", str(root), "fetch", "-q", "origin", "+refs/tags/*:refs/tags/*"],
+        capture_output=True,
+    )
+    pulls = gh_pages(f"repos/{repo}/pulls?state=closed", "the merged pull requests")
+    runner = alone_runner(root)
+    for item in targets:
+        pull, why = close_why(root, item, pulls, runner)
+        if pull is None:
+            print(f"failures: #{item['number']} stays open: {why}")
+        else:
+            sig = field(body_lines(item), "Failure-signature:") or ""
+            close_issue(root, repo, item, sig, pull)
+    return 0
+
+
 def command(args: list[str]) -> str:
     root = Path.cwd()
     name, rest = (args[0], args[1:]) if args else ("", [])
@@ -968,7 +1176,7 @@ def command(args: list[str]) -> str:
         return seen_command(root, opts["--signature"], opts["--test"])
     if name == "files":
         return files_command(rest)
-    raise Usage("usage: failures.py signature|evidence|issue-body|seen|files|run ...")
+    raise Usage("usage: failures.py signature|evidence|issue-body|seen|files|run|close ...")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -977,6 +1185,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args[:1] == ["run"]:
             return run_command(args[1:])
+        if args[:1] == ["close"]:
+            return close_command(args[1:])
         out = command(args)
         if out:
             print(out)

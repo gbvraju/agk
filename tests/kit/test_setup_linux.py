@@ -345,3 +345,18 @@ def test_ac4_the_bootstrap_refreshes_then_installs_python_and_curl_on_a_yes(tmp_
     assert "sudo apt-get update -q" in calls
     stops = [ln for ln in done.stdout.splitlines() if ln.startswith("stop:")]
     assert done.returncode == 1 and len(stops) == 1 and setup.MINIMUM["python"] in stops[0]
+
+
+def test_ac4_the_plan_has_the_gitleaks_row_the_install_form_installs(tmp_path, capsys, monkeypatch):
+    """REQ-072 AC4: brief #2249 answer 1: on a bare Linux machine the plan lists every tool of
+    the install form, gitleaks `waiting` with its floor among them, and installs nothing."""
+    stub = Stub(monkeypatch)
+    _, table = run(tmp_path, capsys, machine(), yes=False)
+    m = tmp_path / "machine.json"
+    args = ["--machine", str(m), "--github", str(tmp_path / "github.json")]
+    assert setup.main(["plan", *args, "--root", str(tmp_path / "project"), "--json"]) == 0
+    rows = {r["step"]: r for r in json.loads(capsys.readouterr().out)["steps"]}
+    gitleaks = rows["gitleaks"]
+    assert gitleaks["result"] == "waiting" and setup.MINIMUM["gitleaks"] in gitleaks["note"]
+    assert {r["step"] for r in table["steps"]} == {s for s in rows if s in setup.MINIMUM}
+    assert not stub.installs()

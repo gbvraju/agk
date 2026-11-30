@@ -1306,6 +1306,7 @@ on the problem issue and the pull request (`Approve:` by an account in `spec_app
     python3 scripts/agk/failures.py evidence --output FILE [--test ID]
     python3 scripts/agk/failures.py issue-body --signature SIG --test ID [--issues FILE]
     python3 scripts/agk/failures.py seen --signature SIG --test ID
+    python3 scripts/agk/failures.py close [--issue N]
 
 `signature` prints `<signature> <test id>` for each failed test of a run's output (the `[testing] junit` report when it is
 readable, else the `FAILED <id>` lines; `step:NAME` when there is no test id). `evidence` prints the cleaned last 200 lines
@@ -1315,6 +1316,10 @@ It reads files, prints and writes nothing. `seen` reads the project's own closed
 and the merged pull requests that name them (GET only, writes nothing) and prints at most three lines
 `seen before: #<issue> <symptom>; fixed by #<pull request>`, the exact signature first, then the same test id, newest
 first; a read that fails says so in one line and exits 4. See SPEC-0046 rules 2, 3, 5 and 9 and ADR-0303.
+`close` closes each open `found-bug` issue (or issue N) whose `Fixes-failure:` pull request merged onto the default
+branch's fetched head, unreverted, and whose `Test:` ids (or `Test ids:` list) each passed when run alone there, with
+the fix record; else it prints `failures: #N stays open: <why>`. It refuses in a sidecar and on a dirty tree or another
+head, and does nothing with `[failures] issues` off (brief #2247, ADR-0928).
 
 ## Scorecard
 
