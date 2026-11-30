@@ -20,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts" / "agk"
 HOOK = ROOT / ".claude" / "hooks" / "steward_guard.py"
 sys.path.insert(0, str(SCRIPTS))
-import config  # noqa: E402
 import day_zero  # noqa: E402
 from common import CheckError  # noqa: E402
+
+import config  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agk_setup_2250", SCRIPTS / "setup.py")
 setup = importlib.util.module_from_spec(_spec)
@@ -45,7 +46,7 @@ def git(root: Path, *args: str) -> str:
 
 def folder(tmp_path: Path, commits: int = 1, toml: str | None = None, remote: bool = False) -> Path:
     root = tmp_path / "demo"
-    root.mkdir()
+    root.mkdir(parents=True)
     if toml is not None:
         (root / "agk.toml").write_text(toml, encoding="utf-8")
     git(root, "init", "-q", "-b", "main")
@@ -74,7 +75,7 @@ def guard(root: Path, command: str) -> str | None:
 
 
 def test_req072_the_day_zero_create_is_allowed_into_an_empty_start(tmp_path):
-    """REQ-072: answer 3: one commit, no `origin`: the exact create form passes, private or public."""
+    """REQ-072: answer 3: one commit, no `origin`: the exact form passes, private or public."""
     root = folder(tmp_path)
     assert guard(root, CREATE) is None
     assert guard(root, CREATE.replace("--private", "--public")) is None
@@ -104,7 +105,7 @@ def test_req072_the_create_is_denied_on_a_folder_with_history(tmp_path, state):
     ],
 )
 def test_req072_every_other_gh_repo_change_is_denied(tmp_path, command):
-    """REQ-072: answer 3: any other create, a delete, an archive, a rename or a visibility change."""
+    """REQ-072: answer 3: any other create, a delete, archive, rename or visibility change."""
     found = guard(folder(tmp_path), command)
     assert found and "(path class: gh repo)" in found
 
@@ -184,7 +185,8 @@ def test_req072_every_printed_line_is_judged_by_the_guard(tmp_path):
         assert guard(where, line) is None, line
     assert guard(folder(tmp_path / "late", commits=2), listed[4])
     root, lines = settings_lines(tmp_path / "set", 'review_mode = "solo"\n')
-    sent = [x.strip() for x in lines[lines.index(next(x for x in lines if x.startswith("then"))) + 1 :]]
+    start = lines.index(next(x for x in lines if x.startswith("then"))) + 1
+    sent = [x.strip() for x in lines[start:]]
     assert len(sent) == 4
     for line in sent:
         assert guard(root, line) is None, line

@@ -793,9 +793,10 @@ STEWARD_DEFAULTS = {
     "fix_briefs": False,
     "settle_amendments": False,  # ADR-0813
     "approvals": "chat",  # brief #2229 (ADR-0920): how a solo person approves
+    "run_setup": None,  # brief #2250 (ADR-0930): unset follows `review_mode`
 }
 APPROVAL_CHANNELS = ("chat", "github")
-STEWARD_SWITCHES = ("fix_briefs", "settle_amendments")  # brief #1715 (ADR-0714), brief #1957
+STEWARD_SWITCHES = ("fix_briefs", "settle_amendments", "run_setup")  # ADR-0714, #1957, ADR-0930
 
 
 class StewardSettingError(CheckError):
@@ -809,9 +810,12 @@ def steward_settings(root: Path) -> dict:
     `settle_amendments`: whether the steward settles a correction or implementation amendment
     (brief #1957, ADR-0813), `false` unset, and read as `false` until principle 6 holds ADR-0813's
     clause (`settle_refusal` names principle 6). `approvals`: `"chat"` (unset) or `"github"`, how a
-    solo person approves (brief #2229, ADR-0920)."""
+    solo person approves (brief #2229, ADR-0920). `run_setup`: whether the steward runs the
+    day-zero and setup settings commands itself after the person's one yes (brief #2250,
+    ADR-0930); unset, `true` when `review_mode` is `"solo"` or unset, `false` in team mode."""
     try:
-        table = config_source(root).get("steward", {})
+        source = config_source(root)
+        table = source.get("steward", {})
     except (OSError, ValueError):
         raise StewardSettingError("the [steward] table is refused (setting: steward)") from None
     if not isinstance(table, dict):
@@ -824,6 +828,8 @@ def steward_settings(root: Path) -> dict:
         if key not in STEWARD_DEFAULTS or not ok:
             raise StewardSettingError(f"the [steward] table is refused (setting: steward.{key})")
     found = {**STEWARD_DEFAULTS, **table}
+    if found["run_setup"] is None:
+        found["run_setup"] = source.get("review_mode", "solo") == "solo"
     if found["settle_amendments"] is True and not principle_six_applied(root):
         found["settle_amendments"] = False  # refused alone (`settle_refusal`); the rest still read
     return found
