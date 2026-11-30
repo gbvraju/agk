@@ -29,11 +29,14 @@ with that step's own output:
 5. `tests`: each run of `test_plan.py` (the plan proof runs), its command in its folder; `--quick`
    runs only the `[testing] whole_tests` files that `impact` selects, one run named `whole` per
    `[proof]` area, under the lock, and is `skipped`, naming the reason, when it selects none
-   (brief #1971, ADR-0825). With a `[testing]` table (brief #417, ADR-0227) it then runs the
-   regression set of `impact.py`: `project_tests` once when the set is full (or when no `[proof]`
-   table can take the selected files), otherwise each selected file through the command of the
-   `[proof]` area it lies in, with `{files}` filled in as proof fills it; a selected file in no
-   area is listed as `not run (in no [proof] area)`. Each run prints
+   (brief #1971, ADR-0825); with `[testing] quick_selection = "selected"` it then runs the
+   selection that is not full, one run named `selected` per area (`quick_selected_sets`), and a
+   full one prints `QUICK_LEFT` and is CI's (brief #2200, ADR-0910). With a `[testing]` table
+   (brief #417, ADR-0227) it then runs the regression set of `impact.py`: `project_tests` once
+   when the set is full (or when no `[proof]` table can take the selected files), otherwise each
+   selected file through the command of the `[proof]` area it lies in, with `{files}` filled in
+   as proof fills it; a selected file in no area is listed as `not run (in no [proof] area)`.
+   Each run prints
    `prepush: tests <area or full> ok|FAIL (<s>s): <reason>`. The whole step holds the heavy-step
    lock (`lock.py`, name `heavy`), with lock.py's wait lines; `--no-lock` leaves it out (for CI),
    and a run whose caller already holds it (`lock.py run --name heavy -- prepush.py`, session
@@ -208,6 +211,7 @@ from impact import (
     map_lines,
     parallel_command,
     pr_tests,
+    quick_selection,
     report_of,
     run_folder_deprecation,
     run_timing,
@@ -250,6 +254,8 @@ LEFT_LINE = (
 )
 ALWAYS_FULL = re.compile(r"^always_full (\S+) matches ")
 RUNS_HERE = "tests: full suite runs here (setting: testing.local_full; no CI proof job)"
+QUICK_LEFT = "tests: full selection left to CI (setting: testing.local_full)"  # brief #2200
+QUICK_BOTH = f"{QUICK}: the whole tests and the selection"  # brief #2200 answer 1
 PROOF_WORKFLOW = ".github/workflows/proof.yml"
 RECORD_TITLE = "Local mode since"  # the one local-mode record issue (docs/guides/local-mode.md)
 LOCK = "heavy"
@@ -302,6 +308,7 @@ class Step:
         self.runs = runs
         self.notes = list(notes or [])  # warnings that do not change the outcome (brief #509)
         self.quick = quick  # the tests step of `--quick` ran the whole tests only (brief #1971)
+        self.quick_selection = False  # and the selection, not full, after them (brief #2200)
 
 
 class Ran:
@@ -700,7 +707,8 @@ def quick_tests(root: Path, mb: str, use_lock: bool) -> Step:
         return Step("FAIL", str(exc))
     if table is None:
         return Step("skipped", f"{QUICK}: no [testing] table")
-    if WHOLE_KEY not in table:
+    selection = quick_selection(root) == "selected"  # brief #2200 (ADR-0910)
+    if WHOLE_KEY not in table and not selection:
         return Step("skipped", f"{QUICK}: testing.whole_tests is not set")
     plan = HERE / "test_plan.py"
     if not plan.is_file():
@@ -719,9 +727,14 @@ def quick_tests(root: Path, mb: str, use_lock: bool) -> Step:
         return Step("FAIL", str(exc), ran=ran)
     if found.docs_only:
         return Step("skipped", f"{QUICK}: only documentation changed")
-    if not found.whole:
+    if not found.whole and not (selection and found.selected):
         return Step("skipped", f"{QUICK}: no whole test is selected")
-    return locked(root, ran, use_lock, lambda: gate(root, [], found, areas, limit, ran, quick=True))
+    return locked(
+        root,
+        ran,
+        use_lock,
+        lambda: gate(root, [], found, areas, limit, ran, quick=True, selection=selection),
+    )
 
 
 def quick_sets(
@@ -747,6 +760,52 @@ def quick_sets(
             rule(Selected(files[0], "", WHOLE, [])),
         )
         for name, (area, files) in groups.items()
+    ]
+    return sets, notes
+
+
+def quick_full(root: Path, found: Impact, areas: list[dict] | None) -> bool:
+    """True when the selection is full for `--quick` with `quick_selection = "selected"` (brief
+    #2200 answers 1 and 5): `impact` made it full (`always_full`, `thorough`, an unmapped file no
+    test names), `pr_tests = "full"`, or it reaches `full_when_share` of the areas' test files."""
+    if found.full or pr_tests(root) == "full":
+        return True
+    chosen, total = len({s.test for s in found.selected}), suite_test_files(root, areas)
+    return bool(total) and chosen / total >= full_when_share(root)
+
+
+def quick_selected_sets(
+    root: Path, found: Impact, areas: list[dict] | None
+) -> tuple[list[tuple[str, str, str, str]], list[str]]:
+    """The selection's runs of `--quick` with `quick_selection = "selected"` (brief #2200 answer 1),
+    in `quick_sets`' form: the selected files that are not whole tests, each through the first
+    `[proof]` area it lies in, one run per area named `selected` (`selected-<area>` when more than
+    one area holds them), and the lines of the files in no area. A full selection gives no run and
+    the one line `QUICK_LEFT`: the full suite stays CI's (ADR-0440, ADR-0825)."""
+    if quick_full(root, found, areas):
+        return [], [QUICK_LEFT]
+    whole = set(found.whole)
+    groups: dict[str, tuple[dict, list[Selected]]] = {}
+    notes: list[str] = []
+    for item in found.selected:
+        if item.test in whole:  # a file in both runs once, with the whole tests
+            continue
+        area = next(
+            (a for a in areas or [] if is_test_file(item.test, a["dirs"], a["patterns"])), None
+        )
+        if area is None:
+            notes.append(f"tests: not run (in no [proof] area): {item.test}")
+            continue
+        groups.setdefault(area["name"], (area, []))[1].append(item)
+    single = len(groups) == 1
+    sets = [
+        (
+            "selected" if single else f"selected-{name}",
+            area_command(area, [i.test for i in items]),
+            area["cwd"],
+            reasons(items),
+        )
+        for name, (area, items) in groups.items()
     ]
     return sets, notes
 
@@ -1262,15 +1321,24 @@ def gate(
     ran: Ran,
     own_notes: tuple[str, ...] | list[str] = (),
     quick: bool = False,
+    selection: bool = False,
 ) -> Step:
     """Proof's runs, then the regression set (brief #417 answers 1 and 2), each run with its line
     printed when it ends; what is not run is printed before the regression runs. With QUICK the
-    regression set is the whole tests alone, recorded as the set `whole` (brief #1971)."""
+    regression set is the whole tests alone, recorded as the set `whole` (brief #1971), and with
+    SELECTION also the selection that is not full, recorded as the set `selected` (brief #2200)."""
     made: list[dict] = []
     warnings: list[str] = []
+    kinds: dict[str, str] = {}
+    ran_selection = False
     if quick:
         left, run_set = None, "whole"
         sets, notes = quick_sets(root, found, areas)
+        if selection:
+            more, said = quick_selected_sets(root, found, areas)
+            ran_selection = QUICK_LEFT not in said
+            kinds = {name: "selected" for name, *_ in more}
+            sets, notes = [*sets, *more], [*notes, *said]
     else:
         found, left = left_to_ci(root, found, areas)
         run_set = "regression"
@@ -1281,7 +1349,7 @@ def gate(
     notes = list(dict.fromkeys(notes))
     junit = junit_setting(root)
     planned = [(r["name"], r["command"], r["cwd"], OWN, "proof") for r in runs]
-    planned.extend((*item, run_set) for item in sets)
+    planned.extend((*item, kinds.get(item[0], run_set)) for item in sets)
     shown = False
     for name, command, cwd, reason, kind in planned:
         if kind != "proof" and not shown:
@@ -1315,16 +1383,25 @@ def gate(
                 print(warning, flush=True)
                 warnings.append(warning)
         if code is None:
-            return Step(
-                "FAIL", timeout_note(limit), ran=ran, runs=made, notes=warnings, quick=quick
+            return marked(
+                Step("FAIL", timeout_note(limit), ran=ran, runs=made, notes=warnings, quick=quick),
+                ran_selection,
             )
         if code != 0:
-            return Step("FAIL", out.rstrip("\n"), ran=ran, runs=made, notes=warnings, quick=quick)
+            failed = Step("FAIL", out.rstrip("\n"), ran=ran, runs=made, notes=warnings, quick=quick)
+            return marked(failed, ran_selection)
     if not shown:
         say(notes)
     not_run = any("not run" in n for n in notes)
-    text = f"{QUICK}: the whole tests only" if quick else ""
-    return Step("ok", text, not_run=not_run, ran=ran, runs=made, notes=warnings, quick=quick)
+    text = (QUICK_BOTH if ran_selection else f"{QUICK}: the whole tests only") if quick else ""
+    done = Step("ok", text, not_run=not_run, ran=ran, runs=made, notes=warnings, quick=quick)
+    return marked(done, ran_selection)
+
+
+def marked(step: Step, selection: bool) -> Step:
+    """STEP with `quick_selection` set when the quick run ran the selection (brief #2200)."""
+    step.quick_selection = selection
+    return step
 
 
 def wall_clock() -> float:
@@ -1418,6 +1495,8 @@ def step_record(name: str, result: Step, seconds: float, root: Path) -> dict:
         entry["runs"] = result.runs
     if result.quick:  # a quick run is never read as a full one (brief #1971 fix list item 1)
         entry["quick"] = True
+    if result.quick_selection:  # and its selection ran (brief #2200 answer 2)
+        entry["quick_selection"] = True
     return entry
 
 

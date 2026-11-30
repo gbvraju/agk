@@ -642,6 +642,7 @@ def spec_fit_problems(
     for found in NAMED_RULES.finditer(body):
         named.setdefault(found.group(1), set()).update(rule_numbers(found.group(2)))
     stated: dict[str, set[str]] = {}
+    changes: dict[str, set[str]] = {}
     seen: set[str] = set()
     for at, number, rest in fit_lines(body):
         parts = fit_parts(rest) if number else None
@@ -661,6 +662,7 @@ def spec_fit_problems(
         within = {r for rs, m in parts if m is None for r in rs}
         changed = {r for rs, m in parts if m is not None for r in rs}
         stated[number] = within | changed
+        changes[number] = changed
         where = f"spec fit: the Spec fit: line of SPEC-{number}"
         wrong += [f"{where} names rule {r}, which SPEC-{number} does not have {FIT_SETTING}"
                   for r in sorted(stated[number] - set(rules))]  # fmt: skip
@@ -701,7 +703,7 @@ def spec_fit_problems(
                 for r in sorted(named.get(number, set()) - stated.get(number, set()))
             ]
         warns += limit_warnings(body, number, rules, stated.get(number, set()))
-    late += governed_problems(body, root, stated)  # brief #2143
+    late += governed_problems(body, root, stated, changes)  # briefs #2143 and #2198
     if wrong or brief_study.enforced(root, today, filed):
         return wrong + late, warns  # fix list on b35375a item 2: the warnings stay
     return [], late + warns
@@ -712,6 +714,8 @@ def spec_fit_problems(
 SPEC_PATHS = "config/spec-paths.txt"
 SPEC_PATHS_SETTING = f"(setting: {SPEC_PATHS})"
 SPEC_PATH_LINE = re.compile(rf"(\S+) SPEC-(\d{{4}}) rules? ({RULE_LIST})")
+SPEC_KEYS_LINE = re.compile(r"\[(\S+)\] SPEC-(\d{4}) rule (\d+[a-z]?) keys\b(.*)")  # brief #2198
+SETTING_KEY = re.compile(r"`\[([^\]\s`]+)\] ([A-Za-z0-9_-]+)`")  # a backquoted `[table] key`
 
 
 class SpecPathsError(CheckError):
@@ -719,46 +723,81 @@ class SpecPathsError(CheckError):
 
 
 def spec_paths(root: Path) -> list[tuple[str, str, list[str]]]:
-    """[(path, spec number, rules)] of the Approved specs' lines at ROOT; none without the file.
-    A malformed line, or one naming a rule its spec lacks, is refused naming its number only;
-    a listed spec that is not Approved is skipped."""
+    """[(path, spec number, rules)] of the Approved specs' governed-file lines at ROOT."""
+    return spec_paths_and_keys(root)[0]
+
+
+def spec_paths_and_keys(
+    root: Path,
+) -> tuple[list[tuple[str, str, list[str]]], list[tuple[str, str, str, set[str]]]]:
+    """([(path, spec, rules)], [(table glob, spec, rule, keys)]) of the Approved specs' lines at
+    ROOT; none without the file. A malformed line, one naming a rule its spec lacks, a `keys`
+    line with no key or a second `keys` line for one table glob (brief #2198) is refused naming
+    its number only; a listed spec that is not Approved is skipped."""
     try:
         text = (root / SPEC_PATHS).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return []
+        return [], []
     except (OSError, UnicodeDecodeError):
         raise SpecPathsError(f"refused: {SPEC_PATHS} cannot be read {SPEC_PATHS_SETTING}") from None
-    out = []
+    out, keyed, globs = [], [], set()
+
+    def refused(at: int, what: str) -> SpecPathsError:
+        return SpecPathsError(f"refused: {SPEC_PATHS} line {at} {what} {SPEC_PATHS_SETTING}")
+
     for at, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
-        found = SPEC_PATH_LINE.fullmatch(line.rstrip())
+        keys_line = SPEC_KEYS_LINE.fullmatch(line.rstrip())
+        found = keys_line or SPEC_PATH_LINE.fullmatch(line.rstrip())
         if found is None:
-            raise SpecPathsError(
-                f"refused: {SPEC_PATHS} line {at} is malformed {SPEC_PATHS_SETTING}"
-            )
-        path, number, rules = found.group(1), found.group(2), rule_numbers(found.group(3))
+            raise refused(at, "is malformed")
+        number = found.group(2)
+        rules = [found.group(3)] if keys_line else rule_numbers(found.group(3))
         status, have = spec_rules(root, number)
         if status is None or set(rules) - set(have):
-            raise SpecPathsError(f"refused: {SPEC_PATHS} line {at} names a rule SPEC-{number} does"
-                                 f" not have {SPEC_PATHS_SETTING}")  # fmt: skip
-        if status == "Approved":
-            out.append((path, number, rules))
-    return out
+            raise refused(at, f"names a rule SPEC-{number} does not have")
+        if keys_line:
+            keys = {k.strip() for k in keys_line.group(4).split(",")} - {""}
+            if not keys:
+                raise refused(at, "lists no keys")
+            if found.group(1) in globs:
+                raise refused(at, "repeats a table glob")
+            globs.add(found.group(1))
+            if status == "Approved":
+                keyed.append((found.group(1), number, rules[0], keys))
+        elif status == "Approved":
+            out.append((found.group(1), number, rules))
+    return out, keyed
 
 
-def governed_problems(body: str, root: Path, stated: dict[str, set[str]]) -> list[str]:
+def governed_problems(
+    body: str, root: Path, stated: dict[str, set[str]], changed: dict[str, set[str]] | None = None
+) -> list[str]:
     """Answer 2: each listed rule of a file a `Touches:` entry names (a glob matching it) that
-    the spec's `Spec fit:` line leaves out, or every one when the spec has no line."""
+    the spec's `Spec fit:` line leaves out, or every one when the spec has no line; and (brief
+    #2198 answer 2) each rule whose `keys` list lacks a backquoted `[table] key` of the Answers
+    whose table its glob matches, unless the line changes that rule by amendment."""
     touches = line_entries(body, TOUCHES)
-    return [
+    paths, keyed = spec_paths_and_keys(root)
+    out = [
         f"spec fit: {path} is governed by SPEC-{number} rule {rule}; name it in Spec fit:"
         f" {SPEC_PATHS_SETTING}"
-        for path, number, rules in spec_paths(root)
+        for path, number, rules in paths
         if any(t == path or fnmatch.fnmatchcase(path, t) for t in touches)
         for rule in rules
         if rule not in stated.get(number, set())
     ]
+    added = SETTING_KEY.findall(answers_text(body))
+    for glob, number, rule, keys in keyed:
+        if rule in (changed or {}).get(number, set()):
+            continue
+        if any(fnmatch.fnmatchcase(table, glob) and key not in keys for table, key in added):
+            out.append(
+                f"spec fit: a setting the Answers add is not a key SPEC-{number} rule {rule}"
+                f" lists; change rule {rule} by amendment {SPEC_PATHS_SETTING}"
+            )
+    return out
 
 
 def spec_requirements(path: Path) -> set[str]:

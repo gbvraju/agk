@@ -53,6 +53,12 @@ lists the ten usability heuristics for the newest version; any other work type r
 an image or font file a section names, a section's `Source:` name in a page, or an `external.txt`
 link to its site fails naming the version and the section's number, never a value; a section
 whose closest pattern is to be asked reads `design: inspiration <n>: ask the person ...`.
+With a declared `mobile` work type, a phone version (its pages marked `data-platform="mobile"`,
+brief #2183, ADR-0905) also fails a page without the mark, a control under 44 x 44 CSS px at the iOS
+size or 48 x 48 at the Android sizes, a bottom tab bar of more than five tabs, and a `small` touch
+or `under` safe-area entry of its reflow record, naming the size; the latest version of a mobile
+project written before the phone form reads `design: <v> predates the phone frame; ...`,
+information only.
 Files only: no network, no model, nothing written.
 """
 
@@ -337,6 +343,11 @@ def cmd_check(root: Path) -> int:
             print(usability)
     for version in versions:
         problems += design_prototype_check.version_problems(root, version)
+        problems += design_prototype_check.mobile_problems(root, version)  # brief #2183
+        if design_prototype_check.predates_phone(root, version):
+            print(
+                f"design: {version} predates the phone frame; write a new version for phone sizes"
+            )
         if design_prototype_check.reflow_not_run(root, version):
             print(f"design: reflow not run ({version})")
         if design_prototype_check.predates(root, version):

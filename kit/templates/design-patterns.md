@@ -852,6 +852,492 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 </dialog>
 ```
 
+## bottom tab bar
+
+### default
+
+```html
+<section class="stack" aria-labelledby="home-title">
+  <h2 id="home-title">Today</h2>
+  <ul class="list">
+    <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
+    <li class="list-item">{{item.title_2}} <span class="muted">{{item.date_2}}</span></li>
+  </ul>
+</section>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>Nothing booked</h2>
+  <p>Your bookings show here.</p>
+</div>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading today…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> Today could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> This section is for members. Ask {{person.admin_name}} for access.</p>
+</div>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### long-content
+
+```html
+<article class="card stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</article>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Booked.</strong> {{item.title}} is in your bookings.</p>
+</div>
+<nav class="tab-bar" aria-label="Sections">
+  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
+  <a class="tab" href="{{link.item}}">Bookings</a>
+  <a class="tab" href="{{link.account}}">Account</a>
+</nav>
+```
+
+## top app bar with back
+
+### default
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>{{item.title}}</h1>
+</header>
+<dl class="detail-list">
+  <dt>With</dt><dd>{{person.name}}</dd>
+  <dt>Price</dt><dd>{{amount.value}}</dd>
+</dl>
+```
+
+### empty
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>Details</h1>
+</header>
+<div class="empty">
+  <h2>No details yet</h2>
+  <p>The details show here once they are added.</p>
+</div>
+```
+
+### loading
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>Details</h1>
+</header>
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading the details…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>Details</h1>
+</header>
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The details could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>Details</h1>
+</header>
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> These details are private. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1><span class="long-text">{{text.long_title}}</span></h1>
+</header>
+<p class="long-text">{{text.long_paragraph}}</p>
+```
+
+### success
+
+```html
+<header class="app-bar">
+  <a class="nav-link" href="{{link.back}}">Back</a>
+  <h1>Details</h1>
+</header>
+<div class="alert alert-success" role="status">
+  <p><strong>Saved.</strong> The details are updated.</p>
+</div>
+```
+
+## bottom sheet
+
+### default
+
+```html
+<p>{{item.title}}</p>
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <ul class="list">
+    <li class="list-item">{{item.date}}</li>
+    <li class="list-item">{{item.date_2}}</li>
+  </ul>
+  <button type="button" class="button button-primary">Book</button>
+  <a class="button" href="{{link.back}}">Close</a>
+</section>
+```
+
+### empty
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <div class="empty">
+    <p>No times are free this week.</p>
+  </div>
+  <a class="button" href="{{link.back}}">Close</a>
+</section>
+```
+
+### loading
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <p class="muted" role="status" aria-busy="true">Loading times…</p>
+  <div class="skeleton"></div>
+</section>
+```
+
+### error
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <div class="alert alert-danger" role="alert">
+    <p><strong>Error.</strong> The times could not be loaded.</p>
+    <button type="button" class="button">Try again</button>
+  </div>
+</section>
+```
+
+### no-permission
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <div class="alert alert-info" role="status">
+    <p><strong>No access.</strong> Booking is for members. Ask {{person.admin_name}} for access.</p>
+  </div>
+</section>
+```
+
+### long-content
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+  <button type="button" class="button button-primary long-text">{{text.long_label}}</button>
+</section>
+```
+
+### success
+
+```html
+<section class="sheet stack" aria-labelledby="sheet-title">
+  <h2 id="sheet-title">Choose a time</h2>
+  <div class="alert alert-success" role="status">
+    <p><strong>Booked.</strong> {{item.title}} on {{item.date}}.</p>
+  </div>
+</section>
+```
+
+## floating action
+
+### default
+
+```html
+<ul class="list" aria-label="Bookings">
+  <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
+  <li class="list-item">{{item.title_2}} <span class="muted">{{item.date_2}}</span></li>
+</ul>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+### empty
+
+```html
+<div class="empty">
+  <h2>No bookings yet</h2>
+  <p>Use New booking to add one.</p>
+</div>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+### loading
+
+```html
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading bookings…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The bookings could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> Only members book. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<article class="card stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</article>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Added.</strong> The booking is in your list.</p>
+</div>
+<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+```
+
+## pull to refresh
+
+### default
+
+```html
+<p class="refresh muted" role="status">Pull down to refresh</p>
+<ul class="list" aria-label="Updates">
+  <li class="list-item">{{notice.text}}</li>
+  <li class="list-item">{{notice.text_2}}</li>
+</ul>
+```
+
+### empty
+
+```html
+<p class="refresh muted" role="status">Pull down to refresh</p>
+<div class="empty">
+  <h2>No updates</h2>
+  <p>Pull down to check again.</p>
+</div>
+```
+
+### loading
+
+```html
+<p class="refresh muted" role="status">Refreshing…</p>
+<div class="skeleton"></div>
+<div class="skeleton"></div>
+```
+
+### error
+
+```html
+<p class="refresh muted" role="status">Pull down to refresh</p>
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The updates could not be loaded.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> These updates are for members. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<p class="refresh muted" role="status">Pull down to refresh</p>
+<article class="card stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</article>
+```
+
+### success
+
+```html
+<p class="refresh muted" role="status">Refreshed</p>
+<div class="alert alert-success" role="status">
+  <p><strong>Up to date.</strong> Refreshed on {{item.date}}.</p>
+</div>
+```
+
+## offline banner
+
+### default
+
+```html
+<div class="alert alert-warning" role="status">
+  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+</div>
+<ul class="list" aria-label="Saved bookings">
+  <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
+</ul>
+```
+
+### empty
+
+```html
+<div class="alert alert-warning" role="status">
+  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+</div>
+<div class="empty">
+  <h2>Nothing saved on this phone</h2>
+  <p>Bookings you open online are kept for offline use.</p>
+</div>
+```
+
+### loading
+
+```html
+<div class="alert alert-warning" role="status">
+  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+</div>
+<div class="stack" aria-busy="true">
+  <p class="muted" role="status">Loading saved bookings…</p>
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</div>
+```
+
+### error
+
+```html
+<div class="alert alert-danger" role="alert">
+  <p><strong>Error.</strong> The change could not be sent. It stays on this phone.</p>
+  <button type="button" class="button">Try again</button>
+</div>
+```
+
+### no-permission
+
+```html
+<div class="alert alert-info" role="status">
+  <p><strong>No access.</strong> Saved bookings are for members. Ask {{person.admin_name}} for access.</p>
+</div>
+```
+
+### long-content
+
+```html
+<div class="alert alert-warning" role="status">
+  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+</div>
+<article class="card stack">
+  <h2 class="long-text">{{text.long_title}}</h2>
+  <p class="long-text">{{text.long_paragraph}}</p>
+</article>
+```
+
+### success
+
+```html
+<div class="alert alert-success" role="status">
+  <p><strong>Back online.</strong> Your changes are sent.</p>
+</div>
+```
+
 ## map with bottom sheet
 
 ### default

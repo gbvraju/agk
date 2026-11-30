@@ -16,7 +16,14 @@ share of pixels that differ (1.0 when the sizes differ). `reflow(root, version)`
 `docs/design/prototype/<version>/screenshots/<screen>--<state>-<width>-<mode>.png` and
 `screenshots/reflow.json`, `{"version": ..., "entries": [{"page", "breakpoint", "mode",
 "result"}]}` with `result` one of `ok`, `sideways` or `not run`, as `design_prototype_check.py`
-reads it; without a browser every entry reads `not run`.
+reads it; without a browser every entry reads `not run`. A phone version (its pages carry
+`data-platform="mobile"`, written for `work_type = "mobile"`; brief #2183, ADR-0905) is opened in
+a phone frame, a wrapper with the status bar and the home indicator drawn over the screen so that
+content under them is seen, at each of `design_standard.PHONE_SIZES` in light and dark:
+`measure_phone` returns its `result` and two more entries of the record, `touch` (`ok` or `small`: a
+control under the platform's touch size) and `safe-area` (`ok` or `under`: text or a control under
+the status bar at the top of the page, or under the home indicator at its end), each `not run`
+without a browser; each entry also holds the size's `height`.
 `screenshots/` is written only by `design.py screenshots`, never by hand. The browser runs with
 `design.OFFLINE` (`--host-resolver-rules=MAP * ~NOTFOUND` and `--no-proxy-server`), so no request
 leaves the machine; `proxied(port)` is the flags of the one call through `design_compare.py`'s files
@@ -39,10 +46,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 import design
+import design_prototype_check
 import design_signoff
+import design_standard
 from common import CheckError
-from design_standard import BREAKPOINTS
 
+BREAKPOINTS = design_standard.BREAKPOINTS  # the web widths, as `design_compare.py` reads them
 HEIGHT = 800
 MODES = ("light", "dark")
 # Measured on Chromium (2026-11-08): with these flags a file page is opened, its iframe read and no
@@ -57,6 +66,45 @@ WRAPPER = (
     'border:0" src="{src}" onload="var d=this.contentDocument.documentElement;'
     "document.getElementById('agk-reflow').textContent=d.scrollWidth>d.clientWidth?'sideways':'ok'"
     '"></iframe><pre id="agk-reflow">pending</pre></body></html>\n'
+)
+# The phone frame (brief #2183): the screen, the status bar band and the home indicator, drawn over
+# it half-transparent; a 12 px bezel around it. The wrapper is written outside the version.
+BEZEL = 12
+TOUCH_SELECTOR = (
+    'button,select,textarea,input:not([type="hidden"]),.button,.nav-link,.tab,'
+    '[role="button"],[role="tab"]'
+)
+PHONE_MARK = re.compile(r'id="agk-reflow"[^>]*>(ok|sideways) (ok|small) (ok|under)<')
+PHONE_SCRIPT = (  # @name@ marks are replaced by `phone_wrapper`; braces are the script's own
+    "var f=document.getElementById('agk-screen');f.onload=function(){"
+    "var w=f.contentWindow,d=f.contentDocument,e=d.documentElement,S='@selector@';"
+    "var side=e.scrollWidth>e.clientWidth?'sideways':'ok',small=false,under=false;"
+    "d.querySelectorAll(S).forEach(function(n){var r=n.getBoundingClientRect();"
+    "if(r.width>0&&r.height>0&&(r.width<@touch@-0.5||r.height<@touch@-0.5))small=true;});"
+    "function leaves(){var l=[];d.querySelectorAll('body *').forEach(function(n){"
+    "var r=n.getBoundingClientRect();if(!r.width||!r.height)return;var t=n.matches(S);"
+    "for(var c=n.firstChild;c&&!t;c=c.nextSibling){if(c.nodeType===3&&c.textContent.trim())"
+    "t=true;}if(t)l.push(r);});return l;}"
+    "w.scrollTo(0,0);leaves().forEach(function(r){if(r.top<@top@&&r.bottom>0)under=true;});"
+    "w.scrollTo(0,e.scrollHeight);leaves().forEach(function(r){"
+    "if(r.bottom>@height@-@bottom@&&r.top<@height@)under=true;});w.scrollTo(0,0);"
+    "document.getElementById('agk-reflow').textContent=side+' '+(small?'small':'ok')+' '+"
+    "(under?'under':'ok');};"
+)
+PHONE_WRAPPER = (
+    '<!doctype html><html><body style="margin:0;background:#1f1f1f">'
+    '<div style="position:relative;margin:{bezel}px;width:{width}px;height:{height}px;'
+    'overflow:hidden;border-radius:{radius}px">'
+    '<iframe id="agk-screen" style="display:block;width:{width}px;height:{height}px;border:0" '
+    'src="{src}"></iframe>'
+    '<div style="position:absolute;left:0;right:0;top:0;height:{top}px;'
+    'background:rgba(0,0,0,0.22)"></div>'
+    '<div style="position:absolute;left:0;right:0;bottom:0;height:{bottom}px;'
+    'background:rgba(0,0,0,0.12)"></div>'
+    '<div style="position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;'
+    'border-radius:3px;background:rgba(0,0,0,0.6)"></div></div>'
+    '<pre id="agk-reflow" style="display:none">pending</pre><script>{script}</script>'
+    "</body></html>\n"
 )
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}  # grey, RGB, grey and alpha, RGBA
@@ -108,8 +156,89 @@ def measure(browser: str, page: Path, width: int, mode: str) -> bool:
     return found.group(1) == "sideways"
 
 
-def shoot(browser: str, page: Path, width: int, mode: str, target: Path) -> None:
-    """Write one screenshot of PAGE at WIDTH px in MODE to TARGET."""
+def platform_of(width: int, height: int) -> str:
+    """The platform of a phone size (`design_standard.PHONE_SIZES`); `android` for another."""
+    return next(
+        (p for w, h, p in design_standard.PHONE_SIZES if (w, h) == (width, height)), "android"
+    )
+
+
+def phone_wrapper(page: Path | str, width: int, height: int, bezel: int = BEZEL) -> str:
+    """The phone frame page around PAGE (a file, or a URL as `design_compare.py` serves an
+    imported page) at WIDTH x HEIGHT, measuring as it loads; BEZEL 0 leaves out the bezel and the
+    rounded corners, so a shot of the frame is the screen alone (brief #2202)."""
+    platform = platform_of(width, height)
+    top, bottom = design_standard.SAFE_AREA[platform]
+    script = PHONE_SCRIPT
+    for name, value in (
+        ("selector", TOUCH_SELECTOR.replace("'", "\\'")),
+        ("touch", design_standard.TOUCH_MIN[platform]),
+        ("top", top),
+        ("bottom", bottom),
+        ("height", height),
+    ):
+        script = script.replace(f"@{name}@", str(value))
+    uri = page if isinstance(page, str) else page.resolve().as_uri()
+    src = html.escape(uri, quote=True)
+    return PHONE_WRAPPER.format(
+        bezel=bezel,
+        radius=24 if bezel else 0,
+        width=width,
+        height=height,
+        src=src,
+        top=top,
+        bottom=bottom,
+        script=script,
+    )
+
+
+def measure_phone(
+    browser: str, page: Path, width: int, height: int, mode: str = "light"
+) -> dict[str, str]:
+    """{result, touch, safe-area} of PAGE in the phone frame at WIDTH x HEIGHT in MODE."""
+    with tempfile.TemporaryDirectory(prefix="agk-phone-") as scratch:
+        wrapper = Path(scratch) / "phone.html"
+        wrapper.write_text(phone_wrapper(page, width, height), encoding="utf-8")
+        command = [
+            browser,
+            *OFFLINE,
+            "--dump-dom",
+            "--allow-file-access-from-files",
+            f"--window-size={width + 2 * BEZEL},{height + 2 * BEZEL}",
+            design.SCHEME[mode],
+            wrapper.as_uri(),
+        ]
+        proc = design.browser_run(command)
+    found = PHONE_MARK.search(proc.stdout or "")
+    if proc.returncode != 0 or found is None:
+        raise design.browser_refusal("rule 8: the headless browser did not measure a page", proc)
+    return dict(zip(("result", "touch", "safe-area"), found.groups(), strict=True))
+
+
+def shoot(
+    browser: str, page: Path, width: int, mode: str, target: Path, height: int | None = None
+) -> None:
+    """Write one screenshot of PAGE at WIDTH px in MODE to TARGET; with HEIGHT, of PAGE in the
+    phone frame at WIDTH x HEIGHT."""
+    if height is not None:
+        with tempfile.TemporaryDirectory(prefix="agk-phone-") as scratch:
+            wrapper = Path(scratch) / "phone.html"
+            wrapper.write_text(phone_wrapper(page, width, height), encoding="utf-8")
+            command = [
+                browser,
+                *OFFLINE,
+                "--allow-file-access-from-files",
+                f"--screenshot={target}",
+                f"--window-size={width + 2 * BEZEL},{height + 2 * BEZEL}",
+                design.SCHEME[mode],
+                wrapper.as_uri(),
+            ]
+            proc = design.browser_run(command)
+        if proc.returncode != 0 or not target.is_file():
+            raise design.browser_refusal(
+                "rule 8: the headless browser did not make a screenshot", proc
+            )
+        return
     command = [
         browser,
         *OFFLINE,
@@ -219,20 +348,27 @@ def reflow(root: Path, version: str) -> int:
     out = folder / design_signoff.SCREENSHOTS
     browser = find_browser()
     entries, sideways = [], []
+    phone = design_prototype_check.phone_version(folder)
     if browser is not None:
         out.mkdir(exist_ok=True)
     for name in pages(folder):
-        for width in BREAKPOINTS:
+        for width, height, _platform in design_prototype_check.version_sizes(folder):
             for mode in MODES:
-                result = "not run"
-                if browser is not None:
-                    shoot(
-                        browser, folder / name, width, mode, out / f"{name[:-5]}-{width}-{mode}.png"
+                entry = {"page": name, "breakpoint": width, "mode": mode, "result": "not run"}
+                if phone:
+                    entry = {**entry, "height": height, "touch": "not run", "safe-area": "not run"}
+                shot = out / f"{name[:-5]}-{width}-{mode}.png"
+                if browser is not None and phone:
+                    shoot(browser, folder / name, width, mode, shot, height)
+                    entry.update(measure_phone(browser, folder / name, width, height, mode))
+                elif browser is not None:
+                    shoot(browser, folder / name, width, mode, shot)
+                    entry["result"] = (
+                        "sideways" if measure(browser, folder / name, width, mode) else "ok"
                     )
-                    result = "sideways" if measure(browser, folder / name, width, mode) else "ok"
-                    if result == "sideways":
-                        sideways.append(f"{name[:-5]} {width} {mode}")
-                entries.append({"page": name, "breakpoint": width, "mode": mode, "result": result})
+                if entry["result"] == "sideways":
+                    sideways.append(f"{name[:-5]} {width} {mode}")
+                entries.append(entry)
     out.mkdir(exist_ok=True)
     text = json.dumps({"version": version, "entries": entries}, indent=2) + "\n"
     (out / REFLOW).write_text(text, encoding="utf-8")

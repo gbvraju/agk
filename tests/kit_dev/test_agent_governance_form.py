@@ -94,6 +94,8 @@ def plugin(tmp_path_factory) -> Path:
     stub = tmp_path_factory.mktemp("plugin")
     for part in (".claude-plugin", ".claude/hooks", ".claude/agents", "scripts/agk"):
         shutil.copytree(KIT_ROOT / part, stub / part, ignore=shutil.ignore_patterns("__pycache__"))
+    # the floor reads the plugin's settings (brief #2218)
+    shutil.copy(KIT_ROOT / ".claude" / "settings.json", stub / ".claude" / "settings.json")
     return stub.resolve()
 
 

@@ -407,6 +407,15 @@ def local_proof(f: dict, head: str) -> str:
     return "ok" if named and len(head) >= 12 else "none"
 
 
+def deferred_scan(f: dict) -> bool:
+    """Whether the pull request body defers the secret scan (`Secret-scan: deferred to CI`,
+    ADR-0327): in local mode no CI scan follows, so such a record is no ready record, as the
+    conductor's light re-prove reads it (brief #2199 answer 3, ADR-0909)."""
+    import prepush  # read only here: prepush's one deferral line, as conductor.py reads it
+
+    return prepush.DEFER_LINE in [x.strip() for x in str(f.get("body") or "").splitlines()]
+
+
 def local_cleared(f: dict, comments: list[dict], authors: list[str] | None, head: str) -> bool:
     """Whether the latest verdict carries the local evidence `merge_cleared.py` needs for HEAD
     (`Local evidence:` and `Evidence check: agrees`, or `differs` with the accept answer)."""
@@ -820,11 +829,15 @@ def base_state(f: dict) -> str:
         s.get("state") in FAILED_STATUS for s in statuses
     ):
         return "agk:ci-red"
-    if unreported:  # local mode: the builder's evidence stands in for the checks never reported
+    # brief #2199 (ADR-0909): in local mode a builder's ready head (a ready `Report:` names it, no
+    # verdict does) carries its own record whether or not its checks reported, so no review is
+    # spent only to ask for it; a head that never reported needs the record as before (#1212)
+    ready = local and reported(f, head) and not (names_head or covered)
+    if unreported or ready:  # local mode: the builder's evidence stands in for the checks
         proof = local_proof(f, head)
         if proof == "failed":
             return "agk:ci-red"
-        if proof != "ok":
+        if proof != "ok" or deferred_scan(f):
             return "agk:build"
     if f.get("unreadable"):  # brief #854 answer 2: the conductor sees it at its next pass
         return "agk:review"

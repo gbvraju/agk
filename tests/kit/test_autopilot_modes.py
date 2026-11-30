@@ -390,3 +390,27 @@ def test_the_guide_starts_with_one_command_and_agk_next():
     block = guide.split("**With the autopilot.**", 1)[1].split("\n\n", 1)[0]
     assert "agk autopilot on" in block and "agk next" in block
     assert len(block.splitlines()) <= 10
+
+
+def builder_paragraph(lead: str) -> str:
+    builder = (RUNTIME / "builder.txt").read_text(encoding="utf-8")
+    found = [p for p in builder.split("\n\n") if p.startswith(lead)]
+    assert len(found) == 1, (lead, len(found))
+    return found[0]
+
+
+def test_2199_the_test_line_names_the_record_for_local_mode():
+    """REQ-039: brief #2199 answer 2: the small-machine line points to LOCAL MODE's `--record` run,
+    so a builder who reads it first never readies a local head without its record."""
+    small = builder_paragraph("TESTS ON A SMALL MACHINE")
+    assert "in local mode, the LOCAL MODE run below replaces this one" in small
+    assert "--record" in small
+
+
+def test_2199_events_send_a_local_ready_head_without_its_record_back_to_the_record():
+    """REQ-039: brief #2199 answer 2: on `agk:build` after a ready `Report:` in local mode the
+    builder commits, runs the record and posts the `Report:` again with both evidence lines."""
+    events = builder_paragraph("EVENTS")
+    assert "`agk:build` after your ready `Report:` in local mode" in events
+    for words in ("commit", "run the LOCAL MODE record", "`Evidence:`", "`Local evidence:`"):
+        assert words in events, words

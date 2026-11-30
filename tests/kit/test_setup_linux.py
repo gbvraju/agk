@@ -215,7 +215,7 @@ def test_ac4_the_local_linux_plan_proposes_the_background_adapter():
     config = {"execution": "local", "review_mode": "solo"}
     builders = {"figure": 1, "per_builder_gb": 3}
     found = setup.proposals(config, {}, builders, machine())
-    assert ("flow", "launch_adapter", "bash scripts/start-session-local.sh") in found
+    assert ("autopilot", "adapter", "bash scripts/start-session-local.sh") in found  # brief #2215
 
 
 def test_ac4_the_bootstrap_holds_no_version_or_url_of_its_own():

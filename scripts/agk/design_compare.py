@@ -47,6 +47,15 @@ the offline rule, for 127.0.0.1 alone (`design_render.proxied`); every other cal
 whatever `pixel_tolerance`), and a page whose references `external.txt` lists ends its line
 `; external: <n> not loaded (<path of external.txt>)` (brief #1828, ADR-0762). No check and no
 workflow runs this script.
+
+In a project whose work type is `mobile` (`playbook_format.declaration`, as the prototype reads it;
+amendment 264, brief #2202, ADR-0914), an imported page and the built screen are each shot inside
+the phone frame (`design_render.phone_wrapper`, written to the temporary folder) at every size of
+`design_standard.sizes("mobile")` in light mode and compared per size, the line ending
+`; sizes: <w>x<h>, ...` for the sizes that drifted; the visible text is compared once. A picture
+page whose size is a phone size times a whole scale of 1 to 4 is compared with the built screen
+shot in the frame, without a bezel, at that size and `--force-device-scale-factor` (a shot that
+comes back at another size reads `pixels: not run`); any other picture and a PDF page as above.
 """
 
 from __future__ import annotations
@@ -74,6 +83,8 @@ import design
 import design_import
 import design_render
 import design_signoff
+import design_standard
+import playbook_format
 from common import CheckError, config_source
 
 KIT = Path(__file__).resolve().parents[2]
@@ -98,6 +109,7 @@ UNREADABLE = "rule 11: agk.toml cannot be read (setting: [design])"
 IMPORTED_DIR = "docs/design/imported"
 HOST = "agk-imported.invalid"  # the name the imported files are served under; never resolved
 IMPORTED_WIDTH = 1440
+SCALES = (1, 2, 3, 4)  # the whole device scales a phone screenshot is matched at (brief #2202)
 PAGE_FILES = (".html", ".htm")
 PDF_PAGE = re.compile(r"^(?P<file>.+\.pdf)#page=(?P<page>[1-9]\d*)$", re.IGNORECASE)
 HIDDEN = {"head", "script", "style", "template", "noscript"}
@@ -452,6 +464,54 @@ def shoot_at(browser: str, url: str, size: tuple[int, int], target: Path, port=N
         )
 
 
+def mobile_project(root: Path) -> bool:
+    """True when the project's work type is `mobile`, read as the prototype reads it (#2183)."""
+    return playbook_format.declaration(root)[0] == design_standard.MOBILE_WORK_TYPE
+
+
+def phone_sizes() -> list[tuple[int, int]]:
+    """The phone sizes of the standard, (width, height) in CSS px."""
+    return [(w, h) for w, h, _ in design_standard.sizes(design_standard.MOBILE_WORK_TYPE)]
+
+
+def phone_scale(size: tuple[int, int]) -> tuple[int, int, int] | None:
+    """(width, height, scale) when SIZE is a phone size times a whole scale of 1 to 4, else None
+    (a landscape picture or one of another size is not a phone screenshot)."""
+    for w, h in phone_sizes():
+        for scale in SCALES:
+            if size == (w * scale, h * scale):
+                return w, h, scale
+    return None
+
+
+def shoot_framed(
+    browser: str,
+    src: str,
+    size: tuple[int, int],
+    target: Path,
+    port: int | None = None,
+    scale: int = 1,
+    bezel: int = design_render.BEZEL,
+) -> None:
+    """One screenshot of SRC inside the phone frame at SIZE in light mode, at the device SCALE;
+    the frame page is written beside TARGET, in the comparison's temporary folder, never in the
+    version. Through the files server when PORT is set (amendment 264, brief #2202)."""
+    width, height = size
+    wrapper = target.with_name(target.stem + "-frame.html")
+    wrapper.write_text(design_render.phone_wrapper(src, width, height, bezel), encoding="utf-8")
+    flags = design_render.OFFLINE if port is None else design_render.proxied(port)
+    command = [browser, *flags, "--allow-file-access-from-files", f"--screenshot={target}"]
+    command.append(f"--window-size={width + 2 * bezel},{height + 2 * bezel}")
+    if scale != 1:
+        command.append(f"--force-device-scale-factor={scale}")
+    command += [design.SCHEME["light"], wrapper.as_uri()]
+    proc = design.browser_run(command)
+    if proc.returncode != 0 or not target.is_file():
+        raise design.browser_refusal(
+            "rule 11: the headless browser did not make a screenshot", proc
+        )
+
+
 def pdf_page(renderer: str, pdf: Path, page: int, target: Path) -> Path | None:
     """The PDF page rendered at 1440 px wide as a PNG, or None when it cannot be rendered."""
     stem = target.with_suffix("")
@@ -491,9 +551,10 @@ def compare_imported(root: Path, version: str, screens: str) -> int:
     files = root / IMPORTED_DIR / version / "files"
     browser = design_render.find_browser()
     renderer = shutil.which("pdftoppm")
+    phone = mobile_project(root)
     for screen, state in named:
         name = mapped[(screen, state)]
-        extra = ""
+        extra = sizes = ""
         pdf = PDF_PAGE.match(name)
         page = not pdf and name.lower().endswith(PAGE_FILES)
         with tempfile.TemporaryDirectory(prefix="agk-compare-") as scratch:
@@ -517,12 +578,37 @@ def compare_imported(root: Path, version: str, screens: str) -> int:
                     shoot_at(cast(str, browser), built.resolve().as_uri(), (w, h), shot)
                     if design_render.pixel_share(reference, shot) > tolerance:
                         kinds.append("pixels")
+            elif ran and phone and page:
+                url = f"http://{HOST}/" + urllib.parse.quote(name)
+                drifted = []
+                server = FilesServer(files)
+                with server as port:
+                    for w, h in phone_sizes():
+                        first, second = work / f"built-{w}x{h}.png", work / f"imported-{w}x{h}.png"
+                        shoot_framed(cast(str, browser), built.resolve().as_uri(), (w, h), first)
+                        shoot_framed(cast(str, browser), url, (w, h), second, port)
+                        if design_render.pixel_share(first, second) > tolerance:
+                            drifted.append(f"{w}x{h}")
+                if f"/{name}" not in server.served:
+                    raise CheckError(NOT_SERVED)
+                if count := not_loaded(files.parent, files, name):
+                    where = f"{IMPORTED_DIR}/{version}/{design_import.EXTERNAL}"
+                    extra = f"; external: {count} not loaded ({where})"
+                if drifted:
+                    kinds.append("pixels")
+                    sizes = "; sizes: " + ", ".join(drifted)
             elif ran:
                 size = (IMPORTED_WIDTH, design_render.HEIGHT)
                 if not page:
                     size = image_size(source) or size
+                scaled = phone_scale(size) if phone and not page else None
                 first, second = work / "built.png", work / "imported.png"
-                shoot_at(cast(str, browser), built.resolve().as_uri(), size, first)
+                if scaled is None:
+                    shoot_at(cast(str, browser), built.resolve().as_uri(), size, first)
+                else:  # a phone screenshot: the built screen in the frame at its size and scale
+                    w, h, scale = scaled
+                    uri = built.resolve().as_uri()
+                    shoot_framed(cast(str, browser), uri, (w, h), first, scale=scale, bezel=0)
                 url = f"http://{HOST}/" + urllib.parse.quote(name)
                 server = FilesServer(files)
                 with server as port:
@@ -532,8 +618,11 @@ def compare_imported(root: Path, version: str, screens: str) -> int:
                 if page and (count := not_loaded(files.parent, files, name)):
                     where = f"{IMPORTED_DIR}/{version}/{design_import.EXTERNAL}"
                     extra = f"; external: {count} not loaded ({where})"
-                if design_render.pixel_share(first, second) > tolerance:
+                if scaled is not None and design_render.decode_png(first)[:2] != size:
+                    ran = False  # Q-2202-2: the browser kept another scale; nothing compared
+                elif design_render.pixel_share(first, second) > tolerance:
                     kinds.append("pixels")
+                    sizes = f"; sizes: {scaled[0]}x{scaled[1]}" if scaled else ""
             if page:
                 built_text = visible_text(built.read_text(encoding="utf-8", errors="replace"))
                 theirs = visible_text(source.read_text(encoding="utf-8", errors="replace"))
@@ -543,7 +632,7 @@ def compare_imported(root: Path, version: str, screens: str) -> int:
             print(f"{screen}/{state} pixels: not run")
             continue
         line = f"{screen}/{state} " + (f"drift: {', '.join(kinds)}" if kinds else "match")
-        print(line + ("" if ran else "; pixels: not run") + extra)
+        print(line + sizes + ("" if ran else "; pixels: not run") + extra)
     return 0
 
 

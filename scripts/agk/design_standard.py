@@ -38,6 +38,16 @@ FONT_TOKENS = ("--font-body", "--font-heading")
 DENSITY = ("compact", "comfortable", "spacious")
 ALIGNMENT = ("start", "centre")
 BREAKPOINTS = (360, 600, 900, 1200, 1440)
+WEB_HEIGHT = 800  # the window height of a web breakpoint's screenshot
+# A mobile prototype (brief #2183, ADR-0905): (width, height, platform) in CSS px, each in light
+# and dark: small Android, large Android and iOS. `sizes(work_type)` picks them for `mobile` only.
+MOBILE_WORK_TYPE = "mobile"
+PHONE_SIZES = ((360, 800, "android"), (412, 915, "android"), (393, 852, "ios"))
+TOUCH_MIN = {"ios": 44, "android": 48}  # Apple's 44 pt and Android's 48 dp, as CSS px
+# (top, bottom) safe areas in CSS px: the status bar, and the home indicator or gesture bar.
+SAFE_AREA = {"ios": (59, 34), "android": (24, 24)}
+MAX_BOTTOM_TABS = 5
+PLATFORM_MARK = 'data-platform="mobile"'  # on the `html` element of a page of a mobile version
 PATTERNS = (
     "app shell and navigation",
     "list with filter and sort",
@@ -50,6 +60,13 @@ PATTERNS = (
     "settings",
     "notifications",
     "confirmation dialog",
+    # The phone patterns of a mobile prototype (brief #2183, ADR-0905).
+    "bottom tab bar",
+    "top app bar with back",
+    "bottom sheet",
+    "floating action",
+    "pull to refresh",
+    "offline banner",
     # The mobile patterns an inspiration maps to (brief #2181, ADR-0904).
     "map with bottom sheet",
     "live status",
@@ -58,6 +75,15 @@ PATTERNS = (
     "chat",
     "feed",
     "checkout and payment",
+)
+MOBILE_PATTERNS = (
+    "bottom tab bar",
+    "top app bar with back",
+    "bottom sheet",
+    "floating action",
+    "pull to refresh",
+    "list and detail",
+    "offline banner",
 )
 REQUIRED_STATES = ("empty", "loading", "error", "no-permission", "long-content", "success")
 STATES = ("default", *REQUIRED_STATES)
@@ -128,6 +154,14 @@ DECLARATION = re.compile(r"^\s*([a-zA-Z-][\w-]*)\s*:\s*([^;]*?)\s*$")
 LAYOUT_LINE = re.compile(r"^-\s*([^:]+?)\s*:\s*(.*?)\s*$")
 LOGO_LINE = re.compile(r"^- logo:\s")
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+
+def sizes(work_type: str | None) -> tuple[tuple[int, int, str], ...]:
+    """The (width, height, platform) sizes a prototype is rendered at: the phone sizes for the
+    mobile work type, the web breakpoints at `WEB_HEIGHT` for any other or none."""
+    if work_type == MOBILE_WORK_TYPE:
+        return PHONE_SIZES
+    return tuple((width, WEB_HEIGHT, "web") for width in BREAKPOINTS)
 
 
 def token(role: str) -> str:

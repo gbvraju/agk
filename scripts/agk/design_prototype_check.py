@@ -30,8 +30,22 @@ file such as `theme.css` stands where the screen is):
   heading level, no `lang`, a positive `tabindex`, no `:focus-visible` style, no viewport line, or
   a fixed width over 360 px outside a media query;
 - rule 8: a `sideways` entry of `screenshots/reflow.json`, naming the breakpoint, and a record that
-  cannot be read. `reflow_not_run(root, version)` is true when the record is absent, lacks an entry
+  cannot be read; in a phone version, a `small` touch or an `under` safe-area entry, naming the
+  size. `reflow_not_run(root, version)` is true when the record is absent, lacks an entry
   or has a `not run` one: information, never `ok` for reflow.
+
+A phone version (brief #2183, ADR-0905) is one whose pages carry `data-platform="mobile"`, as the
+writer marks them for `[delivery] work_type = "mobile"`. `version_sizes` is the phone sizes for it
+and the web breakpoints for any other, and `mobile_problems(root, version)` (called by
+`check_design.py` for a mobile project) fails, as rule 7: a page of a phone version without the
+mark; a control (a `button`, `select`, `textarea`, an `input` other than a hidden one, or an element
+of class `button`, `nav-link` or `tab`, or of role `button` or `tab`; a plain link in text is not
+one, WCAG 2.5.8's inline exception) whose size, read from its inline style and from the rules of the
+two stylesheets outside a media query whose selector is a tag, classes or a role (with or without
+the `[data-platform="mobile"]` ancestor), is under 44 by 44 CSS px (the iOS size) or 48 by 48 (the
+Android sizes); and a bottom tab bar (`nav` of class `tab-bar`) of more than five tabs.
+`predates_phone(root, version)` is true for the latest version of a mobile project that is not a
+phone version: information, never failed.
 
 It never names the value it found. Files only: no network, no model, nothing written.
 """
@@ -50,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 import design_inventory
 import design_signoff
 import design_standard
+import playbook_format
 from common import committed_bytes
 
 PROTOTYPE = "docs/design/prototype"
@@ -517,6 +532,18 @@ def reflow_problems(root: Path, version: str) -> list[str]:
         line = f"rule 8: {version}/{page}: the page scrolls sideways at {width} px"
         if result == "sideways" and line not in out:
             out.append(line)
+    heights = {w: h for w, h, _ in design_standard.PHONE_SIZES}
+    for (page, width, _mode), measured in (
+        phone_measures(folder).items() if phone_version(folder) else []
+    ):
+        size = f"{width} x {heights.get(width, '?')}"
+        for key, bad, what in (
+            ("touch", "small", "a control is smaller than the touch size"),
+            ("safe-area", "under", "content sits under a safe area"),
+        ):
+            line = f"rule 8: {version}/{page}: {what} at {size}"
+            if measured[key] == bad and line not in out:
+                out.append(line)
     return out
 
 
@@ -532,12 +559,226 @@ def reflow_not_run(root: Path, version: str) -> bool:
     pages = expected_pages(root) or set()
     pages &= {p.stem for p in folder.glob("*.html")}
     seen = {(page, width, mode) for page, width, mode, _ in entries}
+    if phone_version(folder) and any(
+        not set(measured.values()) <= {"ok", "small", "under"}
+        for measured in phone_measures(folder).values()
+    ):
+        return True
     return any(
         (page, width, mode) not in seen
         for page in pages
-        for width in design_standard.BREAKPOINTS
+        for width, _, _ in version_sizes(folder)
         for mode in MODES
     )
+
+
+# --- a phone version (brief #2183, ADR-0905) -----------------------------------------------------
+
+PHONE_KEYS = ("touch", "safe-area")
+CONTROL_TAGS = ("button", "select", "textarea")
+CONTROL_CLASSES = ("button", "nav-link", "tab")
+CONTROL_ROLES = ("button", "tab")
+SIZE_PROPERTIES = {
+    "width": ("w", "fixed"),
+    "inline-size": ("w", "fixed"),
+    "min-width": ("w", "min"),
+    "min-inline-size": ("w", "min"),
+    "max-width": ("w", "max"),
+    "max-inline-size": ("w", "max"),
+    "height": ("h", "fixed"),
+    "block-size": ("h", "fixed"),
+    "min-height": ("h", "min"),
+    "min-block-size": ("h", "min"),
+    "max-height": ("h", "max"),
+    "max-block-size": ("h", "max"),
+}
+SIMPLE = re.compile(r'^([a-z][a-z0-9]*)?((?:\.[a-z][\w-]*)*)(?:\[role="([a-z]+)"\])?$')
+MOBILE_PREFIX = re.compile(r'^(?:html)?\[data-platform="mobile"\]\s+')
+SIZE = re.compile(r"^(\d+(?:\.\d+)?)(px|rem|em)?$")
+
+
+def mobile_project(root: Path) -> bool:
+    return playbook_format.declaration(root)[0] == design_standard.MOBILE_WORK_TYPE
+
+
+def phone_version(folder: Path) -> bool:
+    """Whether any page of FOLDER carries the phone mark on its `html` element."""
+    for path in sorted(folder.glob("*.html")):
+        try:
+            head = path.read_text(encoding="utf-8").split(">", 2)[:2]
+        except (OSError, UnicodeDecodeError):
+            continue
+        if any(
+            part.lstrip().startswith("<html") and design_standard.PLATFORM_MARK in part
+            for part in head
+        ):
+            return True
+    return False
+
+
+def version_sizes(folder: Path) -> tuple[tuple[int, int, str], ...]:
+    """The sizes a version is rendered at: the phone sizes for a phone version, else the web."""
+    work = design_standard.MOBILE_WORK_TYPE if phone_version(folder) else None
+    return design_standard.sizes(work)
+
+
+def phone_measures(folder: Path) -> dict[tuple[str, int, str], dict[str, str]]:
+    """{(page, width, mode): {touch, safe-area}} of a phone version's reflow record; a missing
+    key reads `not run`."""
+    path = folder / REFLOW
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return {}
+    items = data.get("entries") if isinstance(data, dict) else data
+    out: dict[tuple[str, int, str], dict[str, str]] = {}
+    for item in items if isinstance(items, list) else []:
+        width = item.get("breakpoint") if isinstance(item, dict) else None
+        if isinstance(item, dict) and isinstance(width, int):
+            key = (str(item.get("page", "")).removesuffix(".html"), width, str(item.get("mode")))
+            out[key] = {k: str(item.get(k, "not run")) for k in PHONE_KEYS}
+    return out
+
+
+def predates_phone(root: Path, version: str) -> bool:
+    """True for the latest version of a mobile project written before the phone form."""
+    folder = root / PROTOTYPE / version
+    return mobile_project(root) and is_latest(root, version) and not phone_version(folder)
+
+
+def _px(value: str) -> float | None:
+    match = SIZE.match(value.strip().lower())
+    if not match or (match.group(2) is None and float(match.group(1)) != 0):
+        return None
+    return float(match.group(1)) * (16 if match.group(2) in ("rem", "em") else 1)
+
+
+def _size_rules(
+    sheets: list[str],
+) -> list[tuple[list[tuple[str | None, set[str], str | None]], list[tuple[str, str]]]]:
+    """[(simple selectors, size declarations)] of the top-level rules of SHEETS, in order."""
+    out = []
+    for css in sheets:
+        rules, _ = design_standard.css_rules(css)
+        for prelude, body in rules:
+            if prelude.startswith("@"):
+                continue  # a media query or another at-rule is not read
+            found = [(k.lower(), v) for k, v in declarations(body) if k.lower() in SIZE_PROPERTIES]
+            if not found:
+                continue
+            selectors = []
+            for part in prelude.split(","):
+                match = SIMPLE.match(MOBILE_PREFIX.sub("", part.strip()))
+                if match and any(match.groups()):
+                    classes = {c for c in match.group(2).split(".") if c}
+                    selectors.append((match.group(1), classes, match.group(3)))
+            if selectors:
+                out.append((selectors, found))
+    return out
+
+
+class Controls(HTMLParser):
+    """The controls of a page, with their inline size declarations, and its bottom tab counts."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.controls: list[tuple[str, set[str], str | None, str]] = []
+        self.bars: list[int] = []
+        self._depth: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        classes = set(str(found.get("class") or "").split())
+        role = found.get("role")
+        kind = str(found.get("type") or "").lower()
+        if tag == "nav" and "tab-bar" in classes:
+            self.bars.append(0)
+            self._depth.append("bar")
+        elif tag == "nav":
+            self._depth.append("nav")
+        if self.bars and "bar" in self._depth and "tab" in classes:
+            self.bars[-1] += 1
+        control = (
+            tag in CONTROL_TAGS
+            or (tag == "input" and kind != "hidden")
+            or classes & set(CONTROL_CLASSES)
+            or role in CONTROL_ROLES
+        )
+        if control:
+            self.controls.append((tag, classes, role, str(found.get("style") or "")))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "nav" and self._depth:
+            self._depth.pop()
+
+
+def control_size(control: tuple[str, set[str], str | None, str], rules) -> tuple[float, float]:
+    """The (width, height) floor of a control in CSS px: the used min, width and max."""
+    tag, classes, role, style = control
+    values: dict[tuple[str, str], float] = {}
+    matched = [
+        found
+        for selectors, found in rules
+        if any(
+            (t is None or t == tag) and cls <= classes and (r is None or r == role)
+            for t, cls, r in selectors
+        )
+    ]
+    for name, value in [d for found in matched for d in found] + [
+        (k.lower(), v) for k, v in declarations(style) if k.lower() in SIZE_PROPERTIES
+    ]:
+        px = _px(value)
+        if px is not None:
+            values[SIZE_PROPERTIES[name]] = px
+    out = []
+    for axis in ("w", "h"):
+        low = values.get((axis, "min"), 0.0)
+        fixed = values.get((axis, "fixed"))
+        top = values.get((axis, "max"))
+        # CSS: the min wins over the max; an auto size is at least the min
+        out.append(low if fixed is None else max(low, fixed if top is None else min(fixed, top)))
+    return out[0], out[1]
+
+
+def mobile_problems(root: Path, version: str) -> list[str]:
+    """The rule 7 problems of a phone version of a mobile project; [] for any other."""
+    folder = root / PROTOTYPE / version
+    if not mobile_project(root) or not phone_version(folder):
+        return []
+    rel = f"{PROTOTYPE}/{version}"
+    sheets = []
+    for name in STYLESHEETS:
+        path = folder / name
+        if path.is_file():
+            sheets.append(path.read_text(encoding="utf-8", errors="replace"))
+    ios = design_standard.TOUCH_MIN["ios"]
+    android = design_standard.TOUCH_MIN["android"]
+    out: list[str] = []
+    for path in sorted(folder.glob("*.html")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # version_problems names it
+        where = f"rule 7: {rel}/{path.stem}"
+        head = re.search(r"<html\b[^>]*>", text, re.I)
+        if not head or design_standard.PLATFORM_MARK not in head.group(0):
+            out.append(f"{where}: the page is not a phone page of the mobile version")
+            continue
+        page = Controls()
+        page.feed(text)
+        page.close()
+        rules = _size_rules([*sheets, *re.findall(r"<style\b[^>]*>(.*?)</style>", text, re.S)])
+        smallest = min((min(control_size(c, rules)) for c in page.controls), default=android)
+        if smallest < ios:
+            out.append(f"{where}: a control is smaller than {ios} x {ios} CSS px at the iOS size")
+        elif smallest < android:
+            out.append(
+                f"{where}: a control is smaller than {android} x {android} CSS px "
+                "at the Android sizes"
+            )
+        if any(count > design_standard.MAX_BOTTOM_TABS for count in page.bars):
+            out.append(f"{where}: the bottom tab bar has more than five tabs")
+    return out
 
 
 def version_problems(root: Path, version: str) -> list[str]:

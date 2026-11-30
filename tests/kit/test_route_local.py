@@ -395,3 +395,75 @@ def test_search_once_never_waits_on_a_rate_limit(monkeypatch):
     monkeypatch.setattr(route.subprocess, "run", lambda *a, **k: calls.append(a) or Done())
     assert route.search_once("search/issues?q=x") is None
     assert len(calls) == 1
+
+
+# --- brief #2199 (ADR-0909): a local ready head carries its own record --------------------------
+
+GREEN = [run("proof", 1), run("governance", 2)]
+
+
+def ready(cid: int, form: str, *extra: str) -> dict:
+    lines = [f"Report: {HEAD[:7]} {form}", "", *extra, "Usage: not shown"]
+    return said(cid, "builder", "\n".join(lines))
+
+
+def test_2199_a_green_ready_head_without_its_record_goes_back_to_its_builder():
+    """REQ-039: answer 1: checks reported green, no `Evidence:` line, local mode: `agk:build`
+    (on main: `agk:review`, a review spent only to ask for the record)."""
+    assert route.decide(local([report(1)], GREEN)) == "agk:build"
+
+
+def test_2199_a_green_ready_head_with_its_record_is_review():
+    """REQ-039: answer 1: the record names the head, so the conductor reviews it."""
+    assert route.decide(local([report(1, HEAD, evidence())], GREEN)) == "agk:review"
+
+
+def test_2199_hosted_mode_is_review_as_today():
+    """REQ-039: answer 3: `execution = "hosted"` or absent with no record issue: unchanged."""
+    assert route.decide(local([report(1)], GREEN, on=False)) == "agk:review"
+    f = local([report(1)], GREEN)
+    del f["local"]
+    assert route.decide(f) == "agk:review"
+
+
+def test_2199_a_deferred_secret_scan_is_no_ready_record_in_local_mode():
+    """REQ-039: answer 3: `Secret-scan: deferred to CI` (ADR-0327) in the body, local mode."""
+    f = local([report(1, HEAD, evidence())], GREEN)
+    f["body"] = "Brief: #77\nSecret-scan: deferred to CI\n"
+    assert route.decide(f) == "agk:build"
+    f["local"] = False
+    assert route.decide(f) == "agk:review"  # hosted: the CI step is the scan, as today
+
+
+def test_2199_a_failed_step_is_ci_red_with_green_checks():
+    """REQ-039: answer 1: `failed` stays `agk:ci-red`."""
+    failed = "prepush: stopped at tests; nothing after it ran"
+    assert route.decide(local([report(1, HEAD, evidence(), failed)], GREEN)) == "agk:ci-red"
+
+
+def test_2199_a_report_naming_an_older_head_leaves_the_new_head_with_the_builder():
+    """REQ-039: answer 4: the record of an older head is no record of this one."""
+    old = said(1, "builder", f"Report: {OLD[:7]} ready for review\n\n{evidence(OLD)}")
+    assert route.decide(local([old, report(2, HEAD, evidence(OLD))], GREEN)) == "agk:build"
+
+
+def test_2199_a_none_light_reprove_goes_back_to_its_builder():
+    """REQ-039: answer 4: `Local evidence: none` (as on #2175) is no record: `agk:build`."""
+    none = ready(1, "merge of main", "Local evidence: none (gitleaks is not installed)")
+    assert route.decide(local([none], GREEN)) == "agk:build"
+
+
+def test_2199_a_head_a_verdict_names_is_judged_as_today():
+    """REQ-039: answer 1: a verdict naming the head (a fix list whose item is the record, or a
+    cleared one) is judged as today: `agk:fix`, and `agk:review` for the merger's hold."""
+    fix = said(2, "boss", f"Verdict: fix list {HEAD[:7]}\n\n1. There is no evidence record.")
+    assert route.decide(local([report(1), fix], GREEN)) == "agk:fix"
+    assert route.decide(local([report(1), cleared(2)], GREEN)) == "agk:review"
+
+
+@pytest.mark.parametrize("form", route.READY_REPORTS)
+def test_2199_no_ready_form_reaches_review_without_its_record(form):
+    """REQ-039: answer 5: the class stays closed: every form of `READY_REPORTS`, green checks,
+    no `Evidence:` line, local mode: `agk:build`; with the record: `agk:review`."""
+    assert route.decide(local([ready(1, form)], GREEN)) == "agk:build"
+    assert route.decide(local([ready(1, form, evidence())], GREEN)) == "agk:review"

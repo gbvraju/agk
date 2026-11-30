@@ -796,7 +796,7 @@ WHERE = "; name it in Spec fit: (setting: config/spec-paths.txt)"
 def governed_root(tmp_path: Path, paths: str | None = None, day: str = "") -> Path:
     """A root with the kit's own SPEC-0001, SPEC-0046 and SPEC-0076 and the kit's list, or PATHS."""
     root = fit_root(tmp_path, day=day)
-    for number in ("0001", "0046", "0076"):
+    for number in ("0001", "0046", "0055", "0065", "0076"):
         for spec in (KIT / "docs" / "specs").glob(f"{number}-*.md"):
             (root / "docs" / "specs" / spec.name).write_bytes(spec.read_bytes())
     (root / "config").mkdir()
@@ -811,13 +811,17 @@ def governed(touches: str, *lines: str) -> str:
     return GOOD.replace("Touches: scripts/agk/*.py, docs/**\n", touches) + "".join(lines)
 
 
-def test_req066_2143_the_kit_lists_the_two_governed_files_of_the_two_misses():
-    """REQ-066: answer 1: the kit's own list holds the two lines of the misses seen (Q-2143-1)."""
+def test_req066_2143_the_kit_lists_the_governed_files_of_the_misses():
+    """REQ-066: answer 1: the kit's own list holds the lines of the misses seen (Q-2143-1), with
+    brief #2198 answers 1 and 2's setup.py line and level keys line."""
     text = (KIT / "config" / "spec-paths.txt").read_text(encoding="utf-8")
     lines = [x for x in text.splitlines() if x.strip() and not x.startswith("#")]
     assert lines == [
         "kit/manifest.json SPEC-0001 rules 6, 7 and 8",
         "scripts/agk/failures.py SPEC-0046 rules 9, 12 and 15",
+        "scripts/agk/setup.py SPEC-0065 rule 7",
+        "[proof.*.levels.*] SPEC-0055 rule 3 keys command, when, env, dirs, patterns, cwd, junit,"
+        " rerun",
     ]
 
 
@@ -905,3 +909,101 @@ def test_req066_2143_the_check_runs_from_the_command_line(tmp_path):
     assert (
         f"warning: spec fit: kit/manifest.json is governed by SPEC-0001 rule 7{WHERE}" in out.stdout
     )
+
+
+# --- brief #2198 (ADR-0911): a setting key a rule's list lacks, and setup.py's installs ----------
+
+KEYS_WHERE = "; change rule 3 by amendment (setting: config/spec-paths.txt)"
+KEY_2179 = (
+    "spec fit: a setting the Answers add is not a key SPEC-0055 rule 3 lists" + KEYS_WHERE
+)
+TOUCH_2179 = "Touches: scripts/agk/basics.py, scripts/agk/device_run.py, changelog.d/*\n"
+FIT_2179 = "Spec fit: SPEC-0055 rules 3, 4 and 10 within\n"
+TOUCH_2185 = "Touches: scripts/agk/setup.py, tests/kit/test_setup_example.py, changelog.d/*\n"
+FIT_2185 = "Spec fit: SPEC-0065 rule 2 within\nSpec fit: SPEC-0055 rule 4 within\n"
+DEMO_KEYS = "[demo.*] SPEC-0901 rule 2 keys command, when\n"
+
+
+def keyed(touches: str, key: str, *lines: str) -> str:
+    """GOOD with TOUCHES, one Answers item naming KEY in the backquoted `[table] key` form."""
+    return governed(touches, *lines).replace("2. two\n", f"2. two, read from {key}\n")
+
+
+def test_req066_2198_the_level_keys_line_is_the_codes_list():
+    """REQ-066: answer 5: the kit's `[proof.*.levels.*]` keys line equals `common.LEVEL_KEYS`, so a
+    key added in the code without its line fails the kit's own tests."""
+    import common
+
+    keys = [k for _, number, rule, k in check_brief.spec_paths_and_keys(KIT)[1] if number == "0055"]
+    assert keys == [set(common.LEVEL_KEYS)]
+
+
+def test_req066_2198_brief_2179s_lines_warn_naming_spec_0055_rule_3_then_fail(tmp_path):
+    """REQ-066: answers 2, 5 and 6: #2179's added level key with its Spec fit line warns before
+    the check day and fails on and after it, naming the rule and the file, never the key."""
+    body = keyed(TOUCH_2179, "`[proof.app.levels.device] flows`", FIT_2179)
+    warns = fit(body, governed_root(tmp_path))[1]
+    assert [w for w in warns if "a setting" in w] == [KEY_2179]
+    fails = fit(body, governed_root(tmp_path / "late", day="2026-11-30"), "2026-11-30T03:00:00Z")[0]
+    assert [f for f in fails if "a setting" in f] == [KEY_2179]
+    assert "flows" not in " ".join(fails)
+
+
+def test_req066_2198_brief_2185s_lines_fail_naming_spec_0065_rule_7(tmp_path):
+    """REQ-066: answers 1 and 6: #2185's Touches of setup.py with SPEC-0065 rule 2 alone names
+    rule 7, the installs table."""
+    want = f"spec fit: scripts/agk/setup.py is governed by SPEC-0065 rule 7{WHERE}"
+    body = governed(TOUCH_2185, FIT_2185)
+    assert [w for w in fit(body, governed_root(tmp_path))[1] if "governed" in w] == [want]
+    late = governed_root(tmp_path / "late", day="2026-11-30")
+    assert [f for f in fit(body, late, "2026-11-30T03:00:00Z")[0] if "governed" in f] == [want]
+
+
+def test_req066_2198_a_listed_key_another_table_and_prose_pass(tmp_path):
+    """REQ-066: answer 4: a key the list holds, a table no line matches and a key in prose pass."""
+    root = governed_root(tmp_path)
+    for key in ("`[proof.app.levels.device] env`", "`[testing] flows`",
+                "the device level's flows setting", "`[proof.app] flows`"):  # fmt: skip
+        assert not [w for w in fit(keyed(TOUCH_2179, key, FIT_2179), root)[1] if "a setting" in w]
+
+
+def test_req066_2198_a_change_part_naming_the_rule_passes(tmp_path):
+    """REQ-066: answer 2: a Spec fit line that changes the rule by amendment passes."""
+    root = governed_root(tmp_path, paths=DEMO_KEYS)
+    line = "Reserved: amendment 254\nSpec fit: SPEC-0901 rule 2 change by amendment 254\n"
+    body = keyed("Touches: scripts/agk/x.py\n", "`[demo.app] flows`", line + FIT_ITEMS)
+    assert fit(body, root) == ([], [])
+    within = keyed("Touches: scripts/agk/x.py\n", "`[demo.app] flows`",
+                   "Spec fit: SPEC-0901 rules 1 and 2 within\n")  # fmt: skip
+    assert fit(within, root)[1] == [
+        "spec fit: a setting the Answers add is not a key SPEC-0901 rule 2 lists; change rule 2 by"
+        " amendment (setting: config/spec-paths.txt)"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("paths", "message"),
+    [
+        ("[demo.*] SPEC-0901 rule 2 keys\n", "line 2 lists no keys"),
+        ("[demo.*] SPEC-0901 rule 2 keys , \n", "line 2 lists no keys"),
+        ("[demo.*] SPEC-0901 rule 9 keys a\n", "line 2 names a rule SPEC-0901 does not have"),
+        (DEMO_KEYS + "[demo.*] SPEC-0901 rule 1 keys a\n", "line 3 repeats a table glob"),
+    ],
+)
+def test_req066_2198_a_bad_keys_line_is_refused_by_line_number(tmp_path, paths, message):
+    """REQ-066: answers 3 and 4: refused with exit 2, naming the line number, never its text."""
+    root = governed_root(tmp_path, paths="# a project's list\n" + paths)
+    body = keyed("Touches: scripts/agk/x.py\n", "`[demo.app] x`")
+    out = check(tmp_path, body, "--root", str(root))
+    assert out.returncode == 2
+    assert out.stdout.strip() == (
+        f"refused: config/spec-paths.txt {message} (setting: config/spec-paths.txt)"
+    )
+    assert "demo" not in out.stdout
+
+
+def test_req066_2198_a_priority_0_brief_is_held_only_for_a_change(tmp_path):
+    """REQ-066: answer 3: `Priority: 0` keeps its exemption for the key check too."""
+    root = governed_root(tmp_path, day="2026-11-30")
+    body = keyed(TOUCH_2179, "`[proof.app.levels.device] flows`", FIT_2179)
+    assert fit(body.replace("Priority: 1", "Priority: 0"), root, "2026-11-30T03:00:00Z") == ([], [])
