@@ -31,10 +31,13 @@ def protocol(name: str) -> str:
 
 
 def test_req037_the_four_protocol_copies_are_identical_and_name_a_rebuild():
-    """REQ-037: answer 6 (the lens)."""
-    copies = {name: protocol(name) for name in AGENTS}
-    assert len(set(copies.values())) == 1
-    lens = next(x for x in copies["architect.md"].splitlines() if "**The fixed lens**" in x)
+    """REQ-037: answer 6 (the lens), in the one protocol text; the other three role files point
+    at its step 6 (amendment 272)."""
+    for name in AGENTS:
+        if name != "architect-review.md":
+            assert "6. Merged into .claude/agents/architect-review.md 6." in protocol(name), name
+    text = protocol("architect-review.md")
+    lens = next(x for x in text.splitlines() if "**The fixed lens**" in x)
     assert lens.endswith(LENS + ".")
     assert "a part or a kit feature" in lens
 

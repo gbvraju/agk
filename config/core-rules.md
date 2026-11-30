@@ -50,16 +50,13 @@ The list `CLAUDE.md` carried before ADR-0247, with its numbers, except `CLAUDE.m
 
 `CLAUDE.md item 2` is in `CLAUDE.md`.
 
-3. Protected paths (`config/protected-paths.txt`) change only with an ADR in the same PR that names each changed
-   path class, or, for a build of an Approved spec, a `Covered-by:` line naming that spec's Accepted ADR, which
-   names the class.
+3. Merged into constitution/principles.md 1.
 4. Tests first. Every check ships with tests of the check. You never mark anything done.
 5. No secrets anywhere, ever; no network calls in checks; no new ignore entries for scanners.
 6. Dates from `date -u`. Refusal messages name the setting or path class, never a value.
 7. PR body: `Advances: REQ-…`, `Build-state row:` (you never edit `docs/build-state.md` in a feature PR),
    `Decisions taken:`, `Questions:`, `Verified:` (commands and verbatim counts).
-8. No token listed in config/neutrality.txt appears in tracked files (check_neutrality.py); refusals name the
-   setting, never the value.
+8. No token listed in config/neutrality.txt appears in tracked files (check_neutrality.py).
 9. Unsure of a Claude Code fact: mark it `(verify)` in the file and in the PR body; an unconfirmed fact is a
    question, not a guess.
 

@@ -178,7 +178,7 @@ def test_req037_budget_command_prints_counts_and_checks(tmp_path):
 
 # The totals of `rules.py budget` on the head that last changed them: (words, rule lines). Each cut
 # lowers it in the same pull request; raising it is a tests/kit/ change with an ADR (principle 11).
-CEILING = (15655, 194)
+CEILING = (14878, 194)  # brief #2254 (ADR-0931): the grounding lowered it
 # The roles already on one page (ADR-0874 decision 4, Q-S5-3); each cut adds its role.
 ONE_PAGE = ("builder", "drift-auditor", "personal-reviewer", "reviewer")
 PAGE_WORDS = 600

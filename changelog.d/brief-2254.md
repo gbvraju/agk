@@ -1,0 +1,1 @@
+- Rules: the review protocol stands once, in the review agent's file, with numbered pointers in the architect, conductor and shadow files; core rules items 3 and 8 drop their repeats; the conductor's never-list names principle 2's one merge; a kit test fails on a rule copied into a second file (brief #2254)
