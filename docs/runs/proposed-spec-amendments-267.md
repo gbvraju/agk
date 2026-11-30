@@ -17,7 +17,7 @@ workflow's body form, so a fixed found-bug issue filed by a session never closed
 
 Follows: rule 8's own conditions (the merged fix's record, the issue's test run and passed), checked by one command.
 Lasting because: every role that sees a merge runs the same command, and it reads every filing form.
-Rejected: closing on green checks alone (a skipped test is green).
+Rejected: closing on green checks alone (a skipped test is green)
 
 ## Items
 

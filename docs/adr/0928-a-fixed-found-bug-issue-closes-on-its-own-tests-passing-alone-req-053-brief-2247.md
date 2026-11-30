@@ -6,7 +6,7 @@
 - Related: brief #2247, found-bug #2241, pull request #2243, brief #2245, ADR-0927, SPEC-0046, SPEC-0059, SPEC-0041, amendment 267, brief #626, ADR-0303, brief #888, plan #661
 - Requirements: REQ-053
 
-Protected classes: `scripts/agk/`, `.claude/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `.claude/`, `config/`, `tests/kit/`, `skills/`
 
 ## Context
 
@@ -54,3 +54,6 @@ alone run per test id of each issue with a merged fix; GETs of the issue list an
 
 - 2026-11-30: with several proof levels having a `rerun` command, `close` cannot tell which runs an id and leaves
   the issue open (`no way to run a test alone (setting: project_tests)`).
+- 2026-11-30: the rule budget (ADR-0874) only goes down, so the conductor's how-to went to the review-pass skill's
+  `Fixed bugs` paragraph, and its local-mode labels line points at skill step 8, which already holds that detail; the
+  budget lines of both role files are lowered.
