@@ -26,6 +26,7 @@ signed-in login (one `gh api user`, compared and never printed) against `verdict
 `restart` (rule 15) restarts exactly those roles after `--yes`: the conductor by one
 `conductor.py watchdog`, the builders by `/agk:launch`'s line, the steward by its open command.
 `status` adds the team as the repository records it (`--json`: `team`), read-only.
+The tool rows are the install form's tools on this platform (brief #2249, ADR-0929).
 `--builders N` lowers the figure; above the cap it is refused. A remote's or a proxy's
 credentials are never read back. `--machine` and `--github` take a saved read (the tests'
 doubles). `ask` prints at most five plain questions, each only when the machine and the project
@@ -118,7 +119,8 @@ MAC_LINE = (
 MACHINE_PATH = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
 WINGET_FLAGS = ["--exact", "--source", "winget", "--accept-package-agreements",
                 "--accept-source-agreements", "--disable-interactivity", "--silent"]  # fmt: skip
-CHECKED = ("python", "git", "gh", "claude", "node")
+CHECKED = ("python", "git", "gh", "claude", "node", "gitleaks")  # every install form's tools
+WINDOWS_CHECKED = ("pwsh", "wt")  # the native Windows form's further tools (brief #2249)
 PROOF = ("doctor", "kit_test", "container", "dry_plan")
 RESULTS = ("done", "skipped", "waiting", "failed")
 NOT_YET = "runs after your yes, and in /agk:setup status"  # rules 5 and 12: never in `plan`
@@ -198,8 +200,14 @@ def tool_version(name: str) -> str | None:
         return "present" if shutil.which("wt") else None
     if not shutil.which(name):
         return None
-    found = VERSION.search(capture([name, "--version"]) or "")
+    found = VERSION.search(capture([name, "version" if name == "gitleaks" else "--version"]) or "")
     return found[1] if found else "present"
+
+
+def checked(machine: dict) -> tuple[str, ...]:
+    """The plan's tool rows: the install form's tools on this platform (brief #2249), so the plan
+    names each install before the one yes (rule 5); the engine is its own row."""
+    return (*CHECKED, *WINDOWS_CHECKED) if machine.get("os") == "Windows" else CHECKED
 
 
 def winget_state() -> str:
@@ -463,7 +471,7 @@ def either(step: str, met, note: str, missing: str) -> dict:
 
 def check_rows(machine: dict, repo: dict) -> list[dict]:
     rows, tools = [], machine.get("tools", {})
-    for name in CHECKED:
+    for name in checked(machine):
         found, least = tools.get(name), MINIMUM[name]
         want = f"{least} or newer" if least else "any version"
         if found and older(found, least):
@@ -522,7 +530,7 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
     total, avail = m.get("memory_total_gb"), m.get("memory_available_gb")
     memory = "memory unknown" if total is None and avail is None else f"{gb(total)} memory"
     memory += f" ({gb(avail)} available)" if avail is not None else ""
-    have = ", ".join(f"{n} {tools[n]}" for n in (*CHECKED, "podman", "docker") if tools.get(n))
+    have = ", ".join(f"{n} {tools[n]}" for n in (*checked(m), "podman", "docker") if tools.get(n))
     missing = ", ".join(r["step"] for r in rows if r["result"] == "waiting") or "nothing"
     admin, kit = "yes" if m.get("admin") else "no", "installed" if repo["kit"] else "not installed"
     running = "unknown" if repo["running"] is None else repo["running"]

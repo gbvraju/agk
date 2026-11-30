@@ -288,3 +288,15 @@ def test_ac4_a_tool_read_only_as_present_is_read_through_winget(
 def test_ac4_the_bootstrap_passes_the_projects_folder():
     """REQ-072 AC4: the project's folder, not the plugin's, decides the container engine."""
     assert re.search(r"'install', '--root', \$Root", ps1())
+
+
+def test_ac4_the_plan_has_every_winget_tool_and_gitleaks(tmp_path, capsys, monkeypatch):
+    """REQ-072 AC4: brief #2249 answer 1: on a bare Windows machine the plan lists the install
+    form's tools (gitleaks, PowerShell 7 and Windows Terminal among them), each `waiting`."""
+    Stub(monkeypatch)
+    _, table = run(tmp_path, capsys, machine(), yes=False)
+    args = ["--machine", str(tmp_path.parent / "machine.json"), "--github", str(github(tmp_path))]
+    assert setup.main(["plan", *args, "--root", str(tmp_path), "--json"]) == 0
+    rows = {r["step"]: r for r in json.loads(capsys.readouterr().out)["steps"]}
+    assert all(rows[n]["result"] == "waiting" for n in ("gitleaks", "pwsh", "wt"))
+    assert {r["step"] for r in table["steps"]} == {s for s in rows if s in setup.MINIMUM}

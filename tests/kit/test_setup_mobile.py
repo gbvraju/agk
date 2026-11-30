@@ -25,7 +25,8 @@ assert _spec.loader is not None
 _spec.loader.exec_module(setup)
 
 SKILL = ROOT / "skills" / "setup" / "SKILL.md"
-TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0"}
+TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0",
+         "gitleaks": "8.30.1"}
 MOBILE_TOML = 'review_mode = "solo"\n\n[delivery]\nwork_type = "mobile"\n'
 MATRIX = """# Device matrix
 

@@ -99,7 +99,7 @@ def test_the_plan_names_gitleaks_waiting_and_to_install(tmp_path, capsys):
 
 
 def test_gitleaks_at_its_floor_is_skipped(tmp_path, capsys):
-    """Answer 1 and 6: at or above the floor the row is `skipped`, and the install form leaves it."""
+    """Answer 1 and 6: at or above the floor the row is `skipped`; the install form leaves it."""
     flags = write(tmp_path, machine(tools={"gitleaks": "8.30.1"}))
     assert rows_of(capsys, flags)["gitleaks"]["result"] == "skipped"
     flags = write(tmp_path, machine(tools={"gitleaks": "8.31.0"}))
@@ -187,7 +187,7 @@ def test_macos_installs_nothing_and_says_so(tmp_path, capsys, monkeypatch):
 def install_step() -> str:
     """The setup skill's install paragraph of `/agk:setup`."""
     body = SKILL.split("\n## /agk:setup\n", 1)[1].split("\n## ", 1)[0]
-    found = re.search(r"\n\d+\. [^\n]*install --json.*?(?=\n\d+\. )", body, re.S)
+    found = re.search(r"\n\d+\. (?:(?!\n\d+\. ).)*?install --json.*?(?=\n\d+\. )", body, re.S)
     assert found, "the setup skill names no install step"
     return found[0]
 
