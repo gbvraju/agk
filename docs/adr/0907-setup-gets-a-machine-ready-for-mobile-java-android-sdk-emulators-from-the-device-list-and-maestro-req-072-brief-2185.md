@@ -1,6 +1,6 @@
 # ADR-0907: Setup gets a machine ready for mobile: Java, the Android SDK, emulators from the device list and Maestro (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's direction on brief #2185, 2026-11-29, quoted below)
 - Related: brief #2185, SPEC-0065 rules 2 and 7, SPEC-0055 rule 4, ADR-0618, ADR-0620, ADR-0622, ADR-0624, brief #2178,

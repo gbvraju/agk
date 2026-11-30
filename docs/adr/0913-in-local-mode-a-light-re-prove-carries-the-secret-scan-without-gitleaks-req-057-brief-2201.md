@@ -1,6 +1,6 @@
 # ADR-0913: In local mode a light re-prove keeps its clearing without gitleaks: the secret scan carries from the old head's record
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0050, SPEC-0039, ADR-0818, ADR-0495, ADR-0830, ADR-0718, ADR-0725, ADR-0713, ADR-0306, ADR-0327, brief #2201, plan #661

@@ -1,6 +1,6 @@
 # ADR-0894: A change to an installed file selects every test that reads the installed set
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Amends: ADR-0892 (decision 3)

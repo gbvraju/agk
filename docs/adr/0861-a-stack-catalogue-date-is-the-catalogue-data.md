@@ -1,6 +1,6 @@
 # ADR-0861: A stack catalogue's source and reviewed dates are its data, not a literal date
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0112, ADR-0804, ADR-0858, ADR-0859, SPEC-0076, SPEC-0046, REQ-083, brief #2082, brief #2069

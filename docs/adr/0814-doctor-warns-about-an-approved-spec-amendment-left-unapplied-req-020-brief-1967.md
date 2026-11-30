@@ -1,6 +1,6 @@
 # ADR-0814: Doctor warns about an approved spec amendment left unapplied for more than a day
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: ADR-0017, ADR-0724, ADR-0813, brief #1967, brief #1900, brief #1966, plan #661

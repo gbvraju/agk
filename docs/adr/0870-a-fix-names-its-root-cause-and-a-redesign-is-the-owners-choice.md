@@ -1,6 +1,6 @@
 # ADR-0870: A fix brief names its root cause and fix type; a redesign is the owner's choice by stage
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0752, ADR-0756, ADR-0757, ADR-0774, ADR-0594, ADR-0850, ADR-0303, ADR-0301, ADR-0558, ADR-0560,

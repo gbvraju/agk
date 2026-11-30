@@ -1,6 +1,6 @@
 # ADR-0884: The kit turns on its failure record, and `seen` reads the fixing pull request's record
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0303, SPEC-0046, REQ-053, brief #2136, Q-2136-1, #2105, #2106, #2112, #2113, #2115

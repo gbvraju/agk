@@ -1,6 +1,6 @@
 # ADR-0892: The parts form holds placeholder dates and the date scan runs on each pull request
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0112, ADR-0881, ADR-0650, REQ-050, brief #2157, #2155, #2156

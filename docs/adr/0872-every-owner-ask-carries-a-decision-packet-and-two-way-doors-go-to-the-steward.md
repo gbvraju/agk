@@ -1,6 +1,6 @@
 # ADR-0872: Every owner ask carries a decision packet; two-way doors of an owner-approved policy go to the steward
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0559, ADR-0558, ADR-0594, ADR-0561, ADR-0727, ADR-0582, ADR-0747, ADR-0560, ADR-0583, SPEC-0059,

@@ -1,6 +1,6 @@
 # ADR-0875: The rule set is grounded by one skill over the existing tools
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0310, ADR-0404, ADR-0188, ADR-0212, ADR-0243, ADR-0309, ADR-0582, ADR-0583, ADR-0726, ADR-0851, ADR-0852, SPEC-0030, SPEC-0059, REQ-037, brief #2094

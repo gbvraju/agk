@@ -1,6 +1,6 @@
 # ADR-0831: A read-only report of the test suite as a whole
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's yes on brief #2007, 2026-11-26T14:54Z)
 - Related: ADR-0422, ADR-0441, ADR-0824, ADR-0825, REQ-062, brief #2007, plan #661

@@ -1,6 +1,6 @@
 # ADR-0881: The record forms ship under config/forms/ and are read by the one resolver
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0001, SPEC-0074, SPEC-0076, ADR-0759, ADR-0810, ADR-0860, brief #2129, Q-2129-2

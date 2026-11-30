@@ -1,6 +1,6 @@
 # ADR-0806: The domain is proposed from signals, confirmed with one yes, and its questions join the grill
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0073, ADR-0824, SPEC-0062, SPEC-0057, ADR-0805, ADR-0802, ADR-0801, ADR-0735, brief #1937, brief #1936, brief #1934, brief #1757, plan #661

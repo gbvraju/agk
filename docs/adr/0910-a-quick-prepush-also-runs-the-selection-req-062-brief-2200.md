@@ -1,6 +1,6 @@
 # ADR-0910: A quick prepush also runs the selection, and its record proves it (REQ-062)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2200, ADR-0825 (the quick prepush runs the whole tests), ADR-0440 (`local_full`), ADR-0422

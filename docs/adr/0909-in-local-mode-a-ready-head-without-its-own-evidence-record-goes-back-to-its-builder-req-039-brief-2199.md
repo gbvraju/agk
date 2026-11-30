@@ -1,6 +1,6 @@
 # ADR-0909: In local mode a ready head without its own evidence record goes back to its builder (REQ-039)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0713, ADR-0513, ADR-0658, ADR-0327, brief #2199, brief #1713, brief #1212, plan #661

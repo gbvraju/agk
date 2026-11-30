@@ -1,6 +1,6 @@
 # ADR-0916: Setup and the WSL switch propose the adapter as `[autopilot] adapter` (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2215, 2026-11-29T22:45:33Z: "Yes")
 - Related: brief #2215, brief #1480, ADR-0628, brief #1390, ADR-0587, brief #1376, ADR-0577, SPEC-0065 rule 9, plan #661

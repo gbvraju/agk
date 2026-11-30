@@ -1,6 +1,6 @@
 # ADR-0866: The weekly report names old and deprecated parts and never fails
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2076, 2026-11-27T19:44:05Z)
 - Related: ADR-0834, ADR-0858, ADR-0860, ADR-0867, ADR-0848, ADR-0852, ADR-0016, SPEC-0076, SPEC-0011, SPEC-0054,

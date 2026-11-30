@@ -1,6 +1,6 @@
 # ADR-0805: Domain packs compose after the playbook, never weakening, with a domain signal table
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0057, SPEC-0048, SPEC-0038, ADR-0804, ADR-0794, ADR-0371, ADR-0259, brief #1936, brief #1935, plan #661

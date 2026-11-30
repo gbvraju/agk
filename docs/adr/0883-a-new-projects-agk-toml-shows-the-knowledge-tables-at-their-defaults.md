@@ -1,6 +1,6 @@
 # ADR-0883: A new project's agk.toml shows the knowledge tables at their defaults
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0076, SPEC-0077, ADR-0804, ADR-0838, ADR-0858, REQ-084, brief #2135

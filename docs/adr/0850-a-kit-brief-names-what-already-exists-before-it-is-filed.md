@@ -1,6 +1,6 @@
 # ADR-0850: A kit brief names what already exists before it is filed
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2052, 2026-11-27T19:12:09Z)
 - Related: ADR-0752, ADR-0756, ADR-0757, ADR-0758, ADR-0774, ADR-0828, SPEC-0030, REQ-037, brief #2052, plan #661

@@ -1,6 +1,6 @@
 # ADR-0848: A stale pack is shown with its date and never fails
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2045, 2026-11-27T13:18:15Z)
 - Related: ADR-0837, ADR-0838, ADR-0839, ADR-0840, ADR-0544, SPEC-0077, SPEC-0074, REQ-084, brief #2045, brief #2033, plan #661

@@ -1,6 +1,6 @@
 # ADR-0852: Every shipped decision names a signal of use, and the weekly report lists the unused
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2054, 2026-11-27T19:12:17Z)
 - Related: ADR-0016, ADR-0374, ADR-0188, ADR-0560, ADR-0752, ADR-0835, ADR-0348, ADR-0417, ADR-0586, SPEC-0007, REQ-012, brief #2054, brief #2012, brief #1163, plan #661

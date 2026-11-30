@@ -1,6 +1,6 @@
 # ADR-0818: In local mode the light re-prove makes and posts the record of the head it makes
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0050, SPEC-0039, ADR-0495, ADR-0713, ADR-0725, ADR-0542, ADR-0629, ADR-0528, ADR-0684, ADR-0327, amendment 171, amendment 216, amendment 253, brief #1969, plan #661

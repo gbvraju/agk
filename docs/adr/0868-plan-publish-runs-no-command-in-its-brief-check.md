@@ -1,6 +1,6 @@
 # ADR-0868: Plan publish runs no command in its brief check; the project source search is left out there
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0857, ADR-0756, ADR-0850, SPEC-0043, SPEC-0046, REQ-037, REQ-050, brief #2086, brief #2065

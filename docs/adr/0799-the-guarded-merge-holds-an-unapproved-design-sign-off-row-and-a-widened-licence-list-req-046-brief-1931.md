@@ -1,6 +1,6 @@
 # ADR-0799: The guarded merge holds an unapproved design sign-off row and a widened licence list (REQ-046)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1931, SPEC-0039 rule 5 (the hold list), SPEC-0037 rules 3 and 9, ADR-0265, ADR-0449, ADR-0483,

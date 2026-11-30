@@ -1,6 +1,6 @@
 # ADR-0855: Every supervised builder is told it is one short job, and waits an hour only after a failed job
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2057, 2026-11-27T19:12:29Z)
 - Related: SPEC-0064 rules 2, 4 and 9, ADR-0586, ADR-0584, ADR-0568, ADR-0190, brief #2057, brief #1389, brief #1391, plan #661

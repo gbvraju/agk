@@ -1,6 +1,6 @@
 # ADR-0891: The kit prices its own evaluation runs and the median prices a saved run
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2153, 2026-11-29T05:54Z)
 - Related: ADR-0544, ADR-0846, ADR-0847, SPEC-0077, REQ-084, brief #2153, plan #661

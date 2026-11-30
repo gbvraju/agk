@@ -1,6 +1,6 @@
 # ADR-0844: A pack's playbook carries its source and passes the playbook check
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2040, 2026-11-27T13:03:24Z)
 - Related: ADR-0837, ADR-0838, ADR-0839, ADR-0259, ADR-0316, SPEC-0077, SPEC-0048, REQ-084, brief #2040, brief #2032, plan #661

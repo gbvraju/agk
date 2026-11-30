@@ -1,6 +1,6 @@
 # ADR-0837: Add REQ-084: Market packs and evaluations: pinned, scanned, dated packs, promoted by evals
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0077, SPEC-0029, SPEC-0041, SPEC-0045, SPEC-0048, SPEC-0054, SPEC-0066, SPEC-0071, SPEC-0073, SPEC-0074, SPEC-0075, SPEC-0076, ADR-0171, ADR-0430, ADR-0807, brief #2022, brief #2020, brief #2017, brief #1381, plan #661

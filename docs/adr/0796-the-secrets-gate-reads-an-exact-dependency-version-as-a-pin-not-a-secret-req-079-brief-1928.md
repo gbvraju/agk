@@ -1,6 +1,6 @@
 # ADR-0796: The secrets gate reads an exact dependency version as a pin, not a secret (REQ-079)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1928, SPEC-0072 rules 2 and 7, SPEC-0042 rule 10 (brief #561), ADR-0673, ADR-0743, #1772 (v1 acceptance AD-06)

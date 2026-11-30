@@ -1,6 +1,6 @@
 # ADR-0896: A stopped evaluation resumes and keeps its complete runs
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2164, 2026-11-29T07:18Z)
 - Related: ADR-0846, ADR-0891, SPEC-0077, REQ-084, brief #2164, plan #661

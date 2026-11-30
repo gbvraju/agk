@@ -1,6 +1,6 @@
 # ADR-0901: A stack option's part with a multi-word name reads whole (REQ-083)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0076 rule 5, SPEC-0029 rule 5, ADR-0672, ADR-0744, ADR-0771, brief #2177, brief #1592, brief #1778, brief #1843, plan #661

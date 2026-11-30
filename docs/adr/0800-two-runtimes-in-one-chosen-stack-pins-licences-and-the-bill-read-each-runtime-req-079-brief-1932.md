@@ -1,6 +1,6 @@
 # ADR-0800: Two runtimes in one chosen stack: pins, licences and the bill of materials read each runtime (REQ-079)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1932, v1 acceptance plan 3 (#1771, AD-03 and AD-06), ADR-0672 (pins), ADR-0768 (Python dependency

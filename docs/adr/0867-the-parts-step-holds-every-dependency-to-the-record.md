@@ -1,6 +1,6 @@
 # ADR-0867: The parts step holds every dependency to the record
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2071, 2026-11-27T19:43:45Z)
 - Related: ADR-0834, ADR-0858, ADR-0860, ADR-0666, ADR-0668, ADR-0672, ADR-0742, ADR-0791, ADR-0677, ADR-0812,

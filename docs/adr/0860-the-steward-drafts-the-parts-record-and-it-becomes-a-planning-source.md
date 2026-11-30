@@ -1,6 +1,6 @@
 # ADR-0860: The steward drafts the parts record, and it becomes a planning source
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2070, 2026-11-27T19:43:41Z; amendment 258 approved on #2018,
   2026-11-27T20:04:04Z)

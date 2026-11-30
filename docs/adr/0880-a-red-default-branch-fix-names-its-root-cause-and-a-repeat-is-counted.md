@@ -1,6 +1,6 @@
 # ADR-0880: A red default branch fix names its root cause, and a repeat is counted
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0870, ADR-0757, ADR-0877, SPEC-0046, SPEC-0059, SPEC-0032, REQ-053, REQ-066, brief #2128,

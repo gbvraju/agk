@@ -1,6 +1,6 @@
 # ADR-0858: A [parts] table, and a needs catalogue checked inside the playbooks step
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2068, 2026-11-27T19:43:32Z)
 - Related: ADR-0834, ADR-0838, ADR-0839, ADR-0786, ADR-0527, ADR-0824, SPEC-0076, SPEC-0077, REQ-083, brief #2068, plan #661

@@ -1,6 +1,6 @@
 # ADR-0832: The doctor reads the minutes from billing only; the estimate keeps finished days and stays inside the allowance
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's yes on brief #2011, 2026-11-26T17:56Z)
 - Related: ADR-0215, ADR-0476, ADR-0184, brief #2011, plan #661

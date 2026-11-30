@@ -1,6 +1,6 @@
 # ADR-0878: The over-cap check reads a kit script's own commands and exempts the printed hand-over
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: SPEC-0049, ADR-0366, ADR-0843, REQ-056, REQ-009, brief #2123, brief #2039, #2121

@@ -1,6 +1,6 @@
 # ADR-0873: A lesson names its prevention and the steward reads a memory digest
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: SPEC-0059, SPEC-0063, ADR-0557, ADR-0708, ADR-0726, ADR-0594, ADR-0562, ADR-0678, ADR-0679, brief #2098,

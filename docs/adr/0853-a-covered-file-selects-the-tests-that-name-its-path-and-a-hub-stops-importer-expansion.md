@@ -1,6 +1,6 @@
 # ADR-0853: A covered file selects the tests that name its path, and a hub stops importer expansion
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2055, 2026-11-27T19:12:21Z)
 - Related: ADR-0692 (decision 1 narrowed here), ADR-0393, ADR-0422, ADR-0348, ADR-0359, ADR-0650, ADR-0220, SPEC-0055 rules 2, 6 and 10, SPEC-0044 rule 1, brief #2055, brief #1649, brief #878, plan #661

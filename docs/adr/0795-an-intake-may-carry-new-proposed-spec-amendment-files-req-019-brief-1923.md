@@ -1,6 +1,6 @@
 # ADR-0795: An intake may carry new proposed spec amendment files beside its three (REQ-019)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1923, SPEC-0012 rule 11 (C2), brief 557 (the decision-file exception of C2), ADR-0083, ADR-0793,

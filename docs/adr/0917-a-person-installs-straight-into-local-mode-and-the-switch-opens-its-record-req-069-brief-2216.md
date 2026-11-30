@@ -1,6 +1,6 @@
 # ADR-0917: A person installs straight into local mode, and the switch opens its record (REQ-069)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2216, 2026-11-29T22:45:33Z: "Yes")
 - Related: brief #2216, ADR-0213, ADR-0421, ADR-0626, ADR-0696, brief #371, brief #982, SPEC-0062 rule 11, SPEC-0071 rule 5

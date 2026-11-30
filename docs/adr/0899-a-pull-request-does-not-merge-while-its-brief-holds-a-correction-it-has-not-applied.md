@@ -1,6 +1,6 @@
 # ADR-0899: A pull request does not merge while its brief holds a correction it has not applied
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0570, ADR-0880, ADR-0895, SPEC-0059, REQ-066, brief #2173, #2153, #2154

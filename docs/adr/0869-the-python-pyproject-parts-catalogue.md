@@ -1,6 +1,6 @@
 # ADR-0869: The python-pyproject parts catalogue
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2069, 2026-11-27T19:43:37Z; the steward's answer to Q-PB-1 on #2069)
 - Related: ADR-0859, ADR-0861, ADR-0858, ADR-0834, ADR-0671, ADR-0804, ADR-0844, SPEC-0076, SPEC-0072, REQ-083, brief #2069, plan #661

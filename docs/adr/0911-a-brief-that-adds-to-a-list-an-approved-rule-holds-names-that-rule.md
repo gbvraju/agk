@@ -1,6 +1,6 @@
 # ADR-0911: A brief that adds to a list an Approved rule holds names that rule
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0055, SPEC-0059, SPEC-0065, ADR-0887, ADR-0828, ADR-0450, REQ-066, brief #2198, brief #2179, brief #2185

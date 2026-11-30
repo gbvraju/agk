@@ -1,6 +1,6 @@
 # ADR-0879: A test that sweeps a folder of kit scripts is selected by a change of any script there
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0055, ADR-0853, ADR-0220, ADR-0239, ADR-0393, ADR-0650, brief #2127, #2123, #2121

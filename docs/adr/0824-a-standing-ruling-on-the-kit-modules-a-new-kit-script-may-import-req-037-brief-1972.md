@@ -1,6 +1,6 @@
 # ADR-0824: A standing ruling on the kit modules a new kit script may import
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's answers to Q-KI-1 and Q-KI-2 on #1985)
 - Related: ADR-0583, ADR-0514, ADR-0749, ADR-0404, ADR-0310, ADR-0759, ADR-0372, SPEC-0056, SPEC-0073, SPEC-0074, SPEC-0075, amendment 245, amendment 246, brief #1972, brief #1954, plan #661

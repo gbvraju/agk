@@ -1,6 +1,6 @@
 # ADR-0834: Add REQ-083: The parts list: every library chosen for a need, with its reason, kept in step
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0076, SPEC-0075, SPEC-0074, SPEC-0072, SPEC-0054, SPEC-0041, SPEC-0029, SPEC-0011, ADR-0430, ADR-0671, ADR-0672, ADR-0676, ADR-0748, ADR-0800, ADR-0807, brief #2017, plan #661

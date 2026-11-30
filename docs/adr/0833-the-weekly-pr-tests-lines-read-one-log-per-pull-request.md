@@ -1,6 +1,6 @@
 # ADR-0833: The weekly `pr tests` lines read one log per pull request
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's yes on brief #2012, 2026-11-26T18:12Z)
 - Related: ADR-0359, ADR-0393, ADR-0422, ADR-0440, ADR-0692, REQ-062, brief #2012, plan #661

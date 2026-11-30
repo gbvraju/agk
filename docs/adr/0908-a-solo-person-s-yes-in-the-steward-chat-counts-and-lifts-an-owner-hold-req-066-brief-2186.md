@@ -1,6 +1,6 @@
 # ADR-0908: A solo person's yes in the steward chat counts, and lifts an owner hold (REQ-066)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's direction on brief #2186, 2026-11-29, quoted below)
 - Related: brief #2186, SPEC-0059 rules 5 and 11, SPEC-0062 rule 13, SPEC-0039 rule 5, ADR-0570, ADR-0704, ADR-0733,

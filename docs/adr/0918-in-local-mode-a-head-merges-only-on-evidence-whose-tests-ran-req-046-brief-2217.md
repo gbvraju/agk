@@ -1,6 +1,6 @@
 # ADR-0918: In local mode a head merges only on evidence whose tests ran (REQ-046)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's yes on brief #2217, 2026-11-29T22:45:33Z: "Yes")
 - Related: brief #2217, SPEC-0039 rule 4, SPEC-0055 rule 6, brief #1971, ADR-0825, brief #2200, ADR-0910, brief #2201, ADR-0913, plan #661

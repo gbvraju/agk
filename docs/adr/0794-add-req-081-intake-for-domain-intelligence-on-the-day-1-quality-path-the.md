@@ -1,6 +1,6 @@
 # ADR-0794: Add REQ-081: The Day-1 quality path knows the customer's domain
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0073, SPEC-0038, SPEC-0042, SPEC-0048, SPEC-0057, SPEC-0059, SPEC-0062, SPEC-0072, ADR-0735, ADR-0793, brief #1400, brief #1381, brief #1918, brief #1919, plan #661

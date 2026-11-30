@@ -1,6 +1,6 @@
 # ADR-0793: Add REQ-080: Every idea is grilled before its vision and held to industry practice from day 1
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-24
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0037, SPEC-0038, SPEC-0047, SPEC-0048, SPEC-0059, SPEC-0062, SPEC-0063, SPEC-0072, ADR-0075, ADR-0386, ADR-0643, brief #1915, brief #1400, brief #1381, brief #1918, plan #661

@@ -1,6 +1,6 @@
 # ADR-0903: A mobile project tests on the person's own machine: unit and device levels, results per device (REQ-062)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2179, 2026-11-29T14:23Z)
 - Related: brief #2179, brief #2178 (ADR-0902), brief #2184 (ADR-0906), ADR-0666, ADR-0674, ADR-0359, SPEC-0055,

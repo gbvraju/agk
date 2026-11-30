@@ -1,6 +1,6 @@
 # ADR-0920: A solo person chooses at setup to approve in the chat or on GitHub (REQ-069)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's word on brief #2229, 2026-11-30T03:55:10Z: "Yes")
 - Related: brief #2229, brief #2186, ADR-0908, SPEC-0062 rules 2, 11 and 13, SPEC-0059 rule 11, SPEC-0065 rule 9,

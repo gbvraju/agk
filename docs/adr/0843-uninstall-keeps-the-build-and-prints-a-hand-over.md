@@ -1,6 +1,6 @@
 # ADR-0843: Uninstall keeps the build and tests working and prints a hand-over
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (brief #2039, unparked by the owner on 2026-11-28T16:29:47Z)
 - Related: ADR-0203, ADR-0481, ADR-0604, ADR-0615, ADR-0786, SPEC-0071, SPEC-0001, SPEC-0008, brief #2039, plan #661

@@ -1,6 +1,6 @@
 # ADR-0888: The steward writes a lesson's repeat and prevention as `comment <id>`
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Amends: ADR-0873 (decision 3)

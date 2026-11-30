@@ -1,6 +1,6 @@
 # ADR-0820: The other role files point at session rule 38 (REQ-037)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: brief #1973, brief #1710, ADR-0712, ADR-0583, ADR-0310, plan #661
