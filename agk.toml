@@ -178,6 +178,7 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
+  "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -849,6 +850,7 @@ tests = ["tests/kit/test_local_mode.py", "tests/kit_dev/test_local_mode_guide.py
 [[testing.map]]
 code = "scripts/agk/lock.py"
 tests = [
+  "tests/kit/test_prepush_lock_isolation.py",
   "tests/kit/test_merge_cleared_clean.py",
   "tests/kit/test_autopilot_supervisor.py",
   "tests/kit/test_conductor_guard_commands.py",
@@ -1069,6 +1071,7 @@ tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py"]
 code = "scripts/agk/prepush.py"
 tests = [
   "tests/kit/test_reprove_carry_scan.py",
+  "tests/kit/test_prepush_lock_isolation.py",
   "tests/kit/test_batch.py", "tests/kit/test_evidence.py", "tests/kit/test_evidence_windows_tool.py",
   "tests/kit/test_evidence_workers.py",
   "tests/kit/test_kit_root.py", "tests/kit/test_kit_suite_selection.py", "tests/kit/test_lock.py", "tests/kit/test_lock_slots.py",

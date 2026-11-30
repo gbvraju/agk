@@ -36,6 +36,15 @@ else:
         os.environ.pop(_name, None)
 
 
+# The host's temp folder and lock variables, read before any test runs (brief #2233, ADR-0921). A
+# script that `Repo.run` starts takes its locks in a temp folder of the test's own, so a prepush
+# inside a test never waits for the heavy lock that the outer prepush holds (found bug #2231). A
+# test that sets one of these itself (monkeypatch.setenv or a keyword of `run`) keeps its value.
+TEMP_VARS = ("TMPDIR", "TEMP", "TMP")
+LOCK_VARS = ("AGK_LOCK_TOKEN", "AGK_LOCK_NAME")
+HOST_ENV = {name: os.environ.get(name) for name in TEMP_VARS + LOCK_VARS}
+
+
 PROTECTED = "constitution/\nconfig/\n.claude/\n.github/\ndocs/requirements.md\n"
 
 
@@ -66,11 +75,23 @@ class Repo:
     def branch(self, name: str = "feature") -> None:
         self.git("checkout", "-q", "-b", name)
 
-    def run(self, script: str, *args: str, stdin: str | None = None, **env: str):
+    def env(self, env: dict[str, str]) -> dict[str, str]:
         full_env = {
             k: v for k, v in os.environ.items() if k not in ("GITHUB_BASE_REF", "AGK_BASE", "CI")
         }
+        for name in LOCK_VARS:
+            if full_env.get(name) == HOST_ENV[name]:
+                full_env.pop(name, None)
+        if all(full_env.get(name) == HOST_ENV[name] for name in TEMP_VARS):
+            # Beside the work tree, not in it, so the tree stays clean.
+            temp = self.root.parent / f"{self.root.name}.locks"
+            temp.mkdir(parents=True, exist_ok=True)
+            full_env.update(dict.fromkeys(TEMP_VARS, str(temp)))
         full_env.update(env)
+        return full_env
+
+    def run(self, script: str, *args: str, stdin: str | None = None, **env: str):
+        full_env = self.env(env)
         return subprocess.run(  # nosec B603 - fixed argument list, no shell
             [sys.executable, str(SCRIPTS / script), *args],
             cwd=self.root,
