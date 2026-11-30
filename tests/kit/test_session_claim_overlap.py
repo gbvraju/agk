@@ -361,3 +361,60 @@ def test_1368_a_stale_red_alarm_is_refused_with_the_line_of_next(proj, stub):
     out = claim(proj, stub, 9)
     assert out.returncode == 1 and out.stdout.strip() == "skip #9: stale"
     assert posts(stub) == []
+
+
+# --- a taken brief keeps its whole `Touches:` while its pull request is open (brief #2238) -------
+
+HELD = "kit/templates/runtime/builder.txt"
+EARLY = "tests/kit/test_a.py"
+HELD_WAIT = f"skip #6: waits for #5 (both touch {HELD})"
+
+
+def opened_scene(stub: Stub, holder: dict | None = None) -> None:
+    """Brief #5 taken by another session, its open pull request #20 shows only a test so far;
+    brief #6 touches a file that #5 names but #20 does not change yet."""
+    listing(stub, [issue(5, brief(f"{HELD}, {EARLY}")), issue(6, brief(f"{HELD}, b/y.py"))])
+    stub.serve(PULLS, [holder or pr(20, 5)])
+    changed(stub, 20, ("added", EARLY))
+    taken_by_other(stub, 5)
+    free(stub, 6)
+
+
+def test_2238_claim_waits_for_a_taken_brief_whose_pull_request_shows_only_tests(proj, stub):
+    """REQ-057: brief #2238 answer 7; the 29 Nov case (#2199 and #2200): the claim is refused
+    with the brief's line, exit 1, and nothing posted."""
+    opened_scene(stub)
+    out = claim(proj, stub)
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert out.stdout.strip() == HELD_WAIT
+    assert posts(stub) == []
+
+
+def test_2238_every_caller_holds_the_rival(proj, stub):
+    """REQ-057: brief #2238 answer 6: `next --take`, `plan --json`, `claim` and the holder rows
+    judge the same fixture alike; a caller that reads the files alone fails here by name."""
+    opened_scene(stub)
+    failed = []
+    took = session(proj, stub, "next", "--session", "s-me", "--take")
+    if HELD_WAIT not in lines(took) or posts(stub):
+        failed.append("next --take")
+    got = data(proj, stub)
+    if [s["brief"] for s in got["start"]] != [] or got["waits"] != [
+        {"brief": 6, "waits_for": 5, "why": f"both touch {HELD}"}
+    ]:
+        failed.append("plan --json")
+    if [(h["pr"], h["briefs"]) for h in got["holders"]] != [(20, [6])]:
+        failed.append("plan holders")
+    out = claim(proj, stub)
+    if out.returncode != 1 or posts(stub):
+        failed.append("claim --brief")
+    assert failed == [], failed
+
+
+def test_2238_a_holder_that_depends_on_the_brief_still_lets_it_start(proj, stub):
+    """REQ-057: brief #2238 answer 5: the `Depends-on:` that lifts a wait today (brief #1432)
+    lifts it here: the holder's pull request depends on #6, so #6 starts ahead of it."""
+    holder = pr(20, 5)
+    opened_scene(stub, {**holder, "body": holder["body"] + "Depends-on: #6\n"})
+    out = claim(proj, stub)
+    assert out.returncode == 0 and out.stdout.splitlines()[-1] == "claimed #6", out.stdout

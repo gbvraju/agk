@@ -349,3 +349,66 @@ def test_comments_that_cannot_be_read_keep_the_session_fresh(proj, stub):
     stub.serve(f"{ISSUES}/5/comments", takes())
     stub.serve(ISSUES, "FAIL", nth=2)  # the conductor issue cannot be listed
     assert data(proj, stub)["stale_claims"] == []
+
+
+# --- brief #2238: an open pull request's brief still holds its `Touches:` -------------------------
+
+HELD = "kit/templates/runtime/builder.txt"
+EARLY = "tests/kit/test_a.py"
+
+
+def early(stub, holder: dict) -> None:
+    """Brief #5 taken, its pull request shows only a test; brief #6 touches the file #5 names."""
+    listing(stub, [issue(5, brief(f"{HELD}, {EARLY}")), issue(6, brief(f"{HELD}, b/y.py"))])
+    stub.serve(PULLS, [holder])
+    changed(stub, holder["number"], ("added", EARLY))
+    stub.serve(f"{ISSUES}/5/comments", [comment(1, "x", f"taken: builder-x {DAY}")])
+    free(stub, 6)
+
+
+def test_2238_plan_leaves_the_rival_out_and_counts_the_holder_once(proj, stub):
+    """REQ-057: brief #2238 answer 7: #6 is not started and waits for #5; the running count holds
+    #5 once (its pull request), not twice."""
+    from test_session_flow import pr
+
+    early(stub, pr(20, 5))
+    got = data(proj, stub)
+    assert got["start"] == []
+    assert got["waits"] == [{"brief": 6, "waits_for": 5, "why": f"both touch {HELD}"}]
+    assert got["capacity"]["running"] == 1, got["capacity"]
+
+
+def test_2238_next_take_skips_the_rival(proj, stub):
+    """REQ-057: brief #2238 answer 2: `next --take` gives the same line and takes nothing."""
+    from test_session import posts, session
+    from test_session_flow import pr
+
+    early(stub, pr(20, 5))
+    out = session(proj, stub, "next", "--session", "s-me", "--take")
+    assert f"skip #6: waits for #5 (both touch {HELD})" in out.stdout.splitlines(), out.stdout
+    assert posts(stub) == []
+
+
+def test_2238_a_persons_pull_request_without_brief_is_judged_by_its_files(proj, stub):
+    """REQ-057: brief #2238 answer 5: a pull request with no `Brief:` line holds by its files."""
+    from test_session_flow import pr
+
+    listing(stub, [issue(6, brief(f"{HELD}, b/y.py"))])
+    stub.serve(PULLS, [pr(30)])
+    changed(stub, 30, ("added", EARLY))
+    free(stub, 6)
+    got = data(proj, stub)
+    assert [s["brief"] for s in got["start"]] == [6] and got["waits"] == []
+
+
+def test_2238_an_exempt_entry_of_the_open_brief_never_holds(proj, stub):
+    """REQ-057: brief #2238 answer 3: `[flow] shared_indexes` exempts the brief's entries too."""
+    from test_session_flow import pr
+
+    listing(stub, [issue(5, brief(f"agk.toml, {EARLY}")), issue(6, brief("agk.toml, b/y.py"))])
+    stub.serve(PULLS, [pr(20, 5)])
+    changed(stub, 20, ("added", EARLY))
+    stub.serve(f"{ISSUES}/5/comments", [comment(1, "x", f"taken: builder-x {DAY}")])
+    free(stub, 6)
+    got = data(proj, stub)
+    assert [s["brief"] for s in got["start"]] == [6] and got["waits"] == []
