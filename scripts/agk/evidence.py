@@ -676,8 +676,8 @@ def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
     `tests whole only`, `docs only` (only where `impact` read the head's change so: DOCS_ONLY) or
     `tests skipped (<class>)`; OLD, the record a held carried scan names, stands in when the step
     ran no test (a light re-prove, brief #2201)."""
-    item = next((s for s in record["steps"] if s["name"] == "tests"), None)
-    runs = (item.get("runs") or []) if item and item["outcome"] == "ok" else []
+    item: dict = next((s for s in record["steps"] if s["name"] == "tests"), {})
+    runs = (item.get("runs") or []) if item.get("outcome") == "ok" else []
     if runs:
         if item.get("quick") is not True:
             return "tests ran"
@@ -689,7 +689,7 @@ def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
         return tests_field(old, docs_only)
     if docs_only:
         return "docs only"
-    if item is None:
+    if not item:
         return "tests skipped (no tests step)"
     if item["outcome"] == "ok":
         return "tests skipped (nothing to run)"
@@ -707,9 +707,10 @@ def tests_in(tree: Path, record: dict, mb: str) -> str:
     for item in record["steps"]:
         carried = carried_of(item) if item["name"] == "secret-scan" else None
         if carried and carried_holds(tree, record, carried):
+            path = shared_record(tree, carried[0])
             try:
-                old = json.loads(shared_record(tree, carried[0]).read_bytes())  # type: ignore[union-attr]
-            except (AttributeError, OSError, ValueError):
+                old = json.loads(path.read_bytes()) if path is not None else None
+            except (OSError, ValueError):
                 old = None
             old = old if isinstance(old, dict) and isinstance(old.get("steps"), list) else None
     return tests_field(record, docs, old)

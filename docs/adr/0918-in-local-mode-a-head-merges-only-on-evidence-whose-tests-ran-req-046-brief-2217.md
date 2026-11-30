@@ -6,7 +6,7 @@
 - Related: brief #2217, SPEC-0039 rule 4, SPEC-0055 rule 6, brief #1971, ADR-0825, brief #2200, ADR-0910, brief #2201, ADR-0913, plan #661
 - Requirements: REQ-046
 
-Protected classes: `scripts/agk/`, `kit/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `kit/`, `tests/kit/`, `agk.toml`
 
 ## Context
 
@@ -35,7 +35,8 @@ first test).
    evidence check older than this change writes one, and a new head needs a new check. Hosted mode is unchanged.
 4. The builder's runtime text and the conductor's light re-prove run the full `prepush.py --record` (no
    `--quick`) in local mode when the project has no `[testing]` table, so their record passes decision 3.
-5. No setting, workflow, label, ruleset or required check is added or changed.
+5. `agk.toml`'s `[[testing.map]]` entry for `scripts/agk/merge_cleared.py` names `tests/kit/test_evidence.py`,
+   which now imports it. No setting, workflow, label, ruleset or required check is added or changed.
 
 ## Consequences
 
