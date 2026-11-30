@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tomllib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -332,3 +333,92 @@ def test_req066_the_ask_keeps_its_comment_id(root):
     ask(base, f"Approve: {HEAD} SPEC-0062")
     state = json.loads(steward_owner.asks_file(base).read_text(encoding="utf-8"))
     assert state[-1]["comment"] == 41 and state[-1]["head"] == HEAD
+
+
+# --- brief #2229 (ADR-0920): the person chooses at setup how they approve ---------------------
+
+GITHUB = SOLO + '[steward]\napprovals = "github"\n'
+
+
+def test_req069_under_github_a_chat_post_does_not_count_and_approve_prints_it(root, monkeypatch):
+    """REQ-069: brief #2229 answer 1, `approvals = "github"`: a valid chat post counts for nothing
+    and `approve` prints the line to paste instead of posting it (red on main: it counts)."""
+    base, _, gh = root
+    (base / "agk.toml").write_text(GITHUB, encoding="utf-8")
+    monkeypatch.setattr(reviewers, "chat_here", lambda: False)
+    item = chat_comment(f"Approve: {HEAD} SPEC-0062")
+    assert not reviewers.chat_yes(item, True, ["boss"])
+    assert reviewers.approval_shas([item], [], ["boss"], agent_apps=["claude"], solo=True) == {}
+    ask(base, f"Approve: {HEAD} SPEC-0062")
+    code, lines = approve(base)
+    assert code == 0 and lines[0] == f"paste on #7 ({LINK}):" and len(gh.bodies) == 1
+
+
+@pytest.mark.parametrize("table", ["", '[steward]\napprovals = "chat"\n'])
+def test_req069_under_chat_or_absent_the_chat_post_counts(table):
+    """REQ-069: brief #2229 answer 4, `"chat"` and an absent key (Q-2229-1) read as ADR-0908."""
+    assert reviewers.chat_approvals({"review_mode": "solo", **tomllib.loads(table)})
+    assert reviewers.chat_yes(chat_comment(f"Approve: {HEAD} SPEC-0062"), True, ["boss"], True)
+
+
+@pytest.mark.parametrize("value", ['"slack"', "true", '["chat"]', "1"])
+def test_req069_a_bad_approvals_value_is_refused_naming_the_setting(tmp_path, value):
+    """REQ-069: brief #2229 answer 4, any other value is refused naming `steward.approvals`."""
+    import config
+
+    (tmp_path / "agk.toml").write_text(f"[steward]\napprovals = {value}\n", encoding="utf-8")
+    with pytest.raises(config.StewardSettingError) as err:
+        config.steward_settings(tmp_path)
+    assert "setting: steward.approvals" in str(err.value) and value not in str(err.value)
+    assert not reviewers.chat_approvals({"steward": {"approvals": value}})
+    (tmp_path / "agk.toml").write_text("", encoding="utf-8")
+    assert config.steward_settings(tmp_path)["approvals"] == "chat"
+
+
+def test_req069_under_github_no_reader_counts_a_steward_post(held, monkeypatch):
+    """REQ-069: brief #2229 answer 6, the class stays closed: every reader of a steward-posted
+    approval goes through `chat_yes`, and under `"github"` none counts it."""
+    monkeypatch.setattr(reviewers, "chat_here", lambda: False)
+    approve_item = chat_comment(f"Approve: {HEAD} SPEC-0062")
+    assert reviewers.approval_shas([approve_item], [], ["boss"], ["claude"], solo=True) == {}
+    assert reviewers.plan_approvals([chat_comment(f"Approve: plan {HEAD}")], ["boss"], ["claude"],
+                                    True) == set()  # fmt: skip
+    confirmed = reviewers.confirmed_comments([chat_comment(CONFIRM)], ["claude"], "boss")
+    assert not any(x["body"].startswith("Verdict:") for x in confirmed[1:])
+    github = merge_cleared.Signers(["claude"], True, "boss", False)
+    with pytest.raises(merge_cleared.Held):
+        lifts(held, [chat_comment(LIFT)], signers=github)
+    rules = merge_cleared.Rules(tomllib.loads(GITHUB), {"verdict_authors": ["boss"]}, [], [], [])
+    assert merge_cleared.signers_of(rules).chat is False
+
+
+def test_req069_setup_asks_how_the_person_approves_only_in_solo_mode(tmp_path):
+    """REQ-069: brief #2229 answer 2, the solo answer adds the approval question; its answer is a
+    `Setup:` entry and an `--approvals` word in the install command; team mode never asks."""
+    import steward
+
+    _, lines = steward.setup_lines(tmp_path, False, None, "alone")
+    assert f"ask: {steward.APPROVALS_QUESTION}" in lines
+    assert not any(x.startswith("run: ") for x in lines)
+    _, lines = steward.setup_lines(tmp_path, False, None, "alone", "on GitHub myself")
+    assert 'Setup: approvals: github because the person said "on GitHub myself"' in lines
+    assert lines[-1].endswith("--solo --approvals github")
+    _, lines = steward.setup_lines(tmp_path, False, None, "with a team")
+    assert not any(steward.APPROVALS_QUESTION in x for x in lines)
+
+
+def test_req069_init_writes_the_choice_under_steward(tmp_path):
+    """REQ-069: brief #2229 answer 2, `init.py --approvals chat|github` writes `[steward]`."""
+    import init
+
+    rest, setup = init.setup_args(["x", "--approvals", "github"])
+    assert rest == ["x"] and setup == {"approvals": "github"}
+    with pytest.raises(init.Refusal, match="setting: steward.approvals"):
+        init.setup_args(["--approvals", "slack"])
+    items = {
+        "agk.toml": b'review_mode = "team"\n',
+        "config/reviewers.yaml": b"version: 1\n",
+        "docs/adr/0001-x.md": b"# x\n",
+    }
+    init.apply_setup(items, {"approvals": "chat"})
+    assert tomllib.loads(items["agk.toml"].decode())["steward"] == {"approvals": "chat"}
