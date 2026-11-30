@@ -18,8 +18,9 @@ role could add `agk-brief` to an existing issue, so every bug that is built gets
 ## Decision
 
 1. A bug has one issue for its whole life, labelled `found-bug` from the start. Session rule 34 asks for one
-   `Test: <id>` line per failing test, `Reproduce:` and the cleaned evidence, and says that no second brief is filed
-   beside an open `found-bug` issue: a steward or the conductor writes the brief sections into that same body.
+   `Test: <id>` line per failing test beside the evidence and how to reproduce it, and says that a bug keeps one
+   issue from report to fix, which `steward_owner.py promote` makes the brief; a steward or the conductor writes
+   the brief sections into that same body. Rule 34 keeps its word count, so the rule budget (ADR-0874) is unchanged.
 2. `steward_owner.py promote --issue N [--said FILE --at TIME] [--by LOGIN]` is the one promotion path. It reads
    issue N (open, labelled `found-bug`, not a pull request), runs the brief check on its body (`brief_refusal`, the
    check `file-brief` runs) and, when it passes, adds `agk-brief` with one label write, keeping `found-bug`, and
