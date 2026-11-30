@@ -35,7 +35,11 @@ role could add `agk-brief` to an existing issue, so every bug that is built gets
 4. `session.py next` (with and without `--take`) and `plan` skip a brief labelled `agk-brief-invalid`. A `Fix: #<N>`
    line by a listed verdict author on the router's red-branch alarm names its fix as `fix brief filed: #<N>` does,
    and `next` then skips the alarm (`skip #<alarm>: is fixed by #<N>`), so a builder takes only the promoted issue.
-5. The conductor's guard admits `python3 scripts/agk/steward_owner.py promote --issue <n>` (optionally `--said
+5. With `execution = "local"` no issue workflow re-checks a body edited after promotion, so `session.py claim`
+   reads the issue (one extra read, local only) and, for one labelled `found-bug`, runs the brief check on its body
+   and refuses naming the check (`skip #<n>: the brief check refuses its body: ... (setting: check_brief.py)`). Any
+   other execution reads nothing more, so the hosted read count is unchanged.
+6. The conductor's guard admits `python3 scripts/agk/steward_owner.py promote --issue <n>` (optionally `--said
    <scratch file> --at <UTC time>`) and an issue creation labelled `found-bug` whose body is a scratch file. The
    steward's guard already lets a `python3` command run and keeps denying every direct label write; its docstring
    names `promote`. Every other label write and issue edit stays denied in both.
@@ -52,6 +56,7 @@ costs one label write and one memory note. The router's own red-branch alarm is 
 
 ## Residual
 
-- 2026-11-30: `session.py claim` does not re-run the brief check on a promoted body edited in local mode (brief answer
-  7); `next` and `plan` skip it only once the issue workflow labels it in hosted CI (Q-2245-3).
+- 2026-11-30: local mode is read as `execution = "local"`; a hosted project whose Actions are blocked (the local-mode
+  record issue) still waits for the issue workflow's `agk-brief-invalid` label before `next` and `plan` skip an edited
+  body, and `claim` does not re-check it there.
 - 2026-11-30: the steward role file's sentence on labels is the sibling found-bug close brief's.

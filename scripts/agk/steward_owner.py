@@ -1723,7 +1723,6 @@ def file_brief(
 # --- brief #2245 (ADR-0927, amendments 265 and 266): a found-bug issue promoted in place -------
 
 FOUND_BUG = "found-bug"
-PROMOTE_RULE = "SPEC-0046 rule 4"
 
 
 def promote(
