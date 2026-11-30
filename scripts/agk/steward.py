@@ -13,6 +13,7 @@ Usage: python3 scripts/agk/steward.py start --session ID
        python3 scripts/agk/steward.py end --session ID [--calls N] [--tokens N]
        python3 scripts/agk/steward.py onboard [--again]
        python3 scripts/agk/steward.py setup [--adopted] [--detect FILE] [--answer TEXT]
+           [--approvals TEXT]
        python3 scripts/agk/steward.py first-run [--folder DIR]
 
 The memory is one open issue labelled `agk-steward`, created when none is open: one comment per
@@ -111,6 +112,11 @@ ALONE_QUESTION = (
     "Will you run this alone, or with a team? Alone (recommended for one person) · with a team"
 )
 REST_QUESTION = "When do you rest?"
+# Brief #2229 answer 2 (ADR-0920): in solo mode, how the person approves (`[steward] approvals`).
+APPROVALS_QUESTION = (
+    "How will you approve: by confirming here in the chat (recommended), or by commenting on"
+    " GitHub yourself?"
+)
 STACK_TESTS = {
     "python-pyproject": "python3 -m pytest -q",
     "python-pip": "python3 -m pytest -q",
@@ -851,6 +857,14 @@ def review_choice(answer: str) -> str | None:
     return "team" if words in ("with a team", "a team", "team") else None
 
 
+def approvals_choice(answer: str) -> str | None:
+    """Brief #2229 answer 2: the person's answer, `chat`, `github` or None (ask again)."""
+    words = answer.strip().lower()
+    chat = "chat" in words or "here" in words or "confirm" in words
+    github = "github" in words
+    return None if chat == github else "chat" if chat else "github"
+
+
 def setup_plan(root: Path, adopted: bool, stack: dict | None) -> dict:
     """Rule 9: each AGK matter of a start, settled from the kit's defaults; plain questions only."""
     from session import MAX_BUILDERS
@@ -874,9 +888,10 @@ def setup_plan(root: Path, adopted: bool, stack: dict | None) -> dict:
 
 
 def setup_lines(
-    root: Path, adopted: bool, stack: dict | None, answer: str | None
+    root: Path, adopted: bool, stack: dict | None, answer: str | None, approvals: str | None = None
 ) -> tuple[int, list[str]]:
-    """The entries to record, the questions left, and the install command to run."""
+    """The entries to record, the questions left, and the install command to run. In solo mode
+    the install command waits for the APPROVALS answer (brief #2229 answer 2, ADR-0920)."""
     stamp = root / "agk.toml"
     text = stamp.read_text(encoding="utf-8") if stamp.is_file() else ""
     if answer is not None and re.search(r'(?m)^mode\s*=\s*"(init|adopt)"', text):
@@ -896,8 +911,15 @@ def setup_lines(
         return 0, [*lines, *(f"ask: {q}" for q in plan["ask"])]
     said = (answer or "").strip()
     lines.append(f'Setup: review_mode: {choice} because the person said "{said}"')
+    if choice == "team":
+        return 0, [*lines, f"ask: {REST_QUESTION}", run]
+    channel = approvals_choice(approvals) if approvals is not None else None
+    if channel is None:
+        return 0, [*lines, f"ask: {APPROVALS_QUESTION}", f"ask: {REST_QUESTION}"]
+    said = (approvals or "").strip()
+    lines.append(f'Setup: approvals: {channel} because the person said "{said}"')
     lines.append(f"ask: {REST_QUESTION}")
-    return 0, [*lines, run + (" --solo" if choice == "solo" else "")]
+    return 0, [*lines, f"{run} --solo --approvals {channel}"]
 
 
 def start(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:
@@ -1333,6 +1355,7 @@ def main(argv: list[str] | None = None) -> int:
     set_p.add_argument("--adopted", action="store_true")
     set_p.add_argument("--detect", type=Path, help="the output of `front_door.py detect --json`")
     set_p.add_argument("--answer", help="the person's answer to the alone-or-team question")
+    set_p.add_argument("--approvals", help="the solo person's answer to the approval question")
     rec = sub.add_parser("record")
     rec.add_argument("--kind", required=True)
     group = rec.add_mutually_exclusive_group(required=True)
@@ -1366,7 +1389,9 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError):
             print("refused: --detect cannot be read (setting: --detect)", file=sys.stderr)
             return 2
-        code, lines = setup_lines(root, opts.adopted, facts.get("stack"), opts.answer)
+        code, lines = setup_lines(
+            root, opts.adopted, facts.get("stack"), opts.answer, opts.approvals
+        )
         print("\n".join(lines))
         return code
     try:
