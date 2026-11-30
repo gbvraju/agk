@@ -21,6 +21,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
+if not (ROOT / "kit" / "manifest.json").is_file():  # an install, or a copy of the kit's tests
+    pytest.skip("reads the kit's own skill and guide (kit/ is kit-only)", allow_module_level=True)
 _spec = importlib.util.spec_from_file_location("agk_setup_wired", SCRIPTS / "setup.py")
 setup = importlib.util.module_from_spec(_spec)
 assert _spec.loader is not None
