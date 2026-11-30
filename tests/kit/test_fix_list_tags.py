@@ -57,12 +57,16 @@ def test_req037_the_tag_ends_the_item(item, tag):
 
 
 def test_req037_the_protocol_asks_for_the_tag_in_every_copy():
-    """REQ-037 AC5: item 8 of the review protocol, identical in the four agent files."""
+    """REQ-037 AC5: item 8 of the review protocol, in the review agent's file; the other three
+    role files point at it by its number (amendment 272)."""
     ask = "Each numbered item of a fix list ends with `(rule: <file> <n>)` or `(rule: none)`"
     for name in AGENTS:
-        text = (ROOT / ".claude" / "agents" / name).read_text(encoding="utf-8")
-        line = next(ln for ln in text.splitlines() if ln.startswith("8. **The verdict form**"))
-        assert ask in line, name
+        lines = (ROOT / ".claude" / "agents" / name).read_text(encoding="utf-8").splitlines()
+        if name == "architect-review.md":
+            line = next(ln for ln in lines if ln.startswith("8. **The verdict form**"))
+            assert ask in line, name
+        else:
+            assert "8. Merged into .claude/agents/architect-review.md 8." in lines, name
 
 
 def scenario(repo, toml: str | None) -> None:
