@@ -174,19 +174,23 @@ def test_next_take_posts_a_marked_take(proj, stub):
     assert MARKED.match(post[2][1]), post
 
 
-def test_take_parses_a_take_with_and_without_its_run():
-    """REQ-057 answer 1: the mark is optional, so older takes still parse."""
-    import sys
-
-    sys.path.insert(0, str(ROOT / "scripts" / "agk"))
-    import session as s
-
-    old = s.TAKE.fullmatch("taken: s-me 2026-11-30 build (b) retakes reserves ADR-0001")
-    new = s.TAKE.fullmatch(f"taken: s-me 2026-11-30 build (b) run {OURS} retakes reserves ADR-0001")
-    assert old and new
-    assert old.group("run") is None and new.group("run") == OURS
-    assert old.group("reserves") == new.group("reserves") == "ADR-0001"
-    assert new.group(3) == "b"
+@pytest.mark.parametrize(
+    ("tail", "build", "code"),
+    [
+        (f" build (b) run {OURS} retakes reserves ADR-0001", "b", 0),
+        (f" build (b) run {OTHER} retakes reserves ADR-0001", "b", 1),
+        (" build (b) retakes reserves ADR-0001", "b", 0),
+    ],
+)
+def test_take_parses_a_take_with_and_without_its_run(proj, stub, tail, build, code):
+    """REQ-057 answer 1: the mark is optional beside `retakes` and `reserves`, so older takes
+    still parse; a take read as live and this run's own claims without a post."""
+    keep(proj, OURS, build)
+    when = iso(timedelta(minutes=-5))
+    stub.serve(f"{ISSUES}/6/comments", [comment(1, "me", f"taken: s-me {DAY}{tail}", when)])
+    out = claim(proj, stub, build)
+    assert out.returncode == code, out.stdout + out.stderr
+    assert posts(stub) == [] if code else claim_posts(stub) == []
 
 
 def test_the_builder_prompt_names_the_started_twice_handover():
