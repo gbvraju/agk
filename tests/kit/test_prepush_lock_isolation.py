@@ -7,8 +7,8 @@ test starts never waits for the `heavy` lock that the outer prepush holds while 
 of `run`, keeps its own value.
 
 The guard runs every test file that starts `prepush.py` (found by name, as #2231's search did) with
-a `heavy` lock held by a probe in the host's temp folder and a limit per file (two files at a time), and fails naming any
-file that waits.
+a `heavy` lock held by a probe in the host's temp folder and a limit per file (two files at a time),
+and fails naming any file that waits.
 """
 
 from __future__ import annotations
@@ -29,6 +29,8 @@ LIMIT = 60
 AT_ONCE = 2
 STARTS_PREPUSH = re.compile(r"[\"']prepush\.py[\"']")
 LOCK_VARS = ("AGK_LOCK_TOKEN", "AGK_LOCK_NAME")
+
+
 def prepush_files() -> list[Path]:
     found = []
     for folder in ("tests/kit", "tests/kit_dev"):
