@@ -266,6 +266,7 @@ from common import (  # noqa: E402
     final_accepts,
     final_records,
     fix_items,
+    load_config,
     long_form,
     long_temp_dir,
     show,
@@ -1118,16 +1119,21 @@ def local_evidence(
 
 def whole_is_all(root: Path, data: dict) -> bool:
     """Whether every tracked test file of the default branch (its `[proof]` areas' folders and
-    patterns, else `test_dirs` and `test_patterns`) is in its `[testing] whole_tests` (Q-2217-1)."""
+    patterns, else the clone's `test_dirs` and `test_patterns` as `load_config` reads them) is in
+    its `[testing] whole_tests` (Q-2217-1)."""
     table = data.get("testing")
     whole = table.get(impact.WHOLE_KEY) if isinstance(table, dict) else None
     if not isinstance(whole, list) or not whole:
         return False
     proof = data.get("proof")
     areas = [a for a in proof.values() if isinstance(a, dict)] if isinstance(proof, dict) else []
-    kinds = [(a.get("dirs") or [], a.get("patterns") or []) for a in areas] or [
-        (data.get("test_dirs") or ["tests"], data.get("test_patterns") or ["test_*.py"])
-    ]
+    kinds = [(a.get("dirs") or [], a.get("patterns") or []) for a in areas]
+    if not kinds:
+        try:
+            cfg = load_config(root)
+        except (CheckError, OSError, ValueError):
+            return False
+        kinds = [(list(cfg["test_dirs"]), list(cfg["test_patterns"]))]
     code, out = git_out(root, "ls-tree", "-r", "--name-only", default_ref(root)[0])
     files = {f for f in out.splitlines() if any(impact.is_test_file(f, d, p) for d, p in kinds)}
     return code == 0 and bool(files) and files <= set(whole)

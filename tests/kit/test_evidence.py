@@ -1188,7 +1188,7 @@ def test_whole_is_all_reads_the_default_branch(repo):
 
     repo.commit({"agk.toml": TOML, "tests/test_a.py": "# a\n", "tests/test_b.py": "# b\n"}, "t")
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
-    data = {"test_dirs": ["tests"], "test_patterns": ["test_*.py"]}
+    data: dict = {}  # the clone's test_dirs and test_patterns, as load_config reads them
     both = {**data, "testing": {"whole_tests": ["tests/test_a.py", "tests/test_b.py"]}}
     assert merge_cleared.whole_is_all(repo.root, both)
     one = {**data, "testing": {"whole_tests": ["tests/test_a.py"]}}
