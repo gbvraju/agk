@@ -1025,3 +1025,130 @@ def test_the_fetch_is_prepushs_own_function():
     """REQ-039: brief #1650 answer 1 and Q-1650-1 (one shared function, not a copy)."""
     source = (SCRIPTS / "evidence.py").read_text(encoding="utf-8")
     assert "fetch_record_comments" in source and "def fetch_record_comments" not in source
+
+
+# Brief #2217 (ADR-0918): the `Evidence check:` line says what the tests step did, and the guarded
+# merge in local mode holds a head whose tests did not run.
+
+
+def tests_of(stdout: str) -> str:
+    found = re.search(r"^Evidence check: .*, governance [^,]+, (tests [^,]+|docs only), ", stdout, re.M)
+    return found.group(1) if found else ""
+
+
+def test_a_quick_record_without_a_testing_table_says_its_tests_were_skipped(repo, outside):
+    """REQ-046: brief #2217 answers 1 and 7 (the measured case: a quick record ran no test)."""
+    project(repo, outside)
+    record, scan = outside / "record.json", scanner(outside / "bin", 0)
+    made = repo.run("prepush.py", "--quick", "--record", str(record), PATH=path_with(scan))
+    assert made.returncode == 0 and "tests skipped" in made.stdout, made.stdout + made.stderr
+    tests = next(s for s in json.loads(record.read_text("utf-8"))["steps"] if s["name"] == "tests")
+    assert tests["skipped"] == "no [testing] table"
+    proc = check(repo, outside, str(record), scan=scan)
+    assert LINE.search(proc.stdout).group(1) == "agrees", proc.stdout
+    assert tests_of(proc.stdout) == "tests skipped (no [testing] table)", proc.stdout
+
+
+def test_a_full_record_says_its_tests_ran(repo, outside):
+    """REQ-046: brief #2217 answers 1 and 3 (the full prepush runs project_tests)."""
+    project(repo, outside)
+    record, scan = outside / "record.json", scanner(outside / "bin", 0)
+    made = repo.run("prepush.py", "--record", str(record), PATH=path_with(scan))
+    assert made.returncode == 0, made.stdout + made.stderr
+    proc = check(repo, outside, str(record), scan=scan)
+    assert tests_of(proc.stdout) == "tests ran", proc.stdout
+
+
+def test_a_record_without_a_tests_step_says_so(repo, outside):
+    """REQ-046: brief #2217 answer 1 (no step is never read as a run)."""
+    project(repo, outside)
+    proc = check(repo, outside, str(write(outside / "record.json", repo)))
+    assert tests_of(proc.stdout) == "tests skipped (no tests step)", proc.stdout
+
+
+def tests_step(**fields) -> dict:
+    return {**step("tests", ["python3", "scripts/agk/test_plan.py"]), **fields}
+
+
+@pytest.mark.parametrize(
+    "fields, docs, field",
+    [
+        ({"runs": [{"name": "project_tests", "exit": 0}]}, False, "tests ran"),
+        ({"quick": True, "runs": [{"set": "whole", "name": "whole"}]}, False, "tests whole only"),
+        (
+            {"quick": True, "quick_selection": True, "runs": [{"set": "whole", "name": "whole"}]},
+            False,
+            "tests whole only",
+        ),
+        (
+            {"quick": True, "quick_selection": True,
+             "runs": [{"set": "whole", "name": "w"}, {"set": "selected", "name": "selected"}]},
+            False,
+            "tests ran",
+        ),  # fmt: skip
+        ({"runs": []}, False, "tests skipped (nothing to run)"),
+        ({"outcome": "skipped", "skipped": "docs only"}, True, "docs only"),
+        ({"outcome": "skipped", "skipped": "docs only"}, False, "tests skipped (docs only)"),
+        ({"outcome": "skipped"}, False, "tests skipped (no reason recorded)"),
+    ],
+)
+def test_each_tests_outcome_prints_its_field(fields, docs, field):
+    """REQ-046: brief #2217 answers 1 and 7 (`docs only` only where impact reads the change so)."""
+    import evidence
+
+    record = {"steps": [tests_step(**fields)]}
+    assert evidence.tests_field(record, docs) == field
+
+
+def test_a_light_re_prove_carries_the_old_heads_tests_field():
+    """REQ-046: brief #2217 answer 5 (as the scan is carried, brief #2201)."""
+    import evidence
+
+    skipped = {"steps": [tests_step(outcome="skipped", skipped="no whole test selected")]}
+    old = {"steps": [tests_step(runs=[{"name": "project_tests", "exit": 0}])]}
+    assert evidence.tests_field(skipped, False, old) == "tests ran"
+    assert evidence.tests_field(skipped, False, None) == "tests skipped (no whole test selected)"
+
+
+def local_verdict(sha: str, tests: str | None) -> dict:
+    field = f", {tests}" if tests else ""
+    line = (
+        f"Local evidence: {sha[:12]} Evidence check: agrees, head {sha[:12]}, record "
+        f"{'a' * 12}, governance ok{field}, sample 1 of 1 same exit, body not given"
+    )
+    return {"id": 5, "created_at": "2026-11-30T10:00:00Z", "user": {"login": "conductor-example"},
+            "body": f"Verdict: cleared {sha}\n\n{line}\n"}  # fmt: skip
+
+
+@pytest.mark.parametrize("tests", ["tests ran", "docs only", None])
+def test_the_local_merge_takes_a_head_whose_tests_ran(tests):
+    """REQ-046: brief #2217 answers 2 and 5 (an old line without the field reads as today)."""
+    import merge_cleared
+
+    sha = "c" * 40
+    verdict = local_verdict(sha, tests)
+    merge_cleared.local_evidence(verdict, [verdict], sha, [])
+
+
+@pytest.mark.parametrize(
+    "tests", ["tests skipped (no [testing] table)", "tests skipped (no tests step)", "tests whole only"]
+)
+def test_the_local_merge_holds_a_head_whose_tests_did_not_run(tests):
+    """REQ-046: brief #2217 answers 2 and 6, Q-2217-1 (whole only is held too)."""
+    import merge_cleared
+
+    sha = "c" * 40
+    verdict = local_verdict(sha, tests)
+    with pytest.raises(merge_cleared.Held, match=r"held: tests not run for this head \(rule 4\)"):
+        merge_cleared.local_evidence(verdict, [verdict], sha, [])
+
+
+def test_whole_only_merges_where_the_whole_tests_are_all_the_project_has(tmp_path):
+    """REQ-046: brief #2217 answer 2 and Q-2217-1 (a project whose tests are all whole tests)."""
+    import merge_cleared
+
+    sha = "c" * 40
+    verdict = local_verdict(sha, "tests whole only")
+    merge_cleared.local_evidence(verdict, [verdict], sha, [], all_whole=lambda: True)
+    with pytest.raises(merge_cleared.Held, match="tests not run"):
+        merge_cleared.local_evidence(verdict, [verdict], sha, [], all_whole=lambda: False)
