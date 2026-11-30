@@ -128,7 +128,10 @@ from prepush import (
     NOTE_NOT_PUSHED,
     NOTES_REF,
     RECORD_COMMENTS,
+    carried_of,
+    carries,
     covers,
+    default_shared,
     digest,
     fetch_record_comments,
     quick_selected_sets,
@@ -578,6 +581,15 @@ def rebuild(
                     name, tree, item["exit"], item["output_sha256"], ["make", "lint"]
                 )
             continue
+        if name == "secret-scan" and (carried := carried_of(item)) is not None:
+            if carried_holds(tree, record, carried):  # brief #2201 answer 3
+                notes.append(
+                    f"not repeatable: {name} (carried from {carried[0][:12]}, record "
+                    f"{carried[1]}: a light merge of the default branch)"
+                )
+            else:
+                differ(name, "carry")
+            continue
         if name == "secret-scan":
             tail = [
                 "git",
@@ -636,6 +648,17 @@ def rebuild(
             continue
         differ(name, "name")
     return units, diffs, notes
+
+
+def carried_holds(tree: Path, record: dict, carried: tuple[str, str]) -> bool:
+    """Brief #2201 answer 3: a carried scan agrees only when the named old record is in the shared
+    folder, agrees, is the one the step names and ends its chain in a gitleaks scan, and the head
+    is the light merge of the old head and the record's base (`prepush.carries`)."""
+    try:
+        shared = default_shared(tree, record["base"])
+        return carries(tree, carried[0], record["head"], record["base"], shared) == carried[1]
+    except CheckError:
+        return False
 
 
 def planned_runs(
