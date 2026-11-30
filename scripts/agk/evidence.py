@@ -49,7 +49,15 @@ failure or an interrupt.
 
 One line per finding (`evidence: ...`), then one line for the conductor to quote in the verdict:
 `Evidence check: agrees|differs, head <sha12>, record <sha12 of the file>, governance <outcome>,
-sample <k> of <m> same exit`. `--json` prints one JSON object instead.
+<tests>, sample <k> of <m> same exit`. `--json` prints one JSON object instead.
+
+Brief #2217 (ADR-0918): `<tests>` says what the record's tests step did: `tests ran`, `tests whole
+only` (a quick record whose selection did not run), `docs only` (a skipped step where `impact` reads
+the head's change as documentation only, in the worktree) or `tests skipped (<class>)`, the class
+the record's `skipped` field names (`nothing to run`, `no tests step`, `no reason recorded`); a held
+carried scan (brief #2201) gives the old head's field to a step that ran no test, and `tests not
+checked` stands where nothing was re-run. In local mode the guarded merge holds every `tests
+skipped` and, unless whole tests are all the project has, `tests whole only`.
 
 Brief #1269 (ADR-0536): RECORD is optional when `--head` is given. Without it the check reads
 `<git common dir>/agk-evidence/<40-hex head>.json`, the clone's shared evidence folder that
@@ -282,6 +290,8 @@ def valid_step(item) -> bool:
         return False
     if "quick_selection" in item and (item["quick_selection"] is not True or "quick" not in item):
         return False  # brief #2200: only ever `true`, and only in a quick step
+    if "skipped" in item and (not isinstance(item["skipped"], str) or item["outcome"] != "skipped"):
+        return False  # brief #2217: a class, only on a skipped step
     runs = item.get("runs")
     if runs is None:
         return True
@@ -661,6 +671,48 @@ def carried_holds(tree: Path, record: dict, carried: tuple[str, str]) -> bool:
         return False
 
 
+def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
+    """What the tests step of RECORD did (brief #2217 answers 1 and 5, ADR-0918): `tests ran`,
+    `tests whole only`, `docs only` (only where `impact` read the head's change so: DOCS_ONLY) or
+    `tests skipped (<class>)`; OLD, the record a held carried scan names, stands in when the step
+    ran no test (a light re-prove, brief #2201)."""
+    item = next((s for s in record["steps"] if s["name"] == "tests"), None)
+    runs = (item.get("runs") or []) if item and item["outcome"] == "ok" else []
+    if runs:
+        if item.get("quick") is not True:
+            return "tests ran"
+        chosen = item.get("quick_selection") is True and any(r.get("set") == "selected" for r in runs)
+        return "tests ran" if chosen else "tests whole only"
+    if old is not None:
+        return tests_field(old, docs_only)
+    if docs_only:
+        return "docs only"
+    if item is None:
+        return "tests skipped (no tests step)"
+    if item["outcome"] == "ok":
+        return "tests skipped (nothing to run)"
+    return f"tests skipped ({item.get('skipped') or 'no reason recorded'})"
+
+
+def tests_in(tree: Path, record: dict, mb: str) -> str:
+    """`tests_field` of RECORD in the worktree TREE of its head: the change read by `impact`, and the
+    old head's record when the scan is carried and holds (`carried_holds`)."""
+    try:
+        docs = impact(tree, mb, "HEAD").docs_only
+    except CheckError:
+        docs = False
+    old = None
+    for item in record["steps"]:
+        carried = carried_of(item) if item["name"] == "secret-scan" else None
+        if carried and carried_holds(tree, record, carried):
+            try:
+                old = json.loads(shared_record(tree, carried[0]).read_bytes())  # type: ignore[union-attr]
+            except (AttributeError, OSError, ValueError):
+                old = None
+            old = old if isinstance(old, dict) and isinstance(old.get("steps"), list) else None
+    return tests_field(record, docs, old)
+
+
 def planned_runs(
     tree: Path, argv: list[str], env: dict, mb: str, limit: int
 ) -> dict[tuple[str, str], tuple[str, Path]]:
@@ -894,8 +946,10 @@ def in_worktree(root: Path, record: dict, head: str, count: int, body: bytes | N
                     "same_output": same_output,
                 }
             )
+        mb = git(tree, "merge-base", record["base"], "HEAD").stdout.strip() or record["base"]
         return {
             "governance": {"exit": code, "output": out},
+            "tests": tests_in(tree, record, mb),
             "differences": diffs,
             "sample": results,
             "notes": notes,
@@ -921,6 +975,7 @@ def report(
 ) -> int:
     differs = bool(found)
     gov = "not run"
+    tests = ran["tests"] if ran is not None else "tests not checked"  # brief #2217 answer 1
     same = 0
     total = 0
     lines = [f"evidence: {p}" for p in found]
@@ -955,6 +1010,7 @@ def report(
             "record_sha256": sha,
             "problems": found + (ran["differences"] if ran else []),
             "governance": {"exit": ran["governance"]["exit"]} if ran else None,
+            "tests": tests,
             "sample": ran["sample"] if ran else [],
             "notes": ran["notes"] if ran else [],
             "body_sha256": body_sha,
@@ -965,7 +1021,7 @@ def report(
             print(line)
         print(
             f"Evidence check: {result}, head {head[:12]}, record {sha[:12]}, governance {gov}, "
-            f"sample {same} of {total} same exit, {report_body(body_sha)}"
+            f"{tests}, sample {same} of {total} same exit, {report_body(body_sha)}"
         )
     return 1 if differs else 0
 

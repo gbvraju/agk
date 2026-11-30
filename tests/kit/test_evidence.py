@@ -1031,7 +1031,7 @@ def test_the_fetch_is_prepushs_own_function():
 # merge in local mode holds a head whose tests did not run.
 
 
-def tests_of(stdout: str) -> str:
+def field_of(stdout: str) -> str:
     found = re.search(r"^Evidence check: .*, governance [^,]+, (tests [^,]+|docs only), ", stdout, re.M)
     return found.group(1) if found else ""
 
@@ -1046,7 +1046,7 @@ def test_a_quick_record_without_a_testing_table_says_its_tests_were_skipped(repo
     assert tests["skipped"] == "no [testing] table"
     proc = check(repo, outside, str(record), scan=scan)
     assert LINE.search(proc.stdout).group(1) == "agrees", proc.stdout
-    assert tests_of(proc.stdout) == "tests skipped (no [testing] table)", proc.stdout
+    assert field_of(proc.stdout) == "tests skipped (no [testing] table)", proc.stdout
 
 
 def test_a_full_record_says_its_tests_ran(repo, outside):
@@ -1056,17 +1056,17 @@ def test_a_full_record_says_its_tests_ran(repo, outside):
     made = repo.run("prepush.py", "--record", str(record), PATH=path_with(scan))
     assert made.returncode == 0, made.stdout + made.stderr
     proc = check(repo, outside, str(record), scan=scan)
-    assert tests_of(proc.stdout) == "tests ran", proc.stdout
+    assert field_of(proc.stdout) == "tests ran", proc.stdout
 
 
 def test_a_record_without_a_tests_step_says_so(repo, outside):
     """REQ-046: brief #2217 answer 1 (no step is never read as a run)."""
     project(repo, outside)
     proc = check(repo, outside, str(write(outside / "record.json", repo)))
-    assert tests_of(proc.stdout) == "tests skipped (no tests step)", proc.stdout
+    assert field_of(proc.stdout) == "tests skipped (no tests step)", proc.stdout
 
 
-def tests_step(**fields) -> dict:
+def entry_of(**fields) -> dict:
     return {**step("tests", ["python3", "scripts/agk/test_plan.py"]), **fields}
 
 
@@ -1096,7 +1096,7 @@ def test_each_tests_outcome_prints_its_field(fields, docs, field):
     """REQ-046: brief #2217 answers 1 and 7 (`docs only` only where impact reads the change so)."""
     import evidence
 
-    record = {"steps": [tests_step(**fields)]}
+    record = {"steps": [entry_of(**fields)]}
     assert evidence.tests_field(record, docs) == field
 
 
@@ -1104,8 +1104,8 @@ def test_a_light_re_prove_carries_the_old_heads_tests_field():
     """REQ-046: brief #2217 answer 5 (as the scan is carried, brief #2201)."""
     import evidence
 
-    skipped = {"steps": [tests_step(outcome="skipped", skipped="no whole test selected")]}
-    old = {"steps": [tests_step(runs=[{"name": "project_tests", "exit": 0}])]}
+    skipped = {"steps": [entry_of(outcome="skipped", skipped="no whole test selected")]}
+    old = {"steps": [entry_of(runs=[{"name": "project_tests", "exit": 0}])]}
     assert evidence.tests_field(skipped, False, old) == "tests ran"
     assert evidence.tests_field(skipped, False, None) == "tests skipped (no whole test selected)"
 
@@ -1139,7 +1139,7 @@ def test_the_local_merge_holds_a_head_whose_tests_did_not_run(tests):
 
     sha = "c" * 40
     verdict = local_verdict(sha, tests)
-    with pytest.raises(merge_cleared.Held, match=r"held: tests not run for this head \(rule 4\)"):
+    with pytest.raises(merge_cleared.Held, match=r"tests not run for this head \(rule 4\)"):
         merge_cleared.local_evidence(verdict, [verdict], sha, [])
 
 
@@ -1152,3 +1152,39 @@ def test_whole_only_merges_where_the_whole_tests_are_all_the_project_has(tmp_pat
     merge_cleared.local_evidence(verdict, [verdict], sha, [], all_whole=lambda: True)
     with pytest.raises(merge_cleared.Held, match="tests not run"):
         merge_cleared.local_evidence(verdict, [verdict], sha, [], all_whole=lambda: False)
+
+
+@pytest.mark.parametrize("quick, merges", [(True, False), (False, True)])
+def test_a_local_head_goes_through_prepush_evidence_and_the_merge(repo, outside, quick, merges):
+    """REQ-046: brief #2217 answer 6 (only a record whose tests ran clears the local merge)."""
+    import merge_cleared
+
+    project(repo, outside)
+    record, scan = outside / "record.json", scanner(outside / "bin", 0)
+    args = ["--quick"] if quick else []
+    made = repo.run("prepush.py", *args, "--record", str(record), PATH=path_with(scan))
+    assert made.returncode == 0, made.stdout + made.stderr
+    proc = check(repo, outside, str(record), scan=scan)
+    line = next(x for x in proc.stdout.splitlines() if x.startswith("Evidence check: agrees"))
+    sha = repo.git("rev-parse", "HEAD").strip()
+    verdict = {"id": 5, "created_at": "2026-11-30T10:00:00Z", "user": {"login": "c-example"},
+               "body": f"Verdict: cleared {sha}\n\nLocal evidence: {sha[:12]} {line}\n"}  # fmt: skip
+    if merges:
+        merge_cleared.local_evidence(verdict, [verdict], sha, [])
+    else:
+        with pytest.raises(merge_cleared.Held, match="tests not run"):
+            merge_cleared.local_evidence(verdict, [verdict], sha, [])
+
+
+def test_whole_is_all_reads_the_default_branch(repo):
+    """REQ-046: Q-2217-1 (every test file of the default branch is a whole test)."""
+    import merge_cleared
+
+    repo.commit({"agk.toml": TOML, "tests/test_a.py": "# a\n", "tests/test_b.py": "# b\n"}, "t")
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+    data = {"test_dirs": ["tests"], "test_patterns": ["test_*.py"]}
+    both = {**data, "testing": {"whole_tests": ["tests/test_a.py", "tests/test_b.py"]}}
+    assert merge_cleared.whole_is_all(repo.root, both)
+    one = {**data, "testing": {"whole_tests": ["tests/test_a.py"]}}
+    assert not merge_cleared.whole_is_all(repo.root, one)
+    assert not merge_cleared.whole_is_all(repo.root, data)

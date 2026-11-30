@@ -2397,6 +2397,15 @@ def setting_of(message: str) -> str:
     return found.group(0) if found else "(setting: layout)"
 
 
+def has_testing(tree: Path) -> bool:
+    """Whether TREE's agk.toml has a `[testing]` table (brief #2217 answer 3, ADR-0918): without
+    one a quick record runs no test, so the re-prove record is the full prepush run."""
+    try:
+        return isinstance(tomllib.loads((tree / "agk.toml").read_text("utf-8")).get("testing"), dict)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return True  # as before: prepush itself refuses an agk.toml it cannot read
+
+
 def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str]:
     """The record step of answer 1 (review item 1): the head's own `prepush.py` runs in the scratch
     worktree with only `PATH` and a scratch `HOME` (`env -i`, as the bounded governance run), and
@@ -2416,7 +2425,8 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     home.mkdir(exist_ok=True)
     sandbox = ["env", "-i", f"PATH={os.environ.get('PATH', '')}", f"HOME={home}"]
     kit = kit_root.kit_dir(scratch)
-    run = [sys.executable, str(kit / "prepush.py"), "--quick", "--record", "--body", str(text)]
+    quick = ["--quick"] if has_testing(scratch) else []  # brief #2217 answer 3: else the full run
+    run = [sys.executable, str(kit / "prepush.py"), *quick, "--record", "--body", str(text)]
     run += ["--carry-scan", carry] if carry else []
     code, out = reprove_run([*sandbox, *run], scratch)
     record = shared / "agk-evidence" / f"{new}.json"
