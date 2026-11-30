@@ -380,7 +380,8 @@ def test_req069_under_github_no_reader_counts_a_steward_post(held, monkeypatch):
     approval goes through `chat_yes`, and under `"github"` none counts it."""
     monkeypatch.setattr(reviewers, "chat_here", lambda: False)
     approve_item = chat_comment(f"Approve: {HEAD} SPEC-0062")
-    assert reviewers.approval_shas([approve_item], [], ["boss"], ["claude"], solo=True) == {}
+    found = reviewers.approval_shas([approve_item], [], ["boss"], agent_apps=["claude"], solo=True)
+    assert found == {}
     assert reviewers.plan_approvals([chat_comment(f"Approve: plan {HEAD}")], ["boss"], ["claude"],
                                     True) == set()  # fmt: skip
     confirmed = reviewers.confirmed_comments([chat_comment(CONFIRM)], ["claude"], "boss")

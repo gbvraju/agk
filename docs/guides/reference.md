@@ -254,7 +254,7 @@ only) and writes nothing; exit 0 with no stall, 3 with any, 1 when the repositor
     python3 scripts/agk/steward.py show ID
     python3 scripts/agk/steward.py find WORD
     python3 scripts/agk/steward.py end --session ID [--calls N] [--tokens N]
-    python3 scripts/agk/steward.py setup [--adopted] [--detect FILE] [--answer TEXT]
+    python3 scripts/agk/steward.py setup [--adopted] [--detect FILE] [--answer TEXT] [--approvals TEXT]
     python3 scripts/agk/steward.py first-run [--folder DIR]
 
 The memory in force is a digest kept as the memory issue's body (ADR-0873): `start` reads it from the listing and one

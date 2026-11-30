@@ -24,6 +24,7 @@ from common import (
     WHO_FOOTER,
     WHO_LINE,
     CheckError,
+    config_source,
     load_config,
     read_list,
     repo_root,
@@ -278,13 +279,34 @@ def via_agent(item: dict, agent_apps: tuple[str, ...] | list[str]) -> bool:
     return isinstance(slug, str) and slug.lower() in {a.lower() for a in agent_apps}
 
 
-def chat_yes(item, solo: bool | None, people) -> bool:
+def chat_approvals(data) -> bool:
+    """Brief #2229 answer 1 (ADR-0920): whether the agk.toml DATA lets the steward's chat post
+    count, `[steward] approvals = "chat"` or the key absent (Q-2229-1); `"github"`, any other value
+    or a malformed table reads as `"github"` (fails closed)."""
+    table = data.get("steward", {}) if isinstance(data, dict) else None
+    return isinstance(table, dict) and table.get("approvals", "chat") == "chat"
+
+
+@lru_cache(maxsize=1)
+def chat_here() -> bool:
+    """`chat_approvals` of the repository of the working directory, read once, as `solo_here`;
+    False when it cannot be read."""
+    try:
+        return chat_approvals(config_source(repo_root()))
+    except Exception:  # noqa: BLE001 - an unreadable setting counts no steward approval
+        return False
+
+
+def chat_yes(item, solo: bool | None, people, chat: bool | None = None) -> bool:
     """Brief #2186 answer 2 (ADR-0908): ITEM is the solo steward's post of the person's recorded
     chat yes, which counts though GitHub marks it with an agent app. In solo mode (SOLO as the
     caller read it, else `solo_here`) with one person in PEOPLE, a comment by that person read by
     `as_posted` (`Owner said`, `Asked` and `Who: ProductOwner`), with one `Asked` line naming the
     ask's comment and a head, and whose first line names that head and no other. Any other
-    app-marked comment counts for nothing, as before; team mode reads none."""
+    app-marked comment counts for nothing, as before; team mode reads none. Brief #2229 (ADR-0920):
+    none counts unless the person chose the chat (CHAT as the caller read it, else `chat_here`)."""
+    if not (chat_here() if chat is None else chat):
+        return False
     allowed = {str(a).lstrip("@").lower() for a in people}
     if not isinstance(item, dict) or len(allowed) != 1 or login_of(item) not in allowed:
         return False

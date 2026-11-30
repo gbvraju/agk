@@ -108,8 +108,8 @@ def test_req069_ac5_the_alone_answer_sets_solo_only_in_the_install_with_its_adr(
     assert "Review mode" not in team[ADR]
     with pytest.raises(init.Refusal, match="setting: review_mode"):
         items_of(tmp_path, {"solo": True})
-    code, lines = steward.setup_lines(tmp_path, False, None, "alone")
-    assert code == 0 and lines[-1].endswith("--login-from-env --solo")
+    code, lines = steward.setup_lines(tmp_path, False, None, "alone", "here in the chat")
+    assert code == 0 and lines[-1].endswith("--login-from-env --solo --approvals chat")
     assert any(line.startswith("Setup: review_mode: solo because") for line in lines)
 
 
