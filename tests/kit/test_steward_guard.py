@@ -491,3 +491,34 @@ def test_req066_a_list_with_no_filing_line_a_quote_and_other_comments_pass(tmp_p
     option = "Owner list:\n- `brief --root .`\n\nWho: AGK steward\n"
     for text in (plain, quoted, other, daily, path, option):
         assert bash(root, body_file(root, text)) is None, text
+
+
+# --- brief #2245 (ADR-0927): `agk-brief` on a found-bug issue only through `promote` -----------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python3 scripts/agk/steward_owner.py promote --issue 5",
+        "python3 scripts/agk/steward_owner.py promote --issue 5 --said s.txt --at 2026-11-22T07:50Z",
+    ],
+)
+def test_req053_the_promote_command_is_allowed(tmp_path, command):
+    """REQ-053: brief #2245 answer 5, the steward's one route to `agk-brief` on a found-bug."""
+    assert bash(project(tmp_path), command) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api --method POST repos/o/r/issues/5/labels -f 'labels[]=agk-brief'",
+        "gh api --method POST repos/o/r/issues/5/labels -f 'labels[]=found-bug'",
+        "gh issue edit 5 --add-label agk-brief",
+        "gh api --method DELETE repos/o/r/issues/5/labels/found-bug",
+    ],
+)
+def test_req053_a_direct_brief_or_found_bug_label_write_stays_denied(tmp_path, command):
+    """REQ-053: brief #2245 answer 8, no other label write is opened."""
+    found = bash(project(tmp_path), command)
+    assert found is not None and found["permissionDecision"] == "deny"
+    assert RULE in found["permissionDecisionReason"]
