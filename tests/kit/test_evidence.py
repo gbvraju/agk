@@ -1194,3 +1194,15 @@ def test_whole_is_all_reads_the_default_branch(repo):
     one = {**data, "testing": {"whole_tests": ["tests/test_a.py"]}}
     assert not merge_cleared.whole_is_all(repo.root, one)
     assert not merge_cleared.whole_is_all(repo.root, data)
+
+
+def test_a_lapse_merge_leaves_the_tests_to_ci(monkeypatch):
+    """REQ-046: brief #2217 answer 4 (a lapse merge also needs CI green, which ran the tests)."""
+    import merge_cleared
+
+    sha = "c" * 40
+    verdict = local_verdict(sha, "tests skipped (no [testing] table)")
+    seen: list[str] = []
+    monkeypatch.setattr(merge_cleared, "ci_evidence", lambda repo, s, req: seen.append(s))
+    merge_cleared.lapse_evidence("example/agk", verdict, [verdict], sha, [], ["governance"])
+    assert seen == [sha]

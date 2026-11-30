@@ -673,7 +673,7 @@ def carried_holds(tree: Path, record: dict, carried: tuple[str, str]) -> bool:
 
 def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
     """What the tests step of RECORD did (brief #2217 answers 1 and 5, ADR-0918): `tests ran`,
-    `tests whole only`, `docs only` (only where `impact` read the head's change so: DOCS_ONLY) or
+    `tests whole only`, `docs only` (only where `impact` read the change so: DOCS_ONLY true) or
     `tests skipped (<class>)`; OLD, the record a held carried scan names, stands in when the step
     ran no test (a light re-prove, brief #2201)."""
     item: dict = next((s for s in record["steps"] if s["name"] == "tests"), {})
@@ -698,7 +698,7 @@ def tests_field(record: dict, docs_only: bool, old: dict | None = None) -> str:
 
 def tests_in(tree: Path, record: dict, mb: str) -> str:
     """`tests_field` of RECORD in the worktree TREE of its head: the change read by `impact`, and
-    the     old head's record when the scan is carried and holds (`carried_holds`)."""
+    the old head's record when the scan is carried and holds (`carried_holds`)."""
     try:
         docs = impact(tree, mb, "HEAD").docs_only
     except CheckError:

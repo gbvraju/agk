@@ -1097,6 +1097,7 @@ TESTS_HELD = "tests not run for this head (rule 4)"  # brief #2217 answer 2 (ADR
 def local_evidence(
     verdict: dict, comments: list[dict], sha: str, approvers: list[str],
     light: Callable[[str, str], bool] | None = None, all_whole: Callable[[], bool] | None = None,
+    tests: bool = True,
 ) -> None:  # fmt: skip
     body = str(verdict.get("body") or "")
     lines = [x.strip() for x in body.splitlines()]
@@ -1106,6 +1107,8 @@ def local_evidence(
         raise Held("no local evidence for this head (rule 4)")
     if "differs" in checks and not answered(comments, verdict, sha, approvers, light):
         raise Held("evidence differs (rule 4)")
+    if not tests:  # a lapse merge: CI's green checks prove the tests (brief #2217 answer 4)
+        return
     fields = [m.group(2) for m in TESTS_FIELD.finditer(body) if m.group(1) == sha[:12]]
     if any(f.startswith("tests skipped") or f == "tests not checked" for f in fields):
         raise Held(TESTS_HELD)  # a line without the field is an older check, read as before
@@ -2797,7 +2800,7 @@ def lapse_evidence(
 ) -> None:  # fmt: skip
     """A lapse merge needs both kinds of evidence of rule 4 for its head: the verdict's local
     evidence that agrees and every required check green on GitHub (brief #1615 answer 1)."""
-    local_evidence(verdict, comments, sha, approvers, light)
+    local_evidence(verdict, comments, sha, approvers, light, tests=False)
     ci_evidence(repo, sha, required)
 
 

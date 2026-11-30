@@ -32,7 +32,8 @@ first test).
 3. In local mode `merge_cleared.local_evidence` holds `held: tests not run for this head (rule 4)` when the quoted
    line says `tests skipped`, and on `tests whole only` unless every test file of the `[proof]` areas on the merge
    clone is listed in `[testing] whole_tests` (Q-2217-1). A line without the field reads as before: only an
-   evidence check older than this change writes one, and a new head needs a new check. Hosted mode is unchanged.
+   evidence check older than this change writes one, and a new head needs a new check. Hosted mode is unchanged,
+   and a lapse merge, which also needs every required check green on GitHub, skips this hold.
 4. The builder's runtime text and the conductor's light re-prove run the full `prepush.py --record` (no
    `--quick`) in local mode when the project has no `[testing]` table, so their record passes decision 3.
 5. `agk.toml`'s `[[testing.map]]` entry for `scripts/agk/merge_cleared.py` names `tests/kit/test_evidence.py`,
