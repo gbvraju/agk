@@ -493,6 +493,15 @@ Contexts: kit (not applicable: a change to this project only); github (the same)
    if (-not ((Test-Path -LiteralPath $exclude) -and (Select-String -LiteralPath $exclude -SimpleMatch -Quiet '.agk-session.log'))) {
        Add-Content -LiteralPath $exclude -Value '.agk-session.log'
    }
+   # The machine's permission rules (brief #2218): uncommitted, so the builder gets the main folder's copy when there is one.
+   $localRules = Join-Path $repo '.claude/settings.local.json'
+   if (-not ((Test-Path -LiteralPath $exclude) -and (Select-String -LiteralPath $exclude -SimpleMatch -Quiet '.claude/settings.local.json'))) {
+       Add-Content -LiteralPath $exclude -Value '.claude/settings.local.json'
+   }
+   if (Test-Path -LiteralPath $localRules -PathType Leaf) {
+       New-Item -ItemType Directory -Force -Path (Join-Path $worktree '.claude') | Out-Null
+       Copy-Item -LiteralPath $localRules -Destination (Join-Path $worktree '.claude/settings.local.json') -Force
+   }
 
    # 2. The prompt and the wrapper, in a folder of the session under the long temporary path.
    $longTemp = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Temp'

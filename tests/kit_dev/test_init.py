@@ -820,3 +820,48 @@ def test_req069_execution_local_on_an_existing_agk_toml_is_refused_as_today(inst
     assert proc.returncode == 1, proc.stdout
     assert "conflict agk.toml" in proc.stdout
     assert (installed / "agk.toml").read_bytes() == before
+
+
+# --- The clean layout's machine rules (brief #2218, ADR-0919) -------------------------------------
+
+
+def test_req078_a_clean_init_writes_the_machine_rules_naming_the_plugin_folder(target):
+    """REQ-078: brief #2218 answers 2 and 6 (`--layout plugin` writes `.claude/settings.local.json`
+    from the migration's form: the deny list as the plugin's, `scripts/agk/` as this machine's)."""
+    import json
+
+    proc = run_init(target, "--layout", "plugin", "--rehearsal")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    local = target / ".claude" / "settings.local.json"
+    rules = json.loads(local.read_text(encoding="utf-8"))["permissions"]
+    kit = json.loads((KIT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    folder = (KIT_ROOT / "scripts" / "agk").as_posix() + "/"
+    assert rules["deny"] == [
+        r.replace("scripts/agk/", folder) if r.startswith("Bash(") else r
+        for r in kit["permissions"]["deny"]
+    ]
+    assert f"Bash(python3 {folder}*)" in rules["allow"]
+    assert "write .claude/settings.local.json" in proc.stdout
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", ".claude/settings.local.json"], cwd=target, check=False
+    )
+    assert ignored.returncode == 0, "the file stays uncommitted"
+
+
+def test_req078_a_clean_init_keeps_an_existing_machine_rules_file(target):
+    """REQ-078: brief #2218 answer 2 (a person's own file is kept, as the migration keeps it)."""
+    local = target / ".claude" / "settings.local.json"
+    local.parent.mkdir()
+    local.write_text('{"permissions": {"allow": ["Read"]}}\n', encoding="utf-8")
+    proc = run_init(target, "--layout", "plugin", "--rehearsal")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert local.read_text(encoding="utf-8") == '{"permissions": {"allow": ["Read"]}}\n'
+    assert "kept .claude/settings.local.json" in proc.stdout
+
+
+def test_req078_an_installed_or_dry_run_init_writes_no_machine_rules(tmp_path, target):
+    """REQ-078: brief #2218 answer 3 (only `plugin` writes it; a dry run writes nothing)."""
+    assert run_init(target, "--layout", "plugin", "--rehearsal", "--dry-run").returncode == 0
+    assert not (target / ".claude" / "settings.local.json").exists()
+    assert run_init(target).returncode == 0
+    assert not (target / ".claude" / "settings.local.json").exists()
