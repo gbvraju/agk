@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. It never commits, pushes or merges.
+description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes install the missing tools, propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. It never commits, pushes or merges.
 disable-model-invocation: true
 argument-hint: "[status|restart|mobile|back]"
 ---
@@ -17,8 +17,8 @@ Run it from Claude Code in the project's folder (`claude "/agk:setup"`, or typed
 again), `/agk:setup restart` (restart this machine's stopped roles), `/agk:setup mobile` (a mobile project's device
 tools) and `/agk:setup back` (undo what it added). The work is one kit helper, `setup.py`, run from this plugin and
 never installed into the project. It reads everything it can itself and asks nothing that it can read. A missing
-tool shows as `waiting` with what to install. On Windows with WSL 2 chosen, step 6 sets the machine up through
-`/agk:wsl`'s own script and helper, called unchanged, after the person's yes. The only project file it writes is the project-settings change of step 5, on a new branch, after the yes.
+tool shows as `waiting` with what to install, and step 5 installs it on the plan's yes. On Windows with WSL 2 chosen, step 7 sets the machine up through
+`/agk:wsl`'s own script and helper, called unchanged, after the person's yes. The only project file it writes is the project-settings change of step 6, on a new branch, after the yes.
 
 ## /agk:setup status
 
@@ -75,7 +75,27 @@ tool shows as `waiting` with what to install. On Windows with WSL 2 chosen, step
 4. For each `waiting` step, tell the person in one line what its note says. The proof steps are listed as not yet run: the
    plan runs none of them. In `/agk:setup status`, which runs them, name each `failed` proof step and suggest
    `/agk:doctor`.
-5. Ask for one yes to the plan. On anything but a yes, stop: nothing changes. On the yes, run the settings form with
+5. When a tool row of the plan is `waiting`, read what the install form would do, changing nothing. When the
+   project runs in CI mode (`execution = "hosted"`, the default, shown as `execution hosted` on the plan's `Project:`
+   line), skip this step: CI mode installs nothing on this machine (SPEC-0065 rule 10).
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" install --json
+   ```
+
+   Tell the person in one line what will be installed (its `waiting` rows), the size where the table gives one, and
+   whether it needs administrator rights (sudo on Linux). The plan's one yes of step 6 covers it: ask no second yes.
+   On that yes, run it before the settings form and show its table as printed:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" install --yes
+   ```
+
+   A tool already at its minimum is `skipped` and never reinstalled. A last line that starts `stop:` (no
+   administrator right, winget missing or refused, a refused test download, or macOS) or a `failed` row: say in one
+   plain sentence what it names and that nothing after it was installed, and go on with the settings. When Windows
+   needs a restart after an install, say so and stop; the next `/agk:setup` reads the table again and resumes.
+6. Ask for one yes to the plan. On anything but a yes, stop: nothing changes. On the yes, run the settings form with
    the same answers (and the same `--builders`, if lowered):
 
    ```
@@ -85,7 +105,7 @@ tool shows as `waiting` with what to install. On Windows with WSL 2 chosen, step
    It writes only the settings the project does not already hold, with the project's ADR, on a new branch, and prints
    the commands that save, check and send the change; show them for the person to run. When it says every setting
    already matches, or the answer was "for me only", there is nothing to send. You never run those commands yourself.
-6. On Windows, when the person chose WSL 2 (`windows=wsl`) and the AI work runs on this machine or for them only, run
+7. On Windows, when the person chose WSL 2 (`windows=wsl`) and the AI work runs on this machine or for them only, run
    the WSL form after the same yes, with the same answers. Podman is the engine unless the person chose Docker
    (`--answer engine=docker`). Show its lines as printed: `/agk:wsl`'s plan, the table and the status lines.
 
@@ -96,10 +116,10 @@ tool shows as `waiting` with what to install. On Windows with WSL 2 chosen, step
    For each `waiting` step tell the person what its note says: the GitHub and Claude sign-ins are the normal sign-ins
    in the browser, in the `AGK shell (WSL)` tab of Windows Terminal. When a step needs a restart of Windows or a new
    window, or the last line starts `stop:`, say so and stop; the next `/agk:setup` resumes. The `scheduler` row waits
-   until the settings change of step 5 (the WSL launch adapter) is merged; then the next `/agk:setup` adds the one
+   until the settings change of step 6 (the WSL launch adapter) is merged; then the next `/agk:setup` adds the one
    scheduler task through the same script. For me only, there is no scheduler task.
 
-7. For the steward or a script, the same table is `--json`: `steps` (`step`, `result`, `note`), `pending`, `roles` and
+8. For the steward or a script, the same table is `--json`: `steps` (`step`, `result`, `note`), `pending`, `roles` and
    `builders`.
 
    ```
