@@ -407,7 +407,11 @@ FLOOR = {
 
 
 def settings_rules(kind: str) -> list[str]:
-    data = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    """The `Bash(...)` entries of the kit's settings; none in a copy of the tests without them."""
+    path = ROOT / ".claude" / "settings.json"
+    if not path.is_file():  # collected outside the kit (test_agk_mk copies only tests/kit)
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
     return [r[5:-1] for r in data["permissions"][kind] if r.startswith("Bash(")]
 
 
