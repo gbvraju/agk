@@ -12,7 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from test_session import ISSUES, REPO, Stub, claim_posts, comment, iso, listing, posts, session
+from test_session import ISSUES, REPO, Stub, comment, iso, listing, session
 from test_session_flow import DAY, PULLS, brief
 from test_session_plan import free
 
@@ -40,6 +40,15 @@ def proj(repo, stub):
     listing(stub, [{"number": 6, "title": "t6", "body": brief("a/x.py")}])
     stub.serve(PULLS, [])
     return repo
+
+
+def posts(stub) -> list[list]:
+    """Every post with its run mark (the shared `posts` leaves the random mark out)."""
+    return [call for call in stub.calls() if call[0] == "POST"]
+
+
+def claim_posts(stub) -> list[list]:
+    return [c for c in posts(stub) if "labels[]=agk:taken" not in c[2]]
 
 
 def claim(proj, stub, build: str | None = None):
