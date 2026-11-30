@@ -64,7 +64,15 @@ SHOWN = "Shown:"
 # Brief #1691 (amendment 194 item 5, ADR-0704): the closing lines of an approval the solo steward
 # posts on the person's recorded yes (`steward_owner.py approve`).
 OWNER_QUOTE = re.compile(r'Owner said \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+"')
-ASKED_QUOTE = re.compile(r'Asked \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+"(?: \S+)?')
+ASKED_QUOTE = re.compile(
+    r'Asked \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+"(?: \S+)?(?: [0-9a-f]{40})?'
+)
+# Brief #2186 (ADR-0908): the `Asked` line of a chat yes names the ask's comment and the asked head.
+CHAT_ASKED = re.compile(
+    r'Asked \(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\): ".+" \S+#issuecomment-\d+ ([0-9a-f]{40})'
+)
+OWNER_LIFT = re.compile(r"Owner lift: #(\d+) ([0-9a-f]{40})")  # brief #2186 answer 3
+HEAD_ID = re.compile(r"\b[0-9a-f]{40}\b")
 OWNER_WHO = "Who: ProductOwner"
 SOLO_SETTING = "(setting: review_mode in agk.toml)"
 PLACEHOLDER = "replace-me"  # the installed handle `@REPLACE-ME`: a login a stranger could own
@@ -270,6 +278,33 @@ def via_agent(item: dict, agent_apps: tuple[str, ...] | list[str]) -> bool:
     return isinstance(slug, str) and slug.lower() in {a.lower() for a in agent_apps}
 
 
+def chat_yes(item, solo: bool | None, people) -> bool:
+    """Brief #2186 answer 2 (ADR-0908): ITEM is the solo steward's post of the person's recorded
+    chat yes, which counts though GitHub marks it with an agent app. In solo mode (SOLO as the
+    caller read it, else `solo_here`) with one person in PEOPLE, a comment by that person read by
+    `as_posted` (`Owner said`, `Asked` and `Who: ProductOwner`), with one `Asked` line naming the
+    ask's comment and a head, and whose first line names that head and no other. Any other
+    app-marked comment counts for nothing, as before; team mode reads none."""
+    allowed = {str(a).lstrip("@").lower() for a in people}
+    if not isinstance(item, dict) or len(allowed) != 1 or login_of(item) not in allowed:
+        return False
+    if not (solo_here() if solo is None else solo):
+        return False
+    text = WHO_FOOTER.sub("", str(item.get("body") or "").replace("\r\n", "\n")).rstrip()
+    posted = as_posted(item, True)
+    if not text.endswith(OWNER_WHO) or posted is None or posted is item:
+        return False
+    lines = [x.strip() for x in str(posted.get("body") or "").splitlines()]
+    asked = [m[1] for x in lines if (m := CHAT_ASKED.fullmatch(x))]
+    named = set(HEAD_ID.findall(lines[0])) if lines else set()
+    return len(asked) == 1 and named == {asked[0]}
+
+
+def by_person(item, agent_apps, solo: bool | None, people) -> bool:
+    """Not posted through an app of `agent_apps`, or the solo steward's chat yes (`chat_yes`)."""
+    return not via_agent(item, agent_apps) or chat_yes(item, solo, people)
+
+
 @lru_cache(maxsize=1)
 def solo_here() -> bool:
     """True when the repository of the working directory has `review_mode = "solo"`, read once;
@@ -389,10 +424,13 @@ def approval_shas(
             found.setdefault(spec, []).append(sha)
 
     for kind, items in (("comment", comments), ("review", reviews)):
-        for item in as_posted_all(items, solo):
-            if login_of(item) not in allowed:
+        for raw in items:
+            item = as_posted(raw, solo)
+            if item is None or not isinstance(item, dict) or login_of(item) not in allowed:
                 continue
-            if agent_apps and (kind == "review" or via_agent(item, agent_apps)):
+            if agent_apps and kind == "review":
+                continue
+            if agent_apps and not by_person(raw, agent_apps, solo, allowed):
                 continue
             line = first_line(item)
             long = APPROVE.fullmatch(line)
@@ -426,7 +464,7 @@ def person_approvals(
     for item in as_posted_all(comments, solo):  # a short line is pinned later, by check_specs' runs
         named = APPROVE_SHORT.fullmatch(first_line(item))
         if named and login_of(item) in allowed and not via_agent(item, agent_apps):
-            found.add(named.group(1))
+            found.add(named.group(1))  # a short line names no head: never a chat yes
     return found
 
 
@@ -462,7 +500,7 @@ def confirmed_comments(
     found: list[dict] = []
     for item in comments:
         found.append(item)
-        if not isinstance(item, dict) or via_agent(item, agent_apps):
+        if not isinstance(item, dict) or not by_person(item, agent_apps, True, [person]):
             continue
         if login_of(item) != person.lstrip("@").lower():
             continue
@@ -594,10 +632,12 @@ def design_approvals(
     `confirmed_comments` output so a solo confirmation counts too."""
     allowed = {a.lstrip("@").lower() for a in approvers}
     found: set[tuple[str, str, str]] = set()
-    for item in as_posted_all(items, solo):
-        if login_of(item) not in allowed or via_agent(item, agent_apps):
+    for item in items:
+        if as_posted(item, solo) is None or login_of(item) not in allowed:
             continue
-        line = first_line(item)
+        if not by_person(item, agent_apps, solo, allowed):
+            continue
+        line = first_line(as_posted(item, solo))
         if named := APPROVE_INVENTORY.fullmatch(line):
             found.add(("inventory", "-", named[1]))
         elif named := APPROVE_DESIGN.fullmatch(line):
@@ -618,9 +658,10 @@ def plan_approvals(
     allowed = {a.lstrip("@").lower() for a in approvers}
     return {
         named[1]
-        for item in as_posted_all(items, solo)
-        if login_of(item) in allowed and not via_agent(item, agent_apps)
-        if (named := APPROVE_PLAN.fullmatch(first_line(item)))
+        for item in items
+        if (posted := as_posted(item, solo)) is not None and login_of(item) in allowed
+        if by_person(item, agent_apps, solo, allowed)
+        if (named := APPROVE_PLAN.fullmatch(first_line(posted)))
     }
 
 
@@ -637,9 +678,10 @@ def scope_approvals(
     allowed = {a.lstrip("@").lower() for a in approvers}
     return {
         (named[1], named[2])
-        for item in as_posted_all(items, solo)
-        if login_of(item) in allowed and not via_agent(item, agent_apps)
-        if (named := APPROVE_SCOPE.fullmatch(first_line(item)))
+        for item in items
+        if (posted := as_posted(item, solo)) is not None and login_of(item) in allowed
+        if by_person(item, agent_apps, solo, allowed)
+        if (named := APPROVE_SCOPE.fullmatch(first_line(posted)))
     }
 
 

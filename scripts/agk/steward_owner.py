@@ -134,7 +134,6 @@ import session  # noqa: E402
 import steward  # noqa: E402
 from common import (  # noqa: E402
     OUTSIDE_PROJECT,
-    REMOTE_RUNTIME,
     CheckError,
     agent_apps,
     personal_table,
@@ -352,10 +351,13 @@ def relay_problem(body: str) -> str | None:
     return None
 
 
-def post(repo: str, number: int, body: str) -> None:
+def post(repo: str, number: int, body: str) -> dict:
+    """One comment on #NUMBER; the comment as GitHub returned it (brief #2186: its id)."""
     endpoint = f"repos/{repo}/issues/{number}/comments"
-    if session.gh(endpoint, "-f", f"body={body}", method="POST") is None:
+    found = session.gh(endpoint, "-f", f"body={body}", method="POST")
+    if found is None:
         raise CheckError(f"the comment on #{number} could not be posted")
+    return found if isinstance(found, dict) else {}
 
 
 def tell(root: Path, conductor: str | None, number: int, qid: str) -> list[str]:
@@ -969,9 +971,16 @@ POSTED = (  # (form, pattern): the Maintainer answer forms, which count by login
     ("accept", re.compile(r"Maintainer answer: accept ([0-9a-f]{40})")),
     ("amendment", re.compile(r"Maintainer answer: amendment \d+ approved")),
 )
-PRINTED = (  # an app-marked approval approves nothing (ADR-0661 decision 8): printed to paste
+PRINTED = (  # the approvals: posted in solo mode with one person, a chat yes (ADR-0908)
     ("spec", re.compile(r"Approve: ([0-9a-f]{40}) SPEC-\d{4}")),
     ("signoff", re.compile(r"Approve: (?:design|inventory|plan|scope) .*\b([0-9a-f]{40})")),
+    ("lift", re.compile(r"Owner lift: #\d+ ([0-9a-f]{40})")),  # brief #2186 answer 3
+)
+LIFT = re.compile(r"Owner lift: #(\d+) ")
+APPROVALS = ("spec", "signoff", "confirmed", "lift")  # the forms whose `Asked` line names the head
+AUTO_MERGE_OFF = (
+    "auto_merge is off: the held merge still waits for the owner's own merge command"
+    " (setting: [flow] auto_merge)"
 )
 DAY = timedelta(hours=24)
 
@@ -1015,7 +1024,7 @@ def line_form(root: Path, qid: str, text: str, head: str | None) -> str | None:
         if found := pattern.fullmatch(lines[0]):
             if form == "answer" and found[1] != qid:
                 return None
-            if form in ("accept", "spec", "signoff") and head and found[1] != head:
+            if form in ("accept", "spec", "signoff", "lift") and head and found[1] != head:
                 return None
             return form
     return None
@@ -1077,6 +1086,8 @@ def ask_target(
         return 2, [f"refused: not a line this command writes (setting: --line, {APPROVE_RULE})"]
     if form == "confirmed" and review_mode(root) == "team":
         return 2, ["refused: `Confirmed:` is never written in team mode (setting: review_mode)"]
+    if form == "lift" and not lift_names(line, number):
+        return 2, [f"refused: not a line this command writes (setting: --line, {APPROVE_RULE})"]
     if (sid := steward_session(root)) is None:
         return 2, [
             "refused: no steward session is read (setting: AGK_SESSION, or steward.py start)"
@@ -1101,8 +1112,17 @@ def ask_target(
     shown = chat_form(sentence, packet).splitlines()[1:]
     if personal or number is None:
         return 0, [f"ask the person: {sentence}", *shown, f"post: {asked}", *said]
-    post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
+    posted = post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
+    if isinstance(posted.get("id"), int):  # brief #2186 answer 1: the posted line names the ask
+        asks[-1]["comment"] = posted["id"]
+        save_asks(root, asks)
     return 0, [f"ask the person: {sentence}", *shown, f"asked on #{number}", *said]
+
+
+def lift_names(line: str, number: int | None) -> bool:
+    """An `Owner lift:` names the asked pull request (brief #2186 answer 3)."""
+    found = LIFT.match(line)
+    return found is not None and number is not None and int(found[1]) == number
 
 
 def age_limit(root: Path) -> timedelta:
@@ -1117,9 +1137,13 @@ def age_limit(root: Path) -> timedelta:
 
 
 def approve_body(ask: dict, words: str, at: str) -> str:
+    link = ask["link"]
+    cid = ask.get("comment")
+    if ask.get("form") in APPROVALS and isinstance(cid, int) and ask.get("head"):
+        link = f"{link}#issuecomment-{cid} {ask['head']}"  # brief #2186 answer 1: the chat yes
     quotes = [
         f'Owner said ({at}): "{words}"',
-        f'Asked ({ask["at"]}): "{ask["question"]}" {ask["link"]}',
+        f'Asked ({ask["at"]}): "{ask["question"]}" {link}',
     ]
     lines = ask["line"].splitlines()
     shown = next((i for i, x in enumerate(lines) if x.startswith("Shown:")), len(lines))
@@ -1184,6 +1208,8 @@ def approve(
         if head != ask["head"]:
             return 2, [f"refused: the head moved since the ask; ask again ({APPROVE_RULE})"]
     form = line_form(root, qid, str(ask.get("line", "")), head)  # read again: never the stored form
+    if form == "lift" and not lift_names(str(ask.get("line", "")), ask.get("number")):
+        form = None
     if form is None or (form == "confirmed" and review_mode(root) == "team"):
         return 2, [f"refused: not a line this command writes (setting: --line, {APPROVE_RULE})"]
     body = approve_body(ask, words, at)
@@ -1218,16 +1244,27 @@ def approve(
     if approval and (problem := read_back(root, found)):  # brief #1691 answer 2
         steward.record(root, "Decision", f"{qid}: {problem}; printed to paste", steward.gh_api)
         return 1, [problem, f"paste on #{ask['number']} ({ask['link']}):", *body.splitlines()]
-    return 0, [f"posted on #{ask['number']}: {body.splitlines()[0]}", link]
+    said = [f"posted on #{ask['number']}: {body.splitlines()[0]}", link]
+    return 0, said + ([AUTO_MERGE_OFF] if form == "lift" and not auto_merge_on(root) else [])
+
+
+def auto_merge_on(root: Path) -> bool:
+    """`[flow] auto_merge = true` (brief #2186 answer 5): else a lifted hold still waits for the
+    owner's own merge command, and the steward says so once."""
+    from config import config_source
+
+    flow = config_source(root).get("flow", {})
+    return isinstance(flow, dict) and flow.get("auto_merge") is True
 
 
 def posts_approval(root: Path) -> bool:
-    """Brief #1691 answer 1 (ADR-0704): the steward posts an `Approve:` or `Confirmed:` itself only
-    in solo mode with one person listed, and not where the runtime posts through an agent app by
-    its own mark (`common.REMOTE_RUNTIME`, SPEC-0062 rule 13; Q-1691-3)."""
+    """Brief #1691 answer 1 (ADR-0704): the steward posts an `Approve:`, `Confirmed:` or `Owner
+    lift:` itself only in solo mode with one person listed. Brief #2186 answer 2 (ADR-0908): a
+    cloud session too (`common.REMOTE_RUNTIME`), since the post carries the person's quote for
+    the asked head and so counts though GitHub marks it with an agent app (`reviewers.chat_yes`)."""
     import reviewers
 
-    return reviewers.solo_person(root) is not None and os.environ.get(REMOTE_RUNTIME) != "true"
+    return reviewers.solo_person(root) is not None
 
 
 def read_back(root: Path, posted: dict) -> str | None:
@@ -1238,7 +1275,10 @@ def read_back(root: Path, posted: dict) -> str | None:
     found = session.gh(f"repos/{session.repo_name(root)}/issues/comments/{posted.get('id')}")
     if not isinstance(found, dict):
         return "this approval cannot be read back; it may not count (setting: agent_apps)"
-    if reviewers.via_agent(found, agent_apps(root)):
+    person = reviewers.solo_person(root)
+    if reviewers.via_agent(found, agent_apps(root)) and not reviewers.chat_yes(
+        found, True, [person] if person else []
+    ):
         return (
             "this approval does not count: it was posted through an agent app (setting: agent_apps)"
         )
