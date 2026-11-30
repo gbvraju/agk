@@ -1181,3 +1181,85 @@ def test_req078_a_crlf_copy_is_rewritten_and_a_deleted_one_is_not_recreated(tmp_
     assert "edit docs/runs/flakes.md (the clean layout's form)" in proc.stdout.splitlines()
     assert b"${CLAUDE_PLUGIN_ROOT}/scripts/agk/flakes.py" in flakes.read_bytes()
     assert not (target / "pyproject.toml").exists()
+
+
+def this_tree(tmp_path: Path, mode: str):
+    """(plugin, target): this tree's tracked files as the next release ships them, the table row
+    of its version taken from those files (no release tag needed), and a repository its own
+    `init.py` or `adopt.py` installed, in local mode and committed (brief #2242 answer 7)."""
+    import kit_hashes  # noqa: PLC0415 - the table row of this tree
+
+    plugin = tmp_path / "plugin-example"
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=KIT_ROOT, capture_output=True, check=True
+    ).stdout.decode("utf-8")
+    for rel in filter(None, listed.split("\0")):
+        src = KIT_ROOT / rel
+        if src.is_file() and not src.is_symlink():
+            (plugin / rel).parent.mkdir(parents=True, exist_ok=True)
+            (plugin / rel).write_bytes(src.read_bytes())
+    manifest = json.loads((plugin / "kit" / "manifest.json").read_text(encoding="utf-8"))
+
+    def read(rel: str) -> bytes | None:
+        return (plugin / rel).read_bytes() if (plugin / rel).is_file() else None
+
+    snap = kit_hashes.snapshot_of(manifest, read)
+    table_path = plugin / "kit" / "hashes.json"
+    table = json.loads(table_path.read_text(encoding="utf-8"))
+    row = table["releases"].setdefault(str(manifest["kit_version"]), {"commits": []})
+    for name, digests in snap.items():
+        merged = row.setdefault(name, {})
+        for rel, digest in digests.items():
+            if digest not in merged.setdefault(rel, []):
+                merged[rel].append(digest)
+    table_path.write_text(json.dumps(table), encoding="utf-8")
+    target = make_repo(tmp_path / "product-example")
+    proc = subprocess.run(
+        [sys.executable, str(plugin / "scripts" / "agk" / f"{mode}.py"), str(target)],
+        capture_output=True,
+        text=True,
+        env=clean_env(),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    toml = target / "agk.toml"
+    text = toml.read_text(encoding="utf-8")
+    text, count = re.subn(r'(?m)^#? ?execution = "hosted"$', 'execution = "local"', text, count=1)
+    toml.write_text(text if count else 'execution = "local"\n' + text, encoding="utf-8")
+    commit(target, "install")
+    return plugin, target
+
+
+@pytest.mark.parametrize("mode", ["init", "adopt"])
+def test_req078_this_trees_own_install_passes_the_clean_moves_proof(tmp_path, mode):
+    """REQ-078: brief #2242 answer 7 (the class stays closed: a line of an installed start script
+    or template that the clean move would refuse fails here, on its own pull request, not after
+    the next release tag)."""
+    plugin, target = this_tree(tmp_path, mode)
+    dry = clean_cli(plugin, target)
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    assert "proof: no tracked file names a removed kit path" in dry.stdout.splitlines()
+    assert "delete .claude/settings.json (unchanged kit file)" in dry.stdout.splitlines()
+
+
+class _Plan:
+    def __init__(self, gone: list[str]) -> None:
+        self.gone = gone
+
+    def of(self, action: str) -> list:
+        return [type("Item", (), {"rel": rel})() for rel in self.gone] if action == "delete" else []
+
+
+def test_req078_the_machines_claude_folder_is_never_a_removed_path(tmp_path):
+    """REQ-078: brief #2242 answer 5 (the move writes the machine's uncommitted
+    `.claude/settings.local.json` into `.claude/`, so the folder stays though every kit file in it
+    goes; its kit files and a kit folder it empties are still removed paths)."""
+    target = tmp_path / "product-example"
+    for rel in (".claude/settings.json", ".claude/hooks/data_guard.py", "scripts/agk/x.py"):
+        (target / rel).parent.mkdir(parents=True, exist_ok=True)
+        (target / rel).write_text("x\n", encoding="utf-8")
+    gone = [".claude/settings.json", ".claude/hooks/data_guard.py", "scripts/agk/x.py"]
+    names = upgrade.removed_names(target, _Plan(gone))
+    assert ".claude" not in names
+    assert {".claude/settings.json", ".claude/hooks", "scripts/agk"} <= names
+    assert not upgrade.names_removed("New-Item -Path (Join-Path $worktree '.claude')", names)
+    assert upgrade.names_removed("Copy-Item '.claude/hooks/data_guard.py'", names)

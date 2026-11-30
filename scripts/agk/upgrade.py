@@ -1149,12 +1149,14 @@ def bare(word: str) -> str:
 
 
 def removed_names(target: Path, plan) -> set[str]:
-    """The removed files and the folders the removal empties, but the project's record folders."""
+    """The removed files and the folders the removal empties, but the project's record folders
+    and the folder of the machine's uncommitted `LOCAL_RULES`, which the move writes (brief #2242:
+    `.claude/` stays, so a start script may name it)."""
     import uninstall  # noqa: PLC0415 - only this command
 
     gone = {i.rel for i in plan.of("delete")}
     empty, _held = uninstall.emptied(target, gone)
-    own = uninstall.OWN_DIRS  # the folders of the project's own records stay (rule 2)
+    own = (*uninstall.OWN_DIRS, LOCAL_RULES)  # the project's records (rule 2), the machine's file
     return gone | {
         d for d in empty if not any(f"{d}/".startswith(o) or o.startswith(f"{d}/") for o in own)
     }
