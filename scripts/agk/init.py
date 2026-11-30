@@ -5,7 +5,8 @@
 """agk init: install the kit into an empty repository (SPEC-0001).
 
 Usage: python3 scripts/agk/init.py TARGET [--dry-run] [--unreleased]
-           [--login-from-env] [--solo] [--project-tests CMD] [--execution local|hosted]
+           [--login-from-env] [--solo] [--approvals chat|github] [--project-tests CMD]
+           [--execution local|hosted]
            [--layout plugin [--rehearsal]]
 
 `--layout plugin` (SPEC-0071 rule 2 as amendment 211 proposes, brief #1603, ADR-0683) starts the
@@ -113,7 +114,10 @@ PYTHON_TEST_NAMES = (
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 LOGIN_ENV = "AGK_SETUP_LOGIN"  # set by the steward from `gh api user`; init runs no command
 SETUP_FLAGS = ("--login-from-env", "--solo")
-SETUP_USAGE = "[--login-from-env] [--solo] [--project-tests CMD] [--execution local|hosted]"
+SETUP_USAGE = (
+    "[--login-from-env] [--solo] [--approvals chat|github] [--project-tests CMD]"
+    " [--execution local|hosted]"
+)
 SOLO_ADR = (
     "5. Review mode: `solo`, from the person's answer at setup that they run this alone\n"
     "   (SPEC-0062 rule 2 as amendment 208 proposes); the steward records it as a `Setup:`\n"
@@ -308,6 +312,10 @@ def setup_args(args: list[str]) -> tuple[list[str], dict]:
             setup["execution"] = next(words, "")
             if setup["execution"] not in EXECUTIONS:
                 raise Refusal("--execution takes local or hosted (setting: execution)")
+        elif word == "--approvals":  # brief #2229 answer 2 (ADR-0920)
+            setup["approvals"] = next(words, "")
+            if setup["approvals"] not in ("chat", "github"):
+                raise Refusal("--approvals takes chat or github (setting: steward.approvals)")
         else:
             rest.append(word)
     if setup.pop("login", False):
@@ -412,6 +420,11 @@ def apply_setup(items: dict[str, bytes], setup: dict | None) -> None:
         text["agk.toml"], count = EXECUTION_LINE.subn('execution = "local"', text["agk.toml"], 1)
         if not count:
             raise Refusal("the agk.toml template has no execution line (path class kit/templates/)")
+    if setup.get("approvals"):  # brief #2229 answer 2 (ADR-0920): the person's choice, kept
+        if re.search(r"(?m)^\[steward\]", text["agk.toml"]):
+            raise Refusal("agk.toml has a [steward] table already (setting: steward.approvals)")
+        sep = "" if text["agk.toml"].endswith("\n") else "\n"
+        text["agk.toml"] += f'{sep}\n[steward]\napprovals = "{setup["approvals"]}"\n'
     if "project_tests" in setup:
         line = "project_tests = " + json.dumps(setup["project_tests"])
         text["agk.toml"] = re.sub(r"(?m)^project_tests = .*$", lambda _: line, text["agk.toml"])

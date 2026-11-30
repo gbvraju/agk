@@ -284,6 +284,7 @@ from reviewers import (  # noqa: E402
     approvers_of,
     as_posted,
     authors_of,
+    chat_approvals,
     chat_yes,
     confirmed_comments,
     head_before_comment,
@@ -487,6 +488,7 @@ class Signers(NamedTuple):
     apps: list[str] | None
     solo: bool
     person: str | None
+    chat: bool = True  # brief #2229 (ADR-0920): `[steward] approvals` lets a chat yes count
 
 
 def signers_of(rules: Rules) -> Signers:
@@ -498,7 +500,8 @@ def signers_of(rules: Rules) -> Signers:
     solo = rules.data.get("review_mode", "team") == "solo"
     people = set(authors_of(rules.people)) | set(approvers_of(rules.people))
     person = people.pop() if solo and len(people) == 1 else None
-    return Signers(None if apps is None else [a.strip().lower() for a in apps], solo, person)
+    names = None if apps is None else [a.strip().lower() for a in apps]
+    return Signers(names, solo, person, chat_approvals(rules.data))
 
 
 class Stopped(Exception):
@@ -1626,7 +1629,7 @@ def owner_lifted(comments: list, number: int, sha: str, signers: Signers | None)
         return False
     for item in comments:
         posted = as_posted(item, True)
-        if not isinstance(posted, dict) or not chat_yes(item, True, [signers.person]):
+        if not isinstance(posted, dict) or not chat_yes(item, True, [signers.person], signers.chat):
             continue
         found = OWNER_LIFT.fullmatch(first_line(posted))
         if found and int(found[1]) == number and found[2] == sha:

@@ -177,7 +177,9 @@ def test_req066_the_setting_is_read_and_refused_naming_it(tmp_path):
     with (root / "agk.toml").open("a", encoding="utf-8") as handle:
         handle.write("auto_file = 2\nfix_briefs = true\n")
     found = steward_settings(root)  # fix list item 5: only settle_amendments is refused
-    assert found == {"auto_file": 2, "fix_briefs": True, "settle_amendments": False}
+    assert found == {
+        "auto_file": 2, "fix_briefs": True, "settle_amendments": False, "approvals": "chat"
+    }
     assert "principle 6" in (settle_refusal(root) or "")
     assert "steward.settle_amendments" in (settle_refusal(root) or "")
     assert settle_refusal(project(tmp_path, on=True)) is None

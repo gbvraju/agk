@@ -59,7 +59,10 @@ steward is SPEC-0059's exactly, and it never changes `review_mode` itself.
   line it prints with `steward.py record --kind Setup`: the models, the builders, `max_builders`, `pr_mode`, the
   reviewers file and, adopted, the proposed test command. It asks only the plain questions it prints ("Will you run this
   alone, or with a team?" and "When do you rest?"), runs `setup` again with `--answer "<their words>"`, records that
-  line too and runs the `run:` command it prints: init or adopt puts the signed-in login on both reviewer lines (read
+  line too; on the answer alone it asks "How will you approve: by confirming here in the chat (recommended), or by
+  commenting on GitHub yourself?" and runs `setup` once more with `--approvals "<their words>"`, which writes
+  `[steward] approvals` (brief #2229, ADR-0920: under `"github"` the steward prints each approval for the person to
+  paste), and runs the `run:` command it prints: init or adopt puts the signed-in login on both reviewer lines (read
   by `gh api user`, never printed), writes `review_mode = "solo"` with its line in the install's ADR on the answer
   alone, and writes the test command, all in the install pull request. Before writing a proposed test command it runs
   it once and says plainly whether it passed, failed or found no tests; a failing command is still written. After the

@@ -788,7 +788,13 @@ def capacity_settings(root: Path) -> dict | None:
 
 # --- the [steward] table (SPEC-0059 rule 12, brief #1320, ADR-0557) -----------------------------
 
-STEWARD_DEFAULTS = {"auto_file": 0, "fix_briefs": False, "settle_amendments": False}  # ADR-0813
+STEWARD_DEFAULTS = {
+    "auto_file": 0,
+    "fix_briefs": False,
+    "settle_amendments": False,  # ADR-0813
+    "approvals": "chat",  # brief #2229 (ADR-0920): how a solo person approves
+}
+APPROVAL_CHANNELS = ("chat", "github")
 STEWARD_SWITCHES = ("fix_briefs", "settle_amendments")  # brief #1715 (ADR-0714), brief #1957
 
 
@@ -802,7 +808,8 @@ def steward_settings(root: Path) -> dict:
     `steward_owner.py fix-brief` writes a brief's mechanical lines (brief #1715), `false` unset.
     `settle_amendments`: whether the steward settles a correction or implementation amendment
     (brief #1957, ADR-0813), `false` unset, and read as `false` until principle 6 holds ADR-0813's
-    clause (`settle_refusal` names principle 6)."""
+    clause (`settle_refusal` names principle 6). `approvals`: `"chat"` (unset) or `"github"`, how a
+    solo person approves (brief #2229, ADR-0920)."""
     try:
         table = config_source(root).get("steward", {})
     except (OSError, ValueError):
@@ -812,6 +819,8 @@ def steward_settings(root: Path) -> dict:
     for key, value in table.items():
         number = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 3
         ok = isinstance(value, bool) if key in STEWARD_SWITCHES else number or value is False
+        if key == "approvals":
+            ok = isinstance(value, str) and value in APPROVAL_CHANNELS
         if key not in STEWARD_DEFAULTS or not ok:
             raise StewardSettingError(f"the [steward] table is refused (setting: steward.{key})")
     found = {**STEWARD_DEFAULTS, **table}

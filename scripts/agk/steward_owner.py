@@ -1261,10 +1261,24 @@ def posts_approval(root: Path) -> bool:
     """Brief #1691 answer 1 (ADR-0704): the steward posts an `Approve:`, `Confirmed:` or `Owner
     lift:` itself only in solo mode with one person listed. Brief #2186 answer 2 (ADR-0908): a
     cloud session too (`common.REMOTE_RUNTIME`), since the post carries the person's quote for
-    the asked head and so counts though GitHub marks it with an agent app (`reviewers.chat_yes`)."""
+    the asked head and so counts though GitHub marks it with an agent app (`reviewers.chat_yes`).
+    Brief #2229 (ADR-0920): only when the person chose the chat (`[steward] approvals`); under
+    `"github"` the line is printed for the person to paste from their own account."""
     import reviewers
 
-    return reviewers.solo_person(root) is not None
+    return reviewers.solo_person(root) is not None and chat_chosen(root)
+
+
+def chat_chosen(root: Path) -> bool:
+    """`[steward] approvals` at ROOT lets the steward's chat post count (`chat_approvals`)."""
+    import reviewers
+
+    from config import config_source
+
+    try:
+        return reviewers.chat_approvals(config_source(root))
+    except (OSError, ValueError):
+        return False
 
 
 def read_back(root: Path, posted: dict) -> str | None:
@@ -1277,7 +1291,7 @@ def read_back(root: Path, posted: dict) -> str | None:
         return "this approval cannot be read back; it may not count (setting: agent_apps)"
     person = reviewers.solo_person(root)
     if reviewers.via_agent(found, agent_apps(root)) and not reviewers.chat_yes(
-        found, True, [person] if person else []
+        found, True, [person] if person else [], chat_chosen(root)
     ):
         return (
             "this approval does not count: it was posted through an agent app (setting: agent_apps)"
