@@ -393,8 +393,12 @@ def restart(root: Path, roles: list[str], yes: bool) -> tuple[int, dict, list[st
     steps, lines = [], []
     for role in roles:
         if role == "conductor":
-            watchdog = [sys.executable, str(PLUGIN / "scripts" / "agk" / "conductor.py"),
-                        "watchdog", "--conductor-only"]  # fmt: skip  (no builder pass: rule 15)
+            watchdog = [
+                sys.executable,
+                str(PLUGIN / "scripts" / "agk" / "conductor.py"),
+                "watchdog",
+                "--conductor-only",
+            ]  # fmt: skip  (no builder pass: rule 15)
             code, out = run_out(watchdog, root)
             said = out.strip().splitlines()
             lines += said
@@ -767,13 +771,27 @@ def write_settings(root: Path, find, today: str, back: bool = False) -> list[str
     return [
         f"changed: agk.toml ({', '.join(shown(i) for i in items)})",
         f"adr: wrote {rel} (ADR-{number:04d}, Proposed)", f"branch: {branch}", f"body: {path}", "",
-        "then you run, in this folder (setup commits, pushes and merges nothing):",
+        sender(root),
         f'  git add agk.toml {rel} && git commit -m "{message}"',
         f"  python3 scripts/agk/prepush.py --record --body {path}",
         f"  git push -u origin {branch}",
         f'  python3 {Path(opener).resolve().as_posix()} open --body {path} --branch {branch} '
         f'--title "The project settings {what}"',
     ]  # fmt: skip
+
+
+def sender(root: Path) -> str:
+    """Rule 9 by amendment 269 (brief #2250, ADR-0930): with `[steward] run_setup` on, the steward
+    runs the lines after the plan's one yes; off, or unreadable, the person runs them."""
+    import config as settings  # noqa: PLC0415 - read only when a change is written
+
+    try:
+        on = settings.steward_settings(root)["run_setup"]
+    except common.CheckError:
+        on = False
+    if on:
+        return "then the steward runs, in this folder, after the plan's one yes (it never merges):"
+    return "then you run, in this folder (setup commits, pushes and merges nothing):"
 
 
 def lookup(config: dict, table: str | None, key: str):
@@ -799,9 +817,13 @@ def load_record(root: Path) -> dict:
     settings = found.get("settings", []) if isinstance(found, dict) else None
     keys = ("avds", "profile", "packages", "env_before")  # the mobile part's (brief #2185)
     lists = [found.get(k, []) for k in keys] if tasks is not None else []
-    if not (isinstance(tasks, list) and all(isinstance(t, str) for t in tasks)
-            and isinstance(settings, list) and all(isinstance(s, dict) for s in settings)
-            and all(isinstance(v, list) and all(isinstance(i, str) for i in v) for v in lists)):
+    if not (
+        isinstance(tasks, list)
+        and all(isinstance(t, str) for t in tasks)
+        and isinstance(settings, list)
+        and all(isinstance(s, dict) for s in settings)
+        and all(isinstance(v, list) and all(isinstance(i, str) for i in v) for v in lists)
+    ):
         raise wsl.Refusal("the record cannot be read; nothing done (setting: setup.json)")
     return found
 
@@ -882,8 +904,11 @@ def back(root: Path, today: str, yes: bool) -> tuple[int, dict, list[str]]:
             steps.append(row("settings", "failed", str(exc)))
     steps = mobile + steps
     pending = [r["step"] for r in steps if r["result"] in ("waiting", "failed")]
-    return (1 if pending else 0), table | {"steps": steps, "pending": pending}, [
-        *lines, *kept_lines, KEPT]
+    return (
+        (1 if pending else 0),
+        table | {"steps": steps, "pending": pending},
+        [*lines, *kept_lines, KEPT],
+    )
 
 
 def tool_of(args: list[str]) -> str | None:
@@ -1449,35 +1474,71 @@ def mobile_rows(machine: dict, repo: dict, root: Path) -> list[dict]:
                missing_note("android_sdk", machine, "the Android command-line tools")),
     ]  # fmt: skip
     for package, step in SDK_STEPS.items():
-        rows.append(either(step, package in (m.get("packages") or []), f"{package} installed",
-                           missing_note(step, machine, f"the SDK package {package}")))
+        rows.append(
+            either(
+                step,
+                package in (m.get("packages") or []),
+                f"{package} installed",
+                missing_note(step, machine, f"the SDK package {package}"),
+            )
+        )
     rows.append(either("maestro", m.get("maestro"), f"Maestro {m.get('maestro')}",
                        missing_note("maestro", machine, "Maestro")))  # fmt: skip
     if os_name == "Darwin":
-        rows.append(either("xcode", m.get("xcode"), "Xcode's command-line tools",
-                           missing_note("xcode", machine, "Xcode's command-line tools")))
+        rows.append(
+            either(
+                "xcode",
+                m.get("xcode"),
+                "Xcode's command-line tools",
+                missing_note("xcode", machine, "Xcode's command-line tools"),
+            )
+        )
         if repo.get("ios"):
-            rows.append(either("ios_runtime", m.get("ios_runtime"), "an iOS simulator runtime",
-                               missing_note("ios_runtime", machine, "an iOS simulator runtime")))
+            rows.append(
+                either(
+                    "ios_runtime",
+                    m.get("ios_runtime"),
+                    "an iOS simulator runtime",
+                    missing_note("ios_runtime", machine, "an iOS simulator runtime"),
+                )
+            )
     no_kvm = os_name == "Linux" and m.get("kvm") is False
     if no_kvm:
         rows.append(row("virtualisation", "waiting", NO_KVM))
     avds = matrix_avds(root)
     if avds is None:
-        rows.append(row("device_list", "waiting", "no device list: docs/test/device-matrix.md "
-                        "names the devices (the mobile gates' file); no AVD is planned"))
+        rows.append(
+            row(
+                "device_list",
+                "waiting",
+                "no device list: docs/test/device-matrix.md "
+                "names the devices (the mobile gates' file); no AVD is planned",
+            )
+        )
     for name, size in avds or []:
         step = f"avd {name}"
         if no_kvm:
             rows.append(row(step, "waiting", "no AVD: no hardware virtualisation on this machine"))
         else:
-            rows.append(either(step, name in (m.get("avds") or []), "made, not started",
-                               f"to create from the device list ({size}); never started"))
+            rows.append(
+                either(
+                    step,
+                    name in (m.get("avds") or []),
+                    "made, not started",
+                    f"to create from the device list ({size}); never started",
+                )
+            )
     todo = [r for r in rows if r["result"] == "waiting" and r["step"] in MOBILE_MB]
     free = machine.get("disk_free_gb")
     if todo and isinstance(free, int | float) and free < MOBILE_DISK_GB:
-        rows.append(row("disk", "waiting", f"not enough disk: about {MOBILE_DISK_GB} GB needed, "
-                        f"{free:.0f} GB free; nothing installs until space is free"))
+        rows.append(
+            row(
+                "disk",
+                "waiting",
+                f"not enough disk: about {MOBILE_DISK_GB} GB needed, "
+                f"{free:.0f} GB free; nothing installs until space is free",
+            )
+        )
     names = env_wanted(machine, repo)
     have = m.get("test_env") or []
     rows.append(either("test_env", all(n in have for n in names), f"AGK_TEST_ENV has "
@@ -1552,18 +1613,26 @@ def mobile_setup(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int,
             args = (["winget", "install", "--id", route, *WINGET_FLAGS] if os_name == "Windows"
                     else [*sudo, *LINUX_INSTALL[manager], route])  # fmt: skip
             code = run_cmd(args, root)
-            done["java"] = row("java", "failed" if code else "done",
-                               f"{route}: exit {code}" if code else f"{route} installed")
+            done["java"] = row(
+                "java",
+                "failed" if code else "done",
+                f"{route}: exit {code}" if code else f"{route} installed",
+            )
             if code:
                 stop = f"stop: java did not install and nothing after it ran (exit {code})"
     packages = [p for p, s in SDK_STEPS.items() if s in waiting]
     if not stop and packages and "android_sdk" not in waiting:
         code = run_cmd([tool("sdkmanager", "sdkmanager"), "--install", *packages], root)
         for p in packages:
-            done[SDK_STEPS[p]] = row(SDK_STEPS[p], "failed" if code else "done",
-                                     f"sdkmanager: exit {code}; when the licences are not yet "
-                                     "accepted run `sdkmanager --licenses` yourself, then "
-                                     "/agk:setup mobile again" if code else f"{p} installed")
+            done[SDK_STEPS[p]] = row(
+                SDK_STEPS[p],
+                "failed" if code else "done",
+                f"sdkmanager: exit {code}; when the licences are not yet "
+                "accepted run `sdkmanager --licenses` yourself, then "
+                "/agk:setup mobile again"
+                if code
+                else f"{p} installed",
+            )
         if code:
             stop = "stop: the SDK packages did not install and nothing after them ran"
         else:
@@ -1579,8 +1648,11 @@ def mobile_setup(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int,
         args = [tool("avdmanager", "avdmanager"), "create", "avd", "-n", name, "-k",
                 SYSTEM_IMAGE, "-d", device_of(sizes.get(name, ""))]  # fmt: skip
         code = run_cmd(args, root)
-        done[step] = row(step, "failed" if code else "done",
-                         f"avdmanager: exit {code}" if code else "made, not started")
+        done[step] = row(
+            step,
+            "failed" if code else "done",
+            f"avdmanager: exit {code}" if code else "made, not started",
+        )
         if code:
             stop = f"stop: {name} was not made and nothing after it ran"
         else:
@@ -1614,8 +1686,11 @@ def undo_mobile(root: Path, record: dict, yes: bool) -> tuple[list[dict], list[s
     steps = []
     if avds:
         gone = [n for n in avds if n not in kept]
-        steps.append(row("avds", "failed", f"not deleted: {', '.join(kept)}; run /agk:setup back "
-                         "again") if kept else row("avds", "done", f"deleted: {', '.join(gone)}"))
+        steps.append(
+            row("avds", "failed", f"not deleted: {', '.join(kept)}; run /agk:setup back again")
+            if kept
+            else row("avds", "done", f"deleted: {', '.join(gone)}")
+        )
     left = []
     for entry in profile:
         if entry == WINDOWS_ENV:
@@ -1762,8 +1837,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"setup: {exc}")
             return 1
         return 0
-    rows = [*check_rows(machine, repo), *mobile_rows(machine, repo, root),
-            *proof_rows(root, machine, repo, args.form == "status")]
+    rows = [
+        *check_rows(machine, repo),
+        *mobile_rows(machine, repo, root),
+        *proof_rows(root, machine, repo, args.form == "status"),
+    ]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
     team = team_view(repo, roles[0])
     if args.json:

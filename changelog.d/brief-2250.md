@@ -1,0 +1,1 @@
+- Steward: with `[steward] run_setup` on (unset: on in solo mode, off in team mode) the steward runs the day-zero GitHub commands and sends the setup settings change itself after the one yes; the guard allows only day zero's `gh repo create` into an empty start and denies a `gh repo` delete, archive, rename or visibility change (brief #2250, ADR-0930)

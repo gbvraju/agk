@@ -12,9 +12,9 @@
         person's Claude folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`); `<hash>` is the greeting
         mark's folder hash (SPEC-0066 rule 8). Without `--yes` it writes nothing (exit 2)
     day_zero.py commands --name NAME [--shell posix|powershell] [--step N] [--public]
-        prints step N (default 1) of the seven commands that create the repository, for the person
-        to run, private unless `--public`; the steward never runs them and shows the next only after
-        an exit of 0
+        prints step N (default 1) of the seven commands that create the repository, private unless
+        `--public`; with `[steward] run_setup` on the steward runs each after the one yes, else the
+        person does (brief #2250, ADR-0930); the next step only after an exit of 0
     day_zero.py write --root DIR [--folder DIR] [--answers FILE]
         writes the kept answers to `docs/sources/day-zero.md` of DIR (SPEC-0043 rule 1, `Kind:
         other`), and with `--answers` the `vision` skill's answers file (its `answers` on rule 4's

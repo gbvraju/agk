@@ -190,6 +190,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
         "fix_briefs": False,
         "settle_amendments": False,
         "approvals": "chat",  # brief #2229 (ADR-0920)
+        "run_setup": True,  # brief #2250 (ADR-0930): unset in solo
     }
     for value, want in (("false", False), ("3", 3), ("0", 0)):
         root = project(tmp_path, f"[steward]\nauto_file = {value}\n")
@@ -198,6 +199,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
             "fix_briefs": False,
             "settle_amendments": False,
             "approvals": "chat",
+            "run_setup": True,
         }
     for table in ("auto_file = 4", "auto_file = true", "auto_file = '1'", "other = 1", "x = -1"):
         root = project(tmp_path, f"[steward]\n{table}\n")
@@ -523,3 +525,23 @@ def test_req053_a_direct_brief_or_found_bug_label_write_stays_denied(tmp_path, c
     found = bash(project(tmp_path), command)
     assert found is not None and found["permissionDecision"] == "deny"
     assert RULE in found["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["gh repo delete demo --yes", "gh repo archive example-org/demo", "gh repo rename demo2",
+     "gh repo edit --visibility public", "gh repo create demo --private"],
+)  # fmt: skip
+def test_req072_the_gh_repo_verbs_that_change_a_repository_are_denied(tmp_path, command):
+    """REQ-072 (brief #2250, ADR-0930): rule 11 by amendment 271: a delete, archive, rename, a
+    visibility change and any create but day zero's are denied, naming the path class."""
+    found = bash(project(tmp_path), command)
+    assert found and found["permissionDecision"] == "deny"
+    assert "(path class: gh repo)" in found["permissionDecisionReason"]
+
+
+def test_req072_gh_repo_reads_and_issues_on_pass(tmp_path):
+    """REQ-072 (brief #2250): `gh repo view` and `gh repo edit --enable-issues` stay allowed."""
+    root = project(tmp_path)
+    assert bash(root, "gh repo view example-org/demo") is None
+    assert bash(root, "gh repo edit --enable-issues") is None

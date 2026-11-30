@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes install the missing tools, propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. It never commits, pushes or merges.
+description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes install the missing tools, propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. With `[steward] run_setup` on (unset: on in solo mode, off in team mode), the steward sends the settings change itself after the yes; it never merges.
 disable-model-invocation: true
 argument-hint: "[status|restart|mobile|back]"
 ---
@@ -103,8 +103,12 @@ tool shows as `waiting` with what to install, and step 5 installs it on the plan
    ```
 
    It writes only the settings the project does not already hold, with the project's ADR, on a new branch, and prints
-   the commands that save, check and send the change; show them for the person to run. When it says every setting
-   already matches, or the answer was "for me only", there is nothing to send. You never run those commands yourself.
+   the commands that save, check and send the change. With `[steward] run_setup` on (its line reads `then the steward
+   runs`), run them yourself in order on the same yes, each only on the previous one's exit 0: the commit, `prepush.py
+   --record`, the push of the new branch and the `open` line; a failed `prepush.py` stops before the push, naming the
+   check. Then tell the person the change waits for their merge. With it off (`then you run`), show them for the person
+   to run. When it says every setting already matches, or the answer was "for me only", there is nothing to send. You
+   never merge, never enable auto-merge and never push the default branch.
 7. On Windows, when the person chose WSL 2 (`windows=wsl`) and the AI work runs on this machine or for them only, run
    the WSL form after the same yes, with the same answers. Podman is the engine unless the person chose Docker
    (`--answer engine=docker`). Show its lines as printed: `/agk:wsl`'s plan, the table and the status lines.
@@ -171,9 +175,9 @@ missing is `waiting`, with its size and time.
    ```
 
    It removes only the scheduler tasks it recorded, by their names, and prepares the reverse of the settings it
-   proposed that the project still holds, with the project's ADR, on a new branch; show the printed commands for the
-   person to run. It never uninstalls a tool, never removes a worktree and never deletes data, and you never run those
-   commands yourself. A `failed` row names what to run again.
+   proposed that the project still holds, with the project's ADR, on a new branch; send the printed commands as step
+   6 of `/agk:setup` sends them (yourself with `run_setup` on, else shown for the person to run). It never uninstalls a
+   tool, never removes a worktree and never deletes data, and you never merge. A `failed` row names what to run again.
 
 Never ask for, store or print a password or a sign-in secret; the command never shows a remote's or a proxy's
 credentials.

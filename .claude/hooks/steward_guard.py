@@ -19,11 +19,13 @@ answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `me
 auto-merge, a push to the default branch, a force push, a tag (any refspec form, `--follow-tags`, a
 push setting, a `git config` or `-c` that writes one, an alias and `update-ref`, read with the local
 `for-each-ref` and `config`; a push it cannot judge fails closed; brief #1834, ADR-0763); a change
-to a file under `.github/`, the ruleset, a required check or a secret; an issue creation whose
-`Priority:` is above `[steward] auto_file` with no `Owner said` line; any label write other than
-`agk:parked` and `agk-steward`, and `agk-kit-defect` on a new issue (brief #1411, ADR-0594), so
-`agk-brief` only through `steward_owner.py file-brief` and, on an open `found-bug` issue,
-`steward_owner.py promote` (brief #2245, ADR-0927); an issue body edit unless `[steward]
+to a file under `.github/`, the ruleset, a required check or a secret; a `gh repo` delete, archive,
+rename, visibility change or create other than day zero's exact form into a folder with no `origin`
+and one commit, and that create with `[steward] run_setup` off (brief #2250, ADR-0930); an issue
+creation whose `Priority:` is above `[steward] auto_file` with no `Owner said` line; any label
+write other than `agk:parked` and `agk-steward`, and `agk-kit-defect` on a new issue (brief #1411,
+ADR-0594), so `agk-brief` only through `steward_owner.py file-brief` and, on an open `found-bug`
+issue, `steward_owner.py promote` (brief #2245, ADR-0927); an issue body edit unless `[steward]
 fix_briefs = true` (brief #1715, ADR-0714); a comment or issue body it cannot read (fail closed); a
 GraphQL call (`CLAUDE.md item 10`); a post to the kit repository from another project whose title or
 body the outbound data guard (`scripts/agk/steward_outbound.py`, rule 6, ADR-0561) matches or cannot
@@ -521,11 +523,55 @@ def option_values(words: list[str], flags: frozenset[str]) -> list[str]:
     return out
 
 
+REPO_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # as `day_zero.NAME`
+REPO_CHANGES = frozenset({"create", "delete", "archive", "unarchive", "rename"})
+
+
+def run_setup_on(project: Path) -> bool | None:
+    """`[steward] run_setup` as `config.steward_settings` reads it; None when it cannot be read."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "agk"))
+    try:
+        import config  # noqa: PLC0415 - the kit's own folder, only for a `gh repo` change
+
+        return bool(config.steward_settings(project)["run_setup"])
+    except Exception:  # noqa: BLE001 - an unreadable setting fails closed
+        return None
+
+
+def repo_problem(words: list[str], cwd: Path, project: Path) -> str | None:
+    """Rule 11 by amendment 271 (brief #2250, ADR-0930): day zero's create into an empty start is
+    the one `gh repo` change; another create, a delete, archive, rename or visibility change is
+    denied. A create with `[steward] run_setup` off is the person's to run."""
+    verb = words[2] if len(words) > 2 else ""
+    if verb == "edit" and any(w.split("=", 1)[0] == "--visibility" for w in words[3:]):
+        return reason("a visibility change", "gh repo")
+    if verb not in REPO_CHANGES:
+        return None
+    deny = reason("a repository change other than day zero's create", "gh repo")
+    rest = words[3:]
+    if verb != "create" or len(rest) != 7 or not REPO_NAME.match(rest[0]):
+        return deny
+    if rest[1] not in ("--private", "--public") or rest[2:] != [
+        "--source", ".", "--remote", "origin", "--push"
+    ]:  # fmt: skip
+        return deny
+    remotes, count = git_read([], cwd, "remote"), git_read([], cwd, "rev-list", "--count", "HEAD")
+    if remotes is None or count is None or remotes[0] or count[0]:
+        return deny
+    if remotes[1].strip() or count[1].strip() != "1":
+        return deny
+    if not run_setup_on(project):
+        return f"steward guard: {RULE} denies a repository create (setting: steward.run_setup)"
+    return None
+
+
 def gh_problem(words: list[str], cwd: Path, project: Path) -> str | None:
     sub = words[1] if len(words) > 1 else ""
     verb = words[2] if len(words) > 2 else ""
     if sub == "api":
         return api_problem(words[2:], cwd, project)
+    if sub == "repo" and (problem := repo_problem(words, cwd, project)):
+        return problem
     if sub == "pr" and verb == "merge":
         return reason("a merge or auto-merge", "pull request")
     if sub == "release" or (sub == "workflow" and verb in ("run", "enable", "disable")):
