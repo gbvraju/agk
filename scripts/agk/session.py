@@ -1989,6 +1989,9 @@ class Survey:
     held: list = field(
         default_factory=list
     )  # (brief number, globs) of taken briefs, no pull request
+    opened: list = field(
+        default_factory=list
+    )  # (brief number, globs): taken, its pull request open
     free: list = field(default_factory=list)  # the briefs left, in the order of rule 3
     files: dict = field(default_factory=dict)  # pull request number -> its changed files
     briefs: dict = field(default_factory=dict)  # brief number -> its issue
@@ -2284,6 +2287,8 @@ def survey(
             )
             if running and brief["number"] not in named:
                 found.held.append((brief["number"], touches_of(brief["body"])))
+            elif running:  # brief #2238: its `Touches:` hold while its pull request is open
+                found.opened.append((brief["number"], touches_of(brief["body"])))
 
     sort(issues, prs)
     if red:  # brief #1052: each fix brief of the alarm goes beside it, before capacity and overlap
@@ -2354,7 +2359,7 @@ def overlap(root, s: Survey, brief: dict) -> str | None:
     mine = [
         g for g in touches_of(brief["body"]) if not any(r.fullmatch(literal(g)) for r in shared)
     ]
-    for number, theirs in s.held:
+    for number, theirs in [*s.held, *s.opened]:  # brief #2238: an open pull request's brief too
         if any(literal(a).startswith(literal(b)) or literal(b).startswith(literal(a))
                for a in mine for b in theirs):  # fmt: skip
             return f"overlaps the taken brief #{number}"

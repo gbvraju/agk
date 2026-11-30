@@ -686,6 +686,16 @@ def running_conflict(root, s: Survey, brief: dict, shared: list) -> dict | None:
             ) is True:
                 continue
             return lifted or {"brief": brief["number"], "pull_request": pr["number"], "why": found}
+        if file := opened_clash(root, s, pr, mine, shared):  # brief #2238
+            if (
+                lifted := dependency_wait(s, brief["number"], pr_brief(pr), pr["number"], file)
+            ) is True:
+                continue
+            return lifted or {
+                "brief": brief["number"],
+                "waits_for": pr_brief(pr),
+                "why": f"both touch {file}",
+            }
     return None
 
 
@@ -696,6 +706,15 @@ def conflict_file(why: str) -> str:
     """The path that a `file_conflict` reason names, read by its pattern (brief #1432); the whole
     reason when its words ever change, so the `starts ahead of` line never raises."""
     return found[1] if (found := CONFLICT_FILE.fullmatch(why)) else why
+
+
+def opened_clash(root, s: Survey, pr: dict, mine: list[str], shared: list) -> str | None:
+    """The file these entries share with the `Touches:` of the taken brief that an open builder
+    pull request names, else None (brief #2238): early pushes of tests alone never hide the files
+    the brief will change. A pull request with no `Brief:` line, or whose brief has no live take,
+    holds by its changed files only."""
+    theirs = dict(s.opened).get(pr_brief(pr))
+    return clash(mine, unshared(root, entries_of(root, theirs), shared)) if theirs else None
 
 
 def pull_conflict(s: Survey, pr: dict, mine: list[str], shared: list) -> str | None:
@@ -718,14 +737,16 @@ def holders(root, s: Survey, held: list[dict], now: datetime) -> list[dict]:
     limit = flow_int(root, "stall_minutes", STALL_MINUTES, 4)
     shared = exempt(root)
     rows: list[dict] = []
+
+    def holds(pr: dict, mine: list[str]) -> bool:  # its files, then its brief's (brief #2238)
+        return bool(pull_conflict(s, pr, mine, shared) or opened_clash(root, s, pr, mine, shared))
+
     for pr in s.builders:
         briefs = {
             b["number"]
             for b in held
             if b["number"] != pr_brief(pr)
-            and pull_conflict(
-                s, pr, unshared(root, entries_of(root, touches_of(b["body"])), shared), shared
-            )
+            and holds(pr, unshared(root, entries_of(root, touches_of(b["body"])), shared))
             and not dependency_path(s, pr_brief(pr), b["number"])  # brief #1432
         }
         if not briefs:
@@ -768,8 +789,12 @@ def hold_pairs(
             if found := clash(mine, unshared(root, entries_of(root, theirs), shared)):
                 pairs.append((number, other, found))
         for pr in s.builders:
-            if pr_brief(pr) != number and (why := pull_conflict(s, pr, mine, shared)):
+            if pr_brief(pr) == number:
+                continue
+            if why := pull_conflict(s, pr, mine, shared):
                 pairs.append((number, pr["number"], why.split(" ", 2)[2]))
+            elif file := opened_clash(root, s, pr, mine, shared):  # brief #2238
+                pairs.append((number, pr["number"], file))
     return pairs
 
 
