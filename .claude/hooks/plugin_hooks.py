@@ -19,7 +19,7 @@ stdin, and passes back a refusal unchanged:
 - the safety floor (brief #2218, ADR-0919) only for a clean project: a Bash or PowerShell command
   any part of which matches a `Bash(...)` entry of the deny list of the plugin's own
   `.claude/settings.json` is refused in every session, naming its class (`git history`, `direct
-  merge`), never the command. A part that names `merge_cleared.py` is the one merge path.
+  merge`), never the command. The conductor's merge path matches no deny entry, so it passes.
 
 The project is the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`). It fails closed:
 input it cannot read, or a guard that is missing, crashes or passes `GUARD_SECONDS`, denies a
@@ -51,7 +51,11 @@ GUARD_SECONDS = 4  # each PreToolUse guard; two fit the hook's 10-second budget
 DENY = "plugin hooks: cannot-judge (hook input or guard): ask the person to run it"
 FLOOR_TOOLS = {"bash", "powershell"}
 PARTS = re.compile(r"&&|\|\||[;|&\n]")  # the parts of a compound line, each matched alone
-FLOOR_CLASSES = (("merge", "direct merge"), ("git push", "git history"), ("git reset", "git history"))
+FLOOR_CLASSES = (
+    ("merge", "direct merge"),
+    ("git push", "git history"),
+    ("git reset", "git history"),
+)
 REFUSED = (
     "plugin hooks: refused ({}): a command of the kit's deny list (path class .claude/, the "
     "plugin's settings); a person runs it in their own terminal"
@@ -107,7 +111,7 @@ def floor(payload: dict) -> str | None:
     patterns = deny_patterns()
     for part in PARTS.split(command):
         part = " ".join(part.split())
-        if not part or "merge_cleared.py" in part:
+        if not part:
             continue
         for pattern, name in patterns:
             if pattern.fullmatch(part):

@@ -23,9 +23,10 @@ direct merge passed it (exit 0, measured in a scratch clean project, 2026-11-30)
    `||`, `;`, `|`, `&` and new lines, spaces collapsed) matches a `Bash(...)` entry of the deny list of the plugin's own
    `.claude/settings.json`, read from the plugin and never from a copy (`:*` a prefix, `*` any text). It does so for
    every session, with or without an agent, before any guard runs. The refusal names the class (`git history`,
-   `direct merge`, else `deny list`) and the path class `.claude/`, never the command. A part that names
-   `merge_cleared.py` is the one merge path and is not matched. An `agk.toml` or a plugin settings file that cannot be
-   read fails closed with the fixed `DENY` line for these two tools.
+   `direct merge`, else `deny list`) and the path class `.claude/`, never the command. The conductor's
+   `merge_cleared.py` matches no deny entry, so it passes with no exception in the hook (an exception by name would let
+   `gh pr merge 3 # merge_cleared.py` through); a test runs each allow entry of the settings through the floor. An
+   `agk.toml` or a plugin settings file that cannot be read fails closed with the fixed `DENY` line for these two tools.
 2. An installed project, the kit's own tree and a project with no `agk.toml` keep their own `.claude/settings.json`:
    the hook adds no floor there, so nothing runs twice.
 3. `local_rules` moves from `upgrade.py` to `common.py` (one form, ADR-0612 decision 4); `init.py --layout plugin`

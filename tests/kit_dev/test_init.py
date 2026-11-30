@@ -849,7 +849,7 @@ def test_req078_a_clean_init_writes_the_machine_rules_naming_the_plugin_folder(t
 
 
 def test_req078_a_clean_init_keeps_an_existing_machine_rules_file(target):
-    """REQ-078: brief #2218 answer 2 (a person's own file is never overwritten, as the migration)."""
+    """REQ-078: brief #2218 answer 2 (a person's own file is kept, as the migration keeps it)."""
     local = target / ".claude" / "settings.local.json"
     local.parent.mkdir()
     local.write_text('{"permissions": {"allow": ["Read"]}}\n', encoding="utf-8")

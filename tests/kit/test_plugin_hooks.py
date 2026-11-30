@@ -406,9 +406,9 @@ FLOOR = {
 }
 
 
-def deny_rules() -> list[str]:
+def settings_rules(kind: str) -> list[str]:
     data = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    return [r[5:-1] for r in data["permissions"]["deny"] if r.startswith("Bash(")]
+    return [r[5:-1] for r in data["permissions"][kind] if r.startswith("Bash(")]
 
 
 def sample(rule: str) -> str:
@@ -422,7 +422,7 @@ def sample(rule: str) -> str:
 def test_req078_a_clean_project_denies_the_floor_commands_in_every_session(
     tmp_path, plugin, agent, command
 ):
-    """REQ-078: brief #2218 answers 1 and 6 (with or without an agent; the class, not the command)."""
+    """REQ-078: brief #2218 answers 1 and 6 (any session; the class is named, not the command)."""
     root = project(tmp_path, "clean")
     line = reason(plugin_pre(plugin, root, pre(root, "Bash", agent, command=command)))
     assert line and FLOOR[command] in line
@@ -438,7 +438,7 @@ def test_req078_an_installed_project_keeps_its_own_settings_for_the_floor(
     assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command))) is None
 
 
-@pytest.mark.parametrize("rule", deny_rules())
+@pytest.mark.parametrize("rule", settings_rules("deny"))
 def test_req078_each_bash_deny_entry_of_the_settings_is_denied_in_a_clean_project(
     tmp_path, plugin, rule
 ):
@@ -470,18 +470,28 @@ def test_req078_the_floor_holds_for_the_powershell_tool(tmp_path, plugin):
     assert line and "git history" in line
 
 
-@pytest.mark.parametrize(
-    "command",
-    [
-        "git status",
-        "git push origin claude/brief-1",
-        "python3 /opt/example/plugin/scripts/agk/merge_cleared.py --pr 3",
-    ],
-)
-def test_req078_ordinary_commands_and_merge_cleared_pass_the_floor(tmp_path, plugin, command):
-    """REQ-078: brief #2218 answer 4 (the plugin's `merge_cleared.py` is the one merge path)."""
+@pytest.mark.parametrize("rule", settings_rules("allow"))
+def test_req078_each_allowed_command_of_the_settings_passes_the_floor(tmp_path, plugin, rule):
+    """REQ-078: brief #2218 answer 4 (the conductor's merge path and every allowed form pass)."""
+    root = project(tmp_path, "clean")
+    command = sample(rule)
+    assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command))) is None
+
+
+@pytest.mark.parametrize("command", ["git status", "git push origin claude/brief-1"])
+def test_req078_ordinary_commands_pass_the_floor(tmp_path, plugin, command):
+    """REQ-078: brief #2218 answer 1 (only the deny list is refused)."""
     root = project(tmp_path, "clean")
     assert reason(plugin_pre(plugin, root, pre(root, "Bash", None, command=command))) is None
+
+
+def test_req078_a_comment_naming_the_merge_path_does_not_open_the_floor(tmp_path, plugin):
+    """REQ-078: brief #2218 answer 4 (a direct merge stays refused whatever the line names)."""
+    root = project(tmp_path, "clean")
+    command = "gh pr merge 3 --squash # the conductor's merge path"
+    assert "direct merge" in reason(
+        plugin_pre(plugin, root, pre(root, "Bash", None, command=command))
+    )
 
 
 def test_req078_an_unreadable_agk_toml_fails_closed(tmp_path, plugin):
