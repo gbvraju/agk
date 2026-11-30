@@ -56,7 +56,9 @@ is only monitoring work".
 
 A solo person approves, confirms and lets a held merge go from the steward chat alone, and GitHub shows the same lines
 with the person's words and time. This changes who may lift an owner-only hold (principle 2, session rule 29, SPEC-0059
-rule 11, SPEC-0062 rule 13's cloud sentence): the owner rules it at the pull request (Q-2186-1). Any session under the
+rule 11, SPEC-0062 rule 13's cloud sentence). The owner ruled it on #2195 (comment 7267001419), quoted as data:
+"Maintainer answer: Q-2186-1 (a) a solo owner's chat yes may lift a release or protected hold, recorded in" (the
+comment ends there). SPEC-0062 rule 13's cloud sentence waits for Q-2186-3. Any session under the
 owner's account could still post a well-formed line by hand; the guards and the trail are what hold it, as for
 `Confirmed:` today.
 
