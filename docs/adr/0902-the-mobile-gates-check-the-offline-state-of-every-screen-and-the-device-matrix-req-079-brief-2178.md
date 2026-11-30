@@ -1,6 +1,6 @@
 # ADR-0902: The mobile gates check the offline state of every screen and the device matrix (REQ-079)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2178, 2026-11-29T14:23Z)
 - Related: brief #2178, ADR-0666 (brief #1586), ADR-0677 (brief #1597), ADR-0809, ADR-0337 (brief #721), SPEC-0038,

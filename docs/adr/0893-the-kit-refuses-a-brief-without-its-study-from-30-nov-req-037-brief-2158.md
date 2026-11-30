@@ -1,6 +1,6 @@
 # ADR-0893: The kit refuses a brief without its study lines from 30 Nov, not 14 Dec (REQ-037)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2158, ADR-0757 (brief #1815), ADR-0870 (brief #2095), ADR-0880 (brief #2128), ADR-0871, SPEC-0030,

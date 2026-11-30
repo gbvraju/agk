@@ -1,6 +1,6 @@
 # ADR-0808: The architecture record holds quality scenarios, threats and operations, and the stack record compares designs per layer
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0072, ADR-0675, ADR-0668, ADR-0677, ADR-0793, ADR-0801, brief #1952, brief #1933, plan #661

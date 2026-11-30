@@ -1,6 +1,6 @@
 # ADR-0807: Add REQ-082: The data model: an expert database design for every project that keeps data
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0075, SPEC-0074, SPEC-0073, SPEC-0072, SPEC-0048, SPEC-0042, SPEC-0041, SPEC-0059, ADR-0677, ADR-0675, ADR-0430, ADR-0767, ADR-0793, ADR-0794, brief #1948, brief #1919, plan #661

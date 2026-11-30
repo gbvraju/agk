@@ -1,6 +1,6 @@
 # ADR-0825: A quick prepush runs the whole tests, and the list gains two (REQ-062)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1971, ADR-0186 (prepush), ADR-0185 (test_plan), ADR-0227 (the regression run under the lock),

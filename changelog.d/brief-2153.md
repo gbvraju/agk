@@ -1,1 +1,0 @@
-- Evaluations: the kit prices its own evaluation runs, and `eval_run.py median` prices a run saved before the prices were set from its saved tokens, marked `(priced at median)` (brief #2153, ADR-0891)

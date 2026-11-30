@@ -1,6 +1,6 @@
 # ADR-0830: An owner's accept carries over a light merge, and the conductor names a missing scanner (REQ-057)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2006, SPEC-0039 rule 4, SPEC-0050 rules 6 and 7a, amendment 257, ADR-0685 (an owner's answer stays

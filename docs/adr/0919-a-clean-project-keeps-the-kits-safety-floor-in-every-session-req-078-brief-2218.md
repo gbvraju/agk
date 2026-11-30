@@ -1,6 +1,6 @@
 # ADR-0919: A clean project keeps the kit's safety floor in every session (REQ-078)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's word on brief #2218, 2026-11-29T22:45:33Z: "Yes")
 - Related: brief #2218, ADR-0612, brief #1454, SPEC-0071 rules 2, 4 and 5

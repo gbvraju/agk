@@ -1,6 +1,6 @@
 # ADR-0847: An eval record the person accepted promotes a release or a pack
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2043, 2026-11-27T13:18:08Z)
 - Related: ADR-0837, ADR-0846, ADR-0096, ADR-0430, SPEC-0077, SPEC-0028, SPEC-0047, SPEC-0048, SPEC-0062, REQ-084, brief #2043, brief #2042, plan #661

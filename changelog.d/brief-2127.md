@@ -1,1 +1,0 @@
-- Tests: a kit test that sweeps every script of a folder now runs on each pull request that changes a script there, so a check only the full suite held can no longer turn the default branch red after a green merge (brief #2127, ADR-0879)

@@ -1,6 +1,6 @@
 # ADR-0914: A mobile build is compared with an imported prototype in the phone frame at its phone sizes (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2202, 2026-11-29T18:49Z: "Yes, file all six with amendment 264")
 - Related: brief #2202, brief #2183, ADR-0905, ADR-0450, ADR-0446, ADR-0449, ADR-0762, SPEC-0037 rule 11 (amendment 264), SPEC-0073 rules 1 and 2, plan #661

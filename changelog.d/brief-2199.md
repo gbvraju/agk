@@ -1,1 +1,0 @@
-- Local mode: a ready change whose newest report has no evidence record of its own (or whose body defers the secret scan) now goes back to its builder (`agk:build`) instead of to review, and the builder prompt names the `--record` run for local mode in its test line and its events (brief #2199, ADR-0909)

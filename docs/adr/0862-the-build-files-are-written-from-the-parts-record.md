@@ -1,6 +1,6 @@
 # ADR-0862: The build files are written from the parts record
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2072, 2026-11-27T19:43:49Z; amendment 259 approved on #2018,
   2026-11-27T20:04:11Z)

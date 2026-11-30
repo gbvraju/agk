@@ -1,6 +1,6 @@
 # ADR-0845: A documentation server is used only in the steward's recorded research
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2044, 2026-11-27T13:18:12Z)
 - Related: ADR-0837, ADR-0838, ADR-0840, ADR-0841, ADR-0639, SPEC-0077, SPEC-0072, SPEC-0048, REQ-084, brief #2044, plan #661

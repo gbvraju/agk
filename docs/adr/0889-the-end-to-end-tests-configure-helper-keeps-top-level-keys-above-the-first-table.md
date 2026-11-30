@@ -1,6 +1,6 @@
 # ADR-0889: The end-to-end test's configure helper keeps top-level keys above the first table
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0883, REQ-050, brief #2148, #2147

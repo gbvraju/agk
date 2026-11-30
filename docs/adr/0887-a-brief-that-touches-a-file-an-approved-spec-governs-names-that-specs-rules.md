@@ -1,6 +1,6 @@
 # ADR-0887: A brief that touches a file an Approved spec governs names that spec's rules
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0001, SPEC-0046, SPEC-0059, ADR-0828, ADR-0450, ADR-0326, REQ-066, brief #2143, brief #2129, brief #2136

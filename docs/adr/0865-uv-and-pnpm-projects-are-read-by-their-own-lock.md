@@ -1,6 +1,6 @@
 # ADR-0865: uv and pnpm projects are read by their own lock
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2075, 2026-11-27T19:44:01Z)
 - Related: ADR-0834, ADR-0867, ADR-0672, ADR-0742, ADR-0748, ADR-0768, ADR-0800, SPEC-0076, SPEC-0072, REQ-083,

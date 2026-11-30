@@ -1,6 +1,6 @@
 # ADR-0827: A verdict with nothing to fix is posted as cleared (REQ-028)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2001, SPEC-0021 rules 1, 3, 3a and 9, SPEC-0039 rule 3, amendment 256, ADR-0277 (a `Final:` line

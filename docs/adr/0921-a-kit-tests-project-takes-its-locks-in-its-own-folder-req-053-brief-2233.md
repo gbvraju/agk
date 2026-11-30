@@ -1,6 +1,6 @@
 # ADR-0921: A kit test's project takes its locks in its own folder (REQ-053)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction on found bug #2231, 2026-11-30: "New bug found and understand the bug , create the brief and close the bug")
 - Related: brief #2233, found bug #2231, brief #2200, ADR-0910, brief #1971, ADR-0825, ADR-0650, plan #661

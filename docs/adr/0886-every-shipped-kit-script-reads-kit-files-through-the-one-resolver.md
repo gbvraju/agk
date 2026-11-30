@@ -1,6 +1,6 @@
 # ADR-0886: Every shipped kit script reads kit files through the one resolver, held by a guard
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0001, SPEC-0071, ADR-0759, ADR-0881, brief #2142, brief #2129, brief #2127, Q-2129-2

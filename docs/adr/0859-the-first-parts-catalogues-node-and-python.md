@@ -1,6 +1,6 @@
 # ADR-0859: The first parts catalogue: node, with React rows
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2069, 2026-11-27T19:43:37Z)
 - Related: ADR-0858, ADR-0834, ADR-0671, ADR-0804, ADR-0844, SPEC-0076, SPEC-0072, REQ-083, brief #2069, plan #661

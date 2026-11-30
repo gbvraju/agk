@@ -1,6 +1,6 @@
 # ADR-0897: A new or adopted project holds its study and root-cause lines from its install day (REQ-037)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2170, 2026-11-29T13:18Z, quoted below)
 - Related: brief #2170, ADR-0757 (brief #1815), ADR-0893 (brief #2158), ADR-0870 (brief #2095), ADR-0880 (brief #2128),

@@ -1,6 +1,6 @@
 # ADR-0815: An owner-wait park holds until every asked Q id is answered and never keys on the agk:approve label
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0059, ADR-0543, ADR-0646, ADR-0685, ADR-0690, ADR-0657, ADR-0722, ADR-0723, ADR-0725, ADR-0747, ADR-0788, ADR-0813, brief #1968, plan #661

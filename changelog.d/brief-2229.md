@@ -1,1 +1,0 @@
-- Steward: a solo person now chooses at setup how they approve, by confirming in the steward chat or by commenting on GitHub themself; the choice is the new `[steward] approvals` setting (`"chat"`, the default, or `"github"`), and under `"github"` a chat post never counts and the steward prints the line for the person to paste (brief #2229, ADR-0920)

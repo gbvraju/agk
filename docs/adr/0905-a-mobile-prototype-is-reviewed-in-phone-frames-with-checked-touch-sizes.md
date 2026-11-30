@@ -1,6 +1,6 @@
 # ADR-0905: A mobile prototype is reviewed in phone frames with safe areas, bottom tabs and checked touch sizes (REQ-080)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2183, 2026-11-29T14:50Z: "Yes")
 - Related: brief #2183, SPEC-0037 rules 1, 4, 6 and 8, SPEC-0073 rules 1 and 2, ADR-0809, ADR-0861, ADR-0904, brief #2179, plan #661

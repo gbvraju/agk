@@ -1,6 +1,6 @@
 # ADR-0802: The grill skill asks, grill.py records each answer and prints readiness
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0048, SPEC-0062, SPEC-0059, ADR-0801, ADR-0793, ADR-0664, amendment 235, amendment 246, brief #1934, brief #1933, plan #661

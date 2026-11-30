@@ -1,6 +1,6 @@
 # ADR-0895: A fix line names an open found-bug issue, and the merge holds one that does not
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: ADR-0880, ADR-0884, SPEC-0046, REQ-053, brief #2162, #2155, #2156, #2157, #2159

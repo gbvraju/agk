@@ -1,1 +1,0 @@
-- Steward and conductor: every owner ask carries a decision packet (changes, scope, why now, options A/B/C, cost, undo, what happens without an answer), refused before it posts; `steward_owner.py packet`, `ask --packet`; two-way kinds the owner names in `config/decision-doors.txt` go to the steward; the daily list counts packets and fast answers (brief #2097, ADR-0872)

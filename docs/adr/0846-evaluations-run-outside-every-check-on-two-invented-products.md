@@ -1,6 +1,6 @@
 # ADR-0846: Evaluations run outside every check on two invented products
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2042, 2026-11-27T13:17:52Z)
 - Related: ADR-0837, ADR-0838, ADR-0839, ADR-0430, ADR-0835, ADR-0544, ADR-0052, SPEC-0077, REQ-084, brief #2042, brief #2020, plan #661

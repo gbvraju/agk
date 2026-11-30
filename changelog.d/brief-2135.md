@@ -1,1 +1,0 @@
-- Templates: a new project's agk.toml carries the [packs], [parts] and [domain] tables at their defaults, each key with one comment line, and doctor notes a project without them (brief #2135, ADR-0883)

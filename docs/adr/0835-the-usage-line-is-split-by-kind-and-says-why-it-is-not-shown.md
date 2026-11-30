@@ -1,6 +1,6 @@
 # ADR-0835: The usage line is split by kind, reads the sub-agents and says why it is not shown
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's yes on brief #2020, 2026-11-26T19:15Z)
 - Related: SPEC-0045 rule 8, ADR-0289, ADR-0419, ADR-0544, REQ-052, brief #798, brief #2020, plan #661

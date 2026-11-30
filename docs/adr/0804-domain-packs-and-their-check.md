@@ -1,6 +1,6 @@
 # ADR-0804: Domain packs, their check inside the playbooks step, two seed packs and the [domain] table
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0073, SPEC-0072, SPEC-0059, SPEC-0048, SPEC-0038, ADR-0794, ADR-0801, ADR-0259, ADR-0527, brief #1935, brief #1933, plan #661

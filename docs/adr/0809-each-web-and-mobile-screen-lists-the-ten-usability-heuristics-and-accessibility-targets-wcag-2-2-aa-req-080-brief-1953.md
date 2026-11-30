@@ -1,6 +1,6 @@
 # ADR-0809: Each web and mobile screen lists the ten usability heuristics, and accessibility targets WCAG 2.2 AA
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0038, SPEC-0037, ADR-0793, ADR-0801, brief #1953, brief #1933, plan #661

@@ -1,6 +1,6 @@
 # ADR-0898: A two-model evaluation run saves its tokens by model and a saved one is priced at most
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2172, 2026-11-29T13:42Z; his `Correction:` on brief #2153)
 - Related: ADR-0846, ADR-0847, ADR-0891, ADR-0896, SPEC-0077, REQ-084, brief #2153, brief #2172, plan #661

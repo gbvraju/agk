@@ -1,6 +1,6 @@
 # ADR-0840: Packs are added on a recorded yes, pinned in a lock and verified on every run
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2033, 2026-11-27T07:25:55Z)
 - Related: ADR-0837, ADR-0838, ADR-0839, ADR-0171, SPEC-0077, SPEC-0029, REQ-084, brief #2033, brief #1842, plan #661

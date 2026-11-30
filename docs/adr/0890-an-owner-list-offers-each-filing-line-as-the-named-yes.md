@@ -1,6 +1,6 @@
 # ADR-0890: An owner list offers each filing line as the named yes the filing step counts (REQ-066)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: brief #2151, ADR-0733, ADR-0582, SPEC-0059

@@ -1,6 +1,6 @@
 # ADR-0812: One product glossary from a kit template, its form check in the gates and checklist item 1
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0074, ADR-0801, ADR-0668, ADR-0675, ADR-0793, brief #1951, brief #1933, plan #661

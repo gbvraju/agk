@@ -1,6 +1,6 @@
 # ADR-0798: A signed screen list lists a new requirement as waiting, not failed (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1930, SPEC-0037 rule 3 (amendment 217), SPEC-0012 rule 11 (C2), ADR-0249, ADR-0104, ADR-0252,

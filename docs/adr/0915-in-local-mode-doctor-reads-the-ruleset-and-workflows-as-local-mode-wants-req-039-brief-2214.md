@@ -1,6 +1,6 @@
 # ADR-0915: In local mode doctor reads the ruleset and the workflows as local mode wants them (REQ-039)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2214)
 - Related: brief #2214, brief #1471 (ADR-0626, `local-mode-switch`), SPEC-0046, SPEC-0032, plan #661

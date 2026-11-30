@@ -1,1 +1,0 @@
-- Kit reads: an installed project writes its foundation files, glossary and architecture record from its own config/forms/, and a check fails any shipped kit script that reads the kit folder beside itself (brief #2142, ADR-0886)

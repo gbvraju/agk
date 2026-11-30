@@ -1,6 +1,6 @@
 # ADR-0851: A role's words match its guard and its start prompt
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2053, 2026-11-27T19:12:13Z)
 - Related: ADR-0211, ADR-0201, ADR-0495, ADR-0585, ADR-0586, SPEC-0030, SPEC-0064, REQ-071, brief #2053, brief #383, brief #341, plan #661

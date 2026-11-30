@@ -1,6 +1,6 @@
 # ADR-0842: An engine or a playbook may name a skill of a pinned pack in use
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2035, 2026-11-27T07:25:55Z; amendment 261 approved on #2023)
 - Related: ADR-0837, ADR-0838, ADR-0840, SPEC-0077, SPEC-0029, SPEC-0048, REQ-084, brief #2035, plan #661

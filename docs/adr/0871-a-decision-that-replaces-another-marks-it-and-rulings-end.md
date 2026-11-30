@@ -1,6 +1,6 @@
 # ADR-0871: A decision that replaces another marks it, an index shows the decisions in force, and rulings end
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0583, ADR-0824, ADR-0813, ADR-0852, ADR-0560, ADR-0310, ADR-0760, ADR-0778, ADR-0299, SPEC-0021,

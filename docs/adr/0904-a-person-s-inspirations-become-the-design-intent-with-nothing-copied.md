@@ -1,6 +1,6 @@
 # ADR-0904: A person's inspirations become the design intent, with nothing copied (REQ-080)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2181, 2026-11-29T14:50Z: "Yes")
 - Related: brief #2181, SPEC-0037 rules 1, 3, 4 and 15 (rule 1's pattern list grows by decision 4), SPEC-0073 rule 1, ADR-0809 (brief #1953), plan #661

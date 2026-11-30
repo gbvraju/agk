@@ -1,1 +1,0 @@
-- Tests: the kit test process now forgets the runner's base and make variables (AGK_BASE, GITHUB_BASE_REF, CI, MAKEFLAGS, MAKELEVEL, MFLAGS), so a test green on the builder's machine is not red only in CI (brief #2197, ADR-0912)

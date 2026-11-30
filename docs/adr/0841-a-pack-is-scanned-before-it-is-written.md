@@ -1,6 +1,6 @@
 # ADR-0841: A pack is scanned for secrets, instructions, licence, size, trust and kit version before it is written
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2034, 2026-11-27T07:25:55Z)
 - Related: ADR-0837, ADR-0838, ADR-0840, ADR-0327, SPEC-0077, SPEC-0059, SPEC-0042, REQ-084, brief #2034, plan #661

@@ -1,6 +1,6 @@
 # ADR-0857: A project brief names what already exists, and review asks whether a change rebuilds it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2065, 2026-11-27T19:30:39Z)
 - Related: ADR-0850, ADR-0752, ADR-0756, ADR-0757, ADR-0758, ADR-0759, ADR-0669, ADR-0310, ADR-0294, SPEC-0023,

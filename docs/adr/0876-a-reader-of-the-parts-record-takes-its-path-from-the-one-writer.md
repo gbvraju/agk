@@ -1,6 +1,6 @@
 # ADR-0876: A reader of the parts record takes its path from the one writer
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0862, ADR-0867, ADR-0860, SPEC-0076, SPEC-0046, REQ-083, brief #2102, brief #2072, #2092

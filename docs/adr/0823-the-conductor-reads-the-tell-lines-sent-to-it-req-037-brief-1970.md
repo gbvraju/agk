@@ -1,6 +1,6 @@
 # ADR-0823: The conductor reads the Tell lines sent to it and acts or answers why not
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: session rule 32, ADR-0187, ADR-0175, ADR-0555, ADR-0500, ADR-0583, ADR-0310, brief #1970, plan #661

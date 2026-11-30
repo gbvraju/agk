@@ -1,6 +1,6 @@
 # ADR-0797: `Advances: new` passes the brief check only on an intake brief (REQ-041)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #1929, SPEC-0034 rule 2, SPEC-0012 rules 4 and 11, ADR-0450, ADR-0459, ADR-0714, principle 10

@@ -1,6 +1,6 @@
 # ADR-0863: The reviewer sees each new library with its row, and the bill names its purpose
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2073, 2026-11-27T19:43:53Z; amendment 260 approved on #2018,
   comment 7227145482)

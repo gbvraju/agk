@@ -1,6 +1,6 @@
 # ADR-0874: The rule budget only goes down and each role keeps one short page
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2099, 2026-11-28T06:05:33Z)
 - Related: ADR-0310, ADR-0583, ADR-0404, ADR-0243, ADR-0846, ADR-0851, ADR-0852, ADR-0875, SPEC-0030, SPEC-0047, SPEC-0077, REQ-037, brief #2099, brief #2094, brief #666, plan #661

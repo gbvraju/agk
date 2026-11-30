@@ -1,6 +1,6 @@
 # ADR-0856: A cleared head merges on a full checkout, and a held one is retried
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2058, 2026-11-27T19:12:33Z)
 - Related: ADR-0583, ADR-0570, ADR-0554, ADR-0585, ADR-0593, ADR-0684, SPEC-0039, brief #2058, brief #610, brief #1358, brief #1615, plan #661

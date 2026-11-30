@@ -1,6 +1,6 @@
 # ADR-0811: Domain constraints in the architecture record and the stack's domain fit
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0072, SPEC-0073, ADR-0804, ADR-0805, ADR-0808, ADR-0810, ADR-0794, ADR-0671, ADR-0667, brief #1955, plan #661

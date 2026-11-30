@@ -1,6 +1,6 @@
 # ADR-0838: A pack is one checked manifest, listed in a [packs] table, with agk-core built in
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2031, 2026-11-27T07:25:55Z)
 - Related: ADR-0837, ADR-0804, ADR-0786, ADR-0531, ADR-0639, SPEC-0077, SPEC-0074, REQ-084, brief #2031, plan #661

@@ -1,6 +1,6 @@
 # ADR-0836: The path from an idea takes four stage pull requests
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's yes on brief #2021, 2026-11-26T19:31Z)
 - Related: ADR-0515, ADR-0564, ADR-0664, ADR-0671, SPEC-0029, SPEC-0037, SPEC-0043, SPEC-0062, REQ-050, brief #2021, plan #661

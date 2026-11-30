@@ -1,6 +1,6 @@
 # ADR-0813: The steward settles a correction or implementation amendment, on the owner's setting
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0059, SPEC-0039, ADR-0430, ADR-0714, ADR-0723, ADR-0595, ADR-0690, ADR-0763, amendment 251, amendment 252, brief #1957, plan #661

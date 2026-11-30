@@ -1,6 +1,6 @@
 # ADR-0810: The project domain model under docs/domain/, its BR-<n> rules, the data classification, the harvest and the one glossary
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0074, SPEC-0073, SPEC-0059, SPEC-0042, ADR-0794, ADR-0804, ADR-0812, ADR-0562, ADR-0677, brief #1954, brief #1935, brief #1951, plan #661

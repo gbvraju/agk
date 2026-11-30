@@ -1,6 +1,6 @@
 # ADR-0826: The stack standards file is the one source
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: brief #1975, brief #1974, SPEC-0072 rules 2 and 6, ADR-0817, ADR-0669, ADR-0739, ADR-0313, ADR-0682, ADR-0337, ADR-0259

@@ -1,1 +1,0 @@
-- Owner wait: the conductor can withdraw an owner ask it posted with one `Owner ask withdrawn: <comment id>: <reason>` line, so the pull request loses its `agk:question` label and is not parked (brief #2137, ADR-0885)

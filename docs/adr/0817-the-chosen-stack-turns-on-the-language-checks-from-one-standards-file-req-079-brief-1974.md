@@ -1,6 +1,6 @@
 # ADR-0817: The chosen stack turns on the language checks from one standards file
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers
 - Related: brief #1974, SPEC-0072 rules 2 and 6, ADR-0669, ADR-0702, ADR-0739, ADR-0759, ADR-0790, ADR-0259, ADR-0666

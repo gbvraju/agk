@@ -1,6 +1,6 @@
 # ADR-0801: The [quality] table, the grill keys of the playbooks and grill.py questions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0038, SPEC-0048, ADR-0793, ADR-0527, ADR-0786, amendment 237, amendment 245, brief #1933, brief #1715, plan #661

@@ -1,6 +1,6 @@
 # ADR-0882: A skill's command lines are run against the scripts' parsers
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0059, ADR-0875, ADR-0872, REQ-037, brief #2130, brief #2094, brief #2097

@@ -1,1 +1,0 @@
-- Local mode: a conductor without gitleaks keeps a light re-prove cleared: `prepush.py --carry-scan <old head>` carries the old head's gitleaks scan when the new head is only a light merge of the default branch, `evidence.py check` accepts it, and the merger still needs every required check green on GitHub for that head (brief #2201, ADR-0913)

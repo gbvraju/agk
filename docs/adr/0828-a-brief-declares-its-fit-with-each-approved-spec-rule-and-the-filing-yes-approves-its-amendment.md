@@ -1,6 +1,6 @@
 # ADR-0828: A brief declares its fit with each Approved spec rule it names, and the owner's filing yes approves its amendment (REQ-066)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2002, ADR-0723 (an approval is read only on the pull request that changes it), ADR-0752 (the brief's

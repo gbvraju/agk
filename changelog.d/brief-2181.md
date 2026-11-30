@@ -1,1 +1,0 @@
-- Design: a person can name an app whose feel they like; the grill asks for it, `docs/design/inspirations.md` records it, `design.py inventory` proposes its patterns as screens, the standard gains seven mobile patterns, and `check_design.py` fails a version that copies its names, files or links (brief #2181, ADR-0904)

@@ -1,1 +1,0 @@
-- Stack: a project that declares `[delivery] work_type = "mobile"` is offered one React Native app in TypeScript on the `node` stack as Option A, not a Python server (brief #2176, ADR-0900)

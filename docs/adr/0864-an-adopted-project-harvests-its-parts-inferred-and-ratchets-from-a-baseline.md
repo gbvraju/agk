@@ -1,6 +1,6 @@
 # ADR-0864: An adopted project harvests its parts inferred and ratchets from a baseline
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers (the owner's yes on brief #2074, 2026-11-27T19:43:57Z)
 - Related: ADR-0834, ADR-0867, ADR-0860, ADR-0680, ADR-0742, ADR-0743, ADR-0562, ADR-0810, ADR-0806, ADR-0333,

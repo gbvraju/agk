@@ -1,6 +1,6 @@
 # ADR-0839: Knowledge is read in one order through one resolver and a pack never weakens a gate
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers (the owner's yes on brief #2032, 2026-11-27T07:25:55Z)
 - Related: ADR-0837, ADR-0838, ADR-0697, ADR-0759, ADR-0806, ADR-0817, ADR-0824, SPEC-0077, SPEC-0074, SPEC-0048, REQ-084, brief #2032, plan #661

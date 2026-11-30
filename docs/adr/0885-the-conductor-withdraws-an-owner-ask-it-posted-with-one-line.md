@@ -1,6 +1,6 @@
 # ADR-0885: The conductor withdraws an owner ask it posted with one line
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers
 - Related: SPEC-0059, ADR-0497, ADR-0722, ADR-0723, ADR-0815, ADR-0874, REQ-039, brief #2137, brief #1168, #2109

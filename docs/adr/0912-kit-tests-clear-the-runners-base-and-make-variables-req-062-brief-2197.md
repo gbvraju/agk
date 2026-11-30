@@ -1,6 +1,6 @@
 # ADR-0912: Kit tests clear the runner's base and make variables (REQ-062)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2197, 2026-11-29T18:49Z: "Yes, file all six with amendment 264")
 - Related: brief #2197, ADR-0776, ADR-0699, ADR-0393, brief #914, plan #661

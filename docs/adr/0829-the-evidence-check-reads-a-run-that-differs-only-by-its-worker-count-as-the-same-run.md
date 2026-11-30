@@ -1,6 +1,6 @@
 # ADR-0829: The evidence check reads a run that differs only by its worker count as the same run (REQ-051)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Deciders: maintainers (the owner's word, quoted below)
 - Related: brief #2005, ADR-0422 (selected runs in workers), ADR-0441 (auto workers capped by memory,

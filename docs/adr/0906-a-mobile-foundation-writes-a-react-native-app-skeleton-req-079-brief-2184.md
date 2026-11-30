@@ -1,6 +1,6 @@
 # ADR-0906: A mobile foundation writes a React Native app skeleton with strict TypeScript and React rules (REQ-079)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's yes on brief #2184, 2026-11-29T14:50Z)
 - Related: brief #2184, ADR-0674 (brief #1594), ADR-0817, ADR-0886, ADR-0900 (brief #2176), ADR-0902, SPEC-0072,

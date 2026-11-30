@@ -1,6 +1,6 @@
 # ADR-0877: The transport comparison test serves one world for both transports
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: maintainers
 - Related: ADR-0566, REQ-050, brief #2113, brief #2105, #2106, #2112

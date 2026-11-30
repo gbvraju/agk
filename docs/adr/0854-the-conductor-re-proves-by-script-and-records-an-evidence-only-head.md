@@ -1,6 +1,6 @@
 # ADR-0854: The conductor re-proves by script and records an evidence-only head
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: maintainers
 - Related: SPEC-0050, SPEC-0039, ADR-0495, ADR-0818, ADR-0554, ADR-0585, ADR-0725, ADR-0631, ADR-0607, ADR-0327,

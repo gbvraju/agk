@@ -1,6 +1,6 @@
 # ADR-0900: A mobile project is offered a mobile stack, not a Python web server (REQ-079)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: maintainers (the owner's word on brief #2176, 2026-11-29T14:23Z: "Yes")
 - Related: brief #2176, ADR-0671 (brief #1591), ADR-0817 (brief #1974), ADR-0666, SPEC-0072, SPEC-0057, SPEC-0077,

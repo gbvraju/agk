@@ -1,6 +1,6 @@
 # ADR-0803: The discovery record holds assumptions, risks and readiness, and the design waits on it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: maintainers
 - Related: SPEC-0073, SPEC-0048, SPEC-0037, SPEC-0059, ADR-0801, ADR-0802, ADR-0793, amendment 235, brief #1938, brief #1934, plan #661
