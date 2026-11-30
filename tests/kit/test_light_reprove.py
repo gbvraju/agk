@@ -536,6 +536,8 @@ class Runs:
             assert argv[:4] == ["env", "-i", f"PATH={os.environ.get('PATH', '')}", f"HOME={home}"]
             argv = argv[4:]
             assert Path(argv[1]) == Path(cwd) / "scripts" / "agk" / "prepush.py"
+            quick = (Path(cwd) / "agk.toml").read_text("utf-8").count("[testing]") > 0
+            argv = argv if quick else [*argv[:2], "--quick", *argv[2:]]  # brief #2217 answer 3
             assert argv[2:5] == ["--quick", "--record", "--body"]
             assert Path(argv[5]).read_text(encoding="utf-8").startswith("Brief: #70")
             self.record.parent.mkdir(parents=True, exist_ok=True)
@@ -739,3 +741,11 @@ def test_reprove_is_the_one_place_the_conductor_makes_a_head():
     call = '/update-branch"'  # the endpoint string a PUT goes to; merge_cleared only names it
     found = sorted(p.name for p in SCRIPTS.glob("*.py") if call in p.read_text("utf-8"))
     assert found == ["conductor.py"]
+
+
+def test_the_re_prove_record_is_the_full_run_without_a_testing_table(tmp_path):
+    """REQ-046: brief #2217 answer 3 (a quick record without `[testing]` runs no test)."""
+    (tmp_path / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    assert not conductor.has_testing(tmp_path)
+    (tmp_path / "agk.toml").write_text("[testing]\nprofile = 'fast'\n", encoding="utf-8")
+    assert conductor.has_testing(tmp_path)

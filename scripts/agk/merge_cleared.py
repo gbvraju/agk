@@ -266,6 +266,7 @@ from common import (  # noqa: E402
     final_accepts,
     final_records,
     fix_items,
+    load_config,
     long_form,
     long_temp_dir,
     show,
@@ -319,6 +320,10 @@ NOT_FINISHED = "governance not finished"  # the step of a run cut off after the 
 GOVERNANCE_STEP = "make governance"  # the step of a governance run that ran and failed
 LOCAL_EVIDENCE = re.compile(r"Local evidence: ([0-9a-f]{12,40})(?![0-9A-Za-z])")
 EVIDENCE = re.compile(r"Evidence check: (agrees|differs), head ([0-9a-f]{12})(?![0-9A-Za-z])")
+TESTS_FIELD = re.compile(  # brief #2217: the tests field after governance (ADR-0918)
+    r"Evidence check: (?:agrees|differs), head ([0-9a-f]{12}), record [0-9a-f]{12}, governance "
+    r"[^,]+, (tests [^,]+|docs only), sample"
+)
 ACCEPT = "Maintainer answer: accept {}"  # the one accepted first line (SPEC-0039 rule 4)
 APPROVAL = re.compile(r"Approval: (SPEC-\d{4})(?![0-9])")
 DEPENDS = re.compile(r"Depends-on: #(\d+)")
@@ -1087,9 +1092,13 @@ def answered(
     return False
 
 
+TESTS_HELD = "tests not run for this head (rule 4)"  # brief #2217 answer 2 (ADR-0918)
+
+
 def local_evidence(
     verdict: dict, comments: list[dict], sha: str, approvers: list[str],
-    light: Callable[[str, str], bool] | None = None,
+    light: Callable[[str, str], bool] | None = None, all_whole: Callable[[], bool] | None = None,
+    tests: bool = True, ci_green: Callable[[], bool] | None = None,
 ) -> None:  # fmt: skip
     body = str(verdict.get("body") or "")
     lines = [x.strip() for x in body.splitlines()]
@@ -1099,6 +1108,45 @@ def local_evidence(
         raise Held("no local evidence for this head (rule 4)")
     if "differs" in checks and not answered(comments, verdict, sha, approvers, light):
         raise Held("evidence differs (rule 4)")
+    if not tests:  # a lapse merge: CI's green checks prove the tests (brief #2217 answer 4)
+        return
+    fields = [m.group(2) for m in TESTS_FIELD.finditer(body) if m.group(1) == sha[:12]]
+    skipped = any(f.startswith("tests skipped") or f == "tests not checked" for f in fields)
+    whole = "tests whole only" in fields and not (all_whole is not None and all_whole())
+    if (skipped or whole) and not (ci_green is not None and ci_green()):
+        raise Held(TESTS_HELD)  # a line without the field is an older check, read as before
+
+
+def required_green(repo: str, sha: str, required: list[str]) -> bool:
+    """Q-2217-3 (a), the owner's answer: in local mode a head whose required checks all reported
+    green on GitHub (`ci_evidence`) counts its tests as run; none required counts as not green."""
+    try:
+        ci_evidence(repo, sha, required)
+    except Held:
+        return False
+    return bool(required)
+
+
+def whole_is_all(root: Path, data: dict) -> bool:
+    """Whether every tracked test file of the default branch (its `[proof]` areas' folders and
+    patterns, else the clone's `test_dirs` and `test_patterns` as `load_config` reads them) is in
+    its `[testing] whole_tests` (Q-2217-1)."""
+    table = data.get("testing")
+    whole = table.get(impact.WHOLE_KEY) if isinstance(table, dict) else None
+    if not isinstance(whole, list) or not whole:
+        return False
+    proof = data.get("proof")
+    areas = [a for a in proof.values() if isinstance(a, dict)] if isinstance(proof, dict) else []
+    kinds = [(a.get("dirs") or [], a.get("patterns") or []) for a in areas]
+    if not kinds:
+        try:
+            cfg = load_config(root)
+        except (CheckError, OSError, ValueError):
+            return False
+        kinds = [(list(cfg["test_dirs"]), list(cfg["test_patterns"]))]
+    code, out = git_out(root, "ls-tree", "-r", "--name-only", default_ref(root)[0])
+    files = {f for f in out.splitlines() if any(impact.is_test_file(f, d, p) for d, p in kinds)}
+    return code == 0 and bool(files) and files <= set(whole)
 
 
 CARRIED_NOTE = "(secret scan carried)"  # the conductor's line for a carried scan (brief #2201)
@@ -2768,7 +2816,7 @@ def lapse_evidence(
 ) -> None:  # fmt: skip
     """A lapse merge needs both kinds of evidence of rule 4 for its head: the verdict's local
     evidence that agrees and every required check green on GitHub (brief #1615 answer 1)."""
-    local_evidence(verdict, comments, sha, approvers, light)
+    local_evidence(verdict, comments, sha, approvers, light, tests=False)
     ci_evidence(repo, sha, required)
 
 
@@ -3315,7 +3363,9 @@ def holds(
     if lapse:
         lapse_evidence(repo, verdict, comments, sha, rules.approvers, rules.required, light)
     elif local_mode(rules.data, issues):
-        local_evidence(verdict, comments, sha, rules.approvers, light)
+        whole = lambda: whole_is_all(root, rules.data)  # noqa: E731
+        green = lambda: required_green(repo, sha, rules.required)  # noqa: E731
+        local_evidence(verdict, comments, sha, rules.approvers, light, whole, ci_green=green)
         carried_checks(root, repo, sha, comments, rules.required)  # brief #2201 answer 4
     else:
         ci_evidence(repo, sha, rules.required)

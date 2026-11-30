@@ -198,7 +198,7 @@ Step 1 of the conductor's protocol (CI first) has nothing to read in local mode,
    same head always gives the same sample) under the heavy-step lock, compares their exit codes with the record's and
    removes the worktree. A different
    output digest is a note, not a failure. It posts nothing and ends with one line to quote:
-   `Evidence check: agrees|differs, head <sha12>, record <sha12>, governance <outcome>, sample <k> of <m> same exit`, exit 0
+   `Evidence check: agrees|differs, head <sha12>, record <sha12>, governance <outcome>, <tests>, sample <k> of <m> same exit` (`<tests>`: `tests ran`, `tests whole only`, `docs only` or `tests skipped (<reason>)`; in local mode the guarded merge holds a head whose tests did not run, brief #2217), exit 0
    when the record agrees and 1 when it differs. Its `record` digest must equal the one in the builder's `Evidence:` line.
 3. Read the builder's `Local evidence:` line. It must name the head the verdict names; a line for an older head is no evidence.
    On a head the conductor's light re-prove made (`conductor.py reprove --apply`, brief #1969, ADR-0818), that

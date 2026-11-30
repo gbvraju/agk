@@ -113,6 +113,7 @@ repository (one outside is written `<outside>/<name>`, the interpreter `python3`
 still writes it. Then it prints one line for the pull request body:
 `Evidence: prepush schema 1, head <sha12>, <n> steps ok, record <sha12 of the file>`. A record
 file that cannot be written exits 2.
+A skipped tests step also has `skipped`, its reason class (`SKIP_CLASSES`, brief #2217, ADR-0918).
 
 Brief #1269 (ADR-0536): `--record` with no FILE, or `--record auto`, writes the record to
 `<git common dir>/agk-evidence/<40-hex head>.json`, the folder `git rev-parse --git-common-dir`
@@ -236,6 +237,13 @@ from test_map import refresh
 
 HERE = Path(__file__).resolve().parent
 QUICK = "--quick"  # the step text of the quick run (brief #1971)
+SKIP_CLASSES = (  # a skipped tests step's text ending, and its record class (brief #2217)
+    ("no [testing] table", "no [testing] table"),
+    ("testing.whole_tests is not set", "whole_tests not set"),
+    ("only documentation changed", "docs only"),
+    ("no whole test is selected", "no whole test selected"),
+    ("test_plan.py is not installed; no tests run", "no test plan"),
+)
 USAGE = (
     "usage: prepush.py [--body FILE] [--base REF] [--quick] [--no-lock] [--record [FILE]] [--queue]"
     " [--carry-scan SHA]"
@@ -1656,7 +1664,14 @@ def step_record(name: str, result: Step, seconds: float, root: Path) -> dict:
         entry["quick"] = True
     if result.quick_selection:  # and its selection ran (brief #2200 answer 2)
         entry["quick_selection"] = True
+    if name == "tests" and result.outcome == "skipped":  # brief #2217 answer 1, never the text
+        entry["skipped"] = skip_class(result.text)
     return entry
+
+
+def skip_class(text: str) -> str:
+    """The reason class of a skipped tests step's TEXT (brief #2217, ADR-0918), else `other`."""
+    return next((cls for end, cls in SKIP_CLASSES if text.endswith(end)), "other")
 
 
 def shared_record(root: Path, head: str) -> Path | None:
