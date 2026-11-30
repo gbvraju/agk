@@ -686,15 +686,16 @@ def running_conflict(root, s: Survey, brief: dict, shared: list) -> dict | None:
             ) is True:
                 continue
             return lifted or {"brief": brief["number"], "pull_request": pr["number"], "why": found}
-        if file := opened_clash(root, s, pr, mine, shared):  # brief #2238
+        if shared_file := opened_clash(root, s, pr, mine, shared):  # brief #2238
+            holder = pr_brief(pr)
             if (
-                lifted := dependency_wait(s, brief["number"], pr_brief(pr), pr["number"], file)
+                lifted := dependency_wait(s, brief["number"], holder, pr["number"], shared_file)
             ) is True:
                 continue
             return lifted or {
                 "brief": brief["number"],
-                "waits_for": pr_brief(pr),
-                "why": f"both touch {file}",
+                "waits_for": holder,
+                "why": f"both touch {shared_file}",
             }
     return None
 
@@ -793,8 +794,8 @@ def hold_pairs(
                 continue
             if why := pull_conflict(s, pr, mine, shared):
                 pairs.append((number, pr["number"], why.split(" ", 2)[2]))
-            elif file := opened_clash(root, s, pr, mine, shared):  # brief #2238
-                pairs.append((number, pr["number"], file))
+            elif shared_file := opened_clash(root, s, pr, mine, shared):  # brief #2238
+                pairs.append((number, pr["number"], shared_file))
     return pairs
 
 
