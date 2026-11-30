@@ -1,1 +1,0 @@
-- Steward: a repeated lesson and a lesson's prevention are written as `comment <id>`, so a ten-digit GitHub comment id is no longer refused by the data guard as a phone number; notes in the old form are still read and counted (brief #2144, ADR-0888)

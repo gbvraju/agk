@@ -1,1 +1,0 @@
-- Setup: `/agk:setup` and `/agk:wsl` set the launch adapter as `[autopilot] adapter`, the key the kit reads, and never the replaced `[flow] launch_adapter`; `/agk:wsl` removes an old `[flow] launch_adapter` line in the same change, so a project set up by the kit passes doctor's autopilot-settings check on its first run (brief #2215, ADR-0916)

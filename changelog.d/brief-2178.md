@@ -1,1 +1,0 @@
-- Playbooks: the mobile gates are checks: with `[delivery] work_type = "mobile"` every screen of the inventory needs a drawn `State offline` (never `n/a`), and the new `device-matrix` step reads `docs/test/device-matrix.md` (two Android sizes, and one iOS row when an `ios/` folder exists); an adopted project's first run holds both on its baseline (brief #2178, ADR-0902)

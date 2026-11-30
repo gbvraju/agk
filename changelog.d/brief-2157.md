@@ -1,1 +1,0 @@
-- Fix: the installed parts form's example row holds `YYYY-MM-DD` placeholder dates, and the literal-date scan of the installed files runs on every pull request (brief #2157, ADR-0892)

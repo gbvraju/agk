@@ -1,1 +1,0 @@
-- Projects: a new or adopted project holds its briefs and fix records to their study and root-cause lines from its install day: `init` and `adopt` write `[flow] brief_study_fails_from` as that day; an existing project opts in by adding the line to its `agk.toml` with an ADR (brief #2170, ADR-0897)

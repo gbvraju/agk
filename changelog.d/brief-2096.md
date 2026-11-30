@@ -1,1 +1,0 @@
-- Decisions: an ADR that replaces another marks it `Superseded by` in the same pull request or the adrs check fails; `check_adrs.py --index` prints the decisions in force by requirement; old waiting decisions and ending standing rulings reach the owner's daily list; a new amendment states its approach (brief #2096, ADR-0871)

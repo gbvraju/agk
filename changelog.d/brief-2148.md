@@ -1,1 +1,0 @@
-- Tests: the end-to-end test's `configure` helper inserts a new top-level key above the first table of `agk.toml`, so the template's knowledge tables no longer capture it and the Go layout case passes again (brief #2148, ADR-0889)

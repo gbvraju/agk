@@ -1,1 +1,0 @@
-- Clean layout: the plugin hook refuses the kit deny list (force push, history reset, direct merge) in every session of a clean project, `init.py --layout plugin` writes `.claude/settings.local.json`, and the launch adapters copy it into a builder worktree (brief #2218, ADR-0919)

@@ -1,1 +1,0 @@
-- Briefs: the kit's own day for refusing a brief without its study lines, and a fix pull request without its root-cause record, moves from 14 Dec to 30 Nov 2026 (brief #2158, ADR-0893)

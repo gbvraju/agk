@@ -1,1 +1,0 @@
-- Doctor: with `execution = "local"`, `required-check-governance` and `drift-workflow-state` print not applicable and leave the switch-over to `local-mode-switch`, so a project switched as the local-mode guide says shows no false failure (brief #2214, ADR-0915)

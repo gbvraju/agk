@@ -1,1 +1,0 @@
-- Skills: the grounding skill's owner ask passes its decision packet, a Q id the script takes and where it goes, and a test runs the skill's owner lines against the script (brief #2130, ADR-0882)

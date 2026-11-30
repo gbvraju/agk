@@ -1,1 +1,0 @@
-- Evaluations: `eval_run.py run --resume` carries on a stopped evaluation, keeping each complete run of the same kit and running only the rest (brief #2164, ADR-0896)
