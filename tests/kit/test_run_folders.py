@@ -118,7 +118,7 @@ def test_prepush_with_the_keys_makes_no_folder_sets_no_variable_and_says_so(
 def test_a_failed_prepush_with_the_keys_makes_no_folder(repo, outside):
     """REQ-053 AC7: SPEC-0046 rule 11 (a failure keeps nothing on disk either)."""
     prepush_project(repo, 'echo evidence > "${AGK_RUN_DIR:-/dev/null}"; exit 3')
-    proc = repo.run("prepush.py", PATH=path_with(scanner(outside, 0)))
+    proc = repo.run("prepush.py", "--no-lock", PATH=path_with(scanner(outside, 0)))
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert LINE in proc.stdout.splitlines()
     assert not (repo.root / ".agk-runs").exists()
