@@ -3,7 +3,6 @@
 - Status: Proposed
 - Date: 2026-11-29
 - Deciders: maintainers
-- Amends: ADR-0874
 - Related: SPEC-0050, SPEC-0039, ADR-0818, ADR-0495, ADR-0830, ADR-0718, ADR-0725, ADR-0713, ADR-0306, ADR-0327, brief #2201, plan #661
 - Requirements: REQ-057
 
@@ -47,10 +46,11 @@ cleared pull request goes back to a builder (ADR-0818 decision 4, ADR-0725). On 
    `conductor_lapse_minutes`: unchanged. `[flow] shared_indexes` still decides light against full; a bad value is
    refused naming `flow.shared_indexes`. No new key.
 7. **Session rule 31** gains the carried case as one clause beside the declared deferral ("or the conductor's
-   light re-prove record passes `--carry-scan <old head>`"). That raises the rule budget by 11 words and
-   no rule line: `config/rule-budget.txt` (`config/session-rules.md 3605` to `3616`) and the ceiling of
-   `tests/kit/test_rule_budget.py` (15657 to 15668 words, 194 lines) change with this decision (ADR-0874, principle
-   11), because the brief's question 1 asks for the sentence.
+   light re-prove record passes `--carry-scan <old head>`"), 11 words. The rule budget does not rise (ADR-0874,
+   owner's answer Q-2201-3 (b), 2026-11-30): session rule 33 gives up 11 words of its reason ("so that it reads the
+   default branch and not its own branch, which may predate a pause" becomes "its branch may predate a pause"), so
+   `config/rule-budget.txt` (`config/session-rules.md 3605`) and the ceiling of `tests/kit/test_rule_budget.py`
+   (15657 words, 194 lines) stay as they are.
 
 ## Consequences
 
