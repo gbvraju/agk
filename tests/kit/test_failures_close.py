@@ -153,7 +153,7 @@ def gh(tmp_path: Path, monkeypatch) -> Gh:
     exe = bin_dir / "gh"
     exe.write_text(STUB, encoding="utf-8")
     exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
-    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)  # nosec B603 B607
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)  # nosec B603 B607 - fixed list
     git(root, "init", "-q", "-b", "main")
     git(root, "remote", "add", "origin", str(bare))
     (root / "agk.toml").write_text(SETTINGS, encoding="utf-8")
@@ -359,7 +359,7 @@ def guard(tmp_path: Path, command: str) -> dict | None:
     project = tmp_path / "guarded"
     (project / "scripts" / "agk").mkdir(parents=True)
     (project / "scripts" / "agk" / "failures.py").write_text("# the project's own copy\n", "utf-8")
-    subprocess.run(["git", "init", "-q", str(project)], check=True)  # nosec B603 B607
+    subprocess.run(["git", "init", "-q", str(project)], check=True)  # nosec B603 B607 - fixed list
     env = {"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp_path)}
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(project)}
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
