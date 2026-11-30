@@ -42,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 from common import (
+    LOCAL_RULES,
     PROJECT_AGENT,
     PROJECT_SETTINGS,
     ROUTER_WORKFLOW,
@@ -50,6 +51,7 @@ from common import (
     experimental_enabled,
     lf,
     load_config,
+    local_rules,
     matches,
     read_list,
     router_names,
@@ -616,6 +618,27 @@ def release_problem(kit_root: Path) -> str | None:
     return None
 
 
+def write_local_rules(target: Path, entries: list[str]) -> bool | None:
+    """The plugin's permission rules for this machine, uncommitted, as the migration writes them
+    (ADR-0612 decision 4, brief #2218); a person's own file is kept. None when it cannot write."""
+    local = target / LOCAL_RULES
+    rules = local_rules(KIT_ROOT)
+    if rules is None:
+        print(f"notice: the plugin's settings cannot be read; {LOCAL_RULES} was not written")
+        return False
+    if local.exists():
+        print(f"kept {LOCAL_RULES}: add the plugin's permission rules to it by hand")
+        return False
+    try:
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(rules)
+    except OSError:
+        print(f"error: cannot write {LOCAL_RULES} (path class {path_class(LOCAL_RULES, entries)})")
+        return None
+    print(f"write {LOCAL_RULES} (the plugin's permission rules for this machine; uncommitted)")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     dry_run = "--dry-run" in args
@@ -698,6 +721,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"error: cannot write {rel} (path class {path_class(rel, entries)})")
                 return 3
         print(f"installed {len(created)} files" if created else "nothing to do")
+        if clean and write_local_rules(target, entries) is None:
+            return 3
     if not (target / ".git").exists():
         print("notice: TARGET is not a git work tree; the checks need git")
     if PLACEHOLDER in dict(items)["config/reviewers.yaml"].decode("utf-8"):

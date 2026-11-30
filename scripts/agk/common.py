@@ -2406,3 +2406,22 @@ def who_argv(argv, role: str | None = None) -> list[str]:
         if COMMENT_ENDPOINT.search(arg) and not arg.startswith("body="):
             return [*args[: i + 1], *who_fields(arg, method, args[i + 1 :], role)]
     return args
+
+
+LOCAL_RULES = ".claude/settings.local.json"  # ADR-0612 decision 4: uncommitted, this machine's
+
+
+def local_rules(kit_root: Path) -> bytes | None:
+    """The plugin's permission rules naming this machine's plugin folder (ADR-0612 decision 4),
+    written by `upgrade.py --clean-repo` and by `init.py --layout plugin` (brief #2218)."""
+    try:
+        data = json.loads((kit_root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    folder = (kit_root / "scripts" / "agk").as_posix() + "/"
+    rules = {
+        kind: [r.replace("scripts/agk/", folder) if r.startswith("Bash(") else r for r in rows]
+        for kind, rows in (data.get("permissions") or {}).items()
+        if isinstance(rows, list)
+    }
+    return (json.dumps({"permissions": rules}, indent=2) + "\n").encode("utf-8")

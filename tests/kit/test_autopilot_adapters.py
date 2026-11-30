@@ -144,6 +144,14 @@ def test_the_posix_adapter_copies_the_machine_rules_into_the_worktree(posix):
     assert status == ""
 
 
+def test_the_windows_adapter_copies_the_machine_rules_into_the_worktree():
+    """REQ-078: brief #2218 answer 2 (the Windows twin copies the file and keeps it out of git)."""
+    text = windows()
+    assert "Join-Path $repo '.claude/settings.local.json'" in text
+    assert "Add-Content -LiteralPath $exclude -Value '.claude/settings.local.json'" in text
+    assert "Copy-Item -LiteralPath $localRules" in text
+
+
 def test_the_posix_adapter_without_machine_rules_copies_nothing(posix):
     """REQ-078: brief #2218 answer 2 (only when the main folder has the file)."""
     run_posix(posix)

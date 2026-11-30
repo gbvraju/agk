@@ -835,8 +835,11 @@ def test_req078_a_clean_init_writes_the_machine_rules_naming_the_plugin_folder(t
     local = target / ".claude" / "settings.local.json"
     rules = json.loads(local.read_text(encoding="utf-8"))["permissions"]
     kit = json.loads((KIT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert rules["deny"] == kit["permissions"]["deny"]
     folder = (KIT_ROOT / "scripts" / "agk").as_posix() + "/"
+    assert rules["deny"] == [
+        r.replace("scripts/agk/", folder) if r.startswith("Bash(") else r
+        for r in kit["permissions"]["deny"]
+    ]
     assert f"Bash(python3 {folder}*)" in rules["allow"]
     assert "write .claude/settings.local.json" in proc.stdout
     ignored = subprocess.run(

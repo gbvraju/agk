@@ -53,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from adopt import ABSENT_AS_BLOCK, MARKERS, block_of
 from check_release import opt_ins
 from common import (
+    LOCAL_RULES,
     PROJECT_AGENT,
     PROJECT_SETTINGS,
     REQ_ID,
@@ -62,6 +63,7 @@ from common import (
     experimental_enabled,
     installed_version,
     lf,
+    local_rules,
     matches,
     option_pairs,
     project_agent,
@@ -1038,7 +1040,6 @@ CLEAN_KEPT = (
     "agk.toml",
 )
 CLEAN_KEEPS = tuple(rel for rel in CLEAN_KEPT if rel != "CLAUDE.md")
-LOCAL_RULES = ".claude/settings.local.json"  # ADR-0612 decision 4: uncommitted, this machine's
 PLUGIN_PATH = re.compile(r'"?\$\{CLAUDE_PLUGIN_ROOT\}"?/[\w./*<>-]*')
 WORD = re.compile(r"[\w./-]+")
 CLEAN_SHOWN = 40  # the lines of the proof shown, as uninstall.py shows its leftovers
@@ -1294,21 +1295,6 @@ def dangling(target: Path, plan) -> list[tuple[str, int]]:
             if names_removed(line, names):
                 found.append((rel, n))
     return found
-
-
-def local_rules(kit_root: Path) -> bytes | None:
-    """The plugin's permission rules naming this machine's plugin folder (ADR-0612 decision 4)."""
-    try:
-        data = json.loads((kit_root / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    folder = (kit_root / "scripts" / "agk").as_posix() + "/"
-    rules = {
-        kind: [r.replace("scripts/agk/", folder) if r.startswith("Bash(") else r for r in rows]
-        for kind, rows in (data.get("permissions") or {}).items()
-        if isinstance(rows, list)
-    }
-    return (json.dumps({"permissions": rules}, indent=2) + "\n").encode("utf-8")
 
 
 def clean_adr(target: Path, plan, version: str, today: str) -> tuple[Path, str]:
