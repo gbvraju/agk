@@ -7,7 +7,7 @@ test starts never waits for the `heavy` lock that the outer prepush holds while 
 of `run`, keeps its own value.
 
 The guard runs every test file that starts `prepush.py` (found by name, as #2231's search did) with
-a `heavy` lock held by a probe in the host's temp folder and a limit per file, and fails naming any
+a `heavy` lock held by a probe in the host's temp folder and a limit per file (two files at a time), and fails naming any
 file that waits.
 """
 
@@ -26,6 +26,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 ROOT = SCRIPTS.parents[1]
 LIMIT = 60
+AT_ONCE = 2
 STARTS_PREPUSH = re.compile(r"[\"']prepush\.py[\"']")
 LOCK_VARS = ("AGK_LOCK_TOKEN", "AGK_LOCK_NAME")
 def prepush_files() -> list[Path]:
@@ -99,10 +100,10 @@ def stop(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
-def waits_on_the_host_lock(path: Path, host_temp: Path) -> bool:
+def start_file(path: Path, host_temp: Path) -> subprocess.Popen:
     env = {k: v for k, v in os.environ.items() if k not in LOCK_VARS}
     env.update(TMPDIR=str(host_temp), TEMP=str(host_temp), TMP=str(host_temp), AGK_KIT_TESTS="1")
-    proc = subprocess.Popen(  # nosec B603 - fixed argument list, no shell
+    return subprocess.Popen(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:xdist"]
         + ["-c", str(ROOT / "tests/kit/pytest.ini"), str(path)],
         cwd=ROOT,
@@ -111,12 +112,28 @@ def waits_on_the_host_lock(path: Path, host_temp: Path) -> bool:
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
+
+
+def waiting_files(files: list[Path], host_temp: Path) -> list[str]:
+    """The files still running at the limit, each timed from its own start, two at a time."""
+    queue, running, waiting = list(files), {}, []
     try:
-        proc.wait(timeout=LIMIT)
-    except subprocess.TimeoutExpired:
-        stop(proc)
-        return True
-    return False
+        while queue or running:
+            while queue and len(running) < AT_ONCE:
+                path = queue.pop(0)
+                running[path] = (start_file(path, host_temp), time.monotonic())
+            for path, (proc, started) in list(running.items()):
+                if proc.poll() is not None:
+                    del running[path]
+                elif time.monotonic() - started > LIMIT:
+                    stop(proc)
+                    del running[path]
+                    waiting.append(path.relative_to(ROOT).as_posix())
+            time.sleep(0.2)
+    finally:
+        for proc, _ in running.values():
+            stop(proc)
+    return sorted(waiting)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the probe's process group is POSIX")
@@ -128,7 +145,7 @@ def test_req053_no_prepush_test_waits_on_the_hosts_heavy_lock(tmp_path):
     host_temp.mkdir()
     probe = hold_heavy(host_temp, tmp_path)
     try:
-        waiting = [p.relative_to(ROOT).as_posix() for p in files if waits_on_the_host_lock(p, host_temp)]
+        waiting = waiting_files(files, host_temp)
     finally:
         stop(probe)
     assert waiting == [], f"waits on the host's heavy lock (limit {LIMIT} s): {', '.join(waiting)}"
