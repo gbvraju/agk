@@ -40,3 +40,11 @@ approve from GitHub comments or you confirm in the chat , based on that user wil
 
 The person decides how their approvals are made and the setup record shows the choice. Every reader of a steward
 post goes through `chat_yes`, so a new reader cannot bypass the choice; a test reads them all under `"github"`.
+
+## Alternatives
+
+- A setting per approval form (spec, confirmation, lift): refused; the owner asked for one choice.
+
+## Residual
+
+- 2026-11-30: none.
