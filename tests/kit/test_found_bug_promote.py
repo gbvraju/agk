@@ -88,7 +88,7 @@ def root(tmp_path, monkeypatch):
         "record",
         lambda r, kind, text, gh: records.append((kind, text)) or (0, ["recorded"]),
     )
-    monkeypatch.setattr(check_brief, "body_problems", lambda body, *a, **k: shapeless(body))
+    monkeypatch.setattr(check_brief, "brief_result", lambda body, *a, **k: (shapeless(body), []))
     gh = GitHub()
     monkeypatch.setattr(steward_owner.session, "gh", gh)
     return tmp_path, records, gh

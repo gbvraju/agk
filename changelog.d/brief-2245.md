@@ -1,0 +1,1 @@
+- Found bugs: a bug keeps one issue from report to fix; `steward_owner.py promote --issue <n>` adds `agk-brief` to an open `found-bug` issue once its body passes the brief check, by priority or on the owner's named yes, and `session.py next` skips an `agk-brief-invalid` brief and a red-branch alarm whose `Fix: #<n>` names its fix (brief #2245)

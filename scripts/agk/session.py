@@ -3738,6 +3738,15 @@ def move_mark(root, me: str, cid: int) -> None:
     mark.write_text(f"{cid}\n", encoding="utf-8")
 
 
+INVALID_LABEL = "agk-brief-invalid"  # the issue workflow's label of a brief that fails its check
+
+
+def invalid_brief(item: object) -> bool:
+    """Brief #2245 answer 4 (ADR-0927): a brief the issue workflow labelled `agk-brief-invalid`
+    (a promoted found-bug issue edited after its promotion) is never offered."""
+    return isinstance(item, dict) and has_label(item, INVALID_LABEL)
+
+
 def is_red(item: dict) -> bool:
     """The brief the router writes while the default branch is red (SPEC-0032 rule 7): the title,
     the `Priority: 0` line and the router's token as the author, so that nobody can stop all other
@@ -3761,6 +3770,9 @@ def next_brief(root, me: str, taking: bool = False) -> int:
         return 1
     repo = repo_name(root)
     issues = pages(f"repos/{repo}/issues?state=open&labels={LABEL}")
+    for bad in [i for i in issues or [] if invalid_brief(i)]:  # brief #2245 answer 4
+        print(f"skip #{bad['number']}: {INVALID_LABEL}")
+    issues = None if issues is None else [i for i in issues if not invalid_brief(i)]
     red = [i for i in issues or [] if is_red(i)]
     if not red and (found := offer_stalled(root, repo, me, taking)) is not None:
         return found
@@ -3789,7 +3801,11 @@ def next_brief(root, me: str, taking: bool = False) -> int:
     for number, reason in s.skipped:
         print(f"skip #{number}: {reason}")
     ready = [*s.free, *(s.briefs[n] for n in sorted(freed))]
+    fixed = {alarm: fix for fix, alarm in sorted(s.fixes.items(), reverse=True)}
     for brief in sorted(ready, key=lambda b: (priority_of(b["body"]), b["number"])):
+        if brief["number"] in fixed:  # brief #2245 answer 4: a builder takes only the fix
+            print(f"skip #{brief['number']}: is fixed by #{fixed[brief['number']]}")
+            continue
         waits = None if brief["number"] in s.fixes else running_conflict(root, s, brief, shared)
         why = wait_text(waits) if waits else None  # a red branch's fix: before the overlap (#1052)
         if taking:

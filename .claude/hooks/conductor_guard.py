@@ -51,8 +51,12 @@ Without `--shadow` the conductor may also file a brief (brief 276, ADR-0170): th
 `gh api --method POST repos/<origin>/issues` with exactly three fields, `-f title=<text>`,
 `-f labels[]=agk-brief` and `-F body=@<file>`, where the file is a regular file of a scratch
 directory (no link out of it, at most 65536 characters) that `check_brief.py FILE --root <project>`
-accepts. Any other label or a second one, another field or flag, another repository, an issue
-edit, a label creation and an inline body stay denied; the shadow mode files nothing.
+accepts, or the same creation with `-f labels[]=found-bug` in its place, a failure record whose body
+needs no brief sections (brief #2245, ADR-0927). It may promote that record to a brief only with
+`python3 scripts/agk/steward_owner.py promote --issue <n>`, optionally followed by `--said <scratch
+file> --at <UTC time>`, the project's own regular file, which adds `agk-brief` once the brief check
+passes. Any other label or a second one, another field or flag, another repository, an issue
+edit, a label write, a label creation and an inline body stay denied; the shadow mode files nothing.
 Without `--shadow` the conductor may also try a wave before filing it (amendment 141 item 6):
 exactly `python3 scripts/agk/session.py plan --what-if <dir>`, the dir a scratch directory.
 Without `--shadow` the conductor may also read its queue (brief 284, ADR-0175) with the project's
@@ -229,6 +233,9 @@ FORM_LINES = ("Verdict:", "Final:", "Correction:", "Owner needed:")
 ISSUE_COMMENTS = re.compile(r"/?repos/([^/\s]+/[^/\s]+)/issues/(\d+)/comments")
 ISSUES_ENDPOINT = re.compile(r"^/?repos/([^/\s]+)/([^/\s]+)/issues$")
 BRIEF_LABEL = "labels[]=agk-brief"
+FOUND_LABEL = "labels[]=found-bug"  # brief #2245 answer 5: a failure record, stage 1 (ADR-0927)
+STEWARD_OWNER_SCRIPT = os.path.join("scripts", "agk", "steward_owner.py")
+UTC_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z")
 BODY_LIMIT = 65536  # GitHub's limit of an issue body; a longer file is not read in part
 SESSION_SCRIPT = os.path.join("scripts", "agk", "session.py")
 LAUNCH_SCRIPT = os.path.join("scripts", "agk", "launch.py")
@@ -537,12 +544,32 @@ def brief_post_ok(words: list[str]) -> bool:
     if len(fields) != 3:
         return False
     titles = [v for f, v in fields if f in FIELDS and v.startswith("title=") and v[6:].strip()]
-    labels = [v for f, v in fields if f in FIELDS and v == BRIEF_LABEL]
+    labels = [v for f, v in fields if f in FIELDS and v in (BRIEF_LABEL, FOUND_LABEL)]
     bodies = [v[6:] for f, v in fields if f in FILE_FIELDS and v.startswith("body=@")]
     if len(titles) != 1 or len(labels) != 1 or len(bodies) != 1:
         return False
     text = brief_text(bodies[0])
+    if labels[0] == FOUND_LABEL:  # brief #2245: the record needs no brief sections until promoted
+        return text is not None
     return text is not None and brief_checked(text)
+
+
+def promote_allowed(words: list[str], cwd: object) -> bool:
+    """`python3|python scripts/agk/steward_owner.py promote --issue <n>`, with `--said <scratch
+    file> --at <UTC time>` after it or nothing, the project's own regular file: the one route by
+    which the conductor adds `agk-brief` to an open `found-bug` issue (brief #2245, ADR-0927)."""
+    if len(words) not in (5, 9) or words[0] not in ("python3", "python"):
+        return False
+    if words[2:4] != ["promote", "--issue"] or not MERGE_PR.fullmatch(words[4]):
+        return False
+    if len(words) == 9 and not (
+        words[5] == "--said"
+        and scratch_text(words[6]) is not None
+        and words[7] == "--at"
+        and UTC_TIME.fullmatch(words[8])
+    ):
+        return False
+    return own_script(words[1], cwd, STEWARD_OWNER_SCRIPT)
 
 
 def tell_form(args: list[str]) -> bool:
@@ -953,6 +980,7 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             or route_allowed(words, cwd)
             or evidence_allowed(words, cwd)
             or stuck_check_allowed(words, cwd)
+            or promote_allowed(words, cwd)
         )
     return False
 

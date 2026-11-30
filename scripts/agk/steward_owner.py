@@ -1719,6 +1719,96 @@ def file_brief(
                   *counted, *warned]  # fmt: skip
 
 
+
+# --- brief #2245 (ADR-0927, amendments 265 and 266): a found-bug issue promoted in place -------
+
+FOUND_BUG = "found-bug"
+PROMOTE_RULE = "SPEC-0046 rule 4"
+
+
+def promote(
+    root: Path, number: int, said: Path | None, at: str | None, by: str | None, now: datetime
+) -> tuple[int, list[str]]:
+    """Answers 2 and 3: add `agk-brief` to open `found-bug` issue NUMBER, keeping `found-bug`,
+    once its body passes the brief check, at or below `[steward] auto_file` alone and above it,
+    or with a `Spec fit:` change, only on `Yes, file the found-bug <N> brief[ with amendment(s)
+    <m>]`, which must name each amendment the body changes. The body is never edited."""
+    import check_brief
+    import reviewers
+
+    from config import steward_settings
+
+    if refusal := gate(root):
+        return 2, [refusal]
+    if personal_table(root) is not None:
+        return 2, ["refused: a sidecar has no issue to promote (setting: [personal] forge)"]
+    if (said is None) != (at is None):
+        return 2, ["refused: --said and --at go together (setting: --said)"]
+    limit = steward_settings(root)["auto_file"]
+    repo = session.repo_name(root)
+    issue = session.gh(f"repos/{repo}/issues/{number}")
+    if not isinstance(issue, dict):
+        raise steward.Unreadable(f"issue #{number}")
+    labels = {str(x.get("name")) for x in issue.get("labels") or [] if isinstance(x, dict)}
+    if issue.get("state") != "open" or "pull_request" in issue:
+        return 2, [f"refused: #{number} is not an open issue (setting: state)"]
+    if FOUND_BUG not in labels:
+        return 2, [f"refused: #{number} is not labelled {FOUND_BUG} (setting: {FOUND_BUG})"]
+    if session.LABEL in labels:
+        return 0, [f"#{number} is already a brief ({session.LABEL}); nothing written"]
+    body = str(issue.get("body") or "").replace("\r\n", "\n")
+    stays = f"not promoted: #{number} stays {FOUND_BUG} only"
+    warned: list[str] = []
+    if refusal := brief_refusal(root, body, number, warned):
+        return 1, [stays, refusal]
+    changes, granted, quotes = check_brief.fit_changes(body), set(), []
+    if said is None:
+        priority = PRIORITY.search(body)
+        above = limit is False or priority is None or int(priority[1]) > limit
+        if changes or above:
+            why = "a spec change" if changes else "above what is promoted"
+            return 1, [stays, f"{why} needs the person's named yes: Yes, file the found-bug"
+                       f" {number} brief (setting: steward.auto_file)"]  # fmt: skip
+    else:
+        words = said.read_text(encoding="utf-8").strip()
+        if not at or not TIME.fullmatch(at) or len(words.splitlines()) != 1:
+            return 2, ["refused: the person's words are one line with a UTC time (setting: --at)"]
+        approvers = {a.lower() for a in reviewers.spec_approvers(root)}
+        if reviewers.solo_person(root) is None and (by or "").lower() not in approvers:
+            return 2, [
+                "refused: in team mode only a spec approver's yes counts (setting: spec_approvers)"
+            ]
+        named = None if BACKSTOP.search(words) else named_amendments(words, f"found-bug {number}")
+        if named is None:
+            return 1, [stays, "not the named yes: nothing written; ask again in other words"]
+        moment = datetime.strptime(at[:16], "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
+        if moment > now or now - moment > age_limit(root):
+            return 2, [
+                "refused: the yes is too old or in the future (setting: [flow] owner_wait_minutes)"
+            ]
+        if missing := [n for n in changes if n not in named]:
+            return 1, [stays, *(NOT_AT_FILING.format(n, "Spec fit:") for n in missing)]
+        granted = set(named)
+        quotes = [f'Owner said ({at}): "{words}"', f'Asked: "promote found-bug {number}"']
+    approvals, approval_lines = filing_approvals(root, body, granted, quotes, by)
+    added = session.gh(
+        f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={session.LABEL}", method="POST"
+    )
+    if added is None:
+        raise CheckError(f"the label could not be added to #{number}")
+    why = f"the person's yes ({quotes[0]})" if quotes else "at or below steward.auto_file"
+    code, lines = steward.record(root, "Decision", f"#{number} promoted: {why}", steward.gh_api)
+    for amendment, text in approvals:  # as `file_brief`: solo posts, team prints
+        if reviewers.solo_person(root) is not None:
+            post_file(root, number, text)
+            approval_lines.append(f"approved at promotion on #{number}: amendment {amendment}")
+        else:
+            first, *rest = text.splitlines()
+            approval_lines += [f"post on #{number} as a spec approver:", first,
+                               *[x for x in rest if x.startswith("Text: ")]]  # fmt: skip
+    return code, [f"promoted: #{number} ({session.LABEL}, {FOUND_BUG} kept)", *lines,
+                  *approval_lines, *warned]  # fmt: skip
+
 # --- brief #1757 (ADR-0735, amendment 218): the work type named in discovery, on the owner's yes
 
 WORK_TYPE_RULE = "SPEC-0038 rule 5"
@@ -1981,6 +2071,11 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--at")
     b.add_argument("--by")
     b.add_argument("--name")  # brief #1753: the short name the steward offered for this draft
+    o = sub.add_parser("promote")  # brief #2245 (ADR-0927)
+    o.add_argument("--issue", type=int, required=True)
+    o.add_argument("--said", type=Path)
+    o.add_argument("--at")
+    o.add_argument("--by")
     t = sub.add_parser("work-type")  # brief #1757 (ADR-0735)
     t.add_argument("--propose", action="store_true")
     t.add_argument("--yes", action="store_true")
@@ -2052,6 +2147,10 @@ def main(argv: list[str] | None = None) -> int:
                 opts.by,
                 datetime.now(UTC),
                 name=opts.name,
+            )
+        elif opts.command == "promote":
+            code, lines = promote(
+                root, opts.issue, opts.said, opts.at, opts.by, datetime.now(UTC)
             )
         elif opts.command == "work-type" and opts.propose != opts.yes:
             if opts.propose:

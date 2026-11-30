@@ -1338,6 +1338,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_session_next_found_bug.py",
   "tests/kit/test_role_commands.py",
   "tests/kit/test_watchdog_cleared_retry.py",
   "tests/kit/test_usage_split.py",
@@ -1390,6 +1391,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session_plan.py"
 tests = [
+  "tests/kit/test_session_next_found_bug.py",
   "tests/kit/test_reprove_accept_carry.py",
   "tests/kit_dev/test_shared_index_reference.py",
   "tests/kit/test_route_reprove.py",
@@ -1481,6 +1483,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_found_bug_promote.py",
   "tests/kit/test_steward_owner_chat_only.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_standard_confirm.py", "tests/kit/test_steward_owner_approve.py",

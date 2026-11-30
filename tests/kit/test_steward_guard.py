@@ -500,7 +500,8 @@ def test_req066_a_list_with_no_filing_line_a_quote_and_other_comments_pass(tmp_p
     "command",
     [
         "python3 scripts/agk/steward_owner.py promote --issue 5",
-        "python3 scripts/agk/steward_owner.py promote --issue 5 --said s.txt --at 2026-11-22T07:50Z",
+        "python3 scripts/agk/steward_owner.py promote --issue 5 --said s.txt"
+        " --at 2026-11-22T07:50Z",
     ],
 )
 def test_req053_the_promote_command_is_allowed(tmp_path, command):
