@@ -49,6 +49,8 @@ Local mode. When GitHub Actions is blocked (`review-queue`: `checks not reported
 
 Only the record missing: `python3 scripts/agk/conductor.py reprove --pr <n> --record --apply` before fix lists.
 
+Fixed bugs (SPEC-0046 rule 8, brief #2247). A `found-bug` issue you file names each failing test on its own `Test: <id>` line and its `Reproduce:` command. After each merge whose body has `Fixes-failure: #<n>`, run `python3 scripts/agk/failures.py close --issue <n>`, and `python3 scripts/agk/failures.py close` once per pass; its `failures: #<n> closed` and `stays open:` lines go in the last lines. Never close such an issue by hand.
+
 Labels in local mode: run `python3 scripts/agk/route.py --all` after each pass that posted a verdict or found a new head and after each `merge_cleared.py` line, never on an unchanged fingerprint; its output lines go in the last lines.
 
 Playbook evidence (SPEC-0038 rule 9, ADR-0319). When `agk.toml` declares a work type (`[delivery] work_type`), a clearing verdict names, in one `Playbook evidence:` line after `Checklist:`, each `evidence` item of `config/playbooks/<work type>.toml` with where you read it, `<item> (<where>)`, or `not applicable: <reason>`: for a `judgement` gate a person's line (`comment <id>`) or a run record (`docs/runs/<file>`); for a `check` gate the governance step (`step <name>`). A missing judgement gate is a fix item, never a clearing verdict, so nothing merges on a missing line; without a declaration no verdict carries the line and nothing changes.

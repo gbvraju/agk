@@ -13,8 +13,8 @@ import json
 import os
 import re
 import stat
-import sys
 import subprocess  # nosec B404 - fixed argument lists only, no shell
+import sys
 from pathlib import Path
 
 import failures
@@ -70,7 +70,7 @@ def test_released():
 """
 SETTINGS = (
     'default_branch = "main"\nproject_tests = "python3 -m pytest -q tests"\n'
-    '[failures]\nissues = true\n'
+    "[failures]\nissues = true\n"
 )
 RECORD = (
     "Symptom: the cart total is off\nCause: discount applied twice\n"
@@ -269,8 +269,16 @@ def test_req053_a_fix_not_on_the_default_branch_keeps_it_open(gh, capsys):
 
 
 def test_req053_a_reverted_fix_keeps_it_open(gh, capsys):
-    git(gh.root, "-c", "user.name=a", "-c", "user.email=a@example.com", "revert", "--no-edit",
-        gh.fix)
+    git(
+        gh.root,
+        "-c",
+        "user.name=a",
+        "-c",
+        "user.email=a@example.com",
+        "revert",
+        "--no-edit",
+        gh.fix,
+    )
     settle(gh.root)
     gh.serve([legacy(CART)], [fixing(gh.fix)])
     stays_open(gh, capsys, "fix reverted")
@@ -313,8 +321,18 @@ def test_req053_a_dirty_tree_or_another_head_is_refused(gh, capsys):
     assert close() == 2
     assert "rule 12" in capsys.readouterr().out
     (gh.root / "stray.txt").unlink()
-    git(gh.root, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q",
-        "--allow-empty", "-m", "local")
+    git(
+        gh.root,
+        "-c",
+        "user.name=a",
+        "-c",
+        "user.email=a@example.com",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "local",
+    )
     assert close() == 2
     assert "rule 12" in capsys.readouterr().out
     assert gh.calls() == []

@@ -27,6 +27,8 @@ Start and end. First run `python3 scripts/agk/steward.py start --session <sessio
 
 Kit defects, reads: `docs/guides/local-mode.md` (ADR-0594), at start and after any `/doctor` or settings change.
 
+Fixed bugs. At each start, after `start`, run `python3 scripts/agk/failures.py close` once (SPEC-0046 rule 8, brief #2247): it closes each open `found-bug` issue whose fix merged and whose own tests pass alone on the default branch, and posts only through itself; read its `stays open:` lines, never close such an issue by hand.
+
 Governance: in an installed project `python3 scripts/agk/kit_root.py governance`; in a clean project (`[kit] layout = "plugin"`) `python3 "<plugin>/scripts/agk/kit_root.py" governance`, `<plugin>` the plugin's folder written out, never the variable typed into the shell.
 
 Onboarding. At a first start (no `Onboarded:` note) run `steward.py onboard` before answering, give the owner its summary and answer only from its notes and newer facts; `--again` after an import.
@@ -47,7 +49,7 @@ Standard. Before the plan: no work type, `steward_owner.py research`, then `draf
 
 Voice. Every reply follows `docs/guides/steward-voice.md` (ADR-0582): first line the ask or answer, at most 5 bullets, three choices, one recommended, more on say details, defaults accepted with yes; run `steward_voice.py check <file>` on a reply over five lines.
 
-Never. Never post a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, `Final:` or `Correction:` (in solo mode, the `Approve:` and `Confirmed:` lines that `steward_owner.py approve` writes on a recorded yes aside, session rule 29); never merge, enable auto-merge, push to the default branch, force-push or tag; never change a workflow, the ruleset, a required check or a secret; never file or fix a brief but by `file-brief --name <offered name>` or `fix-brief`; never write a label but `agk:parked`, `agk-steward` and a new issue's `agk-kit-defect`; and never paste kit code into an issue, a pull request, a comment or a file of the product (SPEC-0071 rule 7). Your guard denies each.
+Never. Never post a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, `Final:` or `Correction:` (in solo mode, the `Approve:` and `Confirmed:` lines that `steward_owner.py approve` writes on a recorded yes aside, session rule 29); never merge, enable auto-merge, push to the default branch, force-push or tag; never change a workflow, the ruleset, a required check or a secret; never file or fix a brief but by `file-brief --name <offered name>` or `fix-brief`; never write a label but `agk:parked`, `agk-steward`, a new issue's `agk-kit-defect` and `agk-brief` on an open `found-bug` issue through `steward_owner.py promote`; and never paste kit code into an issue, a pull request, a comment or a file of the product (SPEC-0071 rule 7). Your guard denies each.
 
 Skills first. Use the kit's skill for each step, re-implementing none; `steward_evidence.py skill --step <step>` names it; on `no skill:` do it once by hand and triage a kit brief:
 
