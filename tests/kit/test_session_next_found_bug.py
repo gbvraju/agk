@@ -9,6 +9,8 @@ only the promoted issue. A `gh` stub on `PATH`, saved responses, no network.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from test_next_red import red
 from test_session import FREE, ISSUES, comment, issue, listing, posts, session
@@ -108,13 +110,23 @@ def claim_scene(proj, stub, body: str, names=("found-bug", "agk-brief")) -> None
     free(stub, 6)
 
 
-@pytest.fixture
-def own_clone(monkeypatch):
-    """A cloud session's clone is its own (`common.clone_shared_by`), so `execution = "local"`
-    does not make the test's main folder a shared one that refuses `claim`."""
-    import common
+def own_tree(proj, tmp_path_factory) -> SimpleNamespace:
+    """The test project committed and checked out in its own linked worktree, so that with
+    `execution = "local"` the claim runs outside the shared main folder wherever the suite runs
+    (a cloud session or not, `common.clone_shared_by`)."""
+    proj.git("add", "-A")
+    proj.git("commit", "-q", "-m", "scene")
+    path = tmp_path_factory.mktemp("own") / "tree"
+    proj.git("worktree", "add", "-q", "--detach", str(path), "HEAD")
+    return SimpleNamespace(root=path)
 
-    monkeypatch.setenv(common.REMOTE_RUNTIME, "true")
+
+def local_claim(proj, stub, tmp_path_factory, body: str, names=("found-bug", "agk-brief")):
+    proj.write("agk.toml", 'execution = "local"\n')
+    claim_scene(proj, stub, body, names)
+    return session(
+        own_tree(proj, tmp_path_factory), stub, "claim", "--session", "s-me", "--brief", "6"
+    )
 
 
 def issue_reads(stub) -> list:
@@ -130,12 +142,11 @@ def test_req053_a_hosted_claim_reads_no_issue_body(proj, stub, names):
     assert issue_reads(stub) == []
 
 
-@pytest.mark.usefixtures("own_clone")
-def test_req053_a_local_claim_of_an_edited_promoted_body_is_refused_naming_the_check(proj, stub):
+def test_req053_a_local_claim_of_an_edited_promoted_body_is_refused_naming_the_check(
+    proj, stub, tmp_path_factory
+):
     """REQ-053: answer 7, `execution = "local"`: the body fails the brief check; nothing posted."""
-    proj.write("agk.toml", 'execution = "local"\n')
-    claim_scene(proj, stub, "Test: tests/test_login.py::test_sign_in\n")
-    out = session(proj, stub, "claim", "--session", "s-me", "--brief", "6")
+    out = local_claim(proj, stub, tmp_path_factory, "Test: tests/test_login.py::test_sign_in\n")
     assert out.returncode == 1, out.stdout + out.stderr
     line = out.stdout.strip().splitlines()[0]
     assert line.startswith("skip #6: the brief check refuses its body: ")
@@ -143,20 +154,21 @@ def test_req053_a_local_claim_of_an_edited_promoted_body_is_refused_naming_the_c
     assert posts(stub) == [] and len(issue_reads(stub)) == 1
 
 
-def test_req053_a_local_claim_of_a_brief_not_found_bug_is_not_rechecked(proj, stub, own_clone):
-    proj.write("agk.toml", 'execution = "local"\n')
-    claim_scene(proj, stub, "Test: tests/test_login.py::test_sign_in\n", ("agk-brief",))
-    out = session(proj, stub, "claim", "--session", "s-me", "--brief", "6")
+def test_req053_a_local_claim_of_a_brief_not_found_bug_is_not_rechecked(
+    proj, stub, tmp_path_factory
+):
+    body = "Test: tests/test_login.py::test_sign_in\n"
+    out = local_claim(proj, stub, tmp_path_factory, body, ("agk-brief",))
     assert out.returncode == 0 and out.stdout.strip() == "claimed #6", out.stdout + out.stderr
     assert len(issue_reads(stub)) == 1
 
 
-def test_req053_a_local_claim_of_a_promoted_body_that_passes_is_claimed(proj, stub, own_clone):
+def test_req053_a_local_claim_of_a_promoted_body_that_passes_is_claimed(
+    proj, stub, tmp_path_factory
+):
     from test_conductor_guard_issue import BRIEF, REQUIREMENTS
 
-    proj.write("agk.toml", 'execution = "local"\n')
     proj.write("docs/requirements.md", REQUIREMENTS)
-    claim_scene(proj, stub, BRIEF)
-    out = session(proj, stub, "claim", "--session", "s-me", "--brief", "6")
+    out = local_claim(proj, stub, tmp_path_factory, BRIEF)
     assert out.returncode == 0 and out.stdout.strip() == "claimed #6", out.stdout + out.stderr
     assert len(issue_reads(stub)) == 1
