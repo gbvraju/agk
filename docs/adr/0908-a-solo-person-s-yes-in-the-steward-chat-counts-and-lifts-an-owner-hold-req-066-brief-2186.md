@@ -58,13 +58,15 @@ A solo person approves, confirms and lets a held merge go from the steward chat 
 with the person's words and time. This changes who may lift an owner-only hold (principle 2, session rule 29, SPEC-0059
 rule 11, SPEC-0062 rule 13's cloud sentence). The owner ruled it on #2195 (comment 7267001419), quoted as data:
 "Maintainer answer: Q-2186-1 (a) a solo owner's chat yes may lift a release or protected hold, recorded in" (the
-comment ends there). SPEC-0062 rule 13's cloud sentence waits for Q-2186-3. Any session under the
+comment ends there). For SPEC-0062 rule 13's cloud sentence, the owner's answer (comment 7267007107), quoted as data:
+"Maintainer answer: Q-2186-3 (a) ADR-0908 replaces SPEC-0062 rule 13's cloud sentence for solo mode until the spec is
+amended". Any session under the
 owner's account could still post a well-formed line by hand; the guards and the trail are what hold it, as for
 `Confirmed:` today.
 
 ## Residual
 
 - 2026-11-29: SPEC-0062 rule 13's cloud sentence still says `approve` prints an `Approve:` or `Confirmed:` to paste in
-  a cloud session; this ADR replaces that reading for solo mode with one person, and the spec text waits for an
-  amendment by its reviewers (principle 6, Q-2186-3). The steward turning `auto_merge` on at setup on the person's yes
+  a cloud session; this ADR replaces that reading for solo mode with one person (Q-2186-3 (a)), and the spec text
+  waits for an amendment by its reviewers (principle 6). The steward turning `auto_merge` on at setup on the person's yes
   (brief answer 4) is not built here: `auto_merge` is read as it is.
