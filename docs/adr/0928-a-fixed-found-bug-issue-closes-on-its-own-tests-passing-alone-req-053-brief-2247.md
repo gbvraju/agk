@@ -56,4 +56,4 @@ alone run per test id of each issue with a merged fix; GETs of the issue list an
   the issue open (`no way to run a test alone (setting: project_tests)`).
 - 2026-11-30: the rule budget (ADR-0874) only goes down, so the conductor's how-to went to the review-pass skill's
   `Fixed bugs` paragraph, and its local-mode labels line points at skill step 8, which already holds that detail; the
-  budget lines of both role files are lowered.
+  conductor line falls 4877 to 4873 and the steward line rises 1060 to 1062 as a move (ADR-0874), the totals falling.
