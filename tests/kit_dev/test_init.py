@@ -767,3 +767,101 @@ def test_ac1_a_fresh_install_and_its_printed_text_do_not_mention_the_kit_tests(t
     ]
     assert found == []
     assert "tests/kit" not in proc.stdout
+
+
+# --- Straight into local mode (brief #2216, ADR-0917) ---------------------------------------------
+
+LOCAL_RULES = KIT_ROOT / "kit" / "templates" / "branch-rules-local.txt"
+
+
+def test_req069_execution_local_writes_the_setting_and_prints_the_local_rules(target):
+    """REQ-069: brief #2216 answer 1 (`--execution local` writes the top-level line and prints the
+    ruleset with no required status check, then the switch to run)."""
+    import tomllib
+
+    proc = run_init(target, "--execution", "local")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = (target / "agk.toml").read_text(encoding="utf-8")
+    assert tomllib.loads(text)["execution"] == "local"
+    first_table = text.index("\n[")
+    assert text.index('\nexecution = "local"') < first_table, "a top-level line"
+    out = " ".join(proc.stdout.split())
+    assert " ".join(LOCAL_RULES.read_text(encoding="utf-8").split()) in out
+    assert "required status check `governance`" not in out
+    assert "python3 scripts/agk/local_mode.py enter --write" in out
+
+
+def test_req069_execution_hosted_and_no_flag_keep_the_hosted_install(tmp_path, target):
+    """REQ-069: brief #2216 answer 4 (absent, the install is hosted as today)."""
+    import tomllib
+
+    proc = run_init(target, "--execution", "hosted", "--dry-run")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "required status check `governance`" in " ".join(proc.stdout.split())
+    assert run_init(target).returncode == 0
+    assert "execution" not in tomllib.loads((target / "agk.toml").read_text(encoding="utf-8"))
+
+
+def test_req069_an_unknown_execution_word_is_refused_naming_the_setting(target):
+    """REQ-069: brief #2216 answer 4 (`--execution` takes `local` or `hosted` only)."""
+    for word in ("pool", "hybrid", ""):
+        args = ["--execution", word] if word else ["--execution"]
+        proc = run_init(target, *args)
+        assert proc.returncode == 1, proc.stdout + proc.stderr
+        assert "refused:" in proc.stdout and "(setting: execution)" in proc.stdout
+        assert "pool" not in proc.stdout.replace("--execution", "")
+        assert not (target / "agk.toml").exists()
+
+
+def test_req069_execution_local_on_an_existing_agk_toml_is_refused_as_today(installed):
+    """REQ-069: brief #2216 answer 5 (a setup flag on an existing file is a conflict)."""
+    before = (installed / "agk.toml").read_bytes()
+    proc = run_init(installed, "--execution", "local")
+    assert proc.returncode == 1, proc.stdout
+    assert "conflict agk.toml" in proc.stdout
+    assert (installed / "agk.toml").read_bytes() == before
+
+
+# --- The clean layout's machine rules (brief #2218, ADR-0919) -------------------------------------
+
+
+def test_req078_a_clean_init_writes_the_machine_rules_naming_the_plugin_folder(target):
+    """REQ-078: brief #2218 answers 2 and 6 (`--layout plugin` writes `.claude/settings.local.json`
+    from the migration's form: the deny list as the plugin's, `scripts/agk/` as this machine's)."""
+    import json
+
+    proc = run_init(target, "--layout", "plugin", "--rehearsal")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    local = target / ".claude" / "settings.local.json"
+    rules = json.loads(local.read_text(encoding="utf-8"))["permissions"]
+    kit = json.loads((KIT_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    folder = (KIT_ROOT / "scripts" / "agk").as_posix() + "/"
+    assert rules["deny"] == [
+        r.replace("scripts/agk/", folder) if r.startswith("Bash(") else r
+        for r in kit["permissions"]["deny"]
+    ]
+    assert f"Bash(python3 {folder}*)" in rules["allow"]
+    assert "write .claude/settings.local.json" in proc.stdout
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", ".claude/settings.local.json"], cwd=target, check=False
+    )
+    assert ignored.returncode == 0, "the file stays uncommitted"
+
+
+def test_req078_a_clean_init_keeps_an_existing_machine_rules_file(target):
+    """REQ-078: brief #2218 answer 2 (a person's own file is kept, as the migration keeps it)."""
+    local = target / ".claude" / "settings.local.json"
+    local.parent.mkdir()
+    local.write_text('{"permissions": {"allow": ["Read"]}}\n', encoding="utf-8")
+    proc = run_init(target, "--layout", "plugin", "--rehearsal")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert local.read_text(encoding="utf-8") == '{"permissions": {"allow": ["Read"]}}\n'
+    assert "kept .claude/settings.local.json" in proc.stdout
+
+
+def test_req078_an_installed_or_dry_run_init_writes_no_machine_rules(tmp_path, target):
+    """REQ-078: brief #2218 answer 3 (only `plugin` writes it; a dry run writes nothing)."""
+    assert run_init(target, "--layout", "plugin", "--rehearsal", "--dry-run").returncode == 0
+    assert not (target / ".claude" / "settings.local.json").exists()
+    assert run_init(target).returncode == 0
+    assert not (target / ".claude" / "settings.local.json").exists()

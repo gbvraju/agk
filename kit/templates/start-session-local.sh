@@ -11,6 +11,7 @@
 # Before claude starts, <worktree>/.agk-session-pid holds session=, pid= (this wrapper's process, whose tree holds
 # claude), started_utc=, brief= and, from AGK_JOB_KIND, AGK_ITEM and AGK_HEAD, kind=, item= and head= (SPEC-0064
 # rule 3); the watchdog, launch.py and autopilot.py status read it.
+# The main folder's .claude/settings.local.json, when there is one, is copied into the worktree (brief #2218).
 # When claude exits, <worktree>/.agk-session-exit holds exit_code=<code> and ended_utc=<UTC time>.
 # With AGK_MODEL set (the tier's name from [models.names]) claude gets --model AGK_MODEL, and
 # --effort AGK_EFFORT beside it when that is set; without AGK_MODEL it gets no flag (verify: the flags are claude's).
@@ -67,9 +68,15 @@ fi
 exclude="$(git -C "$worktree" rev-parse --git-path info/exclude)"
 case "$exclude" in /*) ;; *) exclude="$worktree/$exclude" ;; esac
 mkdir -p "$(dirname "$exclude")"
-for name in .agk-session-exit .agk-session-pid .agk-session.log; do
+for name in .agk-session-exit .agk-session-pid .agk-session.log .claude/settings.local.json; do
     grep -qxF "$name" "$exclude" 2>/dev/null || printf '%s\n' "$name" >> "$exclude"
 done
+# The machine's permission rules (brief #2218): uncommitted, so a worktree never has them; the
+# builder gets the main folder's copy when there is one.
+if [ -f "$repo/.claude/settings.local.json" ]; then
+    mkdir -p "$worktree/.claude"
+    cp "$repo/.claude/settings.local.json" "$worktree/.claude/settings.local.json"
+fi
 
 # 2. The prompt in a file outside the worktree, and the wrapper that runs claude and writes the exit file.
 prompt_file="$(mktemp "${TMPDIR:-/tmp}/agk-$session-prompt.XXXXXX")"

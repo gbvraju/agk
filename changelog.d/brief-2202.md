@@ -1,0 +1,1 @@
+- Design: in a mobile project, `design_compare.py --version i<n>` compares an imported page with the built screen in the phone frame at each phone size, and a phone screenshot at its own phone size and scale; the imported files are only read (brief #2202, ADR-0914)

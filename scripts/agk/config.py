@@ -1210,6 +1210,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "pre_merge_tests",
             "profile",
             "proof_regression",
+            "quick_selection",
             "rerun_alone",
             "results_dir",
             "slow_suite_seconds",

@@ -5,7 +5,8 @@
 """agk init: install the kit into an empty repository (SPEC-0001).
 
 Usage: python3 scripts/agk/init.py TARGET [--dry-run] [--unreleased]
-           [--login-from-env] [--solo] [--project-tests CMD] [--layout plugin [--rehearsal]]
+           [--login-from-env] [--solo] [--project-tests CMD] [--execution local|hosted]
+           [--layout plugin [--rehearsal]]
 
 `--layout plugin` (SPEC-0071 rule 2 as amendment 211 proposes, brief #1603, ADR-0683) starts the
 project in the clean layout: only the files the migration of rule 8 keeps, the short CLAUDE.md and
@@ -41,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 from common import (
+    LOCAL_RULES,
     PROJECT_AGENT,
     PROJECT_SETTINGS,
     ROUTER_WORKFLOW,
@@ -49,6 +51,7 @@ from common import (
     experimental_enabled,
     lf,
     load_config,
+    local_rules,
     matches,
     read_list,
     router_names,
@@ -73,6 +76,14 @@ BRANCH_RULES = "kit/templates/branch-rules.txt"
 # A clean project has no workflow, so no `governance` check reports; its ruleset requires the
 # conductor's `agk/verdict` status instead (brief #1665, Q-A-1, ADR-0696).
 CLEAN_BRANCH_RULES = "kit/templates/branch-rules-clean.txt"
+# A project installed straight into local mode: no workflow reports, so no required status check;
+# the `Local evidence:` lines do that job (brief #2216, ADR-0917).
+LOCAL_BRANCH_RULES = "kit/templates/branch-rules-local.txt"
+LOCAL_NEXT = (
+    "next: python3 scripts/agk/local_mode.py enter --write (in your own terminal: it disables the "
+    "workflows and opens the record issue, docs/guides/local-mode.md)"
+)
+EXECUTIONS = ("local", "hosted")  # what `--execution` takes; `hybrid` and `pool` stay hand edits
 RULESET_LINE = (
     "or run `/agk:ruleset` to apply them (phase 1 now, phase 2 after the first `governance` run)"
 )
@@ -102,7 +113,7 @@ PYTHON_TEST_NAMES = (
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 LOGIN_ENV = "AGK_SETUP_LOGIN"  # set by the steward from `gh api user`; init runs no command
 SETUP_FLAGS = ("--login-from-env", "--solo")
-SETUP_USAGE = "[--login-from-env] [--solo] [--project-tests CMD]"
+SETUP_USAGE = "[--login-from-env] [--solo] [--project-tests CMD] [--execution local|hosted]"
 SOLO_ADR = (
     "5. Review mode: `solo`, from the person's answer at setup that they run this alone\n"
     "   (SPEC-0062 rule 2 as amendment 208 proposes); the steward records it as a `Setup:`\n"
@@ -282,7 +293,9 @@ def setup_login() -> str | None:
 
 
 def setup_args(args: list[str]) -> tuple[list[str], dict]:
-    """The setup flags (`--login-from-env`, `--solo`, `--project-tests CMD`) out of ARGS."""
+    """The setup flags (`--login-from-env`, `--solo`, `--project-tests CMD`, `--execution WORD`)
+    out of ARGS; an `--execution` word other than `local` or `hosted` is refused, naming the
+    setting (brief #2216)."""
     setup: dict = {}
     rest = []
     words = iter(args)
@@ -291,6 +304,10 @@ def setup_args(args: list[str]) -> tuple[list[str], dict]:
             setup[word.lstrip("-").replace("-from-env", "")] = True
         elif word == "--project-tests":
             setup["project_tests"] = next(words, "")
+        elif word == "--execution":
+            setup["execution"] = next(words, "")
+            if setup["execution"] not in EXECUTIONS:
+                raise Refusal("--execution takes local or hosted (setting: execution)")
         else:
             rest.append(word)
     if setup.pop("login", False):
@@ -353,7 +370,7 @@ def clean_claude(variables: dict[str, str]) -> str:
 def clean_toml(text: str, version: str) -> str:
     """agk.toml in the clean layout: `execution = "local"` (rule 5) and the `[kit]` table last."""
     text, count = EXECUTION_LINE.subn('execution = "local"', text, count=1)
-    if not count:
+    if not count and not re.search(r'(?m)^execution = "local"$', text):  # `--execution local`
         raise Refusal("the agk.toml template has no execution line (path class kit/templates/)")
     sep = "" if text.endswith("\n") else "\n"
     return f'{text}{sep}\n[kit]\nlayout = "plugin"\nplugin_version = "{version}"\n'
@@ -391,6 +408,10 @@ def apply_setup(items: dict[str, bytes], setup: dict | None) -> None:
             r'(?m)^review_mode = "team"$', 'review_mode = "solo"', text["agk.toml"]
         )
         text[adr] = text[adr].replace("\n## Consequences", SOLO_ADR + "\n## Consequences", 1)
+    if setup.get("execution") == "local":  # brief #2216: the top-level line, above every table
+        text["agk.toml"], count = EXECUTION_LINE.subn('execution = "local"', text["agk.toml"], 1)
+        if not count:
+            raise Refusal("the agk.toml template has no execution line (path class kit/templates/)")
     if "project_tests" in setup:
         line = "project_tests = " + json.dumps(setup["project_tests"])
         text["agk.toml"] = re.sub(r"(?m)^project_tests = .*$", lambda _: line, text["agk.toml"])
@@ -535,8 +556,12 @@ def print_branch_rules(branch: str, tool: str = "init", layout: str = "installed
         print()
         print(plugin_settings().replace(CI_WITHOUT_PLUGIN, ""))
         return
-    print((KIT_ROOT / BRANCH_RULES).read_text(encoding="utf-8").rstrip())
-    print(RULESET_LINE)
+    if layout == "local":  # brief #2216: no required check; ruleset.py applies the hosted rules
+        print((KIT_ROOT / LOCAL_BRANCH_RULES).read_text(encoding="utf-8").rstrip())
+        print(LOCAL_NEXT)
+    else:
+        print((KIT_ROOT / BRANCH_RULES).read_text(encoding="utf-8").rstrip())
+        print(RULESET_LINE)
     print()
     print((KIT_ROOT / SCANNER_EXCLUDES).read_text(encoding="utf-8").rstrip())
     print()
@@ -593,6 +618,27 @@ def release_problem(kit_root: Path) -> str | None:
     return None
 
 
+def write_local_rules(target: Path, entries: list[str]) -> bool | None:
+    """The plugin's permission rules for this machine, uncommitted, as the migration writes them
+    (ADR-0612 decision 4, brief #2218); a person's own file is kept. None when it cannot write."""
+    local = target / LOCAL_RULES
+    rules = local_rules(KIT_ROOT)
+    if rules is None:
+        print(f"notice: the plugin's settings cannot be read; {LOCAL_RULES} was not written")
+        return False
+    if local.exists():
+        print(f"kept {LOCAL_RULES}: add the plugin's permission rules to it by hand")
+        return False
+    try:
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(rules)
+    except OSError:
+        print(f"error: cannot write {LOCAL_RULES} (path class {path_class(LOCAL_RULES, entries)})")
+        return None
+    print(f"write {LOCAL_RULES} (the plugin's permission rules for this machine; uncommitted)")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     dry_run = "--dry-run" in args
@@ -611,6 +657,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     rest, clean, rehearsal = layout
+    shown = "plugin" if clean else "local" if setup.get("execution") == "local" else "installed"
     try:
         problem = check_interpreter(tuple(sys.version_info[:3]))
         if problem:
@@ -625,6 +672,8 @@ def main(argv: list[str] | None = None) -> int:
             raise Refusal("TARGET was installed by adopt (path class agk.toml); init refuses")
         if clean:
             clean_refusal(target, rehearsal)
+            if setup.get("execution") == "hosted":
+                raise Refusal("the clean layout runs only in local mode (setting: execution)")
         not_released = release_problem(KIT_ROOT)
         if not_released and not unreleased:
             print(f"refused: {not_released}; {REF_HINT}; nothing was written")
@@ -656,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if any(action == "conflict" for _, action, _, _ in plan):
         print("refused: existing files differ; nothing was written (merging is `agk adopt`)")
-        print_branch_rules(branch, "init", "plugin" if clean else "installed")
+        print_branch_rules(branch, "init", shown)
         return 1
 
     created = [(rel, content) for rel, action, content, _ in plan if action == "create"]
@@ -672,11 +721,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"error: cannot write {rel} (path class {path_class(rel, entries)})")
                 return 3
         print(f"installed {len(created)} files" if created else "nothing to do")
+        if clean and write_local_rules(target, entries) is None:
+            return 3
     if not (target / ".git").exists():
         print("notice: TARGET is not a git work tree; the checks need git")
     if PLACEHOLDER in dict(items)["config/reviewers.yaml"].decode("utf-8"):
         print(f"notice: config/reviewers.yaml maps `maintainers` to the placeholder {PLACEHOLDER}")
-    print_branch_rules(branch, "init", "plugin" if clean else "installed")
+    print_branch_rules(branch, "init", shown)
     return 0
 
 

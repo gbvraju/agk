@@ -150,6 +150,9 @@ workers = "auto"
 full_when_share = 0.5
 # The owner's direction of 2026-11-11 ("file it"): a full run only for an always_full file runs the mapped tests here and leaves the full suite to CI: in the kit governance's `Tests of the checks` step, in a project its `Project tests` step (brief #1031, ADR-0440; brief #1798). Where no CI proof job runs, the full suite runs here (SPEC-0055 rule 6b).
 local_full = "ci"
+# The quick prepush also runs the selection, when it is not full, after the whole tests, so a red the selection holds is
+# found before the push; a full selection is left to CI (brief #2200, ADR-0910).
+quick_selection = "selected"
 # The whole tests (brief #1798, ADR-0650, SPEC-0055 rule 6a): each reads every file of a class and asserts one rule over
 # all of them, so every pull request that is not documentation only runs them. A new whole test joins this list in the
 # pull request that adds it; each line names the class it reads after `# whole:`.
@@ -713,7 +716,7 @@ tests = [
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_evidence.py", "tests/kit/test_evidence_windows_tool.py", "tests/kit/test_evidence_workers.py",
   "tests/kit/test_kit_root.py", "tests/kit/test_long_temp_dir.py", "tests/kit/test_prepush_quick_whole.py",
-  "tests/kit/test_test_timing.py",
+  "tests/kit/test_prepush_quick_selection.py", "tests/kit/test_test_timing.py",
 ]
 [[testing.map]]
 code = "scripts/agk/execution.py"
@@ -1071,7 +1074,7 @@ tests = [
   "tests/kit/test_long_temp_dir.py", "tests/kit/test_prepush.py", "tests/kit/test_prepush_lint_missing_tool.py",
   "tests/kit/test_merge_cleared_correction.py",
   "tests/kit/test_prepush_lock_inherited.py", "tests/kit/test_prepush_proof_timeout_warning.py",
-  "tests/kit/test_prepush_queue.py", "tests/kit/test_prepush_quick_whole.py", "tests/kit/test_prepush_record.py", "tests/kit/test_prepush_regression.py",
+  "tests/kit/test_prepush_queue.py", "tests/kit/test_prepush_quick_selection.py", "tests/kit/test_prepush_quick_whole.py", "tests/kit/test_prepush_record.py", "tests/kit/test_prepush_regression.py",
   "tests/kit/test_project_test_selection.py", "tests/kit/test_protected_changes_covered_by.py",
   "tests/kit/test_run_folders.py", "tests/kit/test_test_timing.py", "tests/kit_dev/test_init.py",
   "tests/kit_dev/test_intelligent_testing.py", "tests/kit_dev/test_make_once.py",
@@ -1226,7 +1229,8 @@ code = "kit/templates/stack-adr.md"
 tests = ["tests/kit/test_stack_designs.py", "tests/kit_dev/test_stack_playbook.py"]
 [[testing.map]]
 code = "kit/templates/runtime/builder.txt"
-tests = ["tests/kit/test_layers_step.py", "tests/kit/test_runtime_templates.py", "tests/kit/test_usage_split.py"]
+tests = ["tests/kit/test_layers_step.py", "tests/kit/test_prepush_quick_selection.py", "tests/kit/test_runtime_templates.py",
+  "tests/kit/test_usage_split.py"]
 [[testing.map]]
 code = "kit/templates/protected-paths*.txt"
 tests = ["tests/kit/test_layers_step.py", "tests/kit/test_reviewers_approvers_install.py", "tests/kit/test_project_mk_protected.py"]

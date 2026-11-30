@@ -1,0 +1,1 @@
+- Brief check: `config/spec-paths.txt` names `scripts/agk/setup.py` (SPEC-0065 rule 7) and reads a new `keys` line form, so a brief whose Answers add a `[proof.*.levels.*]` key SPEC-0055 rule 3 does not list must change that rule by amendment; it warns, then fails from `[flow] brief_study_fails_from` (brief #2198, ADR-0911)

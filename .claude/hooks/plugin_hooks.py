@@ -15,7 +15,11 @@ stdin, and passes back a refusal unchanged:
   `.claude/settings.json` as today, so nothing runs twice;
 - the agent's guard when the hook's `agent_type` names a guarded role (`ROLE_GUARDS`) in any
   spelling but the project's own agent file, on a tool the agents' matcher names: a recorded run
-  (ADR-0612) showed that a plugin agent's own frontmatter hooks do not fire, in either layout.
+  (ADR-0612) showed that a plugin agent's own frontmatter hooks do not fire, in either layout;
+- the safety floor (brief #2218, ADR-0919) only for a clean project: a Bash or PowerShell command
+  any part of which matches a `Bash(...)` entry of the deny list of the plugin's own
+  `.claude/settings.json` is refused in every session, naming its class (`git history`, `direct
+  merge`), never the command. The conductor's merge path matches no deny entry, so it passes.
 
 The project is the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`). It fails closed:
 input it cannot read, or a guard that is missing, crashes or passes `GUARD_SECONDS`, denies a
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
@@ -44,6 +49,74 @@ ROLE_GUARDS = {
 }
 GUARD_SECONDS = 4  # each PreToolUse guard; two fit the hook's 10-second budget
 DENY = "plugin hooks: cannot-judge (hook input or guard): ask the person to run it"
+FLOOR_TOOLS = {"bash", "powershell"}
+PARTS = re.compile(r"&&|\|\||[;|&\n]")  # the parts of a compound line, each matched alone
+FLOOR_CLASSES = (
+    ("merge", "direct merge"),
+    ("git push", "git history"),
+    ("git reset", "git history"),
+)
+REFUSED = (
+    "plugin hooks: refused ({}): a command of the kit's deny list (path class .claude/, the "
+    "plugin's settings); a person runs it in their own terminal"
+)
+
+
+class Unreadable(ValueError):
+    """`agk.toml` or the plugin's settings cannot be read: the hook fails closed."""
+
+
+def clean_layout(root: Path) -> bool:
+    """True for `[kit] layout = "plugin"`; `Unreadable` when the project's `agk.toml` is."""
+    path = root / "agk.toml"
+    if not path.is_file():
+        return False
+    try:
+        kit = tomllib.loads(path.read_text(encoding="utf-8")).get("kit", {})
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        raise Unreadable("agk.toml") from None
+    return isinstance(kit, dict) and kit.get("layout") == "plugin"
+
+
+def deny_patterns() -> list[tuple[re.Pattern, str]]:
+    """The `Bash(...)` deny entries of the plugin's own settings, as (pattern, class): `:*` is a
+    prefix, `*` any text, as the runtime reads them (verify)."""
+    try:
+        data = json.loads((HOOKS.parent / "settings.json").read_text(encoding="utf-8"))
+        rules = data["permissions"]["deny"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Unreadable("settings") from None
+    found = []
+    for rule in rules:
+        if not (isinstance(rule, str) and rule.startswith("Bash(") and rule.endswith(")")):
+            continue
+        body = rule[5:-1]
+        body = body[:-2] + "*" if body.endswith(":*") else body
+        text = " ".join(body.split())
+        pattern = re.compile(".*".join(re.escape(p) for p in text.split("*")), re.DOTALL)
+        name = next((c for key, c in FLOOR_CLASSES if key in text), "deny list")
+        found.append((pattern, name))
+    return found
+
+
+def floor(payload: dict) -> str | None:
+    """The class of the first part of the command the deny list holds, or None."""
+    tool = str(payload.get("tool_name") or "").casefold()
+    if tool not in FLOOR_TOOLS:
+        return None
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return None
+    patterns = deny_patterns()
+    for part in PARTS.split(command):
+        part = " ".join(part.split())
+        if not part:
+            continue
+        for pattern, name in patterns:
+            if pattern.fullmatch(part):
+                return name
+    return None
 
 
 def project_root(start: Path) -> Path:
@@ -99,16 +172,18 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
     return runs
 
 
+def refuse(reason: str) -> int:
+    """A PreToolUse denial with its reason."""
+    out = {"hookEventName": "PreToolUse", "permissionDecision": "deny"}
+    print(json.dumps({"hookSpecificOutput": {**out, "permissionDecisionReason": reason}}))
+    return 0
+
+
 def deny(event: str, payload: object = None) -> int:
     """The one fixed line: a PreToolUse denial, or a blocked stop (once, as `stop_check.py`)."""
     if event == "pre":
-        out = {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": DENY,
-        }
-        print(json.dumps({"hookSpecificOutput": out}))
-    elif not (isinstance(payload, dict) and payload.get("stop_hook_active")):
+        return refuse(DENY)
+    if not (isinstance(payload, dict) and payload.get("stop_hook_active")):
         print(json.dumps({"decision": "block", "reason": DENY}))
     return 0
 
@@ -123,6 +198,10 @@ def main(argv: list[str]) -> int:
             raise ValueError("input")
         start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
         root = project_root(start)
+        if event == "pre" and str(payload.get("tool_name") or "").casefold() in FLOOR_TOOLS:
+            refused = floor(payload) if clean_layout(root) else None  # brief #2218
+            if refused:
+                return refuse(REFUSED.format(refused))
         runs = plan(event, payload, root)
     except (ValueError, UnicodeDecodeError, OSError):
         return deny(event if event == "stop" else "pre", payload)

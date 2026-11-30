@@ -5,6 +5,7 @@ Saved API responses (`--api-dir`), no network, no `gh`. REQ-039"""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -551,4 +552,77 @@ def test_enter_with_some_workflows_still_active_records_nothing(repo, tmp_path):
     """REQ-013: brief #982 answer 3 (only when every workflow is off by hand)."""
     folder = api(tmp_path, [*ALL_OFF, workflow(104, "x.yml", "active")], issues=OTHER_ISSUES)
     out = local_mode(repo, folder, "enter").stdout
-    assert "already off" not in out and "record:" not in out and "leave:" not in out
+    assert "already off" not in out and "leave:" not in out
+    # brief #2216 answer 2 (ADR-0917): the dry run of the switch names the record call it would make
+    assert f'record: gh api --method POST repos/{REPO}/issues -f title="Local mode since ' in out
+    assert calls(folder) == []
+
+
+# --- the switch opens its own record (brief #2216, ADR-0917) -------------------------------------
+
+
+def today() -> str:
+    from datetime import UTC, datetime
+
+    return datetime.now(UTC).strftime("%Y-%m-%d")
+
+
+def test_req069_enter_write_with_active_workflows_opens_one_record_issue(repo, tmp_path):
+    """REQ-069: brief #2216 answer 2 (disables, then opens `Local mode since <today>`)."""
+    folder = api(tmp_path, ACTIVE, issues=OTHER_ISSUES)
+    proc = local_mode(repo, folder, "enter", "--write")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    title = f"Local mode since {today()}"
+    log = calls(folder)
+    assert log[:3] == [f"PUT /repos/{REPO}/actions/workflows/{w}/disable" for w in (101, 102, 103)]
+    assert log[3:] == [f"POST /repos/{REPO}/issues title={title}"]
+    assert f"recorded: {title}" in proc.stdout.splitlines()
+    assert "next: open the record issue" not in proc.stdout
+
+
+def test_req069_enter_write_with_a_record_open_opens_none(repo, tmp_path):
+    """REQ-069: brief #2216 answer 2 (none when one is open)."""
+    folder = api(tmp_path, ACTIVE)
+    proc = local_mode(repo, folder, "enter", "--write")
+    assert proc.returncode == 0, proc.stdout
+    assert not any(c.startswith("POST ") for c in calls(folder))
+    assert "record: the record issue #77 is open; no second one is opened" in proc.stdout
+
+
+def test_req069_a_refused_record_after_the_disables_exits_3(repo, tmp_path):
+    """REQ-069: brief #2216 answer 2 (a refused post prints `refused record: HTTP <code>`)."""
+    folder = api(tmp_path, ACTIVE, issues=OTHER_ISSUES)
+    refuse(folder, "post-issues", 403)
+    proc = local_mode(repo, folder, "enter", "--write")
+    assert proc.returncode == 3, proc.stdout
+    assert "refused record: HTTP 403" in proc.stdout.splitlines()
+
+
+def test_req069_a_refused_disable_opens_no_record(repo, tmp_path):
+    """REQ-069: brief #2216 answer 2, the conservative reading: a workflow still on records none."""
+    folder = api(tmp_path, ACTIVE, issues=OTHER_ISSUES)
+    refuse(folder, "put-102-disable", 403)
+    proc = local_mode(repo, folder, "enter", "--write")
+    assert proc.returncode == 3, proc.stdout
+    assert not any(c.startswith("POST ") for c in calls(folder))
+    assert "record: not opened (a workflow is still active)" in proc.stdout
+
+
+GUIDE_CLAIMS = {  # what a step of the guide says the command does -> the line its output prints
+    "disables the workflows": "disabled ",
+    "opens the record issue": "recorded: Local mode since ",
+}
+
+
+def test_req069_each_guide_step_naming_enter_write_is_what_the_command_does(repo, tmp_path):
+    """REQ-069: brief #2216 answer 6 (a guide step and its command cannot drift apart again)."""
+    guide = (Path(__file__).resolve().parents[2] / "docs/guides/local-mode.md").read_text("utf-8")
+    section = guide.split("## Enter local mode", 1)[1].split("\n## ", 1)[0]
+    steps = [s for s in re.split(r"\n(?=\d+\. )", section) if "local_mode.py enter --write" in s]
+    assert steps, "the guide names the switch"
+    folder = api(tmp_path, ACTIVE, issues=OTHER_ISSUES)
+    out = local_mode(repo, folder, "enter", "--write").stdout
+    said = [c for c in GUIDE_CLAIMS if any(c in " ".join(s.split()) for s in steps)]
+    assert set(said) == set(GUIDE_CLAIMS), said
+    for claim in said:
+        assert any(ln.startswith(GUIDE_CLAIMS[claim]) for ln in out.splitlines()), claim

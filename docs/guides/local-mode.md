@@ -37,8 +37,9 @@ A person with admin on the repository does this once, in a terminal on their own
 
 1. **Disable the workflows**, so that nothing queues and nothing is billed when Actions returns. With the kit, one command
    lists every active workflow, the kit's and the project's, and the call that disables each; it is a dry run and changes
-   nothing until you add `--write`, which makes the calls and prints one line per workflow (a refused call is reported, with
-   the call to run by hand, and the rest are still made):
+   nothing until you add `--write`, which disables the workflows, prints one line per workflow (a refused call is reported, with
+   the call to run by hand, and the rest are still made) and then opens the record issue of step 2 (`recorded: Local mode
+   since <today>`), unless one is open or a workflow is still active; the dry run prints that call too (brief #2216):
 
        python3 scripts/agk/local_mode.py enter
        python3 scripts/agk/local_mode.py enter --write
@@ -62,7 +63,8 @@ A person with admin on the repository does this once, in a terminal on their own
    shows each one and its state. Where `gh workflow` is not available, the REST form is
    `gh api --method PUT repos/{owner}/{repo}/actions/workflows/<file>/disable` (and `/enable` to leave).
 
-2. **Open the record issue**, the one place where every merge in local mode is written down:
+2. **Open the record issue**, the one place where every merge in local mode is written down. `enter --write` of step 1
+   opens it; without the kit, or when that call was refused, open it by hand:
 
        gh api --method POST repos/{owner}/{repo}/issues -f title="Local mode since $(date -u +%F)" \
          -f body="Actions is blocked: <minutes exhausted | billing blocked | outage>. One comment per merge: Local merge: #<n> <head sha> <evidence>."
@@ -355,7 +357,7 @@ PowerShell lines) inside WSL 2, with the project on WSL's own disk; under `/mnt/
 slower, and `doctor.py` says so (brief #1376, ADR-0577). In the runtime on the Windows host run `/agk:wsl`: it shows a
 plan of five lines or fewer, sets up WSL and the clone on your yes (each step skips what is done, so a stopped run
 resumes), tells you when to do the GitHub and runtime sign-ins in your browser, and makes the one pull request that sets
-`launch_adapter` to `bash scripts/start-session-local.sh`; it never merges. After you merge it, `/agk:wsl` again moves
+`[autopilot] adapter` to `bash scripts/start-session-local.sh`, removing an old `[flow] launch_adapter` line (brief #2215, ADR-0916); it never merges. After you merge it, `/agk:wsl` again moves
 the watchdog into WSL and disables (never deletes) the Windows task; with `[autopilot]` set on the default branch it
 runs `agk autopilot on` inside WSL instead, which registers the one Windows task `agk-autopilot (WSL)` through
 `schtasks.exe` to run whether or not you are signed in (Windows itself asks for your sign-in; declined, the task runs

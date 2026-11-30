@@ -293,11 +293,15 @@ def test_962_an_unlisted_author_or_a_brief_not_open_does_not_stop_it(proj, stub,
 def test_this_repository_plans_up_to_twelve_builders(proj, stub):
     """REQ-039 REQ-041: brief #1148 answers 1 and 2 (this repository's `[flow]` table, all slots
     free: `max_builders = 12` by the owner's answer Q-1145-1, ADR-0487, so no `Assign` row names a
-    slot past s12, and the capacity reads `of 12`; it read `of 6` under brief #1009)."""
+    slot past s12, and the capacity reads `of 12`; it read `of 6` under brief #1009; brief #2225
+    leaves out the study day, which no slot reads)."""
     text = (ROOT / "agk.toml").read_text(encoding="utf-8")
     table = text[text.index("[flow]") : text.index("\n[testing]")]
-    # The plan issue asks every brief for a `Wave:` line; the slots and the capacity do not read it.
-    table = "\n".join(x for x in table.splitlines() if not x.startswith("plan_issue"))
+    # The plan issue asks every brief for a `Wave:` line, and from `brief_study_fails_from` the plan
+    # holds a brief without its study lines (brief #2225: the day came on 2026-11-30 and held every
+    # invented brief); the slots and the capacity read neither.
+    unread = ("plan_issue", "brief_study_fails_from")
+    table = "\n".join(x for x in table.splitlines() if not x.startswith(unread))
     proj.write("agk.toml", table + "\n")
     numbers = list(range(5, 20))
     listing(stub, [issue(n, brief(f"src/f{n}.py")) for n in numbers])

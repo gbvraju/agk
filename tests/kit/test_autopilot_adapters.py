@@ -131,6 +131,33 @@ def test_the_posix_adapter_without_a_desktop_stays_in_the_background_with_show_j
     assert got["tab"] is None and "job output" in got["log"]
 
 
+def test_the_posix_adapter_copies_the_machine_rules_into_the_worktree(posix):
+    """REQ-078: brief #2218 answer 2 (`.claude/settings.local.json` of the main folder reaches the
+    builder's worktree, and stays out of git there)."""
+    rules = '{"permissions": {"deny": ["Bash(git push --force:*)"]}}\n'
+    (posix["work"] / ".claude").mkdir()
+    (posix["work"] / ".claude" / "settings.local.json").write_text(rules, encoding="utf-8")
+    run_posix(posix)
+    copied = posix["worktree"] / ".claude" / "settings.local.json"
+    assert copied.read_text(encoding="utf-8") == rules
+    status = git_in(posix["worktree"], "status", "--porcelain", "--untracked-files=all")
+    assert status == ""
+
+
+def test_the_windows_adapter_copies_the_machine_rules_into_the_worktree():
+    """REQ-078: brief #2218 answer 2 (the Windows twin copies the file and keeps it out of git)."""
+    text = windows()
+    assert "Join-Path $repo '.claude/settings.local.json'" in text
+    assert "Add-Content -LiteralPath $exclude -Value '.claude/settings.local.json'" in text
+    assert "Copy-Item -LiteralPath $localRules" in text
+
+
+def test_the_posix_adapter_without_machine_rules_copies_nothing(posix):
+    """REQ-078: brief #2218 answer 2 (only when the main folder has the file)."""
+    run_posix(posix)
+    assert not (posix["worktree"] / ".claude" / "settings.local.json").exists()
+
+
 # --- the Windows adapter -----------------------------------------------------------------------
 
 

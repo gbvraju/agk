@@ -57,8 +57,11 @@ def test_req078_ac1_init_layout_plugin_writes_only_rule_2_files(tmp_path, capsys
     assert init.main([str(target), "--unreleased", "--layout", "plugin", "--rehearsal"]) == 0
     files = written(target)
     assert not [rel for rel in files & KIT_FILES if not kept(rel)]
+    local = ".claude/settings.local.json"  # the machine's rules, uncommitted (brief #2218 answer 2)
+    assert local in files
     assert not any(
-        rel.startswith(("scripts/agk/", ".claude/", ".github/workflows/")) for rel in files
+        rel.startswith(("scripts/agk/", ".claude/", ".github/workflows/"))
+        for rel in files - {local}
     )
     for rel in ("LICENSE-AGK", ".gitignore", ".github/PULL_REQUEST_TEMPLATE.md", "agk.toml"):
         assert rel in files

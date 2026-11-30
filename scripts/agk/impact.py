@@ -43,6 +43,9 @@ optional `[testing]` table of `agk.toml` says, by rule, which tests guard which 
   is full only because a changed file matches `always_full` runs the mapped test files and leaves
   the full suite to CI's proof job, which runs it anyway; CI's runs are unchanged (brief #1031,
   ADR-0440; `local_full`, `prepush.left_to_ci`);
+- `quick_selection`: `"whole"` (the default) or `"selected"`; with `"selected"`,
+  `prepush.py --quick` runs, after the whole tests, the selection when it is not full, and
+  leaves a full one to CI (brief #2200, ADR-0910; `quick_selection`, `prepush.quick_selected_sets`);
 - `slow_suite_seconds`: above it a single-process full run gets doctor's line (rule 7; 600);
 - `smoke`: a list of `{ kind = "frontend" | "contract", code = [<glob>, ...], command = "..." }`,
   one entry per kind, from which `smoke.py` chooses the after-merge smoke run (rule 8, brief #923);
@@ -185,6 +188,7 @@ KEYS = {
     "map_source",
     "links",
     "smoke",
+    "quick_selection",  # brief #2200 (ADR-0910); agrees with TABLE_KEYS
 }
 MAP_SOURCES = ("curated", "generated")  # SPEC-0055 rule 1: data, never a code path
 TEST_ENV = "AGK_TEST_ENV"  # what a machine has (SPEC-0055 rule 4)
@@ -199,6 +203,10 @@ RUN_FOLDER_KEYS = ("results_dir", "keep_passed", "keep_runs")  # retired (SPEC-0
 RUN_FOLDER_DEPRECATED = "deprecated: testing.results_dir (ADR-0303)"
 PR_TESTS = ("full", "selected")
 LOCAL_FULL = ("local", "ci")  # `[testing] local_full` (brief #1031, ADR-0440)
+QUICK_SELECTIONS = ("whole", "selected")  # `[testing] quick_selection` (brief #2200, ADR-0910)
+QUICK_SELECTION_REFUSED = (
+    'quick_selection is "whole" or "selected" (setting: testing.quick_selection)'
+)
 SMOKE_KINDS = ("frontend", "contract")  # SPEC-0044 rule 8
 SMOKE_KEYS = {"kind", "code", "command"}
 SMOKE_BAD = (
@@ -507,6 +515,9 @@ def testing_table(root: Path) -> dict | None:
     local_full = table.get("local_full", LOCAL_FULL[0])
     if not isinstance(local_full, str) or local_full not in LOCAL_FULL:
         raise CheckError('local_full is "local" or "ci" (setting: testing.local_full)')
+    quick = table.get("quick_selection", QUICK_SELECTIONS[0])
+    if not isinstance(quick, str) or quick not in QUICK_SELECTIONS:
+        raise CheckError(QUICK_SELECTION_REFUSED)
     if "results_dir" in table and not _folder_ok(table["results_dir"]):
         raise CheckError(
             "results_dir must be a folder path inside the repository (setting: testing.results_dir)"
@@ -818,6 +829,15 @@ def local_full(root: Path) -> str:
     if testing_table(root) is None:
         return LOCAL_FULL[0]
     return config_source(root)["testing"].get("local_full", LOCAL_FULL[0])
+
+
+def quick_selection(root: Path) -> str:
+    """`[testing] quick_selection`, `whole` without the table or the key (brief #2200, ADR-0910):
+    `selected` makes `prepush.py --quick` also run a selection that is not full. The whole table is
+    checked first, so a bad value is refused naming the setting."""
+    if testing_table(root) is None:
+        return QUICK_SELECTIONS[0]
+    return config_source(root)["testing"].get("quick_selection", QUICK_SELECTIONS[0])
 
 
 def full_when_share(root: Path) -> float:
