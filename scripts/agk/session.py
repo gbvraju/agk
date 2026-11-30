@@ -2861,6 +2861,31 @@ def main_folder_guard(root) -> bool:
     return not found[1]
 
 
+FOUND_BUG_LABEL = "found-bug"  # SPEC-0046 rule 4: a failure issue, a brief once promoted
+
+
+def local_found_bug_refusal(root, repo: str, number: int) -> str | None:
+    """Brief #2245 answer 7 (ADR-0927): with `execution = "local"` no issue workflow re-checks a
+    body edited after its promotion, so `claim` reads the issue (the one extra read, local only)
+    and, for one labelled `found-bug`, runs the brief check on its body; a failure is the refusal,
+    naming the check. Any other execution reads nothing more."""
+    from common import execution
+
+    if execution(root) != "local":
+        return None
+    found = gh(f"repos/{repo}/issues/{number}")
+    if not isinstance(found, dict):
+        raise CheckError("rule 5: the brief cannot be read")
+    if not has_label(found, FOUND_BUG_LABEL):
+        return None
+    import check_brief
+
+    problems, _ = check_brief.brief_result(str(found.get("body") or ""), root, None, found)
+    if problems:
+        return f"the brief check refuses its body: {problems[0]} (setting: check_brief.py)"
+    return None
+
+
 def claim(root, me: str, number: int, build: str | None) -> int:
     """Read as the plan reads (brief #1435, ADR-0601): each GET once in the run (MEMO),
     unchanged comment pages from the cache, and the plan's `reads:` line at the end."""
@@ -2882,6 +2907,9 @@ def claim(root, me: str, number: int, build: str | None) -> int:
             raise CheckError("rule 5: the brief and the pull requests cannot be read")
         if reason := hold_state(root, comments, number)[0]:
             print(f"skip #{number}: {HELD_PREFIX}{reason}")
+            return 1
+        if why := local_found_bug_refusal(root, repo, number):  # brief #2245 answer 7
+            print(f"skip #{number}: {why}")
             return 1
         s = Survey(repo, me, 0, hours, prs, [], {number: comments}, recent=True)
         if any(t[2] != me for t in live_takes(comments, number, prs, hours)):
@@ -3738,6 +3766,15 @@ def move_mark(root, me: str, cid: int) -> None:
     mark.write_text(f"{cid}\n", encoding="utf-8")
 
 
+INVALID_LABEL = "agk-brief-invalid"  # the issue workflow's label of a brief that fails its check
+
+
+def invalid_brief(item: object) -> bool:
+    """Brief #2245 answer 4 (ADR-0927): a brief the issue workflow labelled `agk-brief-invalid`
+    (a promoted found-bug issue edited after its promotion) is never offered."""
+    return isinstance(item, dict) and has_label(item, INVALID_LABEL)
+
+
 def is_red(item: dict) -> bool:
     """The brief the router writes while the default branch is red (SPEC-0032 rule 7): the title,
     the `Priority: 0` line and the router's token as the author, so that nobody can stop all other
@@ -3761,6 +3798,9 @@ def next_brief(root, me: str, taking: bool = False) -> int:
         return 1
     repo = repo_name(root)
     issues = pages(f"repos/{repo}/issues?state=open&labels={LABEL}")
+    for bad in [i for i in issues or [] if invalid_brief(i)]:  # brief #2245 answer 4
+        print(f"skip #{bad['number']}: {INVALID_LABEL}")
+    issues = None if issues is None else [i for i in issues if not invalid_brief(i)]
     red = [i for i in issues or [] if is_red(i)]
     if not red and (found := offer_stalled(root, repo, me, taking)) is not None:
         return found
@@ -3789,7 +3829,11 @@ def next_brief(root, me: str, taking: bool = False) -> int:
     for number, reason in s.skipped:
         print(f"skip #{number}: {reason}")
     ready = [*s.free, *(s.briefs[n] for n in sorted(freed))]
+    fixed = {alarm: fix for fix, alarm in sorted(s.fixes.items(), reverse=True)}
     for brief in sorted(ready, key=lambda b: (priority_of(b["body"]), b["number"])):
+        if brief["number"] in fixed:  # brief #2245 answer 4: a builder takes only the fix
+            print(f"skip #{brief['number']}: is fixed by #{fixed[brief['number']]}")
+            continue
         waits = None if brief["number"] in s.fixes else running_conflict(root, s, brief, shared)
         why = wait_text(waits) if waits else None  # a red branch's fix: before the overlap (#1052)
         if taking:

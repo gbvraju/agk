@@ -278,3 +278,95 @@ def test_req037_a_brief_without_its_class_line_is_filed_before_the_day_only(proj
     monkeypatch.setattr(brief_study, "brief_study_fails_from", lambda _root: "2000-01-01")
     assert guard.brief_checked(BRIEF) and not guard.brief_checked(no_class)
     assert not guard.brief_checked(BRIEF.replace("Contexts:", "Context:"))
+
+
+# --- brief #2245 (ADR-0927): a found-bug record, and its promotion through the one command ----
+
+RECORD = (
+    "Failure-signature: 0123456789ab\nTest: tests/test_login.py::test_sign_in\n"
+    "Reproduce: python3 -m pytest -q tests/test_login.py\n"
+)
+
+
+def owner_script(project: Path) -> Path:
+    script = project / "scripts" / "agk" / "steward_owner.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("# the project's own copy\n", encoding="utf-8")
+    return script
+
+
+def test_req053_a_found_bug_record_from_a_scratch_file_can_be_filed(project, tmp):
+    """REQ-053: brief #2245 answer 5, stage 1 needs no brief sections."""
+    body = brief_file(tmp, RECORD, "agk-conductor-1/bug.md")
+    out = run_hook(create(body, label="found-bug"), project, tmp)
+    assert denial(out) is None, out.stdout
+
+
+@pytest.mark.parametrize(
+    "extra", [" -f 'labels[]=agk-brief'", " -f 'labels[]=found-bug'", " -f milestone=1"]
+)
+def test_req053_a_found_bug_filing_with_a_second_label_or_field_is_refused(project, tmp, extra):
+    body = brief_file(tmp, RECORD, "agk-conductor-1/bug.md")
+    assert_denied(run_hook(create(body, label="found-bug", extra=extra), project, tmp))
+
+
+def test_req053_a_found_bug_record_inline_or_outside_a_scratch_is_refused(project, tmp):
+    command = "gh api --method POST repos/o/r/issues -f title=x -f 'labels[]=found-bug' -f body=x"
+    assert_denied(run_hook(command, project, tmp))
+    outside = tmp / "elsewhere.md"
+    outside.write_text(RECORD, encoding="utf-8")
+    assert_denied(run_hook(create(outside, label="found-bug"), project, tmp))
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ["promote --issue 5", "promote --issue 5 --said {said} --at 2026-11-22T07:50Z"],
+)
+def test_req053_the_promote_command_is_allowed(project, tmp, tail):
+    """REQ-053: brief #2245 answer 5, the one promotion path for the conductor."""
+    owner_script(project)
+    said = brief_file(tmp, "Yes, file the found-bug 5 brief\n", "agk-conductor-1/said.txt")
+    command = f"python3 scripts/agk/steward_owner.py {tail.format(said=said)}"
+    env = {"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp)}
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(project)}
+    out = subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True,
+        env=env, cwd=project,
+    )  # fmt: skip
+    assert denial(out) is None, out.stdout
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "promote --issue x",
+        "promote --issue 5 --by boss",
+        "promote --issue 5 --said /etc/hostname --at 2026-11-22T07:50Z",
+        "promote --issue 5 --at 2026-11-22T07:50Z",
+        "file-brief --file x --title y",
+        "fix-brief --brief 5 --file x --seen y",
+    ],
+)
+def test_req053_every_other_form_of_the_steward_script_is_refused(project, tmp, tail):
+    owner_script(project)
+    command = f"python3 scripts/agk/steward_owner.py {tail}"
+    env = {"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp)}
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(project)}
+    out = subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True,
+        env=env, cwd=project,
+    )  # fmt: skip
+    assert_denied(out)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api --method POST repos/o/r/issues/5/labels -f 'labels[]=agk-brief'",
+        "gh api --method PATCH repos/o/r/issues/5 -f 'labels[]=agk-brief'",
+        "gh issue edit 5 --add-label agk-brief",
+    ],
+)
+def test_req053_a_direct_label_write_stays_refused(project, tmp, command):
+    """REQ-053: brief #2245 answer 8, the label comes only through `promote`."""
+    assert_denied(run_hook(command, project, tmp))

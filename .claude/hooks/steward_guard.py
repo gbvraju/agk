@@ -22,7 +22,8 @@ push setting, a `git config` or `-c` that writes one, an alias and `update-ref`,
 to a file under `.github/`, the ruleset, a required check or a secret; an issue creation whose
 `Priority:` is above `[steward] auto_file` with no `Owner said` line; any label write other than
 `agk:parked` and `agk-steward`, and `agk-kit-defect` on a new issue (brief #1411, ADR-0594), so
-`agk-brief` only through `steward_owner.py file-brief`; an issue body edit unless `[steward]
+`agk-brief` only through `steward_owner.py file-brief` and, on an open `found-bug` issue,
+`steward_owner.py promote` (brief #2245, ADR-0927); an issue body edit unless `[steward]
 fix_briefs = true` (brief #1715, ADR-0714); a comment or issue body it cannot read (fail closed); a
 GraphQL call (`CLAUDE.md item 10`); a post to the kit repository from another project whose title or
 body the outbound data guard (`scripts/agk/steward_outbound.py`, rule 6, ADR-0561) matches or cannot

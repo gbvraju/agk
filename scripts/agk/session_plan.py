@@ -184,6 +184,7 @@ from session import (
     gh,
     glob_regex,
     hold_state,
+    invalid_brief,
     is_red,
     last_request,
     line_entries,
@@ -1058,8 +1059,13 @@ KIT_DEFECT_LABEL = "agk-kit-defect"  # brief #1411 (ADR-0594): a kit defect, nev
 
 
 def plan_briefs(issues: list) -> list:
-    """The open briefs the plan may offer: an issue labelled `agk-kit-defect` never is."""
-    return [i for i in issues if not (isinstance(i, dict) and KIT_DEFECT_LABEL in label_names(i))]
+    """The open briefs the plan may offer: an issue labelled `agk-kit-defect` never is, nor one
+    labelled `agk-brief-invalid` (brief #2245 answer 4)."""
+    return [
+        i
+        for i in issues
+        if not (isinstance(i, dict) and KIT_DEFECT_LABEL in label_names(i)) and not invalid_brief(i)
+    ]
 
 
 def names(text: str, name: str) -> bool:
@@ -1918,7 +1924,8 @@ def settled(s: Survey) -> tuple[list, list[dict], list[dict], list]:
 # --- one red head gets one fix (brief #962, ADR-0414) ---------------------------------------------
 
 FIX_LINE = re.compile(r"\s*(?:(?:fixes|closes)\b|red:|plan:)", re.IGNORECASE)
-FIX_FILED = re.compile(r"fix brief filed:\s*#(\d+)", re.IGNORECASE)
+# brief #2245 answer 3: `Fix: #<n>`, the conductor's line naming a promoted found-bug issue
+FIX_FILED = re.compile(r"(?:fix brief filed:|^Fix:)\s*#(\d+)", re.IGNORECASE | re.MULTILINE)
 
 
 def names_red(body: object, red: int) -> bool:
