@@ -33,7 +33,11 @@ first test).
    line says `tests skipped`, and on `tests whole only` unless every test file of the `[proof]` areas on the merge
    clone is listed in `[testing] whole_tests` (Q-2217-1). A line without the field reads as before: only an
    evidence check older than this change writes one, and a new head needs a new check. Hosted mode is unchanged,
-   and a lapse merge, which also needs every required check green on GitHub, skips this hold.
+   and a lapse merge, which also needs every required check green on GitHub, skips this hold. Q-2217-3, the owner's answer (a)
+   (2026-11-30T07:27:31Z, "green required checks on GitHub count as the tests in local mode, recorded in ADR-0918"):
+   in local mode a head whose required checks all reported green on GitHub (`ci_evidence`) counts its tests as
+   run, so neither hold applies to it; a red, pending or missing check, or no required check at all, leaves
+   the hold in place.
 4. The builder's runtime text and the conductor's light re-prove run the full `prepush.py --record` (no
    `--quick`) in local mode when the project has no `[testing]` table, so their record passes decision 3.
 5. `agk.toml`'s `[[testing.map]]` entry for `scripts/agk/merge_cleared.py` names `tests/kit/test_evidence.py`,

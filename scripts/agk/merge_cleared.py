@@ -1098,7 +1098,7 @@ TESTS_HELD = "tests not run for this head (rule 4)"  # brief #2217 answer 2 (ADR
 def local_evidence(
     verdict: dict, comments: list[dict], sha: str, approvers: list[str],
     light: Callable[[str, str], bool] | None = None, all_whole: Callable[[], bool] | None = None,
-    tests: bool = True,
+    tests: bool = True, ci_green: Callable[[], bool] | None = None,
 ) -> None:  # fmt: skip
     body = str(verdict.get("body") or "")
     lines = [x.strip() for x in body.splitlines()]
@@ -1111,10 +1111,20 @@ def local_evidence(
     if not tests:  # a lapse merge: CI's green checks prove the tests (brief #2217 answer 4)
         return
     fields = [m.group(2) for m in TESTS_FIELD.finditer(body) if m.group(1) == sha[:12]]
-    if any(f.startswith("tests skipped") or f == "tests not checked" for f in fields):
+    skipped = any(f.startswith("tests skipped") or f == "tests not checked" for f in fields)
+    whole = "tests whole only" in fields and not (all_whole is not None and all_whole())
+    if (skipped or whole) and not (ci_green is not None and ci_green()):
         raise Held(TESTS_HELD)  # a line without the field is an older check, read as before
-    if "tests whole only" in fields and not (all_whole is not None and all_whole()):
-        raise Held(TESTS_HELD)  # Q-2217-1: unless whole tests are all the project has
+
+
+def required_green(repo: str, sha: str, required: list[str]) -> bool:
+    """Q-2217-3 (a), the owner's answer: in local mode a head whose required checks all reported
+    green on GitHub (`ci_evidence`) counts its tests as run; none required counts as not green."""
+    try:
+        ci_evidence(repo, sha, required)
+    except Held:
+        return False
+    return bool(required)
 
 
 def whole_is_all(root: Path, data: dict) -> bool:
@@ -3354,7 +3364,8 @@ def holds(
         lapse_evidence(repo, verdict, comments, sha, rules.approvers, rules.required, light)
     elif local_mode(rules.data, issues):
         whole = lambda: whole_is_all(root, rules.data)  # noqa: E731
-        local_evidence(verdict, comments, sha, rules.approvers, light, whole)
+        green = lambda: required_green(repo, sha, rules.required)  # noqa: E731
+        local_evidence(verdict, comments, sha, rules.approvers, light, whole, ci_green=green)
         carried_checks(root, repo, sha, comments, rules.required)  # brief #2201 answer 4
     else:
         ci_evidence(repo, sha, rules.required)

@@ -1206,3 +1206,29 @@ def test_a_lapse_merge_leaves_the_tests_to_ci(monkeypatch):
     monkeypatch.setattr(merge_cleared, "ci_evidence", lambda repo, s, req: seen.append(s))
     merge_cleared.lapse_evidence("example/agk", verdict, [verdict], sha, [], ["governance"])
     assert seen == [sha]
+
+
+@pytest.mark.parametrize("tests", ["tests whole only", "tests skipped (no [testing] table)"])
+def test_green_required_checks_on_github_count_as_the_tests(tests):
+    """REQ-046: Q-2217-3 (a), the owner's answer (a head green on GitHub merges in local mode)."""
+    import merge_cleared
+
+    sha = "c" * 40
+    verdict = local_verdict(sha, tests)
+    merge_cleared.local_evidence(verdict, [verdict], sha, [], ci_green=lambda: True)
+    with pytest.raises(merge_cleared.Held, match="tests not run"):
+        merge_cleared.local_evidence(verdict, [verdict], sha, [], ci_green=lambda: False)
+
+
+def test_required_green_reads_the_required_checks(monkeypatch):
+    """REQ-046: Q-2217-3 (a) (red, pending or none required is not green)."""
+    import merge_cleared
+
+    def red(repo, sha, required):
+        raise merge_cleared.Held("a required check is red (rule 4)")
+
+    monkeypatch.setattr(merge_cleared, "ci_evidence", lambda repo, sha, required: None)
+    assert merge_cleared.required_green("example/agk", "c" * 40, ["governance", "proof"])
+    assert not merge_cleared.required_green("example/agk", "c" * 40, [])
+    monkeypatch.setattr(merge_cleared, "ci_evidence", red)
+    assert not merge_cleared.required_green("example/agk", "c" * 40, ["governance"])
