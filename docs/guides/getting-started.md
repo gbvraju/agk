@@ -81,6 +81,11 @@ It first runs a preview and shows it to you. You should see a list of `create ..
 `dry run: N files would be created; nothing was written`, N being the number of files of your kit version. The kit's own tests are not installed: they run in the kit's own CI, not in your repository.
 Say yes. It then installs the files and prints `installed NNN files`. Nothing is committed. After the list it prints:
 
+To start straight in local mode (no GitHub Actions; see [local mode](local-mode.md)), install with
+`python3 scripts/agk/init.py . --login-from-env --solo --execution local`: it writes `execution = "local"`, prints the
+ruleset with no required status check and the one next step, `python3 scripts/agk/local_mode.py enter --write`, which
+disables the workflows and opens the record issue (brief #2216).
+
 - a notice that `config/reviewers.yaml` maps `maintainers` to the placeholder `@REPLACE-ME` (the file also lists it in
   `spec_approvers`; step 4 replaces both),
 - the branch rules to apply (step 5 does this for you),
