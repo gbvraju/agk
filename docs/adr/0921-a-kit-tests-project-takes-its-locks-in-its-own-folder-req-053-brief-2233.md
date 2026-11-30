@@ -24,7 +24,8 @@ prepush holds while it runs the selection (ADR-0910), until `proof_timeout` (#22
 2. `tests/kit/test_run_folders.py`'s one call without `--no-lock` passes it, as its neighbours do.
 3. The new `tests/kit/test_prepush_lock_isolation.py` runs every test file that names `prepush.py` as a string,
    two at a time, with a probe holding `heavy` in the host's temp folder and a 60-second limit per file, and fails
-   naming any file that waits. It joins `[testing] whole_tests` in `agk.toml`, so it runs on every pull request.
+   naming any file that waits. It joins `[testing] whole_tests` in `agk.toml`, so it runs on every pull request,
+   and the `lock.py` and `prepush.py` map entries, which name every test that names those scripts.
 4. `lock.py`, `lock_dir`, `quick_selection` and `proof_timeout` are unchanged; no setting is added. No workflow,
    label, ruleset or required-check change.
 
