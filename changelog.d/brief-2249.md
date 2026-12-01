@@ -1,1 +1,0 @@
-- Setup: the plan lists every tool the install form installs (gitleaks everywhere, PowerShell 7 and Windows Terminal on Windows), `/agk:setup` installs the missing tools on the plan's one yes, and the steward's day zero installs them before the GitHub offer (brief #2249, ADR-0929)
