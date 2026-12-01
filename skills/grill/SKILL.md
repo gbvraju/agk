@@ -29,17 +29,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" questions --answers ANSWERS
 ```
 
 3. Ask each item once, in the order printed, one question per message in a chat, at most three per round, in plain words
-   with no kit term. Replace the printed `Recommended:` placeholder with one recommendation drawn from what you read, in
-   the form the `scale` question takes: "Recommended: ..., or tell me other ...", with three choices, one recommended.
-   Cite a source as the reason for a recommendation, never as the answer. In auto-pilot the conductor's
+   with no kit term. "At most three per round" paces a round; it never caps the grill. A fact (printed with `Ask open:`)
+   is asked open: show at most one short example marked "for example", never your guess as the answer (amendment 279).
+   For a choice, replace the printed `Recommended:` placeholder with two or three options, each with its plain trade-off
+   (cost, time, risk, what the user feels), and one recommended, in the form the `scale` question takes: "Recommended:
+   ..., or tell me other ...". Cite a source as the reason for a recommendation, never as the answer. In auto-pilot the conductor's
    `Discovery: round <n>` carries the items `front_door.py status --issue N` names, each with its recommendation.
 4. Push back once. A vague answer (no person, number or date where the item asks for one) gets one follow-up with a
    concrete recommendation; a second vague answer is recorded as given and marked an assumption, with how it will be
    tested (usually by the first slice). An answer that contradicts an earlier one, a source or the repository is shown
    beside it once; nothing is overwritten, and an earlier decision is never reversed without the person's words.
 5. Record each answer as given (`--stated FILE` holds the person's words), as an assumption with its test, or as open
-   (`not known yet`, never invented). Add `--accepted WHERE` only for a plain yes to the one recommendation just asked;
-   a yes with a condition is the person's words. With `review_mode = "team"` a plain yes never holds and each answer is
+   (`not known yet`, never invented). Add `--accepted WHERE` only for a plain yes to the one recommendation of a choice
+   just asked; it is refused for a fact (`setting: ask`). A yes with a condition is the person's words. A fact answered
+   "you decide" is recorded open; say it will be asked again at the first slice. With `review_mode = "team"` a plain yes never holds and each answer is
    the reviewer's own words. A changed answer takes `--replace` and the person's words; the earlier one stays.
 
 ```
@@ -52,9 +55,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --
    in one yes is recorded with `--risk-accepted`, in solo mode only. Record each pre-mortem risk with
    `record --id pre-mortem --risk TEXT --sign TEXT --owner WHO` and as one `Risk:` memory entry; the discovery
    document is the source of truth.
-6. Show the readiness line. It exits 1 while a critical item is open with no accepted risk; say which, in plain words,
-   and when the question budget is spent print the items again: only the business rules' questions still needed are
-   listed, with one line saying so; ask them, then stop, listing what was not asked:
+6. Show the readiness line. The grill ends when `settled <s>/<t>` is full, not at a count; it exits 1 while a critical
+   item is open with no accepted risk; say which, in plain words. When `questions` prints `CHECKPOINT: <n> still open`,
+   ask one plain question: "We've covered the main points. Shall we go on with the <n> still open (recommended while a
+   critical one is open), or stop here and keep them as open points?" On go on, keep asking; on stop, record each
+   one left `--open` and list them in one line (amendment 278):
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" ready --answers ANSWERS
