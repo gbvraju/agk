@@ -6,7 +6,7 @@
 - Related: brief #2269, brief #2186 (ADR-0908), brief #2229 (ADR-0920), brief #2250 (ADR-0930), brief #1358 (ADR-0570), SPEC-0039 rule 8, SPEC-0059 rule 11, SPEC-0065, SPEC-0041 rule 1, amendments 275 and 276, plan #661
 - Requirements: REQ-072
 
-Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`, `agk.toml`, `config/`
+Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`, `agk.toml`, `config/`, `tests/kit_dev/`
 
 ## Context
 
@@ -64,5 +64,6 @@ SPEC-0059 rule 11 change by amendments 275 and 276, applied on the spec approver
 
 - 2026-12-01: the merge method is squash, the one value `[flow] auto_merge_method` accepts (`auto_merge_setting`);
   the brief's "default merge commit" does not exist in the code.
+- 2026-12-01: `tests/kit_dev/test_distribution.py` names the setup skill's second script, `merge_cleared`.
 - 2026-12-01: `/agk:init` writes into the working tree and makes no branch; the steward makes `agk/install` before it
   (the skill's text), the one name both answers read.
