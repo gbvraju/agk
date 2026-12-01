@@ -13,6 +13,7 @@ playbook is the fixture (invented data); no network, no model.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tomllib
@@ -96,6 +97,8 @@ def rendered_template(names: str = TEMPLATE_NAMES, shape: str = "default") -> st
     text = text.replace("{{recommended}}", recommended(shape))
     text = text.replace("{{classes}}", "`agk.toml`")  # brief #1829: the init list's class
     text = text.replace("\n{{screens}}", "")  # brief #1843: no inventory, no screens line
+    # brief #2264 (ADR-0934): stack-write puts the Domain fit slot after every option
+    text = re.sub(r"(?m)^(   - Option [A-Z] — .*)$", r"\1\n     Domain fit: TODO(architect)", text)
     return text.replace("{{date}}", DATE).replace("{{practices}}", names)
 
 
@@ -253,6 +256,8 @@ def test_ac3_the_skeleton_with_the_playbook_practices_passes_the_check_once_draf
                 f"   - Option B — a web framework. Trade-offs: a host to run. {EFFECTS}"
                 "Parts: a 1.0 MIT. Practices: mock-parity, accessibility, test selection.\n"
             )
+        elif "Domain fit: TODO(architect)" in line:  # brief #2264: the slot after each option
+            line = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
         lines.append(line)
     path.write_text("".join(lines), encoding="utf-8")
     out = engines(started, "stack-check").stdout.splitlines()
