@@ -1,6 +1,6 @@
 # ADR-0930: In solo mode the steward runs the day-zero GitHub commands and sends the setup settings change on the one yes (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the steward GitHub setup brief with amendments 269, 270 and 271")
 - Related: brief #2250, brief #2249 (ADR-0929), SPEC-0065 rule 9, SPEC-0066 rules 4 and 8, SPEC-0059 rule 11, SPEC-0041 rule 1, amendments 269, 270 and 271, ADR-0664 (answer 3 superseded in part), ADR-0763, ADR-0920, plan #661

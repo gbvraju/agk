@@ -1,6 +1,6 @@
 # ADR-0927: A found-bug issue becomes its brief by priority, so a bug keeps one issue (REQ-053)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the found-bug lifecycle brief with amendments 265 and 266")
 - Related: brief #2245, found-bug #2241, brief #2242, pull request #2243, SPEC-0046, SPEC-0059, amendments 265 and 266, brief #626, brief #1052, brief #1715, brief #276, plan #661

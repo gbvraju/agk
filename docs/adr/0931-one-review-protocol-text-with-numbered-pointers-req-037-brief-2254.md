@@ -1,6 +1,6 @@
 # ADR-0931: One review protocol text, with numbered pointers in the other role files (REQ-037)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the grounding 2026-11-30 brief with amendment 272"; `Maintainer answer: amendment 272 approved` on brief #2254)
 - Related: brief #2254, SPEC-0023, SPEC-0039, amendment 272, ADR-0243, ADR-0271, ADR-0874, ADR-0875, brief #2094, brief #2099, plan #661

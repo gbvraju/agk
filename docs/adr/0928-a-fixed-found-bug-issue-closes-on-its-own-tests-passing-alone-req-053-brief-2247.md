@@ -1,6 +1,6 @@
 # ADR-0928: A fixed found-bug issue closes on its own tests passing alone on the default branch (REQ-053)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the found-bug close brief with amendment 267")
 - Related: brief #2247, found-bug #2241, pull request #2243, brief #2245, ADR-0927, SPEC-0046, SPEC-0059, SPEC-0041, amendment 267, brief #626, ADR-0303, brief #888, plan #661
