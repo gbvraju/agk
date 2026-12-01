@@ -37,7 +37,7 @@ answer the data guard flags, and `--accepted` on a fact item (setting: ask). A p
 (`--accepted`) and `--risk-accepted` are refused in team mode, naming `review_mode`. `record --risk
 --sign --owner` appends one pre-mortem risk `{id, risk, sign, owner}` to the answers file's `risks`
 list instead (brief #1938, ADR-0803), each value one non-empty line the data guard passes. `ready`
-prints the readiness line of rule 7, with `settled <s>/<t>` for the depth's items, and exits 1 while
+prints the readiness line of rule 7, then `settled <s>/<t>` for the depth's items, and exits 1 while
 a critical item is open with no accepted risk.
 """
 
@@ -332,6 +332,15 @@ def append(path: str, row: dict, key: str = "grill") -> None:
 
 def readiness(root: Path, path: str, depth: str | None, kind: str | None) -> tuple[str, bool]:
     """Rule 7's readiness line, and whether every critical item is settled (rule 6)."""
+    line, ok, _ = readiness_full(root, path, depth, kind)
+    return line, ok
+
+
+def readiness_full(
+    root: Path, path: str, depth: str | None, kind: str | None
+) -> tuple[str, bool, str]:
+    """`readiness`, and `settled <s>/<t>` for the depth's items (amendment 278, brief #2275),
+    a line of its own so rule 7's line keeps its form."""
     depth = depth or quality_settings(root)["grill"]
     data = _load(path)
     kept = data.get("grill", [])
@@ -358,10 +367,10 @@ def readiness(root: Path, path: str, depth: str | None, kind: str | None) -> tup
     asked = len({r.get("id") for r in kept if "status" in r})
     shown = ", ".join(dict.fromkeys(risks)) or "none"
     line = (
-        f"critical {done}/{len(critical)}; settled {closed}/{len(mine)}; risk accepted: {shown}; "
+        f"critical {done}/{len(critical)}; risk accepted: {shown}; "
         f"questions {asked}/{BUDGET[depth]}; accepted recommendations {accepted}"
     )
-    return line, done == len(critical)
+    return line, done == len(critical), f"settled {closed}/{len(mine)}"
 
 
 def parse(args: list[str], flags: tuple[str, ...], switches: tuple[str, ...]):
@@ -420,8 +429,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"recorded: {row['id']} {row.get('status', 'risk accepted')}")
             return 0
         if command == "ready":
-            line, ok = readiness(root, opts["--answers"], depth, opts.get("--playbook"))
-            print(line)
+            line, ok, closed = readiness_full(
+                root, opts["--answers"], depth, opts.get("--playbook")
+            )
+            print(f"{line}\n{closed}")
             return 0 if ok else 1
         print("\n".join(questions(root, depth, opts.get("--playbook"), opts.get("--answers"))))
         return 0

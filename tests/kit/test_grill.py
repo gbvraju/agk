@@ -439,7 +439,7 @@ def test_ac3_ready_exits_1_while_a_critical_item_is_open(tmp_path):
     found = ready(root, path, "--depth", "light")
     assert found.returncode == 1
     assert found.stdout.strip() == (
-        "critical 4/5; settled 5/5; risk accepted: none; questions 4/5; accepted recommendations 0"
+        "critical 4/5; risk accepted: none; questions 4/5; accepted recommendations 0\nsettled 5/5"
     )
 
 
@@ -457,8 +457,8 @@ def test_ac3_ready_exits_0_with_an_accepted_risk(tmp_path):
     found = ready(root, path)
     assert found.returncode == 0, found.stdout
     assert found.stdout.strip() == (
-        "critical 5/5; settled 5/11; risk accepted: riskiest; questions 5/12; "
-        "accepted recommendations 1"
+        "critical 5/5; risk accepted: riskiest; questions 5/12; accepted recommendations 1\n"
+        "settled 5/11"
     )
 
 
@@ -473,9 +473,8 @@ def test_ac3_an_assumption_with_its_test_settles_and_open_success_does_not(tmp_p
     )
     found = ready(root, path, "--depth", "deep")
     assert found.returncode == 1
-    assert found.stdout.startswith(
-        "critical 4/5; settled 5/13; risk accepted: none; questions 4/20;"
-    )
+    assert found.stdout.startswith("critical 4/5; risk accepted: none; questions 4/20;")
+    assert found.stdout.splitlines()[-1] == "settled 5/13"
 
 
 def test_ac3_ready_on_a_file_with_no_grill_list_reads_none(tmp_path):
@@ -484,8 +483,8 @@ def test_ac3_ready_on_a_file_with_no_grill_list_reads_none(tmp_path):
     found = ready(root, answers_file(root))
     assert found.returncode == 1
     assert found.stdout.strip() == (
-        "critical 0/5; settled 0/11; risk accepted: none; questions 0/12; "
-        "accepted recommendations 0"
+        "critical 0/5; risk accepted: none; questions 0/12; accepted recommendations 0\n"
+        "settled 0/11"
     )
 
 
@@ -729,4 +728,4 @@ def test_ac1_no_playbook_lets_a_fact_be_a_yes_or_the_grill_end_on_a_count(tmp_pa
             assert record(root, path, item, "--open", "--playbook", kind).returncode == 0
         out = ready(root, path, "--depth", "deep", "--playbook", kind).stdout
         done = items.index(item) + 1
-        assert f"settled {done}/{len(items)};" in out, out
+        assert out.splitlines()[-1] == f"settled {done}/{len(items)}", out

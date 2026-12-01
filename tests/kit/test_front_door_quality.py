@@ -80,7 +80,7 @@ def ready_line(root: Path, answers_file: Path) -> str:
         text=True,
         check=False,
     )
-    return proc.stdout.strip()
+    return proc.stdout.splitlines()[0]  # rule 7's line; `settled` follows it (brief #2275)
 
 
 def document(root: Path, rows=None, risks=None) -> Path:
