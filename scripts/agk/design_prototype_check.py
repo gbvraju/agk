@@ -89,7 +89,7 @@ RUNTIME_HASHES = (
 FRAMED_FROM = 1  # the first runtime of the framed prototype; an older one keeps its pages
 ICON_FILE = "icons.svg"  # the kit's icon set, copied unchanged (brief #2280, ADR-0945)
 # The SHA-256 of each released icon set of the kit (`design-icons.svg`), oldest first.
-ICON_HASHES = ("4002bf47563baf73123289c6cbaa854b81352923ac14b4ff97ce25eefe0b182a",)
+ICON_HASHES = ("cf193c88367cec08be30b29dfef1f442279715cec3ca744e432fa78891b76def",)
 ICON_USE = re.compile(r"^icons\.svg#[a-z][a-z0-9-]*$")
 # The values of the kit's fixture set, `fixtures.json` (a kit test keeps them equal).
 FIXTURE_EMAILS = ("ada.fenwick@example.com", "tomas.okafor@example.org")

@@ -34,7 +34,7 @@ ICONS = KIT_ROOT / "kit" / "templates" / "design-icons.svg"
 ICONS_LICENCE = KIT_ROOT / "kit" / "templates" / "design-icons-LICENSE.txt"
 STANDARD_CSS = KIT_ROOT / "kit" / "templates" / "design-standard.css"
 NEEDED = (
-    "home", "list", "add", "money", "truck", "water", "person", "settings", "back", "close",
+    "home", "list", "plus", "money", "truck", "water", "person", "settings", "back", "close",
     "check", "alert", "offline", "sync", "calendar", "receipt", "chart", "phone", "message",
     "search",
 )  # fmt: skip
@@ -72,6 +72,7 @@ def test_req044_the_kit_ships_one_open_licence_icon_set_with_its_licence():
     found = symbols()
     assert len(found) >= 60
     assert set(NEEDED) <= found
+    assert not any(re.fullmatch(r"[0-9a-f]{3,8}", n) for n in found)  # `#add` reads as a colour
     text = ICONS.read_text(encoding="utf-8")
     assert "<script" not in text and "<style" not in text and "href=" not in text.split("-->")[-1]
     assert 'stroke="currentColor"' in text  # icons take the text colour, so contrast follows
