@@ -75,8 +75,25 @@ def test_req072_settings_go_into_the_install_branch_when_main_has_no_agk_toml(tm
     data = tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
     assert data["steward"]["approvals"] == "chat" and data["review_mode"] == "solo"
     assert (root / "docs" / "adr" / "0002-the-project-settings-chosen-in-setup.md").is_file()
-    assert any("git add -A" in line for line in lines), lines
+    added = [line for line in lines if "git add " in line]
+    assert len(added) == 1 and " -A " not in added[0], lines
+    for name in ("agk.toml", "docs/adr/0001-adopt-agk.md",
+                 "docs/adr/0002-the-project-settings-chosen-in-setup.md"):  # fmt: skip
+        assert f" {name} " in added[0], added
     assert any("Set up AGK: the workforce and your choices" in line for line in lines), lines
+
+
+def test_req072_an_unrelated_untracked_file_is_not_staged(tmp_path):
+    """REQ-072: the fix list of a90220ad item 3: the install's `git add` names the install's own
+    files, never `-A`: a local `.env` or notes beside them stay out of the pushed commit."""
+    root = clone_of(tmp_path)
+    installed(root)
+    (root / ".env").write_text("EXAMPLE=1\n", encoding="utf-8")
+    (root / "notes.txt").write_text("mine\n", encoding="utf-8")
+    lines = setup.write_settings(root, lambda base: CHOICE, TODAY)
+    added = next(line for line in lines if "git add " in line)
+    assert ".env" not in added and "notes.txt" not in added and " -A " not in added, added
+    assert " agk.toml " in added, added
 
 
 def test_req072_settings_read_the_install_branchs_own_agk_toml(tmp_path):

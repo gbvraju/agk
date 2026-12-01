@@ -3632,22 +3632,38 @@ def setup_mode(data: dict) -> tuple[bool, bool]:
 
 
 def setup_checks(repo: str, sha: str, required: list[str]) -> None:
-    """Answers 2 and 6: every check reported on the head ended `success`, and every required name
-    reported: else held `checks pending`, `<name> failed` or `checks missing`."""
+    """Answers 2 and 6: the latest run or status of every name reported on the head ended
+    `success` (a name whose latest run is `skipped` is not red), and every required name reported:
+    else held `checks pending`, `<name> failed` or `checks missing`. Runs and statuses are read
+    as `ci_evidence` reads them (`route.latest_runs`, `route.latest_statuses`)."""
+    from route import latest_runs, latest_statuses  # route imports session; read here only
+
     runs = read_pages(f"repos/{repo}/commits/{sha}/check-runs", "the check runs", "check_runs")
     statuses = read_pages(f"repos/{repo}/commits/{sha}/status", "the commit status", "statuses")
-    seen = {str(r.get("name") or ""): r for r in runs}
-    seen.update({str(s.get("context") or ""): s for s in statuses})
+    seen = {str(r.get("name") or ""): r for r in latest_runs(runs)}
+    seen.update({str(s.get("context") or ""): s for s in latest_statuses(statuses)})
     for name, item in sorted(seen.items()):
         state = item.get("state") if "context" in item else item.get("conclusion")
         if "context" not in item and item.get("status") != "completed":
             raise Held(PENDING)
         if state == "pending":
             raise Held(PENDING)
-        if state != "success":
+        green = ("success",) if "context" in item else ("success", "skipped")
+        if state not in green:
             raise Held(f"{name} failed")
     if not seen or any(n not in seen for n in required):
         raise Held(SETUP_MISSING)
+
+
+def setup_change(item: dict, allowed: set[str]) -> bool:
+    """Answer 2 (the fix list of a90220ad item 2): only additions and the install's own edits
+    merge: a removed file never, a renamed one only when its old name is an install file too."""
+    status = item.get("status")
+    if status == "removed":
+        return False
+    if status == "renamed":
+        return str(item.get("previous_filename") or "") in allowed
+    return True
 
 
 def setup_evidence(root: Path, sha: str) -> bool:
@@ -3701,6 +3717,7 @@ def setup_outcome(root: Path, number: int, sha: str) -> str:
         not names
         or sum(bool(SETUP_ADR.fullmatch(n)) for n in names) > 1
         or any(n not in allowed and not SETUP_ADR.fullmatch(n) for n in names)
+        or not all(setup_change(f, allowed) for f in files)
     ):
         raise Held("a file outside the install (path class: kit/manifest.json)")
     people = parse(show(root, sha, CONFIG) or "")

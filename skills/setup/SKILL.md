@@ -112,7 +112,7 @@ tool shows as `waiting` with what to install, and step 5 installs it on the plan
 
    **The first install (brief #2269).** When the default branch has no `agk.toml` yet, run this on the `agk/install`
    branch that holds `/agk:init`'s files (`git checkout -b agk/install` before `/agk:init` writes them): the settings
-   go into that branch, its line reads `git add -A`, and the `open` line titles the one pull request `Set up AGK: the
+   go into that branch, its `git add` line names the install's own files only, and the `open` line titles the one pull request `Set up AGK: the
    workforce and your choices`. With `[steward] run_setup` on in solo mode, wait for its checks with `python3
    scripts/agk/session.py watch --pr <n> --until-event` (at most 9 minutes a round, never a tight loop), saying so in
    one line. When every check is green, ask: "Your setup change passed every check. Shall I add it to your project

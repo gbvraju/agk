@@ -72,6 +72,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
@@ -769,7 +770,8 @@ def write_settings(root: Path, find, today: str, back: bool = False) -> list[str
     message, opener = f"agk: the project settings {what}", wsl.__file__
     title, added = f"The project settings {what}", f"agk.toml {rel}"
     if install:  # brief #2269 answer 1: the install and the choices go as one pull request
-        title, added, message = SETUP_TITLE, "-A", "agk: set up AGK with the choices made in setup"
+        title, message = SETUP_TITLE, "agk: set up AGK with the choices made in setup"
+        added = " ".join(shlex.quote(n) for n in install_files(root, ref, rel))
     return [
         f"changed: agk.toml ({', '.join(shown(i) for i in items)})",
         f"adr: wrote {rel} (ADR-{number:04d}, Proposed)", f"branch: {branch}", f"body: {path}", "",
@@ -802,6 +804,24 @@ def install_only(root: Path, ref: str) -> bool:
     )  # fmt: skip
     rows = [r for r in found.stdout.splitlines() if r.strip()]
     return found.returncode == 0 and all(r.startswith("A\t") for r in rows)
+
+
+def install_files(root: Path, ref: str, adr: str) -> list[str]:
+    """Brief #2269 (the fix list of a90220ad item 3): the install's own files for its `git add`:
+    `agk.toml`, this ADR and each file added since the default branch, tracked or untracked, that
+    the kit's manifest installs; nothing else in the folder (a local `.env`, notes) is staged."""
+    try:
+        allowed = merge_cleared.setup_files(root)
+    except merge_cleared.Refused:
+        allowed = set()
+    found: set[str] = {"agk.toml", adr}
+    for args in (["diff", "--name-only", "--no-renames", "--diff-filter=A", ref],
+                 ["ls-files", "--others", "--exclude-standard"]):  # fmt: skip
+        done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
+        )  # fmt: skip
+        found |= {n for n in done.stdout.splitlines() if n in allowed}
+    return sorted(found)
 
 
 def sender(root: Path) -> str:

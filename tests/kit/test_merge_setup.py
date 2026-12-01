@@ -89,6 +89,7 @@ def run_setup(
     comments: list[dict] | None = None,
     runs: list[dict] | None = None,
     files: list[str] | None = None,
+    rows: list[dict] | None = None,
     pull: dict | None = None,
     evidence: bool = True,
     merges: bool = True,
@@ -108,7 +109,7 @@ def run_setup(
         "user": {"login": PERSON},
     }
     pages = {
-        "files": [{"filename": n, "status": "added"} for n in names],
+        "files": [{"filename": n, "status": "added"} for n in names] + (rows or []),
         "comments": [yes(head)] if comments is None else comments,
         "check-runs": green if runs is None else runs,
         "status": [],
@@ -204,6 +205,68 @@ def test_req072_a_check_not_green_holds(tmp_path, monkeypatch, runs, words):
     """REQ-072: answer 6: pending, red and missing checks each hold, naming what to do."""
     clone, head = world(tmp_path)
     held(*run_setup(monkeypatch, clone, head, runs=runs), words)
+
+
+def run(name: str, ident: int, conclusion: str) -> dict:
+    return {"id": ident, "name": name, "status": "completed", "conclusion": conclusion}
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [run("governance", 1, "cancelled"), run("governance", 2, "success"),
+         run("proof", 3, "success")],
+        [run("governance", 1, "success"), run("proof", 2, "success"),
+         run("agk-route", 3, "skipped")],
+        [run("governance", 1, "skipped"), run("governance", 2, "success"),
+         run("proof", 3, "success")],
+    ],
+)  # fmt: skip
+def test_req072_only_the_latest_run_of_a_name_counts_and_skipped_is_not_red(
+    tmp_path, monkeypatch, runs
+):
+    """REQ-072: answer 6, the fix list of a90220ad item 1: runs are read as `ci_evidence` reads
+    them (`route.latest_runs`): an older cancelled run beside a newer green one, or a name with
+    only a skipped run, does not hold the setup."""
+    clone, head = world(tmp_path)
+    code, line, made = run_setup(monkeypatch, clone, head, runs=runs)
+    assert code == 0, line
+    assert len([c for c in made if "PUT" in c]) == 1, made
+
+
+def test_req072_a_latest_cancelled_run_still_holds(tmp_path, monkeypatch):
+    """REQ-072: answer 6: a cancelled run newer than the green one is the latest: it holds."""
+    clone, head = world(tmp_path)
+    runs = [run("governance", 1, "success"), run("governance", 2, "cancelled"),
+            run("proof", 3, "success")]  # fmt: skip
+    held(*run_setup(monkeypatch, clone, head, runs=runs), "governance failed")
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"filename": KIT_FILE, "status": "removed"},
+        {"filename": "agk.toml", "status": "renamed", "previous_filename": "src/app.py"},
+        {"filename": KIT_FILE, "status": "renamed"},
+    ],
+)
+def test_req072_a_removed_or_renamed_file_holds(tmp_path, monkeypatch, row):
+    """REQ-072: answer 2, the fix list of a90220ad item 2: only additions and the install's own
+    edits merge: a removed file, or a file renamed from outside the install, holds."""
+    clone, head = world(tmp_path)
+    names = ["agk.toml", "config/reviewers.yaml", ADR]
+    held(*run_setup(monkeypatch, clone, head, files=names, rows=[row]),
+         "path class: kit/manifest.json")  # fmt: skip
+
+
+def test_req072_a_file_renamed_within_the_install_merges(tmp_path, monkeypatch):
+    """REQ-072: answer 2: a rename whose old and new names are both install files is the
+    install's own edit."""
+    clone, head = world(tmp_path)
+    names = ["agk.toml", "config/reviewers.yaml", ADR]
+    row = {"filename": KIT_FILE, "status": "renamed", "previous_filename": "config/reviewers.yaml"}
+    code, line, _ = run_setup(monkeypatch, clone, head, files=names, rows=[row])
+    assert code == 0, line
 
 
 def test_req072_no_recorded_yes_holds(tmp_path, monkeypatch):
