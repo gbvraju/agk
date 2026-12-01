@@ -57,10 +57,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" stack-write
    `- <practice>: judgement` when it is recorded judgement only, and keeps the template's `local profile` bullet; it keeps the
    template's `fast tests` and `test selection` bullets too, and writes in the parenthesis of `test selection`, for each option,
    the `[testing]` profile and the `always_full` paths of `agk.toml` it proposes (`docs/guides/testing.md`), keeping or
-   amending the playbook's proposals where the skeleton holds them; **Chosen** stays `none yet`. With `[domain] packs` set in `agk.toml`, each option bullet is followed by one
-   indented line, never a bullet, `  Domain fit: meets` or `  Domain fit: cannot meet: <pack>.<constraint>, ...`, naming
-   each `hard` constraint of the composed packs the option cannot meet (SPEC-0074 rule 8); an option that cannot meet one
-   is kept and shown, never dropped, and may still be chosen on the person's yes; a pack's `[[references]]` are offered as
+   amending the playbook's proposals where the skeleton holds them; **Chosen** stays `none yet`. With or without `[domain] packs` in `agk.toml`, each option bullet is followed by one
+   indented line, never a bullet, filling the `Domain fit: TODO(architect)` slot: `  Domain fit: meets because <reason>` or
+   `  Domain fit: cannot meet: <pack>.<constraint>, ... because <reason>`, naming each `hard` constraint of the composed
+   packs the option cannot meet (SPEC-0074 rule 8, amendment 273); `<reason>` is 20 to 300 characters in the person's
+   words and names each constraint met or, with no pack set, the needs from the charter or the discovery document that the
+   option meets (the class size, one writer, the waiting list); with no pack set never write `cannot meet:`; an option that
+   cannot meet one is kept and shown, never dropped, and may still be chosen on the person's yes; a pack's `[[references]]` are offered as
    options with their source, never imposed. On the prototype path (or any
    project with an inventory) the Context holds a `Screens to build` line; fill each option's `Build speed:` phrase with how it
    builds those screens (server-rendered pages, a client framework, a component library), from the inventory and the signed-off

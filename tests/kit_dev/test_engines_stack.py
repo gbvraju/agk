@@ -57,6 +57,8 @@ OPTION_B = (
     f"   - Option B — a web framework. Trade-offs: more features, a host to run. {EFFECTS}"
     "Parts: a 1.0 MIT. Practices: pinned actions, security headers, a host-boundary test.\n"
 )
+# brief #2264 (ADR-0934): each option carries its reasoned Domain fit line (SPEC-0074 rule 8)
+FIT = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
 GOOD_STACK = f"""# ADR-0002: stack options
 
 - Status: Proposed
@@ -72,7 +74,7 @@ A reading list that runs on a laptop.
 ## Decision
 
 1. **Options**
-{OPTION_A}{OPTION_B}2. **Practices**
+{OPTION_A}{FIT}{OPTION_B}{FIT}2. **Practices**
    - pinned actions: check (step: the workflow lint of the adopting build)
    - least privilege: check (step: the permissions check of the adopting build)
    - security headers: check (step: a header test of the adopting build)
