@@ -1,0 +1,1 @@
+- Evals: one `eval_run.py all` runs every reference product, writes the eval record and prints the person's accept command; each run stands in for the architect, its gates read the sidecar and the reviewer's reasons are kept (brief #2263)
