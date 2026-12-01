@@ -17,7 +17,7 @@ refused in a session, so only the person's own merge button on GitHub could merg
 Follows: rule 8's one guarded command and its re-checks; the chat yes of brief #2186 (ADR-0908).
 Lasting because: the setup form merges only while the default branch holds no `agk.toml`, so it closes itself after
 the first install.
-Rejected: letting the steward run `--owner` (the owner's own merge, refused in any session).
+Rejected: the steward runs `--owner` (it is the owner's own merge, refused in any session)
 
 ## Items
 

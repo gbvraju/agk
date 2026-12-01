@@ -16,7 +16,7 @@ exception here.
 
 Follows: rule 11's limits and its one day-zero exception (amendment 271).
 Lasting because: the guard allows only the exact setup form, and a table test denies every other merge form.
-Rejected: allowing `merge_cleared.py` in general for the steward.
+Rejected: `merge_cleared.py` in any form for the steward (it would open every merge path)
 
 ## Items
 
