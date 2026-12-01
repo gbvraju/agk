@@ -72,7 +72,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" questions [--work-type KI
    answer word for word under `- scale:`; the `## Needs` section of `docs/architecture.md` takes its numbers from that quote only.
 5. Write `docs/adr/<adr>-project-charter.md` by copying `${CLAUDE_PLUGIN_ROOT}/kit/templates/charter-adr.md` and filling it as
    `/agk:start` step 4 describes, with the **Discovery** item recording the ten common topics in the order printed (every answer, or
-   `not known yet` with a **Slice** bullet for it), and write no other file.
+   `not known yet` with a **Slice** bullet for it), and write no other file. Before you offer the vision and the charter,
+   play back one list, "What you told me and where it lands", each day-zero and grill answer with its place (milestone
+   1, a later milestone, or left out), and ask one yes. The charter carries one line per `docs/sources/day-zero.md`
+   answer, `Placed: <id> M<n>` or `Placed: <id> out`; one placed later than M1 or left out carries, on that line,
+   `Owner said (<UTC>): "<words>"`. Never move a stated answer without those words (brief #2275).
 6. Check, and correct the files on a failure, at most three rounds, then stop and report:
 
 ```

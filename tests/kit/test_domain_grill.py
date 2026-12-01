@@ -5,8 +5,8 @@
 `steward_owner.py domain --propose` (`domain_ask.propose`) adds the words of the recorded vision
 and discovery and asks one plain question; `domain --yes` writes `[domain] packs` and a Proposed
 project ADR only from that recorded ask, on the person's yes. The composed packs' `[[discovery]]`
-items join `grill.py`: one list, one budget; a regulated pack's critical items are asked at every
-depth and past the budget, with one line.
+items join `grill.py`: one list, one checkpoint (amendment 278, brief #2275); a regulated pack's
+critical items are asked at every depth and past the checkpoint, with one line.
 
 Stub packs, saved trees, local git only, a recorded memory double; invented data (example.com);
 no network, no model.
@@ -82,7 +82,9 @@ def grill_project(tmp: Path, listed: list[str] | None, extra: str = "") -> Path:
 
 def ids(lines: list[str]) -> list[str]:
     return [
-        x.split(" ", 1)[0] for x in lines if not x.startswith(("Recommended:", "budget:", "A "))
+        x.split(" ", 1)[0]
+        for x in lines
+        if not x.startswith(("Recommended:", "Ask open:", "CHECKPOINT:", "budget:", "A "))
     ]
 
 
@@ -124,13 +126,17 @@ def answers(tmp: Path, done: list[str]) -> Path:
     return path
 
 
-def test_ac3_past_the_budget_only_regulated_critical_items_are_asked_with_one_line(tmp_path):
-    """REQ-081 AC3: rule 6 and rule 14 (grill budget, a pilot's light grill)."""
+def test_ac3_past_the_checkpoint_every_item_is_asked_with_one_line(tmp_path):
+    """REQ-081 AC3: rule 6 and rule 14 (grill budget, a pilot's light grill), as amendment 278
+    (brief #2275 answer 1) makes the budget a checkpoint: nothing is dropped at the count."""
     root = grill_project(tmp_path, ["zz-law", "zz-shop"])
     own = [i[0] for i in grill.composed(root, None) if not i[0].startswith("zz-")]
-    path = answers(tmp_path, own[: grill.BUDGET["light"]])
+    done = own[: grill.BUDGET["light"]]
+    path = answers(tmp_path, done)
     out = grill.questions(root, "light", None, str(path))
-    assert ids(out) == ["zz-law-a"]
+    every = [x for x in ids(grill.questions(root, "light", None, None)) if x not in done]
+    assert "zz-law-a" in every and ids(out) == every
+    assert out[0] == f"CHECKPOINT: {len(every)} still open"
     assert LINE in out and out[-1] == f"budget: {grill.BUDGET['light']}"
     assert out.count(LINE) == 1
 
@@ -160,7 +166,7 @@ def test_ac3_past_the_budget_a_playbook_held_id_is_not_asked_again(tmp_path, mon
     monkeypatch.setattr(check_domains, "items", items)
     done = [x for x in own if x != taken][: grill.BUDGET["light"]]
     out = grill.questions(root, "light", None, str(answers(tmp_path, done)))
-    assert ids(out) == ["zz-law-a"]
+    assert ids(out).count(taken) == 1 and "zz-law-a" in ids(out)
 
 
 def test_ac3_within_the_budget_no_extra_line(tmp_path):
