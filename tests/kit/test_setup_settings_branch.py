@@ -41,7 +41,8 @@ def git(root: Path, *args: str) -> str:
 
 def clone_of(tmp_path: Path, main_toml: bool = False) -> Path:
     origin, root = tmp_path / "origin.git", tmp_path / "demo"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)  # nosec
+    bare = ["git", "init", "-q", "--bare", "-b", "main", str(origin)]
+    subprocess.run(bare, check=True)  # nosec B603 - fixed argument list, the scratch origin
     root.mkdir()
     git(root, "init", "-q", "-b", "main")
     git(root, "remote", "add", "origin", str(origin))

@@ -865,6 +865,8 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/merge_cleared.py"
 tests = [
+  "tests/kit/test_merge_setup.py",
+  "tests/kit/test_setup_settings_branch.py",
   "tests/kit/test_evidence.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_steward_owner_chat_only.py",
@@ -1675,6 +1677,7 @@ code = "scripts/agk/setup.py"
 tests = ["tests/kit/test_setup_read.py", "tests/kit/test_setup_settings.py", "tests/kit/test_setup_windows.py", "tests/kit/test_setup_linux.py", "tests/kit/test_setup_ci.py",
   "tests/kit/test_setup_wsl.py", "tests/kit/test_setup_back.py", "tests/kit/test_setup_team_roles.py",
   "tests/kit/test_setup_mobile.py", "tests/kit/test_steward_runs_setup.py",
+  "tests/kit/test_setup_settings_branch.py",
   "tests/kit_dev/test_kit_manifest.py",
   "tests/kit_dev/test_distribution.py"]
 [[testing.map]]

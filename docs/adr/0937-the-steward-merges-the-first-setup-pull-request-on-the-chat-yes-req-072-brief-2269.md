@@ -6,7 +6,7 @@
 - Related: brief #2269, brief #2186 (ADR-0908), brief #2229 (ADR-0920), brief #2250 (ADR-0930), brief #1358 (ADR-0570), SPEC-0039 rule 8, SPEC-0059 rule 11, SPEC-0065, SPEC-0041 rule 1, amendments 275 and 276, plan #661
 - Requirements: REQ-072
 
-Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`
+Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`, `agk.toml`
 
 ## Context
 
@@ -40,6 +40,9 @@ allowed only the conductor's merge.
 4. **The ask.** `/agk:setup` waits with `session.py watch --pr <n> --until-event`, asks one plain question, records
    the yes with `steward_owner.py ask` and `approve`, runs the setup form and explains each held line plainly.
 5. **Principle 2** gains the second exception, in the owner's words of the brief's `Q-1` reading.
+
+6. **The test map.** `agk.toml`'s `[[testing.map]]` entries of `merge_cleared.py` and `setup.py` name the two new
+   test files, so a change to either selects them (`agk.toml` is named for that alone).
 
 ## Consequences
 

@@ -48,7 +48,8 @@ def world(
 ) -> tuple[Path, str]:
     """A scratch origin with one commit on main and the install branch's head as pull request 7."""
     origin, clone = tmp_path / "origin.git", tmp_path / "demo"
-    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)  # nosec
+    bare = ["git", "init", "-q", "--bare", "-b", "main", str(origin)]
+    subprocess.run(bare, check=True)  # nosec B603 - fixed argument list, the scratch origin
     clone.mkdir()
     git(clone, "init", "-q", "-b", "main")
     git(clone, "remote", "add", "origin", str(origin))
