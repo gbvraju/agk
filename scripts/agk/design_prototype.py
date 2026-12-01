@@ -12,7 +12,11 @@ state marked `yes` in the inventory, `standard.css` (the kit's standard unchange
 theme block), `agk-prototype.js` (the kit's runtime unchanged), `demo.md` (one sentence for the
 presenter per step of each flow) and `README.md`. With `[delivery] work_type = "mobile"` each page
 and `index.html` carry `data-platform="mobile"` on `html`, the standard's phone rules (brief #2183,
-ADR-0905); any other work type writes the pages as before. A page is the pattern's block of
+ADR-0905). For `mobile` and `web-app` (`SCREEN_FORMS`; brief #2279, ADR-0944, amendment 286)
+`index.html` is the page of the first screen of the first flow, and every page sits beside a
+presenter panel (`data-presenter`: the state bar, the demo step and every flow folded) outside the
+app's screen, which for `mobile` is drawn in the standard's phone frame; any other work type writes
+the index and pages as before. A page is the pattern's block of
 `kit/templates/design-patterns.md` for its state (a state the standard does not name uses the
 `default` block), its fixture slots filled from `kit/templates/design-prototype/fixtures.json`
 alone, inside `page.html`, with a state bar of plain relative links, plain relative links to the
@@ -468,7 +472,7 @@ def framed(title: str, side: list[str], content: str, phone: bool) -> str:
 
 
 def flow_panel(paths: dict[str, list[dict]]) -> str:
-    """Every flow, folded, with the start of its demo and every screen's states (brief #2279 Q-2)."""
+    """Every flow, folded, with its demo start and every screen's states (brief #2279 Q-2)."""
     parts = []
     for flow, members in paths.items():
         items = []

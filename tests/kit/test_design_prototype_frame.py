@@ -1,4 +1,4 @@
-"""Tests of the framed prototype (REQ-044; SPEC-0037 rule 4 by amendment 286; brief #2279, ADR-0944).
+"""Tests of the framed prototype (REQ-044; SPEC-0037 rule 4, amendment 286; brief #2279, ADR-0944).
 
 A mobile project's version opens on the first screen of its first flow inside one phone frame of the
 standard (a neutral outline, a status bar and the home indicator), with a presenter panel outside
