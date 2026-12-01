@@ -21,7 +21,8 @@ Usage:
 Kit-only (never installed). An engine (a skill named in `[engines]` of `agk.toml`) only drafts
 text; this script writes it through the kit's templates and checks it, and it decides nothing.
 `vision-write` puts the idea, unchanged, as the first section of `constitution/vision.md`, between
-two markers with the SHA-256 of the idea, so `vision-check` can tell an altered idea; the four
+two markers with the SHA-256 of the idea, so `vision-check` can tell an altered idea (and, brief
+#2275, a day-zero answer the newest charter does not place with `Placed:`); the four
 sections of `/agk:start` follow, from the draft or from the template with `TODO(owner)` marks.
 `stack-write` writes the skeleton of the stack ADR; `stack-check` checks its shape (two or three
 options, trade-offs, practices told apart as check or judgement, the lock). Messages name the rule
@@ -155,6 +156,10 @@ FLAGS = (
     "--work-type",
 )
 VISION = "constitution/vision.md"
+DAY_ZERO = "docs/sources/day-zero.md"  # brief #2275 answer 4: the stated answers a charter places
+DAY_ZERO_ID = re.compile(r"^## ([a-z0-9][a-z0-9-]*)$", re.M)
+PLACED = re.compile(r"^\W*Placed: ([a-z0-9][a-z0-9-]*) (M[1-9]\d*|out)\b(.*)$", re.M)
+OWNER_SAID = re.compile(r'Owner said \(\d{4}-\d{2}-\d{2}T[\d:]+Z\): ".+"')
 MAX_IDEA = 1500
 OPEN = "<!-- agk-idea sha256:"
 CLOSE = "<!-- /agk-idea -->"
@@ -381,17 +386,35 @@ def cmd_vision_write(root: Path, opts: dict[str, str]) -> int:
     return 0
 
 
+def placement_problems(root: Path) -> list[str]:
+    """Brief #2275 answer 4: each day-zero answer has one `Placed: <id> M<n>|out` line in the
+    newest charter, and one placed later than M1 or left out carries `Owner said (<UTC>):
+    "<words>"` on that line. No day-zero file or no charter checks nothing; names the file only."""
+    source = root / DAY_ZERO
+    charters = sorted((root / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-project-charter.md"))
+    if not source.is_file() or not charters:
+        return []
+    rel = charters[-1].relative_to(root).as_posix()
+    stated = DAY_ZERO_ID.findall(source.read_text(encoding="utf-8"))
+    placed = {m[1]: m for m in PLACED.finditer(charters[-1].read_text(encoding="utf-8"))}
+    out = []
+    if any(i not in placed for i in stated):
+        out.append(f"rule 4: a stated answer has no Placed: line (file: {rel})")
+    moved = [placed[i] for i in stated if i in placed and placed[i][2] != "M1"]
+    if any(not OWNER_SAID.search(m[3]) for m in moved):
+        out.append(f"rule 4: a stated answer moved without the person's words (file: {rel})")
+    return out
+
+
 def cmd_vision_check(root: Path) -> int:
     path = root / VISION
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if not has_idea(text):
-        print("ok engines-vision (no idea section)")
-        return 0
-    problems = vision_problems(text)
+    idea = has_idea(text)
+    problems = [*placement_problems(root), *(vision_problems(text) if idea else [])]
     for problem in problems:
         print(f"FAIL engines: {problem}")
     if not problems:
-        print("ok engines-vision")
+        print("ok engines-vision" if idea else "ok engines-vision (no idea section)")
     return 1 if problems else 0
 
 

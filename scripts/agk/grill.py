@@ -17,11 +17,13 @@ Usage: python3 scripts/agk/grill.py questions [--depth light|standard|deep] [--p
 Prints the grill items to ask, in order: the items of `config/playbooks/default.toml` at or below
 the depth, then the work type's own items (KIND, else the declared `[delivery] work_type`, else
 none), then `success` among the critical items. Each item is one line `<id> (critical|-) <text>`
-followed by `Recommended: <steward fills>`, the placeholder the grill skill fills. The last line is
-`budget: <n>`, the depth's question budget. The composed domain packs' items follow the work
+followed by `Recommended: <steward fills>` for a choice, the placeholder the grill skill fills, or
+`Ask open: ...` for a fact (`ask` of the playbook entry, `fact` when absent; amendment 279, brief
+#2275). The last line is `budget: <n>`, the depth's checkpoint (amendment 278). The composed domain packs' items follow the work
 type's (SPEC-0074 rule 6; brief #1937, ADR-0806): a regulated pack's critical items at every depth,
-its others at `standard` and `deep`; once the answers file holds the budget's number of asked
-items, only those critical items are printed, then the line `PAST_BUDGET`. An id the answers
+its others at `standard` and `deep`; once the answers file holds the checkpoint's number of asked
+items, the line `CHECKPOINT: <n> still open` comes first and every unasked item is still printed,
+then `PAST_BUDGET` when a regulated pack's critical item is among them. An id the answers
 file holds (its `answers` list, and its `grill` list) is never printed. The `inspiration` item of
 the `web-app` and `mobile` playbooks is not printed once `docs/design/signoffs.md` holds a `design`
 row (brief #2181, ADR-0904). Without `--depth` the
@@ -31,11 +33,11 @@ depth is `[quality] grill`. Reads files only: no network, no model. Exit 0 ok, 1
 writes `answers`: `stated`, `assumption` (with its test), `open`, or a `Risk accepted:` row. It
 refuses an id that is not a grill item of the composed playbook, an assumption with no test, a
 second row for one id without `--replace` and the person's words (the earlier row stays), and an
-answer the data guard flags. A plain yes (`--accepted`) and `--risk-accepted` are refused in team
+answer the data guard flags, and `--accepted` on a fact item (setting: ask). A plain yes (`--accepted`) and `--risk-accepted` are refused in team
 mode, naming `review_mode`. `record --risk --sign --owner` appends one pre-mortem risk `{id, risk,
 sign, owner}` to the answers file's `risks` list instead (brief #1938, ADR-0803), each value one
-non-empty line the data guard passes. `ready` prints the readiness line of rule 7 and exits 1
-while a critical item is open with no accepted risk.
+non-empty line the data guard passes. `ready` prints the readiness line of rule 7, with `settled <s>/<t>` for the
+depth's items, and exits 1 while a critical item is open with no accepted risk.
 """
 
 from __future__ import annotations
@@ -66,6 +68,7 @@ KINDS = ("--stated", "--assumption", "--open", "--risk-accepted", "--risk")
 READY_FLAGS = ("--answers", "--depth", "--playbook", "--root")
 BUDGET = {"light": 5, "standard": 12, "deep": 20}  # SPEC-0073 rule 11
 RECOMMENDED = "Recommended: <steward fills>"
+ASK_OPEN = 'Ask open: the person\'s own words; at most one example, marked "for example"'
 SUCCESS = "success"  # SPEC-0073 rule 3: a discovery id, the fifth critical item
 WORK_TYPE = "(setting: work-type)"
 SIGNOFFS = "docs/design/signoffs.md"
@@ -190,6 +193,14 @@ def design_signed(root: Path) -> bool:
     return any(DESIGN_ROW.match(line) for line in text.splitlines())
 
 
+def asks(root: Path, kind: str | None) -> dict[str, str]:
+    """Amendment 279: each item's `ask`; a pack's item and `success` are facts (the default)."""
+    base = playbook_format.default_playbook(root)
+    own = _work_type(root, kind)
+    found = {} if base is None else playbook_format.asks(base)
+    return {**found, **(playbook_format.asks(own) if own else {})}
+
+
 def questions(root: Path, depth: str | None, kind: str | None, answers: str | None) -> list[str]:
     """The lines `questions` prints, the budget line last."""
     depth = depth or quality_settings(root)["grill"]
@@ -198,6 +209,7 @@ def questions(root: Path, depth: str | None, kind: str | None, answers: str | No
     kept = _load(answers).get("grill", []) if answers else []
     spent = len({r.get("id") for r in kept if "status" in r}) >= BUDGET[depth]
     always = pack_items(root, held_ids(root, kind))[1] if spent else set()  # the pack's own ids
+    choice = {i for i, a in asks(root, kind).items() if a == "choice"}
     lines = []
     signed = INSPIRATION in {i[0] for i in composed(root, kind)} and design_signed(root)
     for item_id, text, item_depth, critical in composed(root, kind):
@@ -205,11 +217,11 @@ def questions(root: Path, depth: str | None, kind: str | None, answers: str | No
             continue
         if item_id == INSPIRATION and signed:  # brief #2181: asked only with no design signed
             continue
-        if spent and item_id not in always:  # rule 6: past the budget, the rules' items only
-            continue
-        lines += [f"{item_id} {'(critical)' if critical else '-'} {text}", RECOMMENDED]
-    if lines and spent:
-        lines.append(PAST_BUDGET)
+        hint = RECOMMENDED if item_id in choice else ASK_OPEN  # amendment 279: a fact asked open
+        lines += [f"{item_id} {'(critical)' if critical else '-'} {text}", hint]
+    if lines and spent:  # amendment 278: a checkpoint the person answers, never an end
+        held = always & {ln.split(" ", 1)[0] for ln in lines[::2]}
+        lines = [f"CHECKPOINT: {len(lines) // 2} still open", *lines, *[PAST_BUDGET] * bool(held)]
     return [*lines, f"budget: {BUDGET[depth]}"]
 
 
@@ -260,6 +272,8 @@ def record(root: Path, opts: dict[str, str], switches: set[str]) -> dict[str, st
             "rule 5: a plain yes is recorded with words, never with --open or --risk-accepted"
             " (setting: --accepted)"
         )
+    if "--accepted" in opts and asks(root, opts.get("--playbook")).get(item, "fact") == "fact":
+        raise CheckError("rule 5: a fact is the person's own words (setting: ask)")
     for flag in ("--test", "--source", "--accepted"):
         if flag in opts:
             _guarded(opts[flag], f"the value of {flag}")
@@ -326,18 +340,23 @@ def readiness(root: Path, path: str, depth: str | None, kind: str | None) -> tup
             given = isinstance(row.get("answer"), str) and row.get("open") is not True
             last[SUCCESS] = {"status": "stated" if given else "open"}
 
-    def settled(item: str) -> bool:
+    def settled(item: str, opened: bool = False) -> bool:
         row = last.get(item, {})
         status, test = row.get("status"), str(row.get("test", "")).strip()
-        return status == "stated" or (status == "assumption" and bool(test)) or item in risks
+        held = status == "stated" or (status == "assumption" and bool(test)) or item in risks
+        return held or (opened and status == "open")
 
-    critical = [i[0] for i in composed(root, kind) if i[3]]
+    rank = playbook_format.GRILL_DEPTHS.index(depth)
+    items = composed(root, kind)
+    critical = [i[0] for i in items if i[3]]
     done = sum(1 for i in critical if settled(i))
+    mine = [i[0] for i in items if playbook_format.GRILL_DEPTHS.index(i[2]) <= rank]
+    closed = sum(1 for i in mine if settled(i, True))  # amendment 278: open by the person settles
     accepted = sum(1 for r in kept if "accepted" in r)
     asked = len({r.get("id") for r in kept if "status" in r})
     shown = ", ".join(dict.fromkeys(risks)) or "none"
     line = (
-        f"critical {done}/{len(critical)}; risk accepted: {shown}; "
+        f"critical {done}/{len(critical)}; settled {closed}/{len(mine)}; risk accepted: {shown}; "
         f"questions {asked}/{BUDGET[depth]}; accepted recommendations {accepted}"
     )
     return line, done == len(critical)

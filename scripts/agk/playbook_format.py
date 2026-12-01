@@ -186,6 +186,7 @@ TOPIC_IDS = (
 # grill item; the depths in order, each asking the items of the ones before it.
 GRILL_DEPTHS = ("light", "standard", "deep")
 GRILL_KEYS = ("depth", "critical")
+ASKS = ("fact", "choice")  # amendment 279 (brief #2275): a fact is asked open, a choice recommended
 SLUG = re.compile(r"^[a-z][a-z0-9-]*$")
 NEUTRALITY = "config/neutrality.txt"  # SPEC-0048 rule 12, Q-S0048-16
 
@@ -224,7 +225,7 @@ SECTIONS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "milestones": ({"shape": STR, "batch_by": STR}, {}),
     # `basis` is required by rule 3 and `record` by rule 3 for a measured claim
     "claims": ({"text": STR}, {"basis": STR, "record": STR}),
-    "discovery": ({"id": STR, "text": STR}, {"depth": STR, "critical": BOOL}),
+    "discovery": ({"id": STR, "text": STR}, {"depth": STR, "critical": BOOL, "ask": STR}),
 }
 MAP_KEYS = {"code": STR, "tests": STR}
 # SPEC-0072 rule 2: the eight enterprise gates, fixed ids of the kit, so a refusal may name them.
@@ -547,6 +548,8 @@ def _grill(rel: str, entries: list[dict], base: set[str]) -> list[str]:
         out.append(f"{where}'s depth is not light, standard or deep (key: depth)")
     if any("critical" in e and not isinstance(e["critical"], bool) for e in items):
         out.append(f"{where}'s critical is not a boolean (key: critical)")
+    if any("ask" in e and (e["ask"] not in ASKS or e not in items) for e in entries):
+        out.append(f"{where}'s ask is not fact or choice, or is on no grill item (key: ask)")
     ids = [e.get("id") for e in items]
     if any(i in TOPIC_IDS or i in DISCOVERY_IDS or found.count(i) > 1 for i in ids):
         out.append(f"{where}'s id reuses a topic, fixed or other `[[discovery]]` id (key: id)")
@@ -579,6 +582,12 @@ def grill_items(path: Path) -> list[tuple[str, str, str, bool]]:
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     rows = data.get("discovery", [])
     return [(e["id"], e["text"], e["depth"], e["critical"]) for e in rows if "depth" in e]
+
+
+def asks(path: Path) -> dict[str, str]:
+    """Amendment 279 (brief #2275): each grill item's `ask`, `fact` when the key is absent."""
+    rows = tomllib.loads(Path(path).read_text(encoding="utf-8")).get("discovery", [])
+    return {e["id"]: e.get("ask", ASKS[0]) for e in rows if "depth" in e}
 
 
 def _tokens(root: Path) -> list[str]:

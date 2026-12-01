@@ -562,7 +562,7 @@ def test_ac3_the_data_guard_reads_every_value_written(tmp_path, flag):
     secret = "ghp_" + "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4zAb7c"
     values = {"--test": "slice 1", "--source": "day zero", "--accepted": "chat", flag: secret}
     args = [a for k, v in values.items() for a in (k, v)]
-    found = record(root, path, "problem", "--assumption", words(root, "Owners."), *args)
+    found = record(root, path, "riskiest", "--assumption", words(root, "Owners."), *args)
     assert found.returncode == 1
     assert "the data guard finds" in found.stdout and f"in the value of {flag}" in found.stdout
     assert secret not in found.stdout
