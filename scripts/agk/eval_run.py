@@ -1034,7 +1034,7 @@ def all_runs(opts: dict, names: list[str], model: str | None, prices: dict, day:
     if rec["status"] == "accepted":
         return code
     print(
-        f"Summary: The eval record of {day} for {len(rec['medians'])} products, ready for your yes"
+        f"Summary: The eval record of {day} for {len(rec['medians'])} products, no regressions"
     )
     by = f" --by {opts['--by']}" if opts.get("--by") else ""
     print(f"accept: python3 scripts/agk/eval_record.py accept {day} --said FILE --at <UTC>{by}")

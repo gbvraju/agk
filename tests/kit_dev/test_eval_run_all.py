@@ -145,7 +145,8 @@ def test_ac8_all_runs_both_products_writes_one_record_and_prints_the_accept_line
         f"accept: python3 scripts/agk/eval_record.py accept {DAY} --said FILE --at <UTC>"
     )
     summary = lines[-2]
-    assert summary.startswith("Summary: ") and len(summary) - len("Summary: ") <= 120
+    assert summary == f"Summary: The eval record of {DAY} for 2 products, no regressions"
+    assert len(summary) - len("Summary: ") <= 120
     assert not (stub["out"] / eval_run.LOCK).exists()
 
 
