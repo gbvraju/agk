@@ -545,3 +545,56 @@ def test_req072_gh_repo_reads_and_issues_on_pass(tmp_path):
     root = project(tmp_path)
     assert bash(root, "gh repo view example-org/demo") is None
     assert bash(root, "gh repo edit --enable-issues") is None
+
+
+# --- brief #2269 (ADR-0937, SPEC-0059 rule 11 by amendment 276): the setup form of the merge ----
+
+KIT_MERGE = HOOK.parents[2] / "scripts" / "agk" / "merge_cleared.py"
+SETUP_SHA = "c" * 40
+SETUP = f"python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA}"
+SOLO_SETUP = 'default_branch = "main"\nreview_mode = "solo"\n'
+
+
+def test_req072_the_exact_setup_form_is_allowed_in_solo_with_run_setup_on(tmp_path):
+    """REQ-072: brief #2269 answer 3: the kit's own file, those words in that order."""
+    assert bash(project(tmp_path, SOLO_SETUP), SETUP) is None
+
+
+@pytest.mark.parametrize(
+    ("toml", "setting"),
+    [
+        ('default_branch = "main"\nreview_mode = "team"\n', "review_mode"),
+        (SOLO_SETUP + "[steward]\nrun_setup = false\n", "steward.run_setup"),
+    ],
+)
+def test_req072_the_setup_form_outside_solo_or_with_run_setup_off_is_denied(tmp_path, toml, setting):
+    """REQ-072: brief #2269 answers 3 and 5: the setting is named, never a value."""
+    found = bash(project(tmp_path, toml), SETUP)
+    assert found is not None and found["permissionDecision"] == "deny"
+    assert f"setting: {setting}" in found["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"python3 {KIT_MERGE} --pr 7 --sha {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --pr 7 --owner",
+        f"python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA} --owner",
+        f"python3 {KIT_MERGE} --pr 7 --setup {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA[:12]}",
+        f"python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA.upper()}",
+        f"python3 {KIT_MERGE} --setup --pr x7 {SETUP_SHA}",
+        f"python3 /tmp/merge_cleared.py --setup --pr 7 {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA}; gh pr merge 7",
+        f"bash -c 'python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA} && gh pr merge 7'",
+        f"python3 {KIT_MERGE} --sweep",
+        "gh pr merge 7 --squash",
+        "gh api --method PUT repos/o/r/pulls/7/merge",
+        f"AGK_X=1 python3 {KIT_MERGE} --setup --pr 7 {SETUP_SHA} --queue-removed",
+    ],
+)
+def test_req072_every_other_merge_form_stays_denied_for_the_steward(tmp_path, command):
+    """REQ-072: brief #2269 answer 7: the class stays closed: only answer 3's exact form passes,
+    so a new merge path cannot open without failing this table."""
+    found = bash(project(tmp_path, SOLO_SETUP), command)
+    assert found is not None and found["permissionDecision"] == "deny", command
