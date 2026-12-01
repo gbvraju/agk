@@ -211,7 +211,7 @@ def questions(root: Path, depth: str | None, kind: str | None, answers: str | No
     spent = len({r.get("id") for r in kept if "status" in r}) >= BUDGET[depth]
     always = pack_items(root, held_ids(root, kind))[1] if spent else set()  # the pack's own ids
     choice = {i for i, a in asks(root, kind).items() if a == "choice"}
-    lines = []
+    lines, shown = [], set()
     signed = INSPIRATION in {i[0] for i in composed(root, kind)} and design_signed(root)
     for item_id, text, item_depth, critical in composed(root, kind):
         if item_id in done or playbook_format.GRILL_DEPTHS.index(item_depth) > rank:
@@ -220,9 +220,10 @@ def questions(root: Path, depth: str | None, kind: str | None, answers: str | No
             continue
         hint = RECOMMENDED if item_id in choice else ASK_OPEN  # amendment 279: a fact asked open
         lines += [f"{item_id} {'(critical)' if critical else '-'} {text}", hint]
+        shown.add(item_id)
     if lines and spent:  # amendment 278: a checkpoint the person answers, never an end
-        held = always & {ln.split(" ", 1)[0] for ln in lines[::2]}
-        lines = [f"CHECKPOINT: {len(lines) // 2} still open", *lines, *[PAST_BUDGET] * bool(held)]
+        past = [PAST_BUDGET] if always & shown else []
+        lines = [f"CHECKPOINT: {len(shown)} still open", *lines, *past]
     return [*lines, f"budget: {BUDGET[depth]}"]
 
 
