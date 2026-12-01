@@ -3590,7 +3590,7 @@ def guarded(
 # --- brief #2269 (ADR-0937, SPEC-0039 rule 8 by amendment 275): the setup form ------------------
 
 SETUP_BRANCH = "agk/install"  # the install branch of `/agk:init` and `setup.py settings` (answer 1)
-SETUP_USAGE = "usage: merge_cleared.py --setup --pr <n> <40-character sha>"
+SETUP_MANIFEST = "kit/manifest.json"
 SETUP_ADR = re.compile(r"docs/adr/\d{4}-the-project-settings-chosen-in-setup\.md")
 SETUP_ONE = "not one person, the signed-in login (setting: verdict_authors and spec_approvers)"
 SETUP_MISSING = "checks missing (setting: Actions on the repository)"
@@ -3603,14 +3603,17 @@ def setup_args(argv: list[str]) -> tuple[int, str] | None:
     return (int(argv[2]), argv[3]) if SHA.fullmatch(argv[3]) else None
 
 
-def setup_files() -> set[str]:
-    """The files the kit's manifest installs, any layout (answer 2), and the setup's own two."""
+def setup_files(root: Path) -> set[str]:
+    """The files the kit's manifest installs, any layout (answer 2), and the setup's own two: the
+    manifest `kit_root` finds for ROOT, else the plugin's, where the steward runs this."""
     try:
-        path = Path(__file__).resolve().parents[2] / "kit" / "manifest.json"
+        path = kit_root.kit_file(root, SETUP_MANIFEST)
+        if not path.is_file():
+            path = kit_root.plugin_root(root) / SETUP_MANIFEST
         found = json.loads(path.read_text(encoding="utf-8"))
         names = [*found["verbatim"], *found.get("experimental", []), *found["templates"]]
         names += found.get("rendered", [])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, kit_root.Refused):
         raise Refused("the kit's manifest cannot be read (path class: kit/manifest.json)") from None
     return {str(n) for n in names} | {"agk.toml", CONFIG}
 
@@ -3693,7 +3696,7 @@ def setup_outcome(root: Path, number: int, sha: str) -> str:
     if head.get("ref") != SETUP_BRANCH or pull.get("state") != "open" or pull.get("draft"):
         raise Held("not the open install pull request (path class: the setup branch)")
     files = read_pages(f"repos/{repo}/pulls/{number}/files", "the changed files")
-    allowed, names = setup_files(), [str(f.get("filename") or "") for f in files]
+    allowed, names = setup_files(root), [str(f.get("filename") or "") for f in files]
     if (
         not names
         or sum(bool(SETUP_ADR.fullmatch(n)) for n in names) > 1

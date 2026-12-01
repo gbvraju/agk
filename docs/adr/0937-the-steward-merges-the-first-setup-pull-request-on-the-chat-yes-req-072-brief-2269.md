@@ -6,7 +6,7 @@
 - Related: brief #2269, brief #2186 (ADR-0908), brief #2229 (ADR-0920), brief #2250 (ADR-0930), brief #1358 (ADR-0570), SPEC-0039 rule 8, SPEC-0059 rule 11, SPEC-0065, SPEC-0041 rule 1, amendments 275 and 276, plan #661
 - Requirements: REQ-072
 
-Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`, `agk.toml`
+Protected classes: `constitution/`, `scripts/agk/`, `.claude/`, `skills/`, `tests/kit/`, `agk.toml`, `config/`
 
 ## Context
 
@@ -43,6 +43,10 @@ allowed only the conductor's merge.
 
 6. **The test map.** `agk.toml`'s `[[testing.map]]` entries of `merge_cleared.py` and `setup.py` name the two new
    test files, so a change to either selects them (`agk.toml` is named for that alone).
+
+7. **The rule budget.** Principle 2's new sentence and the steward's line fit the budget's unchanged ceiling
+   (ADR-0874): principle 2's first exception reads `One exception:`, and the role file's governance how-to moves into
+   `docs/guides/steward-first-run.md`; `config/rule-budget.txt` records the two files' new counts.
 
 ## Consequences
 

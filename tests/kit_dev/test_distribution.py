@@ -168,7 +168,7 @@ def test_ac2_each_skill_names_the_script_it_runs_and_the_script_exists():
         "scope-review": {"plan_intake"},
         "workflow-apply": {"workflow_apply"},
         "wsl": {"wsl"},
-        "setup": {"setup"},
+        "setup": {"setup", "merge_cleared"},  # the first install's setup merge, brief #2269
         "personal-adopt": {"survey", "personal_adopt"},
     }
     for name, scripts in expected.items():

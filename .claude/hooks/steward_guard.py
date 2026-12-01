@@ -938,8 +938,7 @@ def setup_merge(words: list[str], cwd: Path, project: Path) -> str | None:
         return merge
     kit = Path(__file__).resolve().parents[2] / "scripts" / "agk" / "merge_cleared.py"
     named = Path(words[1]) if os.path.isabs(words[1]) else cwd / words[1]
-    own = (kit, project / "scripts" / "agk" / "merge_cleared.py")
-    if named.is_symlink() or not named.is_file() or named.resolve() not in own:
+    if named.is_symlink() or not named.is_file() or named.resolve() != kit:
         return merge
     if os.environ.get("AGK_STEWARD_START") == "conductor":
         return f"steward guard: {RULE} denies the setup merge (setting: AGK_STEWARD_START)"

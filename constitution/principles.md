@@ -8,7 +8,7 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 The twelve rules. Briefs cite them by number.
 
 1. A protected change requires an ADR in the same PR, or, for a build of an Approved spec, a `Covered-by:` line naming that spec's Accepted ADR, which names the class.
-2. Agents never merge, and never bypass checks. The one exception: with `auto_merge = true` on the default branch, the conductor alone may merge a pull request it cleared, and only through `scripts/agk/merge_cleared.py`. The second exception: in solo mode, with `[steward] run_setup` on, the steward may merge the first setup pull request on the person's recorded yes, only through `merge_cleared.py --setup`.
+2. Agents never merge, and never bypass checks. One exception: with `auto_merge = true` on the default branch, the conductor alone may merge a pull request it cleared, and only through `scripts/agk/merge_cleared.py`. The second: in solo mode with `[steward] run_setup` on, the steward may merge the first setup pull request on the person's recorded yes, through `merge_cleared.py --setup` alone.
 3. One PR per item, branched from the default branch; never stacked on another's unmerged change (a dependence is declared with `Depends-on`).
 4. Build-state is only appended, and only by docs commits.
 5. Generated files are never committed.

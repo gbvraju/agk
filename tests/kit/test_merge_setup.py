@@ -130,6 +130,7 @@ def run_setup(
             return (0, json.dumps({"merged": True, "sha": MERGED}), "") if merges else (1, "", "")
         return 0, "{}", ""
 
+    monkeypatch.setattr(merge_cleared.kit_root, "kit_file", lambda root, rel: ROOT / rel)
     monkeypatch.setattr(merge_cleared, "read_json", read_json)
     monkeypatch.setattr(merge_cleared, "read_pages", read_pages)
     monkeypatch.setattr(merge_cleared, "write_once", write_once)
