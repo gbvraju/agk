@@ -1,1 +1,0 @@
-- Overlap: a taken brief keeps its whole `Touches:` in the overlap judgement while its builder's pull request is open, so `next`, `plan`, `claim` and the sweep's holder rows hold a second brief on the same file even while the first pull request shows only tests (brief #2238, ADR-0924)

@@ -1,6 +1,6 @@
 # ADR-0929: The setup install runs on the plan's one yes, before GitHub, and the plan lists every tool it installs (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the steward setup tools brief with amendment 268")
 - Related: brief #2249, SPEC-0065 (rules 5, 7, 8 and 10), SPEC-0066 rule 8, SPEC-0041 rule 1, amendment 268, ADR-0620, ADR-0622, ADR-0664, amendment 196, brief #1320, brief #1584, plan #661

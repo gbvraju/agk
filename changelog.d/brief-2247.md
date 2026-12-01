@@ -1,1 +1,0 @@
-- Found bugs: `failures.py close [--issue N]` closes an open `found-bug` issue once the pull request whose `Fixes-failure:` names it has merged onto the default branch and each test the issue names (`Test:` lines, or a `Test ids:` list) passed when run alone there; the conductor runs it after such a merge and each pass, the steward at each start (brief #2247)

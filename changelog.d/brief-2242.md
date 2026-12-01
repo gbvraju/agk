@@ -1,1 +1,0 @@
-- Clean layout: the move to the clean layout keeps the `.claude/` folder, where it writes the machine's uncommitted `.claude/settings.local.json`, so the Windows start script that names it no longer refuses the move (brief #2242)

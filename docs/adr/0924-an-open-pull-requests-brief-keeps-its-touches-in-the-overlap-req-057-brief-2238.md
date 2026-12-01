@@ -1,6 +1,6 @@
 # ADR-0924: An open pull request's brief keeps its `Touches:` in the overlap judgement (REQ-057)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file the claim-overlap brief")
 - Related: brief #2238, brief #2199, brief #2200, pull requests #2205 and #2209, SPEC-0050, brief #1432, brief #1435, plan #661

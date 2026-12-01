@@ -4,6 +4,17 @@ The changes to the kit of this repository, newest first. In flow mode a build pu
 
 ## Unreleased
 
+## 0.67.0 (2026-12-01)
+
+- #2240 Overlap: a taken brief keeps its whole `Touches:` in the overlap judgement while its builder's pull request is open, so `next`, `plan`, `claim` and the sweep's holder rows hold a second brief on the same file even while the first pull request shows only tests (brief #2238, ADR-0924)
+- #2243 Clean layout: the move to the clean layout keeps the `.claude/` folder, where it writes the machine's uncommitted `.claude/settings.local.json`, so the Windows start script that names it no longer refuses the move (brief #2242)
+- #2244 Claims: each take names its run, and a second run of the same builder name that claims within `[flow] silent_minutes` stops at its claim with `skip #<n>: started twice` and hands over, instead of building the brief twice (brief #2239, ADR-0922)
+- #2246 Found bugs: a bug keeps one issue from report to fix; `steward_owner.py promote --issue <n>` adds `agk-brief` to an open `found-bug` issue once its body passes the brief check, by priority or on the owner's named yes, and `session.py next` skips an `agk-brief-invalid` brief and a red-branch alarm whose `Fix: #<n>` names its fix; with `execution = "local"`, `session.py claim` re-checks a found-bug body (brief #2245)
+- #2248 Found bugs: `failures.py close [--issue N]` closes an open `found-bug` issue once the pull request whose `Fixes-failure:` names it has merged onto the default branch and each test the issue names (`Test:` lines, or a `Test ids:` list) passed when run alone there; the conductor runs it after such a merge and each pass, the steward at each start (brief #2247)
+- #2251 Setup: the plan lists every tool the install form installs (gitleaks everywhere, PowerShell 7 and Windows Terminal on Windows), `/agk:setup` installs the missing tools on the plan's one yes, and the steward's day zero installs them before the GitHub offer (brief #2249, ADR-0929)
+- #2257 Rules: the review protocol stands once, in the review agent's file, with numbered pointers in the architect, conductor and shadow files; core rules items 3 and 8 drop their repeats; the conductor's never-list names principle 2's one merge; a kit test fails on a rule copied into a second file (brief #2254)
+- #2258 Steward: with `[steward] run_setup` on (unset: on in solo mode, off in team mode) the steward runs the day-zero GitHub commands and sends the setup settings change itself after the one yes; the guard allows only day zero's `gh repo create` into an empty start and denies a `gh repo` delete, archive, rename or visibility change (brief #2250, ADR-0930)
+
 ## 0.66.0 (2026-11-30)
 
 - #1924 Intake: `intake.py check` now accepts new proposed spec amendment files beside an intake's requirements file, spec and ADR, so an intake that carries amendments passes C2; any other extra file still fails it. The amendment file pattern is shared from `common.py` (brief #1923, ADR-0795)

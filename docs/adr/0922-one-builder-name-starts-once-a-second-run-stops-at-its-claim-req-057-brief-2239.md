@@ -1,6 +1,6 @@
 # ADR-0922: One builder name starts once: a second run of the same name stops at its claim (REQ-057)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-11-30: "Yes, file F-st-agk-day-1130a")
 - Related: brief #2239, brief #2225, pull request #2226, brief #1355, brief #1391 (ADR-0589), brief #669 (ADR-0322), SPEC-0034, SPEC-0050, plan #661
