@@ -656,7 +656,7 @@ def domain_fit_problems(
     if accepted and (not cited or not any(FIT_NAMED.match(ln) for ln in lines)):
         return []
     warns = [] if warns is None or accepted else warns
-    out = []
+    out: list[str] = []
     for at, line in enumerate(lines):
         m = OPTION.match(line)
         if not m:

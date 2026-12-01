@@ -4,7 +4,7 @@
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01: "Yes, file the domain-fit brief")
 - Related: brief #2264, SPEC-0074, SPEC-0072, amendment 273, ADR-0811, brief #1955, brief #2042, plan #661
-- Amends: ADR-0811 (the stack's domain fit line)
+- Amends: ADR-0811 (decision 4), ADR-0811 (decision 5)
 - Requirements: REQ-081
 
 Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
