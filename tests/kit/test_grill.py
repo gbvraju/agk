@@ -3,7 +3,8 @@
 `grill.py questions [--depth D] [--playbook KIND] [--answers FILE] [--root DIR]` prints the grill
 items to ask, in order: the items of `default.toml` at or below the depth, then the work type's own
 items, then `success` among the critical items. Each is printed as `<id> (critical|-) <text>` with
-a `Recommended: <steward fills>` line after it, and the last line is `budget: <n>`. It never prints
+a `Recommended: <steward fills>` line after a choice and an `Ask open: ...` line after a fact
+(amendment 279, brief #2275), and the last line is `budget: <n>`, the depth's checkpoint. It never prints
 an id the answers file holds. Without `--depth` it reads `[quality] grill`. Fixtures in `tmp_path`
 only: invented data, no network, no model.
 """
@@ -23,6 +24,8 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = KIT_ROOT / "scripts" / "agk" / "grill.py"
 DEFAULT = KIT_ROOT / "config" / "playbooks" / "default.toml"
 RECOMMENDED = "Recommended: <steward fills>"
+ASK_OPEN = 'Ask open: the person\'s own words; at most one example, marked "for example"'
+CHOICES = {"guardrails", "non-goals", "riskiest", "pre-mortem", "stop", "first-slice"}
 
 LIGHT = ["problem", "who-hurts", "non-goals", "riskiest"]
 STANDARD = [
@@ -70,15 +73,15 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def asked(result: subprocess.CompletedProcess[str]) -> tuple[list[str], list[str], str]:
-    """The ids printed, their critical marks, and the budget line; each item followed by its
-    recommendation line."""
+    """The ids printed, their critical marks, and the budget line; each choice followed by its
+    recommendation line, each fact by the open-question line (brief #2275 answer 2)."""
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
     budget = lines.pop()
     items = [ln for n, ln in enumerate(lines) if n % 2 == 0]
     recs = [ln for n, ln in enumerate(lines) if n % 2 == 1]
-    assert recs == [RECOMMENDED] * len(items), result.stdout
     ids = [ln.split(" ", 1)[0] for ln in items]
+    assert recs == [RECOMMENDED if i in CHOICES else ASK_OPEN for i in ids], result.stdout
     marks = [ln.split(" ", 2)[1] for ln in items]
     return ids, marks, budget
 
@@ -357,15 +360,15 @@ def test_ac3_a_second_row_never_overwrites_the_first(tmp_path):
     root = project(tmp_path, SOLO)
     path = answers_file(root)
     first = words(root, "Studio owners.", "one.txt")
-    assert record(root, path, "who-hurts", "--stated", first, "--accepted", "chat").returncode == 0
-    again = record(root, path, "who-hurts", "--stated", words(root, "Teachers.", "two.txt"))
+    assert record(root, path, "non-goals", "--stated", first, "--accepted", "chat").returncode == 0
+    again = record(root, path, "non-goals", "--stated", words(root, "Teachers.", "two.txt"))
     assert again.returncode == 1
     assert "is recorded; a revision needs the person's words (setting: --replace)" in again.stdout
     assert len(rows(path)) == 1
-    open_again = record(root, path, "who-hurts", "--open", "--replace")
+    open_again = record(root, path, "non-goals", "--open", "--replace")
     assert open_again.returncode == 1  # a revision is the person's words, never `--open`
     revised = record(
-        root, path, "who-hurts", "--stated", words(root, "Teachers.", "two.txt"), "--replace"
+        root, path, "non-goals", "--stated", words(root, "Teachers.", "two.txt"), "--replace"
     )
     assert revised.returncode == 0, revised.stdout
     kept = rows(path)
@@ -379,7 +382,7 @@ def test_ac3_a_plain_yes_is_recorded_in_solo_mode(tmp_path):
     root = project(tmp_path, SOLO)
     path = answers_file(root)
     given = words(root, "Studio owners.")
-    assert record(root, path, "who-hurts", "--stated", given, "--accepted", "chat").returncode == 0
+    assert record(root, path, "non-goals", "--stated", given, "--accepted", "chat").returncode == 0
     accepted = rows(path)[0]["accepted"]
     assert accepted.startswith("accepted recommendation (chat, ") and accepted.endswith("Z)")
 
@@ -436,7 +439,8 @@ def test_ac3_ready_exits_1_while_a_critical_item_is_open(tmp_path):
     found = ready(root, path, "--depth", "light")
     assert found.returncode == 1
     assert found.stdout.strip() == (
-        "critical 4/5; risk accepted: none; questions 4/5; accepted recommendations 0"
+        "critical 4/5; settled 5/5; risk accepted: none; questions 4/5; "
+        "accepted recommendations 0"
     )
 
 
@@ -454,7 +458,8 @@ def test_ac3_ready_exits_0_with_an_accepted_risk(tmp_path):
     found = ready(root, path)
     assert found.returncode == 0, found.stdout
     assert found.stdout.strip() == (
-        "critical 5/5; risk accepted: riskiest; questions 5/12; accepted recommendations 1"
+        "critical 5/5; settled 5/11; risk accepted: riskiest; questions 5/12; "
+        "accepted recommendations 1"
     )
 
 
@@ -469,7 +474,9 @@ def test_ac3_an_assumption_with_its_test_settles_and_open_success_does_not(tmp_p
     )
     found = ready(root, path, "--depth", "deep")
     assert found.returncode == 1
-    assert found.stdout.startswith("critical 4/5; risk accepted: none; questions 4/20;")
+    assert found.stdout.startswith(
+        "critical 4/5; settled 5/13; risk accepted: none; questions 4/20;"
+    )
 
 
 def test_ac3_ready_on_a_file_with_no_grill_list_reads_none(tmp_path):
@@ -478,14 +485,18 @@ def test_ac3_ready_on_a_file_with_no_grill_list_reads_none(tmp_path):
     found = ready(root, answers_file(root))
     assert found.returncode == 1
     assert found.stdout.strip() == (
-        "critical 0/5; risk accepted: none; questions 0/12; accepted recommendations 0"
+        "critical 0/5; settled 0/11; risk accepted: none; questions 0/12; "
+        "accepted recommendations 0"
     )
 
 
-def test_ac1_every_item_questions_prints_carries_a_recommendation(tmp_path):
-    """REQ-080 AC1: brief #1934 answer 10 (each grill item a recommendation line)."""
+def test_ac1_a_choice_carries_a_recommendation_and_a_fact_none(tmp_path):
+    """REQ-080 AC1: brief #1934 answer 10 as brief #2275 answer 2 changes it (no `Recommended:`
+    line for a fact)."""
     lines = run(project(tmp_path), "--depth", "deep").stdout.splitlines()[:-1]
-    assert lines and all(lines[n + 1] == RECOMMENDED for n in range(0, len(lines), 2))
+    pairs = {lines[n].split(" ", 1)[0]: lines[n + 1] for n in range(0, len(lines), 2)}
+    assert {i for i, hint in pairs.items() if hint == RECOMMENDED} == CHOICES
+    assert {i for i, hint in pairs.items() if hint == ASK_OPEN} == {*DEEP, "success"} - CHOICES
 
 
 def test_ac1_the_grill_ids_are_the_composed_items_and_success(tmp_path):
@@ -628,3 +639,95 @@ def test_ac4_a_risk_out_of_form_is_refused_and_nothing_is_written(tmp_path, args
         assert f"(setting: {setting})" in found.stdout
     assert "10.1.2.3" not in found.stdout + found.stderr
     assert json.loads(path.read_text(encoding="utf-8")) == {"answers": []}
+
+
+# --- brief #2275: ready, not a count; facts asked open (amendments 278 and 279) ------------------
+
+FACTS = {"problem", "evidence", "who-hurts", "job", "today", "why-now", "success"}
+
+
+def test_ac1_the_seed_items_ask_values_are_pinned():
+    """REQ-080 AC1: brief #2275 answer 2 (the seed items' `ask`)."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    import playbook_format
+
+    found = playbook_format.asks(DEFAULT)
+    assert {i for i, a in found.items() if a == "choice"} == CHOICES
+    assert {i for i, a in found.items() if a == "fact"} == FACTS - {"success"}
+
+
+@pytest.mark.parametrize("depth", ["light", "standard", "deep"])
+def test_ac1_at_the_checkpoint_the_line_comes_and_every_item_is_still_printed(tmp_path, depth):
+    """REQ-080 AC1: brief #2275 answer 1 (`CHECKPOINT: <n> still open` at 5, 12 and 20)."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    import grill as module
+
+    budget = module.BUDGET[depth]
+    kept = [{"id": f"zz-{n}", "claim": "", "status": "open"} for n in range(budget)]
+    path = answers_file(tmp_path, {"answers": [], "grill": kept})
+    root = project(tmp_path / "p")
+    before = run(root, "--depth", depth).stdout.splitlines()
+    lines = run(root, "--depth", depth, "--answers", str(path)).stdout.splitlines()
+    assert lines[0] == f"CHECKPOINT: {(len(before) - 1) // 2} still open"
+    assert lines[1:] == before
+    fewer = answers_file(tmp_path, {"answers": [], "grill": kept[:-1]})
+    assert not run(root, "--depth", depth, "--answers", str(fewer)).stdout.startswith("CHECK")
+
+
+def test_ac3_a_plain_yes_is_refused_for_a_fact_and_kept_for_a_choice(tmp_path):
+    """REQ-080 AC3: brief #2275 answer 2 (`record --accepted` refused for a fact, naming ask)."""
+    root = project(tmp_path, SOLO)
+    path = answers_file(root)
+    given = words(root, "Families run short of water in the dry months.")
+    found = record(root, path, "evidence", "--stated", given, "--accepted", "chat")
+    assert found.returncode == 1
+    assert "rule 5: a fact is the person's own words (setting: ask)" in found.stdout
+    assert "grill" not in json.loads(path.read_text(encoding="utf-8"))
+    assert record(root, path, "evidence", "--stated", given).returncode == 0
+    yes = record(root, path, "first-slice", "--stated", given, "--accepted", "chat")
+    assert yes.returncode == 0 and "accepted" in rows(path)[-1]
+
+
+def test_ac1_an_ask_outside_fact_and_choice_is_refused_naming_ask(tmp_path):
+    """REQ-080 AC1: amendment 279 (SPEC-0038 rule 2: `ask` is `fact` or `choice`)."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    import playbook_format
+
+    good = replace(SUCCESS, SUCCESS + OWN.replace("critical", 'ask = "choice"\ncritical'), FULL)
+    root = project(tmp_path / "a", web_app=good)
+    assert playbook_format.problems(root / REL, root) == []
+    for bad in ('ask = "maybe"\n', 'ask = "fact"\n'):
+        text = OWN.replace("critical", f"{bad}critical") if "maybe" in bad else OWN
+        text = replace(SUCCESS, SUCCESS.replace("\n\n", f"\n{bad}\n") + text, FULL)
+        root = project(tmp_path / bad[7:11], web_app=text)
+        found = playbook_format.problems(root / REL, root)
+        assert any("(key: ask)" in p for p in found), found
+
+
+@pytest.mark.parametrize(
+    "kind", sorted(p.stem for p in DEFAULT.parent.glob("*.toml") if p.stem != "default")
+)
+def test_ac1_no_playbook_lets_a_fact_be_a_yes_or_the_grill_end_on_a_count(tmp_path, kind):
+    """REQ-080 AC1: brief #2275 answer 7, the class (each playbook: no fact by `--accepted`, no
+    `Recommended:` line for a fact, no end with a depth item unsettled)."""
+    root = project(tmp_path, SOLO)
+    shutil.copyfile(DEFAULT.parent / f"{kind}.toml", root / "config" / "playbooks" / f"{kind}.toml")
+    sys.path.insert(0, str(SCRIPT.parent))
+    import grill as module
+
+    asks = module.asks(root, kind)
+    lines = run(root, "--depth", "deep", "--playbook", kind).stdout.splitlines()[:-1]
+    for n in range(0, len(lines), 2):
+        item = lines[n].split(" ", 1)[0]
+        assert (lines[n + 1] == RECOMMENDED) == (asks.get(item, "fact") == "choice"), item
+    path = answers_file(root)
+    given = words(root, "Our own words.")
+    items = [i[0] for i in module.composed(root, kind)]
+    for item in items:
+        yes = record(root, path, item, "--stated", given, "--accepted", "chat", "--playbook", kind)
+        assert (yes.returncode == 0) == (asks.get(item, "fact") == "choice"), item
+        if yes.returncode:
+            assert record(root, path, item, "--open", "--playbook", kind).returncode == 0
+        out = ready(root, path, "--depth", "deep", "--playbook", kind).stdout
+        done = items.index(item) + 1
+        assert f"settled {done}/{len(items)};" in out, out
