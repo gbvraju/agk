@@ -1,4 +1,4 @@
-// agk-prototype 1
+// agk-prototype 2
 // The kit's prototype runtime (SPEC-0037 rule 5), copied unchanged into each version folder and
 // loaded by one script element at the end of each page. It reads only the page's own links and the
 // data-demo attribute of its demo links; it makes no request, keeps no data and changes none. The
@@ -6,12 +6,14 @@
 // Keys: in the state bar the arrow keys, Home and End move between the states, and anywhere the
 // digits 1 to 9 open a state of the bar. d turns the demo mode on or off; in demo mode n or the
 // right arrow opens the next step of the flow, p or the left arrow the previous one, and the
-// presenter's sentence of the step is shown.
+// presenter's sentence of the step is shown. h hides or shows the presenter panel (data-presenter),
+// which holds the flows, the state switch and the demo step outside the app's screen (brief #2279).
 (function () {
   "use strict";
   var doc = document;
   var bar = doc.getElementById("states");
   var demo = doc.querySelector("nav[data-demo]");
+  var panel = doc.querySelector("[data-presenter]");
   var on = window.location.hash === "#demo";
   var note = null;
 
@@ -85,6 +87,11 @@
     if (/^[1-9]$/.test(key) && states[Number(key) - 1]) {
       event.preventDefault();
       open(states[Number(key) - 1]);
+      return;
+    }
+    if (key === "h" && panel) {
+      event.preventDefault();
+      panel.hidden = !panel.hidden;
       return;
     }
     if (key === "d") {

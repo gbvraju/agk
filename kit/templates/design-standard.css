@@ -528,7 +528,7 @@ a {
    areas (the status bar, 59 px on iOS and 24 px on Android, and the home indicator, 34 px), every
    control is at least 48 by 48 px (Android's 48 dp, above Apple's 44 pt), and the bottom tab bar
    holds at most five tabs. */
-[data-platform="mobile"] body {
+[data-platform="mobile"] .phone-screen {
   margin: 0 auto;
   max-inline-size: 430px;
   padding-block: 59px 34px;
@@ -654,5 +654,166 @@ a {
 @media (min-width: 1440px) {
   :root {
     --page-width: 84rem;
+  }
+}
+
+/* The phone frame and the presenter panel (brief #2279, ADR-0944). A page of a version sits in
+   `.prototype`: the presenter panel (`.presenter`, the flows, the state switch and the demo step)
+   and the app's screen. For `work_type = "mobile"` the screen is one neutral phone outline of
+   390 x 844 CSS px with a status bar (9:41, signal and battery drawn here, no image) and the home
+   indicator, the content inside the safe areas; below 600 px (a real phone) the frame drops away
+   and the screen fills the viewport. The panel is beside the frame from 900 px, above it below,
+   and is hidden when the address names `#screen`, as the screenshots do. Tokens only, so the dark
+   tokens draw it in dark mode. */
+.prototype {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.presenter {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--font-size-1);
+}
+
+.presenter[hidden],
+.prototype:has(#screen:target) .presenter {
+  display: none;
+}
+
+.presenter details > .list {
+  margin-block-start: var(--space-2);
+}
+
+.phone-status,
+.phone-home {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  [data-platform="mobile"] .prototype {
+    align-items: center;
+    padding: var(--space-4);
+  }
+
+  [data-platform="mobile"] .presenter {
+    align-self: stretch;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-3);
+  }
+
+  .phone-frame {
+    position: relative;
+    box-sizing: content-box;
+    inline-size: 390px;
+    block-size: 844px;
+    flex: none;
+    overflow: hidden;
+    border: 12px solid var(--color-text);
+    border-radius: 56px;
+    background: var(--color-background);
+    box-shadow: var(--elevation-3);
+  }
+
+  [data-platform="mobile"] .phone-screen {
+    box-sizing: border-box;
+    block-size: 100%;
+    overflow-y: auto;
+  }
+
+  .phone-status {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    block-size: 59px;
+    padding-inline: 32px;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-size: var(--font-size-1);
+    font-weight: 600;
+  }
+
+  .phone-glyphs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .phone-signal {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    block-size: 11px;
+  }
+
+  .phone-signal i {
+    inline-size: 3px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .phone-signal i:nth-child(1) {
+    block-size: 4px;
+  }
+
+  .phone-signal i:nth-child(2) {
+    block-size: 6px;
+  }
+
+  .phone-signal i:nth-child(3) {
+    block-size: 8px;
+  }
+
+  .phone-signal i:nth-child(4) {
+    block-size: 11px;
+  }
+
+  .phone-battery {
+    box-sizing: border-box;
+    inline-size: 24px;
+    block-size: 12px;
+    padding: 2px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+  }
+
+  .phone-battery::after {
+    content: "";
+    display: block;
+    inline-size: 70%;
+    block-size: 100%;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .phone-home {
+    position: absolute;
+    inset-block-end: 8px;
+    inset-inline-start: 128px;
+    z-index: 1;
+    display: block;
+    inline-size: 134px;
+    block-size: 5px;
+    border-radius: 3px;
+    background: var(--color-text);
+  }
+}
+
+@media (min-width: 900px) {
+  [data-platform="mobile"] .prototype {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  [data-platform="mobile"] .presenter {
+    align-self: flex-start;
+    inline-size: 20rem;
   }
 }

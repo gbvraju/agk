@@ -23,7 +23,8 @@ content under them is seen, at each of `design_standard.PHONE_SIZES` in light an
 `measure_phone` returns its `result` and two more entries of the record, `touch` (`ok` or `small`: a
 control under the platform's touch size) and `safe-area` (`ok` or `under`: text or a control under
 the status bar at the top of the page, or under the home indicator at its end), each `not run`
-without a browser; each entry also holds the size's `height`.
+without a browser; each entry also holds the size's `height`. Each page is opened at `#screen`,
+which hides its presenter panel (brief #2279), so the record and the shots are of the screen alone.
 `screenshots/` is written only by `design.py screenshots`, never by hand. The browser runs with
 `design.OFFLINE` (`--host-resolver-rules=MAP * ~NOTFOUND` and `--no-proxy-server`), so no request
 leaves the machine; `proxied(port)` is the flags of the one call through `design_compare.py`'s files
@@ -57,6 +58,9 @@ MODES = ("light", "dark")
 # Measured on Chromium (2026-11-08): with these flags a file page is opened, its iframe read and no
 # host resolved; `--no-proxy-server` keeps a machine proxy out (brief #1828). One definition.
 OFFLINE = design.OFFLINE
+# The address mark that hides a page's presenter panel (`#screen`, brief #2279, ADR-0944): the
+# measures and the shots are of the app's screen alone; a page without the panel ignores it.
+SCREEN = "#screen"
 MARK = re.compile(r'id="agk-reflow">(ok|sideways)<')
 PAGE = re.compile(r"^[a-z0-9][a-z0-9-]*--[a-z0-9][a-z0-9-]*\.html$")
 REFLOW = "reflow.json"
@@ -138,7 +142,7 @@ def measure(browser: str, page: Path, width: int, mode: str) -> bool:
     """True when PAGE scrolls sideways at WIDTH px in MODE; refused when it cannot be measured."""
     with tempfile.TemporaryDirectory(prefix="agk-reflow-") as scratch:
         wrapper = Path(scratch) / "wrapper.html"
-        src = html.escape(page.resolve().as_uri(), quote=True)
+        src = html.escape(page.resolve().as_uri() + SCREEN, quote=True)
         wrapper.write_text(WRAPPER.format(width=width, height=HEIGHT, src=src), encoding="utf-8")
         command = [
             browser,
@@ -178,7 +182,7 @@ def phone_wrapper(page: Path | str, width: int, height: int, bezel: int = BEZEL)
         ("height", height),
     ):
         script = script.replace(f"@{name}@", str(value))
-    uri = page if isinstance(page, str) else page.resolve().as_uri()
+    uri = page if isinstance(page, str) else page.resolve().as_uri() + SCREEN
     src = html.escape(uri, quote=True)
     return PHONE_WRAPPER.format(
         bezel=bezel,
@@ -245,7 +249,7 @@ def shoot(
         f"--screenshot={target}",
         f"--window-size={width},{HEIGHT}",
         design.SCHEME[mode],
-        page.resolve().as_uri(),
+        page.resolve().as_uri() + SCREEN,
     ]
     proc = design.browser_run(command)
     if proc.returncode != 0 or not target.is_file():
