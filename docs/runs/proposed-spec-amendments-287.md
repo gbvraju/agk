@@ -21,7 +21,7 @@ theme.
 Follows: rule 2's theme and layout blocks, SPEC-0037 rule 5's copied, hashed kit file, and ADR-0770's contrast shading.
 Lasting because: `check_design.py` fails a phone version whose tabs or primary actions carry no icon of the kit's file,
 and a changed icon file by its hash.
-Rejected: icons drawn as text glyphs or emoji (they differ per device and carry no contrast token).
+Rejected: text glyphs or emoji as icons (they differ per device and carry no contrast token)
 
 ## Items
 
