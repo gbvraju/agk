@@ -138,7 +138,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>No items yet</h2>
   <p>Add the first item, or clear the filter.</p>
-  <a class="button button-primary" href="{{link.create}}">Add an item</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>Add an item</a>
 </div>
 ```
 
@@ -199,7 +199,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <dt>Amount</dt><dd>{{amount.value}}</dd>
     <dt>Updated</dt><dd>{{item.date}}</dd>
   </dl>
-  <div class="cluster"><a class="button button-primary" href="{{link.edit}}">Edit</a></div>
+  <div class="cluster"><a class="button button-primary" href="{{link.edit}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#edit"></use></svg>Edit</a></div>
 </article>
 ```
 
@@ -275,7 +275,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <label for="email">Email</label>
     <input class="input" id="email" name="email" type="email" autocomplete="email">
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary">Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -289,7 +289,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <label for="name">Name (required)</label>
     <input class="input" id="name" name="name" required>
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary">Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -299,7 +299,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <form class="stack" aria-busy="true">
   <h1>New item</h1>
   <p class="muted" role="status">Saving…</p>
-  <div class="cluster"><button type="submit" class="button button-primary" disabled>Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary" disabled><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -314,7 +314,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <input class="input" id="email" name="email" type="email" aria-invalid="true" aria-describedby="email-error">
     <p class="field-error" id="email-error">Enter an email address such as {{person.email}}.</p>
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary">Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -372,7 +372,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>No payments yet</h2>
   <p>Payments appear here once one is recorded.</p>
-  <a class="button button-primary" href="{{link.create}}">Record a payment</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#money"></use></svg>Record a payment</a>
 </div>
 ```
 
@@ -443,7 +443,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>No figures yet</h2>
   <p>Figures appear once there is data to count.</p>
-  <a class="button button-primary" href="{{link.create}}">Add data</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>Add data</a>
 </div>
 ```
 
@@ -506,7 +506,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <div class="field"><label for="org">Organisation</label><input class="input" id="org" name="org"></div>
     <div class="cluster">
       <a class="button" href="{{link.back}}">Back</a>
-      <button type="submit" class="button button-primary">Next</button>
+      <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Next</button>
     </div>
   </form>
 </section>
@@ -518,7 +518,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <section class="stack">
   <h1>Set up</h1>
   <p class="empty">Nothing is filled in yet. Start with step 1.</p>
-  <a class="button button-primary" href="{{link.start}}">Start</a>
+  <a class="button button-primary" href="{{link.start}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Start</a>
 </section>
 ```
 
@@ -576,7 +576,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <h1>Search</h1>
   <form class="toolbar" role="search">
     <div class="field"><label for="q">Search for</label><input class="input" id="q" name="q" type="search"></div>
-    <button type="submit" class="button button-primary">Search</button>
+    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#search"></use></svg>Search</button>
   </form>
   <p class="muted" role="status">2 results</p>
   <ul class="list">
@@ -653,7 +653,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <legend>Profile</legend>
     <div class="field"><label for="display">Display name</label><input class="input" id="display" name="display"></div>
   </fieldset>
-  <div class="cluster"><button type="submit" class="button button-primary">Save settings</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save settings</button></div>
 </form>
 ```
 
@@ -731,7 +731,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>No notifications yet</h2>
   <p>You are up to date.</p>
-  <a class="button button-primary" href="{{link.create}}">Open settings</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"></use></svg>Open settings</a>
 </div>
 ```
 
@@ -865,9 +865,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   </ul>
 </section>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -879,9 +879,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <p>Your bookings show here.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -894,9 +894,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <div class="skeleton"></div>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -908,9 +908,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <button type="button" class="button">Try again</button>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -921,9 +921,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <p><strong>No access.</strong> This section is for members. Ask {{person.admin_name}} for access.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -935,9 +935,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <p class="long-text">{{text.long_paragraph}}</p>
 </article>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -948,9 +948,9 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <p><strong>Booked.</strong> {{item.title}} is in your bookings.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page">Home</a>
-  <a class="tab" href="{{link.item}}">Bookings</a>
-  <a class="tab" href="{{link.account}}">Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -960,7 +960,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>{{item.title}}</h1>
 </header>
 <dl class="detail-list">
@@ -973,7 +973,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="empty">
@@ -986,7 +986,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="stack" aria-busy="true">
@@ -1000,7 +1000,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-danger" role="alert">
@@ -1013,7 +1013,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-info" role="status">
@@ -1025,7 +1025,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1><span class="long-text">{{text.long_title}}</span></h1>
 </header>
 <p class="long-text">{{text.long_paragraph}}</p>
@@ -1035,7 +1035,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}">Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-success" role="status">
@@ -1055,7 +1055,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <li class="list-item">{{item.date}}</li>
     <li class="list-item">{{item.date_2}}</li>
   </ul>
-  <button type="button" class="button button-primary">Book</button>
+  <button type="button" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Book</button>
   <a class="button" href="{{link.back}}">Close</a>
 </section>
 ```
@@ -1111,7 +1111,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <section class="sheet stack" aria-labelledby="sheet-title">
   <h2 id="sheet-title">Choose a time</h2>
   <p class="long-text">{{text.long_paragraph}}</p>
-  <button type="button" class="button button-primary long-text">{{text.long_label}}</button>
+  <button type="button" class="button button-primary long-text"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>{{text.long_label}}</button>
 </section>
 ```
 
@@ -1135,7 +1135,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
   <li class="list-item">{{item.title_2}} <span class="muted">{{item.date_2}}</span></li>
 </ul>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ### empty
@@ -1145,7 +1145,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <h2>No bookings yet</h2>
   <p>Use New booking to add one.</p>
 </div>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ### loading
@@ -1156,7 +1156,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <div class="skeleton"></div>
   <div class="skeleton"></div>
 </div>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ### error
@@ -1166,7 +1166,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <p><strong>Error.</strong> The bookings could not be loaded.</p>
   <button type="button" class="button">Try again</button>
 </div>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ### no-permission
@@ -1184,7 +1184,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <h2 class="long-text">{{text.long_title}}</h2>
   <p class="long-text">{{text.long_paragraph}}</p>
 </article>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ### success
@@ -1193,7 +1193,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="alert alert-success" role="status">
   <p><strong>Added.</strong> The booking is in your list.</p>
 </div>
-<a class="button button-primary fab" href="{{link.create}}">New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>New booking</a>
 ```
 
 ## pull to refresh
@@ -1269,7 +1269,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <ul class="list" aria-label="Saved bookings">
   <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
@@ -1280,7 +1280,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <div class="empty">
   <h2>Nothing saved on this phone</h2>
@@ -1292,7 +1292,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <div class="stack" aria-busy="true">
   <p class="muted" role="status">Loading saved bookings…</p>
@@ -1322,7 +1322,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <article class="card stack">
   <h2 class="long-text">{{text.long_title}}</h2>
@@ -1352,7 +1352,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
       <li class="list-item"><a href="{{link.item}}">{{item.title}}</a> <span class="muted">{{amount.value}}</span></li>
       <li class="list-item"><a href="{{link.item}}">{{item.title_2}}</a> <span class="muted">{{amount.value_2}}</span></li>
     </ul>
-    <a class="button button-primary" href="{{link.next}}">Confirm</a>
+    <a class="button button-primary" href="{{link.next}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Confirm</a>
   </section>
 </div>
 ```
@@ -1454,7 +1454,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>Nothing in progress</h2>
   <p>A booking shows its progress here.</p>
-  <a class="button button-primary" href="{{link.create}}">Book now</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Book now</a>
 </div>
 ```
 
@@ -1527,7 +1527,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>No items yet</h2>
   <p>An item shows its details here once it is added.</p>
-  <a class="button button-primary" href="{{link.create}}">Add an item</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#add"></use></svg>Add an item</a>
 </div>
 ```
 
@@ -1590,7 +1590,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   <div class="field"><label for="option">Option</label>
     <select class="input" id="option" name="option"><option>{{item.title}}</option><option>{{item.title_2}}</option></select></div>
   <div class="field"><label for="when">Date</label><input class="input" id="when" name="when" type="date"></div>
-  <button type="submit" class="button button-primary">Continue</button>
+  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Continue</button>
 </form>
 ```
 
@@ -1659,7 +1659,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
   </ul>
   <form class="toolbar" action="{{link.send}}">
     <div class="field"><label for="message">Message</label><input class="input" id="message" name="message" type="text"></div>
-    <button type="submit" class="button button-primary">Send</button>
+    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#message"></use></svg>Send</button>
   </form>
 </section>
 ```
@@ -1803,7 +1803,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
     <dt>Total</dt><dd><strong>{{amount.total}}</strong></dd>
   </dl>
   <div class="field"><label for="deliver">Deliver to</label><input class="input" id="deliver" name="deliver" type="text" value="{{address.line}}"></div>
-  <button type="submit" class="button button-primary">Pay {{amount.total}}</button>
+  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#card"></use></svg>Pay {{amount.total}}</button>
 </form>
 ```
 
@@ -1813,7 +1813,7 @@ filled from the kit's invented fixture set by the prototype writer; a page never
 <div class="empty">
   <h2>Your basket is empty</h2>
   <p>Add an item to check out.</p>
-  <a class="button button-primary" href="{{link.list}}">See items</a>
+  <a class="button button-primary" href="{{link.list}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#list"></use></svg>See items</a>
 </div>
 ```
 

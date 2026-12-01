@@ -5,12 +5,13 @@
 """agk design: the writer of `/agk:design`, its screenshots and the inventory skeleton.
 
 Usage:
-    python3 design.py prototype [--root DIR]
+    python3 design.py prototype [--palette NAME] [--root DIR]
     python3 design.py screenshots --folder FOLDER [--root DIR]
     python3 design.py screenshots --version v<n> [--root DIR]
     python3 design.py inventory [--root DIR]
     python3 design.py import <folder> [--root DIR]
-    python3 design.py theme [--root DIR]
+    python3 design.py theme [--palette NAME] [--root DIR]
+    python3 design.py palettes [--root DIR]
     python3 design.py write ...   (refused: SPEC-0037 rule 12)
 
 Kit-only (never installed). `prototype` writes the next version folder
@@ -90,11 +91,11 @@ KIT = Path(__file__).resolve().parents[2]
 TEMPLATES = KIT / "kit" / "templates"
 USAGE = (
     "usage: design.py prototype | screenshots --folder FOLDER | screenshots --version v<n>"
-    " | inventory | import <folder> | theme  [--root DIR]"
+    " | inventory | import <folder> | theme | palettes  [--root DIR] [--palette NAME]"
 )
-COMMANDS = ("prototype", "write", "screenshots", "inventory", "import", "theme")
+COMMANDS = ("prototype", "write", "screenshots", "inventory", "import", "theme", "palettes")
 WRITE_REFUSAL = "rule 12: a new mockup folder is not written; use /agk:design prototype"
-FLAGS = ("--root", "--name", "--date", "--theme-file", "--folder", "--version")
+FLAGS = ("--root", "--name", "--date", "--theme-file", "--folder", "--version", "--palette")
 FOLDER = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$")
 MOCKUPS = "docs/design/mockups"
 THEME = "docs/design/theme.md"
@@ -210,15 +211,26 @@ def cmd_write(root: Path, opts: dict[str, str]) -> int:
 
 
 def cmd_prototype(root: Path, opts: dict[str, str]) -> int:
+    if set(opts) - {"root", "palette"}:
+        raise UsageError("prototype takes only --root and --palette")
+    return design_prototype.write(root, opts.get("palette"))
+
+
+def cmd_palettes(root: Path, opts: dict[str, str]) -> int:
+    """Brief #2280 answer 3: the palettes offered when no brand colour was given, for swatches."""
     if set(opts) - {"root"}:
-        raise UsageError("prototype takes only --root")
-    return design_prototype.write(root)
+        raise UsageError("palettes takes only --root")
+    for i, (name, words, light, dark) in enumerate(design_brand.offered()):
+        mark = " (recommended)" if i == 0 else ""
+        print(f"{name}: {words}{mark}; light {light}, dark {dark}")
+    print(design_brand.palette_ask())
+    return 0
 
 
 def cmd_theme(root: Path, opts: dict[str, str]) -> int:
     """SPEC-0037 rules 2 and 12 (brief #1840): a new theme, never over an existing one."""
-    if set(opts) - {"root"}:
-        raise UsageError("theme takes only --root")
+    if set(opts) - {"root", "palette"}:
+        raise UsageError("theme takes only --root and --palette")
     if (root / THEME).exists():
         raise CheckError(f"rule 2: {THEME} exists; it is never overwritten")
     kit, imported = design_prototype_check.versions(root), design_import.versions(root)
@@ -228,7 +240,8 @@ def cmd_theme(root: Path, opts: dict[str, str]) -> int:
             "(path class docs/design/)"
         )
     version = kit[-1] if kit else imported[-1]
-    text, notes = design_brand.theme_text(root, f"{design_signoff.folder_of(version)}/")
+    evidence = f"{design_signoff.folder_of(version)}/"
+    text, notes = design_brand.theme_text(root, evidence, palette=opts.get("palette"))
     (root / THEME).write_text(text, encoding="utf-8")
     print(f"wrote {THEME}")
     for note in notes:
@@ -504,6 +517,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_inventory(root, opts)
         if args[0] == "theme":
             return cmd_theme(root, opts)
+        if args[0] == "palettes":
+            return cmd_palettes(root, opts)
         if source is not None:
             return cmd_import(root, source, opts)
         return cmd_screenshots(root, opts)

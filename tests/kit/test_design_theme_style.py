@@ -216,7 +216,8 @@ def test_req044_a_mobile_prototype_carries_the_icon_set_tabs_with_icons_and_its_
         assert '<html data-style="ride" ' in text or 'data-style="ride"' in text.split(">", 2)[1]
         for tab in re.findall(r'<a class="tab"[^>]*>(.*?)</a>', text, re.S):
             assert USE.search(tab)
-        for primary in re.findall(r'class="button button-primary"[^>]*>(.*?)</', text, re.S):
+        primary_actions = r'class="button button-primary[^"]*"[^>]*>(.*?)</(?:a|button)>'
+        for primary in re.findall(primary_actions, text, re.S):
             assert USE.search(primary)
     assert fails(check(root)) == []
 

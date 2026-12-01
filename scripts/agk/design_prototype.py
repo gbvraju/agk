@@ -69,6 +69,10 @@ COPIED = {
     "agk-prototype.js": PROTOTYPE_KIT / "agk-prototype.js",
 }
 SCREEN_FORMS = ("mobile", "web-app")  # the work types whose first view is a screen (brief #2279)
+ICONS = ("icons.svg", TEMPLATES / "design-icons.svg")  # the kit's icon set (brief #2280, ADR-0945)
+ICON_MARKUP = re.compile(
+    r'<svg class="icon" aria-hidden="true"><use href="icons\.svg#[a-z0-9-]+"></use></svg>'
+)
 REFUSAL = "rule 3: the inventory has no inventory row in docs/design/signoffs.md for its digest"
 
 
@@ -157,17 +161,17 @@ def joined(parts: list[tuple[str, list[str]]]) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def layout(text: str) -> tuple[str, str]:
-    """(density, alignment) of the theme's layout block."""
-    values = {"density": "comfortable", "alignment": "start"}
+def layout(text: str) -> tuple[str, str, str]:
+    """(density, alignment, style) of the theme's layout block; style is "" when none is set."""
+    values = {"density": "comfortable", "alignment": "start", "style": ""}
     for heading, lines in sections(text):
         if heading != "Layout":
             continue
         for line in lines:
-            match = re.match(r"^-\s*(density|alignment)\s*:\s*(\S+)\s*$", line.strip())
+            match = re.match(r"^-\s*(density|alignment|style)\s*:\s*(\S+)\s*$", line.strip())
             if match:
                 values[match.group(1)] = match.group(2)
-    return values["density"], values["alignment"]
+    return values["density"], values["alignment"], values["style"]
 
 
 # --- the theme (rules 2 and 12) ------------------------------------------------------------------
@@ -294,11 +298,13 @@ def template_theme() -> str:
     return (TEMPLATES / "design-theme.md").read_text(encoding="utf-8")
 
 
-def theme_for(root: Path, version: str) -> tuple[str, str | None, str]:
+def theme_for(
+    root: Path, version: str, palette: str | None = None
+) -> tuple[str, str | None, str]:
     """(the theme text the version uses, the text to write or None, what to print)."""
     path = root / THEME
     if not path.is_file():  # filled from the discovery brand answer (brief #1840)
-        text, notes = design_brand.theme_text(root, f"{PROTOTYPE}/{version}/")
+        text, notes = design_brand.theme_text(root, f"{PROTOTYPE}/{version}/", palette=palette)
         return text, text, "\n".join([f"wrote {THEME}", *notes])
     try:
         text = path.read_text(encoding="utf-8")
@@ -566,10 +572,12 @@ def agreed(root: Path) -> None:
         raise CheckError(REFUSAL)
 
 
-def build(root: Path, version: str) -> tuple[dict[str, str], str | None, str]:
+def build(
+    root: Path, version: str, palette: str | None = None
+) -> tuple[dict[str, str], str | None, str]:
     """({file name: text} of the version folder, the theme to write or None, what to print)."""
-    theme, theme_out, note = theme_for(root, version)
-    density, alignment = layout(theme)
+    theme, theme_out, note = theme_for(root, version, palette)
+    density, alignment, style = layout(theme)
     all_screens = screens(root)
     by_id = {s["id"]: s for s in all_screens}
     library = patterns()
@@ -578,19 +586,28 @@ def build(root: Path, version: str) -> tuple[dict[str, str], str | None, str]:
         if screen["pattern"] not in library:
             raise CheckError(f"rule 3: {screen['id']}: the pattern is not one of the standard's")
 
-    phone = playbook_format.declaration(root)[0] == design_standard.MOBILE_WORK_TYPE
+    work = playbook_format.declaration(root)[0]
+    phone = work == design_standard.MOBILE_WORK_TYPE
+    icons = work in SCREEN_FORMS  # icons and the style preset (brief #2280, ADR-0945)
 
     def shell(name: str) -> str:
         text = (PROTOTYPE_KIT / name).read_text(encoding="utf-8")
         if phone:  # a phone screen in the standard's mobile rules (brief #2183, ADR-0905)
             text = text.replace("<html ", f"<html {design_standard.PLATFORM_MARK} ", 1)
+        if icons and style in design_standard.PRESETS:
+            text = text.replace("<html ", f'<html data-style="{style}" ', 1)
         return text.replace("{{density}}", density).replace("{{alignment}}", alignment)
+
+    if not icons:  # any other work type keeps today's pages, with no icon markup
+        library = {
+            name: {state: ICON_MARKUP.sub("", block) for state, block in blocks.items()}
+            for name, blocks in library.items()
+        }
 
     paths = flows(all_screens)
     steps, demo_text = demo_steps(paths, by_id)
     out: dict[str, str] = {}
     page_shell = shell("page.html")
-    work = playbook_format.declaration(root)[0]
     panel = flow_panel(paths) if work in SCREEN_FORMS and paths else None
     for screen in all_screens:
         for state in screen["states"]:
@@ -617,10 +634,10 @@ def build(root: Path, version: str) -> tuple[dict[str, str], str | None, str]:
     return out, theme_out, note
 
 
-def write(root: Path) -> int:
+def write(root: Path, palette: str | None = None) -> int:
     agreed(root)
     version = next_version(root)
-    out, theme_out, note = build(root, version)
+    out, theme_out, note = build(root, version, palette)
     folder = root / PROTOTYPE / version
     try:
         folder.mkdir(parents=True, exist_ok=False)  # never overwritten
@@ -630,7 +647,10 @@ def write(root: Path) -> int:
         ) from None
     for name, text in out.items():
         (folder / name).write_text(text, encoding="utf-8")
-    for name, source in COPIED.items():
+    copied = dict(COPIED)
+    if playbook_format.declaration(root)[0] in SCREEN_FORMS:
+        copied[ICONS[0]] = ICONS[1]
+    for name, source in copied.items():
         (folder / name).write_bytes(source.read_bytes())  # byte-equal to the kit's file
     print(f"wrote {PROTOTYPE}/{version}/")
     if theme_out is not None:

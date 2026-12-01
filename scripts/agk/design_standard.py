@@ -8,8 +8,9 @@ Installed (listed in the kit's manifest, verbatim) and imported by `check_design
 reads a file: the kit's tests prove these constants equal the standard's own token sheet and pattern
 library, so an installed project needs neither. A theme with the line
 `Standard: agk design standard 1` overrides only its theme block (the brand colour roles and the
-font stacks, in light and dark) and its layout block (density and alignment); everything else is a
-rule 2 problem, named without the value. Files only: no network, no model, nothing written.
+font stacks, in light and dark) and its layout block (density, alignment and, by amendment 287, one
+style preset of `PRESETS`); everything else is a rule 2 problem, named without the value. Files
+only: no network, no model, nothing written.
 """
 
 from __future__ import annotations
@@ -37,6 +38,10 @@ THEME_ROLES = ("background", "surface", "text", "muted", "border", "accent", "on
 FONT_TOKENS = ("--font-body", "--font-heading")
 DENSITY = ("compact", "comfortable", "spacious")
 ALIGNMENT = ("start", "centre")
+# The style presets of the layout block (brief #2280, ADR-0945, amendment 287): each names the
+# density the theme writes beside it; the standard's `[data-style]` rules set only `PRESET_TOKENS`.
+PRESETS = {"ride": "comfortable", "office": "compact", "calm": "spacious"}
+PRESET_TOKENS = ("--radius-1", "--radius-2", "--radius-3")
 BREAKPOINTS = (360, 600, 900, 1200, 1440)
 WEB_HEIGHT = 800  # the window height of a web breakpoint's screenshot
 # A mobile prototype (brief #2183, ADR-0905): (width, height, platform) in CSS px, each in light
@@ -282,7 +287,7 @@ def standard_theme_problems(text: str) -> list[str]:
         if not line.strip():
             continue
         match = LAYOUT_LINE.match(line.strip())
-        if match and match.group(1) in ("density", "alignment"):
+        if match and match.group(1) in ("density", "alignment", "style"):
             settings.setdefault(match.group(1), []).append(match.group(2))
         else:
             other = True
@@ -290,6 +295,11 @@ def standard_theme_problems(text: str) -> list[str]:
         values = settings.get(name, [])
         if len(values) != 1 or values[0] not in allowed:
             out.append(f"rule 2: {THEME}: the layout setting {name} is not one of the standard's")
+    styles = settings.get("style", [])
+    if len(styles) > 1 or any(v not in PRESETS for v in styles):
+        out.append(
+            f"rule 2: {THEME}: the layout block names a style that is not one of the standard's"
+        )
     if other:
         out.append(
             f"rule 2: {THEME}: the layout block sets something other than density and alignment"
