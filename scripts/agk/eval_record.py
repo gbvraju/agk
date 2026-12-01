@@ -276,6 +276,27 @@ def parse(text: str) -> dict | None:
     }
 
 
+def of_day(root: Path, day: str) -> dict | None:
+    """Brief #2263: the record of DAY as `parse` reads it, `{}` out of form, None for none."""
+    path = Path(root) / FOLDER / f"{day}.md"
+    if not path.is_file():
+        return None
+    try:
+        return parse(path.read_text("utf-8")) or {}
+    except (OSError, UnicodeDecodeError):
+        return {}
+
+
+def drop_proposed(root: Path, day: str) -> bool:
+    """Brief #2263 answer 2: remove the record of DAY only while it is `- Status: proposed`, so
+    `write` replaces it; an accepted record is never touched."""
+    rec = of_day(root, day)
+    if not rec or rec.get("status") != "proposed":
+        return False
+    (Path(root) / FOLDER / f"{day}.md").unlink()
+    return True
+
+
 def accepted(
     root: Path, ref: str | None = None, path: str | None = None
 ) -> tuple[str, dict] | None:

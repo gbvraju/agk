@@ -980,16 +980,19 @@ code = "scripts/agk/personal_adopt.py"
 tests = ["tests/kit/test_personal_adopt.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/eval_run.py"
-tests = ["tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_eval_record.py"]
+tests = [
+  "tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_eval_record.py",
+  "tests/kit_dev/test_eval_run_all.py",
+]
 [[testing.map]]
 code = "scripts/agk/eval_record.py"
 tests = [
   "tests/kit_dev/test_eval_record.py", "tests/kit/test_scorecard_evals.py", "tests/kit_dev/test_eval_run.py",
-  "tests/kit_dev/test_kit_manifest.py",
+  "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_eval_run_all.py",
 ]
 [[testing.map]]
 code = "evals/**"
-tests = ["tests/kit_dev/test_eval_run.py"]
+tests = ["tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_eval_run_all.py"]
 [[testing.map]]
 code = "scripts/agk/personal_state.py"
 tests = [
@@ -1187,6 +1190,7 @@ tests = [
   "tests/kit/test_standards_stack.py", "tests/kit/test_mobile_gates.py",
   "tests/kit/test_run_gates.py", "tests/kit/test_skeleton_basics.py", "tests/kit/test_tests_floor.py",
   "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_gate_runner_map.py", "tests/kit/test_domain_architecture.py",
+  "tests/kit_dev/test_eval_run_all.py",
 ]
 [[testing.map]]
 code = "scripts/agk/gates/baseline.py"

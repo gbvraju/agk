@@ -1475,6 +1475,7 @@ writing nothing; `design.py prototype` fills a new theme the same way.
     python3 scripts/agk/eval_run.py check [--root DIR]
     python3 scripts/agk/eval_run.py median DIR
     python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--resume]
+    python3 scripts/agk/eval_run.py all --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--products ID,...] [--fresh]
 
 Three kit-only commands of SPEC-0077 rule 9 (brief #2042, ADR-0846), never run by CI, a check or a governance step, and refused
 outside the kit's own repository (path class `evals/`). `check` reads `evals/rubric.toml` and the two invented reference products,
@@ -1492,6 +1493,15 @@ scratch files-forge sidecar with no GitHub token, through the person's own `--ad
 reviewer session score the bundle only; it writes `OUT/<product>/run-<n>.json`, a failed or unreviewed run `incomplete`, never 0. With `--resume` (brief #2164, ADR-0896) an `--out` that holds the product is allowed: each `run-<n>.json` that is a
 complete record of the same kit sha and tier model is kept (`run <n>: kept`) and the rest run again, a file that is not a record kept
 as `run-<n>.json.old`; all three kept prints `ok eval: <product>: 3 runs kept`.
+`all` (brief #2263, ADR-0933) checks the yes once and runs every product of `evals/` (or the `--products` listed) in name order as
+`run --resume` does, prints the medians and, when every product has three complete runs, writes the record with `eval_record.py
+write` and prints a `Summary:` line and, last, the one `accept:` command for the person; it never accepts and makes no GitHub call.
+An incomplete product writes no record. A regression prints each `regression:` line and a `re-run:` line naming the regressed
+products with `--fresh`, which moves their runs to `run-<n>.json.old` and replaces only a `proposed` record of the day; an accepted
+record is refused (path class `docs/runs/evals/`). A second `all` on one `--out` is refused naming `--out` while the first runs.
+Each run stands in for the architect with the product file's `stack_choice` and runs the gate and the merge per brief; the gates
+read the sidecar's settings, `not-run (setting: ...)` when no playbook or gate is read; each layer's `reasons` are kept in the run
+record, and `all` prints the three reasons, cut to 300 characters, of each layer whose median fell or is a product's lowest.
 
     python3 scripts/agk/eval_record.py write --runs DIR [--date YYYY-MM-DD]
     python3 scripts/agk/eval_record.py accept <date> --said FILE --at <UTC time> [--by LOGIN]
