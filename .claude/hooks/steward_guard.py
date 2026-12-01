@@ -17,9 +17,10 @@ ProductOwner` lines of `steward_owner.py approve` (SPEC-0062 rule 13, brief #169
 with `AGK_STEWARD_START=conductor`); a `Maintainer
 answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `merge_cleared.py`,
 auto-merge (but the exact setup form `merge_cleared.py --setup --pr <n> <sha>` in solo mode with
-`[steward] run_setup` on, brief #2269, ADR-0937), a push to the default branch, a force push, a tag (any refspec form, `--follow-tags`, a
-push setting, a `git config` or `-c` that writes one, an alias and `update-ref`, read with the local
-`for-each-ref` and `config`; a push it cannot judge fails closed; brief #1834, ADR-0763); a change
+`[steward] run_setup` on, brief #2269, ADR-0937), a push to the default branch, a force push, a tag
+(any refspec form, `--follow-tags`, a push setting, a `git config` or `-c` that writes one, an alias
+and `update-ref`, read with the local `for-each-ref` and `config`; a push it cannot judge fails
+closed; brief #1834, ADR-0763); a change
 to a file under `.github/`, the ruleset, a required check or a secret; a `gh repo` delete, archive,
 rename, visibility change or create other than day zero's exact form into a folder with no `origin`
 and one commit, and that create with `[steward] run_setup` off (brief #2250, ADR-0930); an issue

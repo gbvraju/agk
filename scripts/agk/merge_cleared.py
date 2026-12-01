@@ -214,6 +214,14 @@ Brief #2173 (ADR-0899, SPEC-0059 rule 7): for a body with `Brief: #n` the brief'
 `Started:` or `taken:` comment that the body's `Corrections applied:` line does not name holds:
 `held: brief correction <id> not applied (SPEC-0059 rule 7)`; an unreadable thread holds. `--owner`
 never lifts it.
+
+Brief #2269 (ADR-0937, amendment 275): in solo mode with `[steward] run_setup` on, the steward runs
+
+    python3 scripts/agk/merge_cleared.py --setup --pr <n> <sha>
+
+on the person's recorded yes; it merges only a first install's one setup pull request (no
+`agk.toml` on the default branch, the `agk/install` branch, the manifest's files only, one person
+listed, every check green, in local mode the evidence record) and otherwise prints one `held:` line.
 """
 
 from __future__ import annotations
@@ -3598,8 +3606,8 @@ def setup_args(argv: list[str]) -> tuple[int, str] | None:
 def setup_files() -> set[str]:
     """The files the kit's manifest installs, any layout (answer 2), and the setup's own two."""
     try:
-        found = json.loads((Path(__file__).resolve().parents[2] / "kit" / "manifest.json").read_text(
-            encoding="utf-8"))  # fmt: skip
+        path = Path(__file__).resolve().parents[2] / "kit" / "manifest.json"
+        found = json.loads(path.read_text(encoding="utf-8"))
         names = [*found["verbatim"], *found.get("experimental", []), *found["templates"]]
         names += found.get("rendered", [])
     except (OSError, ValueError, KeyError, TypeError):
@@ -3686,8 +3694,10 @@ def setup_outcome(root: Path, number: int, sha: str) -> str:
         raise Held("not the open install pull request (path class: the setup branch)")
     files = read_pages(f"repos/{repo}/pulls/{number}/files", "the changed files")
     allowed, names = setup_files(), [str(f.get("filename") or "") for f in files]
-    if not names or sum(bool(SETUP_ADR.fullmatch(n)) for n in names) > 1 or any(
-        n not in allowed and not SETUP_ADR.fullmatch(n) for n in names
+    if (
+        not names
+        or sum(bool(SETUP_ADR.fullmatch(n)) for n in names) > 1
+        or any(n not in allowed and not SETUP_ADR.fullmatch(n) for n in names)
     ):
         raise Held("a file outside the install (path class: kit/manifest.json)")
     people = parse(show(root, sha, CONFIG) or "")

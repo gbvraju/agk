@@ -95,7 +95,9 @@ def run_setup(
 ) -> tuple[int, str, list[list[str]]]:
     made: list[list[str]] = []
     names = files if files is not None else ["agk.toml", "config/reviewers.yaml", KIT_FILE, ADR]
-    green = [{"name": n, "status": "completed", "conclusion": "success"} for n in ("governance", "proof")]
+    green = [
+        {"name": n, "status": "completed", "conclusion": "success"} for n in ("governance", "proof")
+    ]
     answers = {
         "repos/example-org/demo/pulls/7": {
             "head": {"sha": head, "ref": merge_cleared.SETUP_BRANCH},
@@ -155,7 +157,8 @@ def test_req072_the_setup_form_merges_the_first_install_on_the_recorded_yes(tmp_
 
 
 def test_req072_a_default_branch_holding_agk_toml_is_never_a_setup(tmp_path, monkeypatch):
-    """REQ-072: answer 6: after the install merged, `--setup` holds; the conductor's path applies."""
+    """REQ-072: answer 6: after the install merged, `--setup` holds; the conductor's path
+    applies."""
     clone, head = world(tmp_path, main_toml=True)
     held(*run_setup(monkeypatch, clone, head), "path class: agk.toml")
 
@@ -280,6 +283,11 @@ def test_req072_approvals_github_needs_the_persons_own_line(tmp_path, monkeypatc
 def test_req072_the_exact_argument_form_only(tmp_path):
     """REQ-072: answer 3: `--setup --pr <n> <sha>` in that order, a number and a full sha."""
     assert merge_cleared.setup_args(["--setup", "--pr", "7", "a" * 40]) == (7, "a" * 40)
-    for bad in (["--setup", "--pr", "7"], ["--pr", "7", "--setup", "a" * 40],
-                ["--setup", "--pr", "x", "a" * 40], ["--setup", "--pr", "7", "A" * 40]):  # fmt: skip
+    bad_forms = [
+        ["--setup", "--pr", "7"],
+        ["--pr", "7", "--setup", "a" * 40],
+        ["--setup", "--pr", "x", "a" * 40],
+        ["--setup", "--pr", "7", "A" * 40],
+    ]
+    for bad in bad_forms:
         assert merge_cleared.setup_args(bad) is None

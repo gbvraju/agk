@@ -567,7 +567,9 @@ def test_req072_the_exact_setup_form_is_allowed_in_solo_with_run_setup_on(tmp_pa
         (SOLO_SETUP + "[steward]\nrun_setup = false\n", "steward.run_setup"),
     ],
 )
-def test_req072_the_setup_form_outside_solo_or_with_run_setup_off_is_denied(tmp_path, toml, setting):
+def test_req072_the_setup_form_outside_solo_or_with_run_setup_off_is_denied(
+    tmp_path, toml, setting
+):
     """REQ-072: brief #2269 answers 3 and 5: the setting is named, never a value."""
     found = bash(project(tmp_path, toml), SETUP)
     assert found is not None and found["permissionDecision"] == "deny"
