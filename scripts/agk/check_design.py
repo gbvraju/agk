@@ -58,7 +58,9 @@ brief #2183, ADR-0905) also fails a page without the mark, a control under 44 x 
 size or 48 x 48 at the Android sizes, a bottom tab bar of more than five tabs, and a `small` touch
 or `under` safe-area entry of its reflow record, naming the size; the latest version of a mobile
 project written before the phone form reads `design: <v> predates the phone frame; ...`,
-information only.
+information only. A framed mobile version (its runtime the panel's, brief #2279, ADR-0944) also
+fails a page that is not a screen inside the phone frame and an app screen that holds the state
+switch, as rule 4, naming the screen.
 Files only: no network, no model, nothing written.
 """
 
@@ -344,6 +346,7 @@ def cmd_check(root: Path) -> int:
     for version in versions:
         problems += design_prototype_check.version_problems(root, version)
         problems += design_prototype_check.mobile_problems(root, version)  # brief #2183
+        problems += design_prototype_check.frame_problems(root, version)  # brief #2279
         if design_prototype_check.predates_phone(root, version):
             print(
                 f"design: {version} predates the phone frame; write a new version for phone sizes"

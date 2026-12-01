@@ -64,6 +64,7 @@ COPIED = {
     "standard.css": TEMPLATES / "design-standard.css",
     "agk-prototype.js": PROTOTYPE_KIT / "agk-prototype.js",
 }
+SCREEN_FORMS = ("mobile", "web-app")  # the work types whose first view is a screen (brief #2279)
 REFUSAL = "rule 3: the inventory has no inventory row in docs/design/signoffs.md for its digest"
 
 
@@ -383,6 +384,8 @@ def page(
     data: dict[str, str],
     demo: dict[str, tuple[str, str, str, str]],
     shell: str,
+    panel: str | None = None,
+    phone: bool = False,
 ) -> str:
     blocks = library[screen["pattern"]]
     block = fill(blocks.get(state, blocks["default"]), screen, by_id, data)
@@ -394,7 +397,8 @@ def page(
         )
         for s in screen["states"]
     ]
-    parts = [nav_list(f"States of {screen['title'].lower()}", bar, ' id="states"')]
+    states = nav_list(f"States of {screen['title'].lower()}", bar, ' id="states"')
+    parts = [] if panel is not None else [states]
     heading = "" if "<h1" in block else f"<h1>{html.escape(screen['title'])}</h1>\n"
     if "<main" in block:
         parts.append(heading + block)
@@ -406,9 +410,10 @@ def page(
             nav_list("Links to other screens", [link(entry(s), s["title"]) for s in linked])
         )
     name = page_name(screen["id"], state)
+    side = [states]
     if name in demo:
         text, previous, following, where = demo[name]
-        parts.append(
+        (parts if panel is None else side).append(
             nav_list(
                 f"Demo: {where}",
                 [
@@ -418,9 +423,71 @@ def page(
                 f' data-demo="{html.escape(text)}"',
             )
         )
-    parts.append('<p><a href="index.html">All flows</a></p>')
     title = f"{screen['title']}, {state}"
-    return shell.replace("{{title}}", html.escape(title)).replace("{{content}}", "\n".join(parts))
+    if panel is None:  # a work type with no screen form: today's page
+        parts.append('<p><a href="index.html">All flows</a></p>')
+        body = '<div class="page stack">\n' + "\n".join(parts) + "\n</div>"
+    else:
+        body = framed(f"{title}", side + [panel], "\n".join(parts), phone)
+    return shell.replace("{{title}}", html.escape(title)).replace("{{content}}", body)
+
+
+STATUS = (  # the frame's status bar, drawn by standard.css: no image (brief #2279 answer 1)
+    '<div class="phone-status" aria-hidden="true"><span>9:41</span><span class="phone-glyphs">'
+    '<span class="phone-signal"><i></i><i></i><i></i><i></i></span>'
+    '<span class="phone-battery"></span></span></div>'
+)
+
+
+def framed(title: str, side: list[str], content: str, phone: bool) -> str:
+    """The presenter panel beside the app's screen; for a phone, the screen in the phone frame
+    (SPEC-0037 rule 4 by amendment 286; brief #2279, ADR-0944)."""
+    panel = "\n".join(
+        [
+            '<aside class="presenter stack" aria-label="Presenter panel" data-presenter>',
+            f"<p><strong>{html.escape(title)}</strong></p>",
+            *side,
+            "<p>Keys: d demo, n next step, p previous step, h hide this panel.</p>",
+            "</aside>",
+        ]
+    )
+    screen = f'<div class="page stack">\n{content}\n</div>'
+    if phone:
+        screen = "\n".join(
+            [
+                '<div class="phone-frame">',
+                STATUS,
+                f'<div class="phone-screen" id="screen">\n{screen}\n</div>',
+                '<div class="phone-home" aria-hidden="true"></div>',
+                "</div>",
+            ]
+        )
+    else:
+        screen = f'<div class="app-screen" id="screen">\n{screen}\n</div>'
+    return f'<div class="prototype">\n{panel}\n{screen}\n</div>'
+
+
+def flow_panel(paths: dict[str, list[dict]]) -> str:
+    """Every flow, folded, with the start of its demo and every screen's states (brief #2279 Q-2)."""
+    parts = []
+    for flow, members in paths.items():
+        items = []
+        for screen in members:
+            states = ", ".join(
+                f'<a href="{page_name(screen["id"], s)}">{html.escape(s)}</a>'
+                for s in screen["states"]
+            )
+            items.append(f'<li class="list-item">{html.escape(screen["title"])}: {states}</li>')
+        parts += [
+            f"<details><summary>{html.escape(flow)}</summary>",
+            f'<p><a class="nav-link" href="{entry(members[0])}#demo">'
+            f"Start the demo of {html.escape(flow)}</a></p>",
+            '<ul class="list">',
+            *items,
+            "</ul>",
+            "</details>",
+        ]
+    return nav_list("Flows", parts).replace('class="cluster" ', 'class="stack" ', 1)
 
 
 def demo_steps(
@@ -519,12 +586,17 @@ def build(root: Path, version: str) -> tuple[dict[str, str], str | None, str]:
     steps, demo_text = demo_steps(paths, by_id)
     out: dict[str, str] = {}
     page_shell = shell("page.html")
+    work = playbook_format.declaration(root)[0]
+    panel = flow_panel(paths) if work in SCREEN_FORMS and paths else None
     for screen in all_screens:
         for state in screen["states"]:
             out[page_name(screen["id"], state)] = page(
-                screen, state, by_id, library, data, steps, page_shell
+                screen, state, by_id, library, data, steps, page_shell, panel, phone
             )
-    out["index.html"] = index(paths, shell("index.html"), version)
+    if panel is None:
+        out["index.html"] = index(paths, shell("index.html"), version)
+    else:  # the first screen of the first flow (brief #2279 answer 2)
+        out["index.html"] = out[entry(next(iter(paths.values()))[0])]
     block = FENCE.findall(joined([s for s in sections(theme) if s[0] == "Theme"]))[0]
     out["theme.css"] = (
         f"/* theme.css of {PROTOTYPE}/{version}/: the theme block of {THEME} "

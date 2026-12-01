@@ -177,10 +177,11 @@ def test_req044_the_runtime_new_hash_is_released_and_the_old_one_still_passes():
 
 
 def test_req044_the_frame_is_a_neutral_outline_in_tokens_and_drops_on_a_phone():
-    """REQ-044: brief #2279 answer 1 and Q-1 (390 x 844, no brand; below 480 px no frame)."""
+    """REQ-044: brief #2279 answer 1 and Q-1 (390 x 844, no brand; below 600 px no frame)."""
     css = STANDARD_CSS.read_text(encoding="utf-8")
     block = css.split("/* The phone frame", 1)[1]
     assert "390px" in block and "844px" in block
-    assert "@media (min-width: 480px)" in block
+    assert "@media (min-width: 600px)" in block
     assert "@media (prefers-color-scheme: dark)" not in block  # the dark tokens draw it
-    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|url\(", block)
+    rules = re.sub(r"/\*.*?\*/", "", block, flags=re.S)
+    assert not re.search(r":[^;{}]*(#[0-9a-fA-F]{3,8}\b|rgb\(|url\()", rules)

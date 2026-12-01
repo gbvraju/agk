@@ -47,6 +47,13 @@ Android sizes); and a bottom tab bar (`nav` of class `tab-bar`) of more than fiv
 `predates_phone(root, version)` is true for the latest version of a mobile project that is not a
 phone version: information, never failed.
 
+A framed version (brief #2279, ADR-0944; SPEC-0037 rule 4 by amendment 286) is a phone version of a
+mobile project whose runtime is `RUNTIME_HASHES[FRAMED_FROM:]`; a version with an older runtime
+keeps its pages and checks. `frame_problems(root, version)` fails, as rule 4, naming the screen: a
+page (`index.html` too) that is not one screen inside the phone frame (`.phone-frame` holding
+`.phone-status` and `.phone-screen`), and an app screen that holds the state switch (`#states`
+inside `.phone-screen`).
+
 It never names the value it found. Files only: no network, no model, nothing written.
 """
 
@@ -75,7 +82,11 @@ REFLOW = "screenshots/reflow.json"
 MODES = ("light", "dark")
 REFLOW_RESULTS = ("ok", "sideways", "not run")
 # The SHA-256 of each released runtime of the kit (`agk-prototype.js`), oldest first.
-RUNTIME_HASHES = ("00f6853d42f9f12c0deb6cbebcd881cba79a00479ab96c12b7cec0a72d20318b",)
+RUNTIME_HASHES = (
+    "00f6853d42f9f12c0deb6cbebcd881cba79a00479ab96c12b7cec0a72d20318b",
+    "560493e6f981968c872fe78a37ef4b4758d6005b3f52c407acede4600dfc8dcb",  # the panel (brief #2279)
+)
+FRAMED_FROM = 1  # the first runtime of the framed prototype; an older one keeps its pages
 # The values of the kit's fixture set, `fixtures.json` (a kit test keeps them equal).
 FIXTURE_EMAILS = ("ada.fenwick@example.com", "tomas.okafor@example.org")
 FIXTURE_HOSTS = ("www.example.org",)
@@ -778,6 +789,63 @@ def mobile_problems(root: Path, version: str) -> list[str]:
             )
         if any(count > design_standard.MAX_BOTTOM_TABS for count in page.bars):
             out.append(f"{where}: the bottom tab bar has more than five tabs")
+    return out
+
+
+class Frame(HTMLParser):
+    """Whether a page has the phone frame, and whether its app screen holds the state switch."""
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[set[str]] = []
+        self.seen: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        marks = set(str(found.get("class") or "").split()) | {f"#{found.get('id')}"}
+        above = set().union(*self.stack) if self.stack else set()
+        if "phone-frame" in above:
+            self.seen |= {f"framed {m}" for m in marks}
+        if "#states" in marks and "phone-screen" in above:
+            self.seen.add("switch in screen")
+        if tag not in self.VOID:
+            self.stack.append(marks)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in self.VOID and self.stack:
+            self.stack.pop()
+
+
+def framed_version(root: Path, version: str) -> bool:
+    folder = root / PROTOTYPE / version
+    runtime = folder / RUNTIME
+    if not (mobile_project(root) and phone_version(folder) and runtime.is_file()):
+        return False
+    data = committed_bytes(folder, {RUNTIME: runtime.read_bytes()})[RUNTIME]
+    return hashlib.sha256(data).hexdigest() in RUNTIME_HASHES[FRAMED_FROM:]
+
+
+def frame_problems(root: Path, version: str) -> list[str]:
+    """The rule 4 problems of a framed version (brief #2279); [] for any other version."""
+    if not framed_version(root, version):
+        return []
+    folder = root / PROTOTYPE / version
+    out: list[str] = []
+    for path in sorted(folder.glob("*.html")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # version_problems names it
+        page = Frame()
+        page.feed(text)
+        page.close()
+        where = f"rule 4: {PROTOTYPE}/{version}/{path.stem}"
+        if not {"framed phone-status", "framed phone-screen"} <= page.seen:
+            out.append(f"{where}: the page is not a screen inside the phone frame")
+        if "switch in screen" in page.seen:
+            out.append(f"{where}: the app's screen holds the state switch")
     return out
 
 
