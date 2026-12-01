@@ -23,8 +23,7 @@ import merge_cleared  # noqa: E402
 PERSON = "member-example-1"
 OTHER = "member-example-2"
 WHO = ("-c", f"user.email={PERSON}@example.com", "-c", f"user.name={PERSON}")
-MANIFEST = json.loads((ROOT / "kit" / "manifest.json").read_text(encoding="utf-8"))
-KIT_FILE = MANIFEST["verbatim"][0]
+KIT_FILE = "scripts/agk/merge_cleared.py"  # a `verbatim` file of the kit's manifest
 ADR = "docs/adr/0002-the-project-settings-chosen-in-setup.md"
 SOLO = 'review_mode = "solo"\nexecution = "hosted"\nrequired_checks = ["governance", "proof"]\n'
 ONE = f'version: 1\nverdict_authors: ["@{PERSON}"]\nspec_approvers: ["@{PERSON}"]\n'

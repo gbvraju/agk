@@ -3718,8 +3718,7 @@ def setup_outcome(root: Path, number: int, sha: str) -> str:
     with merge_lock(root):
         merged = merge_pull(repo, number, sha, [f"{MERGED_BY} (setup, the person's yes)"], True)
     line = f"Merged: #{number} {sha[:12]} as {merged[:12]} on the person's recorded yes (setup)"
-    endpoint = f"repos/{repo}/issues/{number}/comments"
-    write_once(["--method", "POST", endpoint, "-f", f"body={line}"])  # ends `Who: AGK`
+    write_once([f"repos/{repo}/issues/{number}/comments", "-f", f"body={line}"])  # a POST
     return merged
 
 

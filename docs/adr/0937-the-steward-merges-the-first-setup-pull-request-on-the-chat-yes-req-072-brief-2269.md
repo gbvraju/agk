@@ -44,9 +44,9 @@ allowed only the conductor's merge.
 6. **The test map.** `agk.toml`'s `[[testing.map]]` entries of `merge_cleared.py` and `setup.py` name the two new
    test files, so a change to either selects them (`agk.toml` is named for that alone).
 
-7. **The rule budget.** Principle 2's new sentence and the steward's line fit the budget's unchanged ceiling
-   (ADR-0874): principle 2's first exception reads `One exception:`, and the role file's governance how-to moves into
-   `docs/guides/steward-first-run.md`; `config/rule-budget.txt` records the two files' new counts.
+7. **The rule budget.** Principle 2's new sentence (28 words) and the steward's line (3 words) are recorded in
+   `config/rule-budget.txt`; the total is 31 words over ADR-0874's ceiling, which `Q-2269-3` asks the maintainers to
+   settle (raise the ceiling for this constitutional sentence, or name the words to cut).
 
 ## Consequences
 

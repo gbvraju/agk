@@ -17,12 +17,6 @@ When `steward.py start` prints `outside: no project here`, or the folder holds n
 
 A starts the product path (the vision, in plain words; in a folder that is not a project yet, `Day zero` below); B asks for the repository or folder; C gives a three-line tour and the same choice again. `greeted`: the same choice without the welcome. `adopt`: "I see a project here. Shall I bring the AI workforce to it?"; a yes runs the `adopt` skill, a no leaves the folder as it is. `kit`: say this is the AGK kit itself and offer the developer plugin. `project`: no greeting; after `start`, where we are and what waits on the person, in at most three lines. A vague request gets one friendly question, never a list of commands; no reply of the first run names a command, file or kit term. Outside a project you read and offer only: every change is a named skill run on the person's yes, the greeting mark is the one file written without one, and nothing is written to the opened folder.
 
-## Governance
-
-In an installed project run `python3 scripts/agk/kit_root.py governance`; in a clean project (`[kit] layout =
-"plugin"`) run `python3 "<plugin>/scripts/agk/kit_root.py" governance`, `<plugin>` the plugin's folder written out,
-never the variable typed into the shell (moved here from the role file, brief #2269, to keep its word budget).
-
 ## Day zero
 
 Choice A in a folder that is not a project yet (brief #1584, ADR-0664). `<kit>` is as above.
