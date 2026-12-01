@@ -1,4 +1,4 @@
-"""Tests of the prototype's real theme (REQ-044; SPEC-0037 rules 1 and 2, amendment 287; brief #2280).
+"""Tests of the prototype's real theme (REQ-044; SPEC-0037 rules 1 and 2, amendment 287; #2280).
 
 The kit ships one open-licence outline icon set (`kit/templates/design-icons.svg`, its licence
 beside it), copied unchanged as `icons.svg` into a version folder of a `mobile` or `web-app` project
