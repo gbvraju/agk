@@ -11,6 +11,13 @@ word for word.
 Read on main at 233bb4b (2026-12-01): `scripts/agk/playbook_format.py` `GRILL_KEYS = ("depth", "critical")`; no key
 tells a fact from a choice.
 
+## Approach
+
+Follows: SPEC-0038 rule 2's optional keys of a `[[discovery]]` entry, checked by `playbook_format.py` beside `depth`
+and `critical`.
+Lasting because: one key on the entry the grill already reads, with a default that asks open.
+Rejected: a list of fact ids in the grill script (a second place to keep beside the playbook)
+
 ## Items
 
 1. **SPEC-0038 rule 2, the discovery entry's keys.** A grill entry (`depth`, `critical`) may carry `ask`, `"fact"` or

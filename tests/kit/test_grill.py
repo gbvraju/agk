@@ -4,9 +4,9 @@
 items to ask, in order: the items of `default.toml` at or below the depth, then the work type's own
 items, then `success` among the critical items. Each is printed as `<id> (critical|-) <text>` with
 a `Recommended: <steward fills>` line after a choice and an `Ask open: ...` line after a fact
-(amendment 279, brief #2275), and the last line is `budget: <n>`, the depth's checkpoint. It never prints
-an id the answers file holds. Without `--depth` it reads `[quality] grill`. Fixtures in `tmp_path`
-only: invented data, no network, no model.
+(amendment 279, brief #2275), and the last line is `budget: <n>`, the depth's checkpoint. It
+never prints an id the answers file holds. Without `--depth` it reads `[quality] grill`. Fixtures in
+`tmp_path` only: invented data, no network, no model.
 """
 
 from __future__ import annotations
@@ -439,8 +439,7 @@ def test_ac3_ready_exits_1_while_a_critical_item_is_open(tmp_path):
     found = ready(root, path, "--depth", "light")
     assert found.returncode == 1
     assert found.stdout.strip() == (
-        "critical 4/5; settled 5/5; risk accepted: none; questions 4/5; "
-        "accepted recommendations 0"
+        "critical 4/5; settled 5/5; risk accepted: none; questions 4/5; accepted recommendations 0"
     )
 
 

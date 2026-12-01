@@ -82,7 +82,9 @@ def grill_project(tmp: Path, listed: list[str] | None, extra: str = "") -> Path:
 
 def ids(lines: list[str]) -> list[str]:
     return [
-        x.split(" ", 1)[0] for x in lines if not x.startswith(("Recommended:", "Ask open:", "CHECKPOINT:", "budget:", "A "))
+        x.split(" ", 1)[0]
+        for x in lines
+        if not x.startswith(("Recommended:", "Ask open:", "CHECKPOINT:", "budget:", "A "))
     ]
 
 

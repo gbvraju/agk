@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-
 KIT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = KIT_ROOT / "scripts" / "agk" / "engines.py"
 DAY_ZERO = (

@@ -19,25 +19,26 @@ the depth, then the work type's own items (KIND, else the declared `[delivery] w
 none), then `success` among the critical items. Each item is one line `<id> (critical|-) <text>`
 followed by `Recommended: <steward fills>` for a choice, the placeholder the grill skill fills, or
 `Ask open: ...` for a fact (`ask` of the playbook entry, `fact` when absent; amendment 279, brief
-#2275). The last line is `budget: <n>`, the depth's checkpoint (amendment 278). The composed domain packs' items follow the work
-type's (SPEC-0074 rule 6; brief #1937, ADR-0806): a regulated pack's critical items at every depth,
-its others at `standard` and `deep`; once the answers file holds the checkpoint's number of asked
-items, the line `CHECKPOINT: <n> still open` comes first and every unasked item is still printed,
-then `PAST_BUDGET` when a regulated pack's critical item is among them. An id the answers
-file holds (its `answers` list, and its `grill` list) is never printed. The `inspiration` item of
-the `web-app` and `mobile` playbooks is not printed once `docs/design/signoffs.md` holds a `design`
-row (brief #2181, ADR-0904). Without `--depth` the
-depth is `[quality] grill`. Reads files only: no network, no model. Exit 0 ok, 1 refused, 2 usage.
+#2275). The last line is `budget: <n>`, the depth's checkpoint (amendment 278). The composed domain
+packs' items follow the work type's (SPEC-0074 rule 6; brief #1937, ADR-0806): a regulated pack's
+critical items at every depth, its others at `standard` and `deep`; once the answers file holds the
+checkpoint's number of asked items, the line `CHECKPOINT: <n> still open` comes first and every
+unasked item is still printed, then `PAST_BUDGET` when a regulated pack's critical item is among
+them. An id the answers file holds (its `answers` list, and its `grill` list) is never printed. The
+`inspiration` item of the `web-app` and `mobile` playbooks is not printed once
+`docs/design/signoffs.md` holds a `design` row (brief #2181, ADR-0904). Without `--depth` the depth
+is `[quality] grill`. Reads files only: no network, no model. Exit 0 ok, 1 refused, 2 usage.
 
 `record` appends one row to the answers file's `grill` list, the claim quoted as given, and never
 writes `answers`: `stated`, `assumption` (with its test), `open`, or a `Risk accepted:` row. It
 refuses an id that is not a grill item of the composed playbook, an assumption with no test, a
 second row for one id without `--replace` and the person's words (the earlier row stays), and an
-answer the data guard flags, and `--accepted` on a fact item (setting: ask). A plain yes (`--accepted`) and `--risk-accepted` are refused in team
-mode, naming `review_mode`. `record --risk --sign --owner` appends one pre-mortem risk `{id, risk,
-sign, owner}` to the answers file's `risks` list instead (brief #1938, ADR-0803), each value one
-non-empty line the data guard passes. `ready` prints the readiness line of rule 7, with `settled <s>/<t>` for the
-depth's items, and exits 1 while a critical item is open with no accepted risk.
+answer the data guard flags, and `--accepted` on a fact item (setting: ask). A plain yes
+(`--accepted`) and `--risk-accepted` are refused in team mode, naming `review_mode`. `record --risk
+--sign --owner` appends one pre-mortem risk `{id, risk, sign, owner}` to the answers file's `risks`
+list instead (brief #1938, ADR-0803), each value one non-empty line the data guard passes. `ready`
+prints the readiness line of rule 7, with `settled <s>/<t>` for the depth's items, and exits 1 while
+a critical item is open with no accepted risk.
 """
 
 from __future__ import annotations

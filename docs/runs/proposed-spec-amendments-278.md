@@ -16,6 +16,14 @@ Read on main at 233bb4b (2026-12-01): `scripts/agk/grill.py` `BUDGET = {"light":
 the grill once that many items are asked (only a regulated pack's critical items are printed past it), and `questions`
 prints a `Recommended:` line for every item, facts included.
 
+## Approach
+
+Follows: the grill's own record of ADR-0802: the budget's figure stays, read as a checkpoint, and the facts are marked
+in the playbook entry that already holds `depth` and `critical`.
+Lasting because: the person, not a count, ends discovery, and no guess can be recorded as their fact by a check that
+refuses it.
+Rejected: raising the budgets (still a count that ends the grill whatever is unclear)
+
 ## Items
 
 1. **SPEC-0073 rule 6, readiness.** Replace "or when the depth's question budget (rule 11) is spent" with "or when the
