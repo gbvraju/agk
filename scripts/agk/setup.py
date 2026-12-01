@@ -139,6 +139,7 @@ ANSWERS = {  # rule 4's five questions and their choices, in the order asked
 WHERE = {"hosted": "on GitHub's machines", "local": "on this machine", "personal": "for me only"}
 BRANCH = "agk/setup-settings"
 BACK_BRANCH = "agk/setup-back"
+SETUP_TITLE = "Set up AGK: the workforce and your choices"  # brief #2269 answer 1 (ADR-0937)
 RECORD = ("agk", "setup.json")  # <git dir>/agk/setup.json: what this command added (rule 13)
 WSL_TASKS = {False: "AGK conductor watchdog (WSL)", True: "agk-autopilot (WSL)"}  # the WSL script's
 KEPT = "back uninstalled nothing, removed no worktree and deleted no file"
@@ -720,9 +721,12 @@ def write_settings(root: Path, find, today: str, back: bool = False) -> list[str
     load_record(root)  # an unreadable record is refused before any branch is made
     ref = f"origin/{wsl.default_branch(config_of(root)[1])}"
     unread = wsl.Refusal("the default branch's agk.toml cannot be read (path class: agk.toml)")
-    if not wsl.git(root, "rev-parse", "--verify", "--quiet", f"{ref}:agk.toml"):
+    install = not wsl.git(root, "rev-parse", "--verify", "--quiet", f"{ref}:agk.toml")
+    if install and wsl.git(root, "branch", "--show-current") != merge_cleared.SETUP_BRANCH:
         raise unread
-    text = wsl.git(root, "show", f"{ref}:agk.toml")
+    if install and not install_only(root, ref):
+        raise wsl.Refusal("the install branch holds other changes (path class: the working tree)")
+    text = wsl.local_toml(root) if install else wsl.git(root, "show", f"{ref}:agk.toml")
     text += "\n" if text else ""
     try:
         base = tomllib.loads(text)
@@ -741,14 +745,9 @@ def write_settings(root: Path, find, today: str, back: bool = False) -> list[str
         bad = "the change would not parse; nothing written (path class: agk.toml)"
         raise wsl.Refusal(bad) from None
     text += "" if back or names or "# [models.names]" in text else NAMES_PLACEHOLDER
-    if wsl.git(root, "status", "--porcelain", "--untracked-files=no"):
-        raise wsl.Refusal("uncommitted changes in this folder (path class: the working tree)")
-    branch = f"{BACK_BRANCH if back else BRANCH}-{today}"
-    if wsl.git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
-        raise wsl.Refusal("that branch already exists (path class: the settings branch)")
-    wsl.git(root, "checkout", "-q", "-b", branch, ref)
-    if wsl.git(root, "branch", "--show-current") != branch:
-        raise wsl.Refusal("the new branch was not made (path class: the settings branch)")
+    branch = merge_cleared.SETUP_BRANCH if install else f"{BACK_BRANCH if back else BRANCH}-{today}"
+    if not install:
+        new_branch(root, branch, ref)
     what = "reversed by setup back" if back else "chosen in setup"
     number, adr = wsl.next_adr(root, f"the-project-settings-{what.replace(' ', '-')}")
     (root / "agk.toml").write_text(text, encoding="utf-8")
@@ -768,16 +767,41 @@ def write_settings(root: Path, find, today: str, back: bool = False) -> list[str
     path = wsl.body_path(root).with_name("pr-body-setup.md")
     path.write_text(body, encoding="utf-8")
     message, opener = f"agk: the project settings {what}", wsl.__file__
+    title, added = f"The project settings {what}", f"agk.toml {rel}"
+    if install:  # brief #2269 answer 1: the install and the choices go as one pull request
+        title, added, message = SETUP_TITLE, "-A", "agk: set up AGK with the choices made in setup"
     return [
         f"changed: agk.toml ({', '.join(shown(i) for i in items)})",
         f"adr: wrote {rel} (ADR-{number:04d}, Proposed)", f"branch: {branch}", f"body: {path}", "",
         sender(root),
-        f'  git add agk.toml {rel} && git commit -m "{message}"',
+        f'  git add {added} && git commit -m "{message}"',
         f"  python3 scripts/agk/prepush.py --record --body {path}",
         f"  git push -u origin {branch}",
         f'  python3 {Path(opener).resolve().as_posix()} open --body {path} --branch {branch} '
-        f'--title "The project settings {what}"',
+        f'--title "{title}"',
     ]  # fmt: skip
+
+
+def new_branch(root: Path, branch: str, ref: str) -> None:
+    """Rule 9: the settings branch, new, from the default branch, from a clean working tree."""
+    if wsl.git(root, "status", "--porcelain", "--untracked-files=no"):
+        raise wsl.Refusal("uncommitted changes in this folder (path class: the working tree)")
+    if wsl.git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
+        raise wsl.Refusal("that branch already exists (path class: the settings branch)")
+    wsl.git(root, "checkout", "-q", "-b", branch, ref)
+    if wsl.git(root, "branch", "--show-current") != branch:
+        raise wsl.Refusal("the new branch was not made (path class: the settings branch)")
+
+
+def install_only(root: Path, ref: str) -> bool:
+    """Brief #2269 answer 1 (ADR-0937): every change of the working tree from the default branch,
+    committed or not, adds a file (`/agk:init`'s install); a modified or deleted one does not."""
+    found = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "diff", "--name-status", "--no-renames", ref],
+        capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    rows = [r for r in found.stdout.splitlines() if r.strip()]
+    return found.returncode == 0 and all(r.startswith("A\t") for r in rows)
 
 
 def sender(root: Path) -> str:

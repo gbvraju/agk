@@ -16,7 +16,8 @@ ADR-0727), except, in solo mode with one person listed, an `Approve:`, `Confirme
 ProductOwner` lines of `steward_owner.py approve` (SPEC-0062 rule 13, brief #1691, ADR-0704; never
 with `AGK_STEWARD_START=conductor`); a `Maintainer
 answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `merge_cleared.py`,
-auto-merge, a push to the default branch, a force push, a tag (any refspec form, `--follow-tags`, a
+auto-merge (but the exact setup form `merge_cleared.py --setup --pr <n> <sha>` in solo mode with
+`[steward] run_setup` on, brief #2269, ADR-0937), a push to the default branch, a force push, a tag (any refspec form, `--follow-tags`, a
 push setting, a `git config` or `-c` that writes one, an alias and `update-ref`, read with the local
 `for-each-ref` and `config`; a push it cannot judge fails closed; brief #1834, ADR-0763); a change
 to a file under `.github/`, the ruleset, a required check or a secret; a `gh repo` delete, archive,
@@ -921,9 +922,42 @@ def unwrap(words: list[str]) -> list[str] | None:
     return rest
 
 
+SETUP_SHA = re.compile(r"[0-9a-f]{40}")
+SETUP_PR = re.compile(r"[1-9][0-9]{0,9}")
+
+
+def setup_merge(words: list[str], cwd: Path, project: Path) -> str | None:
+    """Brief #2269 answer 3 (ADR-0937, amendment 276): `python3 <kit>/merge_cleared.py --setup --pr
+    <n> <sha>` exactly, the kit's own regular file, in solo mode with `run_setup` on: None allows
+    it; a denial names the setting. Every other form is denied as a merge."""
+    merge = reason("a merge", "`scripts/agk/merge_cleared.py`")
+    if len(words) != 6 or words[0] != "python3" or words[2:4] != ["--setup", "--pr"]:
+        return merge
+    if not SETUP_PR.fullmatch(words[4]) or not SETUP_SHA.fullmatch(words[5]):
+        return merge
+    kit = Path(__file__).resolve().parents[2] / "scripts" / "agk" / "merge_cleared.py"
+    named = Path(words[1]) if os.path.isabs(words[1]) else cwd / words[1]
+    own = (kit, project / "scripts" / "agk" / "merge_cleared.py")
+    if named.is_symlink() or not named.is_file() or named.resolve() not in own:
+        return merge
+    if os.environ.get("AGK_STEWARD_START") == "conductor":
+        return f"steward guard: {RULE} denies the setup merge (setting: AGK_STEWARD_START)"
+    try:
+        import tomllib
+
+        mode = tomllib.loads((project / "agk.toml").read_text(encoding="utf-8")).get("review_mode")
+    except (OSError, ValueError):
+        mode = None
+    if mode != "solo":
+        return f"steward guard: {RULE} denies the setup merge (setting: review_mode)"
+    if not run_setup_on(project):
+        return f"steward guard: {RULE} denies the setup merge (setting: steward.run_setup)"
+    return None
+
+
 def command_problem(words: list[str], cwd: Path, project: Path, depth: int) -> str | None:
     if any("merge_cleared" in w for w in words):
-        return reason("a merge", "`scripts/agk/merge_cleared.py`")
+        return setup_merge(words, cwd, project)
     while words and ASSIGN.match(words[0]):
         words = words[1:]  # an environment assignment before the command
     if not words:

@@ -29,6 +29,7 @@ ADR = "docs/adr/0002-the-project-settings-chosen-in-setup.md"
 SOLO = 'review_mode = "solo"\nexecution = "hosted"\nrequired_checks = ["governance", "proof"]\n'
 ONE = f'version: 1\nverdict_authors: ["@{PERSON}"]\nspec_approvers: ["@{PERSON}"]\n'
 MERGED = "f" * 40
+ASK = "https://example.com/example-org/demo/pull/7#issuecomment-101"
 
 
 def git(root: Path, *args: str) -> str:
@@ -75,7 +76,7 @@ def yes(sha: str, login: str = PERSON) -> dict:
     body = "\n".join([
         f"Owner lift: #7 {sha}",
         'Owner said (2026-12-01T19:50Z): "yes"',
-        f'Asked (2026-12-01T19:49Z): "Shall I add it to your project now?" 101 {sha}',
+        f'Asked (2026-12-01T19:49Z): "Shall I add it to your project now?" {ASK} {sha}',
         "Who: ProductOwner",
     ])  # fmt: skip
     return {"id": 9, "user": {"login": login}, "body": body, "performed_via_github_app": None}
