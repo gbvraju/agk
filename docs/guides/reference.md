@@ -878,8 +878,11 @@ of the runner, never run by themselves, and apply only where `docs/architecture.
 ` [<pack>.<constraint>]`; a constraint with no line, or a line citing none or naming another attribute, fails naming the
 id. Where `docs/domain/data.md` exists, each `## Threats`
 flow naming a classified data item ends `(class: <class>)`; without it `domain-threats` prints `not run domain-threats:
-no data classification`. With packs set, `engines.py stack-check` also requires an indented `Domain fit: meets` or
-`Domain fit: cannot meet: <pack>.<constraint>, ...` line after each option bullet.
+no data classification`. With packs set, `engines.py stack-check` also requires an indented `Domain fit: meets because
+<reason>` or `Domain fit: cannot meet: <pack>.<constraint>, ... because <reason>` line after each option bullet (a reason
+of 20 to 300 characters); without packs the line names the product's needs and `cannot meet:` fails. On a Proposed record
+a bare `meets`, or a missing line without packs, prints `warn engines: SPEC-0074 rule 8: ...` and does not fail; an
+Accepted record is held (brief #2264).
 
     python3 scripts/agk/gates/glossary.py [--root DIR] [--write]
 

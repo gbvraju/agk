@@ -163,6 +163,8 @@ FILLS = (
     ("Parts: TODO(architect)", "Parts: python 3.12 PSF-2.0"),  # option A: a stack of STACKS
     ("Parts: TODO(architect)", "Parts: a 1.0 MIT"),
     ("External services: TODO(architect)", "External services: none"),
+    # brief #2264 (ADR-0934): the Domain fit slot stack-write puts after every option
+    ("Domain fit: TODO(architect)", "Domain fit: meets because one reader at example.com needs it"),
 )
 
 

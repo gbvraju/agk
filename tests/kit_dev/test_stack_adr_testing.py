@@ -103,6 +103,8 @@ def test_answer3_a_stack_drafted_from_the_template_with_both_lines_passes(starte
             )
         elif "TODO(architect): check" in line:
             continue
+        elif "Domain fit: TODO(architect)" in line:  # brief #2264: the slot after each option
+            line = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
         lines.append(line)
     path.write_text("".join(lines), encoding="utf-8")
     proc = engines(started, "stack-check")
