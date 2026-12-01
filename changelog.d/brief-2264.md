@@ -1,0 +1,1 @@
+- Stack: each option's `Domain fit:` line gives its reason (` because <reason>`), with or without a domain pack; a bare `meets` or a missing line on a Proposed record is a warning, and an Accepted record is held (brief #2264)

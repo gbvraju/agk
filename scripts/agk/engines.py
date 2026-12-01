@@ -217,8 +217,10 @@ INSTALLED_PLACEHOLDER = "TODO(maintainers)"
 PLACEHOLDER = re.compile(r"TODO\(owner\)")
 STACK_NAME = re.compile(r"^docs/adr/(\d{4})-stack-options\.md$")
 OPTION = re.compile(r"^\s*-\s+Option ([A-Z]) — (.+)$")
-# SPEC-0074 rule 8 (brief #1955, ADR-0811): an indented line after an option bullet, never a bullet
-DOMAIN_FIT = re.compile(r"^\s+Domain fit: (?:meets|cannot meet: (\S.*))$")
+# SPEC-0074 rule 8 (brief #1955, ADR-0811): an indented line after an option bullet, never a bullet;
+# brief #2264 (ADR-0934, amendment 273): ` because <reason>` after the ids, split at the first one
+DOMAIN_FIT = re.compile(r"^\s+Domain fit: (?:meets|cannot meet: (\S.*?))(?: because (.*))?$")
+REASON_CHARS = (20, 300)
 FIT_SLOT = "     Domain fit: TODO(architect)"
 FIT_NAMED = re.compile(r"^\s*(?:[-*]\s+)?Domain fit\b")  # any try at the line, well formed or not
 UNCITED = "not of the form <pack>.<constraint>"
@@ -421,10 +423,8 @@ def cmd_stack_write(root: Path, opts: dict[str, str]) -> int:
     if playbook is not None:
         text = with_playbook(text, *playbook)
     text = with_names(text).replace(RECOMMENDED_SLOT, recommended_option(root))
-    if domain_cited(root):  # brief #1955: one slot after each option, only with packs set
-        text = re.sub(
-            r"(?m)^(   - Option [A-Z] — .*)$", lambda m: m.group(1) + "\n" + FIT_SLOT, text
-        )
+    # brief #2264 answer 2: one slot after each option, with or without packs
+    text = re.sub(r"(?m)^(   - Option [A-Z] — .*)$", lambda m: m.group(1) + "\n" + FIT_SLOT, text)
     line = screens_line(root)  # brief #1843 answer 1
     text = text.replace("\n" + SCREENS_SLOT, "\n" + line if line else "")
     path = root / rel
@@ -640,16 +640,22 @@ def domain_cited(root: Path) -> dict[str, dict] | None:
     return check_domains.cited(root)
 
 
-def domain_fit_problems(text: str, cited: dict[str, dict]) -> list[str]:
+def domain_fit_problems(
+    text: str, cited: dict[str, dict], warns: list[str] | None = None
+) -> list[str]:
     """SPEC-0074 rule 8 (brief #1955): with packs set, each option bullet is followed by its
     `Domain fit:` line, each id a composed `hard` constraint; an option that cannot meet one is kept
-    and may be chosen. An Accepted ADR with no such line was written before packs and is held."""
+    and may be chosen. An Accepted ADR with no such line was written before packs and is held.
+    Brief #2264 answer 3: the line carries ` because <reason>` of 20 to 300 characters, with or
+    without packs; on a Proposed ADR a bare `meets`, or a missing line without packs, goes to
+    `warns`; without packs `cannot meet:` fails; an Accepted ADR is never warned."""
     import check_domains  # noqa: PLC0415
 
     lines = [ln for ln in section(text, "Decision") or [] if ln.strip()]
     accepted = re.search(r"(?m)^- Status: Accepted$", text)
-    if not cited or accepted and not any(FIT_NAMED.match(ln) for ln in lines):
+    if accepted and (not cited or not any(FIT_NAMED.match(ln) for ln in lines)):
         return []
+    warns = [] if warns is None or accepted else warns
     out = []
     for at, line in enumerate(lines):
         m = OPTION.match(line)
@@ -658,7 +664,15 @@ def domain_fit_problems(text: str, cited: dict[str, dict]) -> list[str]:
         head = f"SPEC-0074 rule 8: option {m.group(1)}"
         fit = DOMAIN_FIT.match(lines[at + 1]) if at + 1 < len(lines) else None
         if not fit:
-            out.append(f"{head} has no Domain fit line")
+            (out if cited else warns).append(f"{head} has no Domain fit line")
+            continue
+        reason = fit.group(2)
+        if reason is None:
+            warns.append(f"{head} gives no reason")
+        elif not REASON_CHARS[0] <= len(reason.strip()) <= REASON_CHARS[1]:
+            out.append(f"{head} gives a reason outside 20 to 300 characters")
+        if fit.group(1) is not None and not cited:
+            out.append(f"{head} names a constraint with no domain pack set (setting: domain.packs)")
             continue
         for cid in (c.strip() for c in (fit.group(1) or "").split(",") if c.strip()):
             if cid not in cited:
@@ -1068,9 +1082,14 @@ def cmd_stack_check(root: Path) -> int:
     cited = domain_cited(root)
     if cited is None:
         print("not run engines-stack domain fit: [domain] is refused (setting: domain)")
+    warns: list[str] = []
     for path in files:
         text = path.read_text(encoding="utf-8")
-        problems += stack_problems(path.name, text) or domain_fit_problems(text, cited or {})
+        problems += stack_problems(path.name, text) or (
+            [] if cited is None else domain_fit_problems(text, cited, warns)
+        )
+    for warn in warns:
+        print(f"warn engines: {warn}")
     for problem in problems:
         print(f"FAIL engines: {problem}")
     if not problems:

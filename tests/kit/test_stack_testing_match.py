@@ -32,6 +32,8 @@ OPTION_A = (
     f"   - Option A — plain scripts (recommended). Trade-offs: nothing to host; {EFFECTS} {WHY} "
     "Parts: a 1.0 MIT. Practices: pinned actions"
 )
+# brief #2264: each option carries its reasoned Domain fit line (SPEC-0074 rule 8, amendment 273)
+FIT = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
 OPTION_B = (
     f"   - Option B — a web framework. Trade-offs: a host to run; {EFFECTS} "
     "Parts: a 1.0 MIT. Practices: pinned actions"
@@ -62,8 +64,8 @@ A reading list that runs on a laptop, for readers at example.com.
 
 1. **Options**
 {OPTION_A}{names}.
-{OPTION_B}{names}.
-2. **Practices**
+{FIT}{OPTION_B}{names}.
+{FIT}2. **Practices**
    - pinned actions: check (step: the workflow lint of the adopting build)
 {practice}3. **Chosen**: {chosen}
 
