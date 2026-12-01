@@ -45,8 +45,9 @@ allowed only the conductor's merge.
    test files, so a change to either selects them (`agk.toml` is named for that alone).
 
 7. **The rule budget.** Principle 2's new sentence (28 words) and the steward's line (3 words) are recorded in
-   `config/rule-budget.txt`; the total is 31 words over ADR-0874's ceiling, which `Q-2269-3` asks the maintainers to
-   settle (raise the ceiling for this constitutional sentence, or name the words to cut).
+   `config/rule-budget.txt`; the total is 31 words over ADR-0874's ceiling. The maintainers answered `Q-2269-3` with
+   (a): the ceiling (`CEILING` in `tests/kit/test_rule_budget.py`) rises by 31 words, from 14878 to 14909, for this
+   constitutional sentence alone; rule lines stay at 194 and the budget only goes down again from here.
 
 ## Consequences
 
