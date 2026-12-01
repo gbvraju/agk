@@ -6,7 +6,7 @@
 - Related: ADR-0846, ADR-0847, ADR-0896, SPEC-0077, SPEC-0072, REQ-084, brief #2263, plan #661
 - Requirements: REQ-084
 
-Protected classes: `scripts/agk/`, `evals/`, `tests/kit_dev/`
+Protected classes: `scripts/agk/`, `evals/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
@@ -40,6 +40,8 @@ dropped each layer's reason.
    three reasons, each cut to 300 characters. `median` and the record are unchanged (Q-2263-2: still comparable).
 6. **Closed.** A test fails when a rubric criterion names a step (`merged`, `architect`) that `BUILD_PROMPT` does not
    ask for, so a criterion the harness cannot meet is caught when it is written.
+7. **The map.** `tests/kit_dev/test_eval_run_all.py` runs the gate runner, so `agk.toml` names it in the `testing.map`
+   entries of the gate steps, `eval_run.py`, `eval_record.py` and `evals/**`; no other key of `agk.toml` changes.
 
 ## Consequences
 
