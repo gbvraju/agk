@@ -36,6 +36,6 @@ Write each run's figures to one JSON file:
 2. `python3 <kit>/rehearsal.py check`: `not held: not accepted ...` alone means the figures pass; a `worse by more than
    10%` line means the trial did not pass, and nothing is offered.
 3. The steward asks the owner once (the steward's guide, The layout). On a plain yes:
-   `python3 <kit>/rehearsal.py accept <YYYY-MM-DD> --said <file of the words> --at <UTC time>` writes
+   `python3 <kit>/rehearsal_accept.py <YYYY-MM-DD> --said <file of the words> --at <UTC time>` writes
    `Accepted: <date> by the maintainers` and one `Setup` entry; in team mode add `--by <spec approver login>`.
 4. `rehearsal.py check` then prints `proof held`, and `setup.py plan` names `Layout: clean` for a new local project.

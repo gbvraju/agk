@@ -18,14 +18,12 @@ refusing without `--rehearsal`, only when the check passes and the acceptance li
 reads one file, writes nothing, uses no network and no model; exit 0 held, 1 not held, 2 a bad call.
 
     python3 rehearsal.py record --installed FILE --clean FILE [--root KIT_ROOT]
-    python3 rehearsal.py accept <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN]
-                                [--root KIT_ROOT]
 
 Brief #2268 (ADR-0936): `record` writes the table from two run summaries (JSON: `dates`, `briefs`
 and the four figures by name) into the spec's Proof section, refusing a missing figure or other
-briefs and never writing `Accepted:`; `accept` writes `Accepted: <date> by the maintainers` and one
-`Setup` entry only on the person's plain yes (`steward_owner.yes_of`, `steward_voice.is_yes`) to a
-record `check` passes but for its acceptance. Runbook: docs/runs/clean-rehearsal.md.
+briefs and never writing `Accepted:`; `rehearsal_accept.py` writes the acceptance on the person's
+yes (kept apart so this file, which `init.py` imports, stays on the standard library). Runbook:
+docs/runs/clean-rehearsal.md.
 """
 
 from __future__ import annotations
@@ -55,7 +53,6 @@ ACCEPTED = re.compile(r"^Accepted: \d{4}-\d{2}-\d{2} by the maintainers\s*$", re
 USAGE = (
     "usage: rehearsal.py check [--root KIT_ROOT]"
     " | record --installed FILE --clean FILE [--root KIT_ROOT]"
-    " | accept <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN] [--root KIT_ROOT]"
 )
 NO_RECORD = "the rehearsal record of SPEC-0071 rule 11 is missing (path class docs/specs/)"
 
@@ -192,50 +189,7 @@ def record(root: Path, installed: Path, clean: Path) -> tuple[int, list[str]]:
         at = proof.end() + nxt.start() if nxt else len(text)
         text = f"{text[:at].rstrip()}\n\n{table}\n{text[at:]}"
     path.write_text(text, encoding="utf-8")
-    return 0, [f"recorded: {SPEC} {HEADING[4:].lower()}; rehearsal.py accept follows the yes"]
-
-
-def remember(root: Path, text: str) -> tuple[int, list[str]]:
-    """One `Setup` entry of the steward's memory (SPEC-0062 rule 9)."""
-    import steward  # noqa: PLC0415 - only `accept` writes memory
-
-    return steward.record(root, "Setup", text, steward.gh_api)
-
-
-def accept(root: Path, day: str, said: Path, at: str, by: str | None) -> tuple[int, list[str]]:
-    """Answer 2: `Accepted: DAY by the maintainers` only on a plain yes to a passing record."""
-    import steward_owner  # noqa: PLC0415
-    import steward_voice  # noqa: PLC0415
-
-    path = Path(root) / SPEC
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return 1, [f"refused: {NO_RECORD}"]
-    problems, accepted = read(text)
-    if accepted:
-        return 1, [ALREADY]
-    if problems:
-        return 1, [f"refused: {p}" for p in problems]
-    code, refusal, words = steward_owner.yes_of(Path(root), Path(said), by)
-    if refusal:
-        return code, [refusal]
-    if not words or not steward_voice.is_yes(words):
-        return 1, ["clean-rehearsal: not accepted"]
-    who = f" (by {by})" if by else ""
-    code, out = remember(
-        root,
-        f'clean-rehearsal: accepted because the person said "{" ".join(words.split())}"'
-        f" at {at}{who}",
-    )
-    if code:
-        return code, out
-    before, after = text.split(HEADING, 1)
-    rest = re.search(r"^#", after, re.M)
-    end = rest.start() if rest else len(after)
-    line = f"Accepted: {day} by the maintainers\n"
-    path.write_text(f"{before}{HEADING}{after[:end].rstrip()}\n\n{line}\n{after[end:]}", "utf-8")
-    return 0, [*out, f"accepted: {SPEC} rehearsal record"]
+    return 0, [f"recorded: {SPEC} {HEADING[4:].lower()}; rehearsal_accept.py follows the yes"]
 
 
 def options(args: list[str], allowed: tuple[str, ...]) -> dict[str, str] | None:
@@ -258,22 +212,6 @@ def main(argv: list[str]) -> int:
         code, lines = record(
             Path(opts.get("--root", root)), Path(opts["--installed"]), Path(opts["--clean"])
         )
-        print("\n".join(lines), file=sys.stderr if code else sys.stdout)
-        return code
-    if form == ["accept"] and len(argv) >= 2:
-        opts = options(argv[2:], ("--said", "--at", "--by", "--root"))
-        if (
-            opts is None
-            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", argv[1])
-            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z", opts.get("--at", ""))
-            or not Path(opts.get("--said", "")).is_file()
-        ):
-            print(f"{USAGE} (option: the date, --said or --at)", file=sys.stderr)
-            return 2
-        code, lines = accept(
-            Path(opts.get("--root", root)), argv[1], Path(opts["--said"]), opts["--at"],
-            opts.get("--by"),
-        )  # fmt: skip
         print("\n".join(lines), file=sys.stderr if code else sys.stdout)
         return code
     if form != ["check"] or len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != "--root"):

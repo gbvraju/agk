@@ -1804,7 +1804,7 @@ nothing (ADR-0181). See `docs/specs/0008-upgrade.md` and ADR-0018.
 
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal.py" check [--root KIT_ROOT]
     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal.py" record --installed FILE --clean FILE [--root KIT_ROOT]
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal.py" accept <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN] [--root KIT_ROOT]
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal_accept.py" <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN] [--root KIT_ROOT]
 
 Kit-only, run from the plugin. Checks the rehearsal record (`### Rehearsal record`) in SPEC-0071's proof: an `installed` and a `clean` run of the
 same five briefs, each with its dates and four figures (lead time per brief, tokens per merged pull request, first-review
@@ -1812,7 +1812,7 @@ pass rate, failed checks). It fails, naming the figure and never a value, when o
 by more than 10%. `upgrade.py --clean-repo` refuses without `--rehearsal` until the check passes and the record's
 `Accepted:` line carries the maintainers' date. `check` reads one file, writes nothing, no network (ADR-0617). `record`
 writes the table from two run summaries (JSON: `dates`, `briefs` and the four figures by name), refusing a missing
-figure or other briefs and never writing the acceptance; `accept` writes `Accepted: <date> by the maintainers` and one
+figure or other briefs and never writing the acceptance; `rehearsal_accept.py` writes `Accepted: <date> by the maintainers` and one
 `Setup` entry only on the person's plain yes to a record `check` passes (in team mode a `spec_approvers` login). The
 runbook is `docs/runs/clean-rehearsal.md` (ADR-0936).
 

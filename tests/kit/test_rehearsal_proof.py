@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 import rehearsal
+import rehearsal_accept
 import upgrade
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -201,9 +202,11 @@ def test_record_refuses_a_missing_figure_or_other_briefs(tmp_path, capsys, clean
 def accept(root: Path, tmp_path: Path, words: str, monkeypatch) -> tuple[int, list[str]]:
     entries: list[str] = []
     monkeypatch.setattr(
-        rehearsal, "remember", lambda r, text: entries.append(text) or (0, ["recorded"])
+        rehearsal_accept, "remember", lambda r, text: entries.append(text) or (0, ["recorded"])
     )
-    code, _ = rehearsal.accept(root, "2026-12-05", said(tmp_path, words), "2026-12-05T10:00Z", None)
+    code, _ = rehearsal_accept.accept(
+        root, "2026-12-05", said(tmp_path, words), "2026-12-05T10:00Z", None
+    )
     return code, entries
 
 
@@ -241,8 +244,8 @@ def test_a_held_capability_always_has_a_command_that_writes_its_record():
 
     scripts = ROOT / "scripts" / "agk"
     # reader -> (the module's writer forms that the usage line must name)
-    writers = {"proof_held": ("rehearsal", ("record", "accept")),
-               "accepted": ("eval_record", ("write", "accept"))}  # fmt: skip
+    writers = {"proof_held": (("rehearsal", "record"), ("rehearsal_accept", "<YYYY-MM-DD>")),
+               "accepted": (("eval_record", "write"), ("eval_record", "accept"))}  # fmt: skip
     found = set()
     for path in scripts.glob("*.py"):
         text = path.read_text("utf-8")
@@ -252,6 +255,6 @@ def test_a_held_capability_always_has_a_command_that_writes_its_record():
         found |= {"accepted" for _ in re.findall(r"\beval_record\.accepted\(", text)}
     assert "proof_held" in found
     for reader in found & set(writers):
-        module, forms = writers[reader]
-        usage = (scripts / f"{module}.py").read_text("utf-8")
-        assert all(f" {form} " in usage or f"| {form}" in usage for form in forms), module
+        for module, form in writers[reader]:
+            usage = (scripts / f"{module}.py").read_text("utf-8")
+            assert f"{module}.py {form}" in usage or f"| {form} " in usage, (module, form)

@@ -22,11 +22,13 @@ without a word from the steward. The clean layout of SPEC-0071 is held by the re
    table into SPEC-0071's Proof section. It refuses, naming the figure and never a value, a summary with a missing
    figure or dates, or with briefs that are not the same five as the other run's; it refuses to rewrite an accepted
    record; it never writes an `Accepted:` line. A clean figure worse by more than 10% is written, and `check` fails it.
-2. **The acceptance is the person's yes** (`Q-2268-1`). `rehearsal.py accept <YYYY-MM-DD> --said FILE --at <UTC time>
+2. **The acceptance is the person's yes** (`Q-2268-1`). `rehearsal_accept.py <YYYY-MM-DD> --said FILE --at <UTC time>
    [--by LOGIN]` writes `Accepted: <date> by the maintainers` only when the record passes `check` but for its
    acceptance and the words are a plain yes (in team mode a `spec_approvers` login), through the same
    `steward_owner.yes_of` and `steward_voice.is_yes` that `eval_record.py accept` uses (ADR-0847), and records one
-   `Setup` entry; any other reply writes nothing.
+   `Setup` entry; any other reply writes nothing. It is its own script, not a `rehearsal.py` form as the brief
+   names it, because `init.py` imports `rehearsal.py` and that import must stay on the standard library (REQ-009,
+   `tests/kit_dev/test_init.py`).
 3. **The layout is chosen and said.** `setup.py plan` prints one `Layout:` line, and `--json` a `layout` object:
    `clean` for a project already clean (`[kit] layout = "plugin"`) or a new local project once the proof is held;
    `installed (CI mode keeps the kit in the repository)` for `hosted`, `hybrid` or `pool`; `installed (the clean

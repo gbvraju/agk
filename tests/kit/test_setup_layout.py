@@ -124,7 +124,7 @@ def test_the_steward_guide_asks_before_a_fallback_and_offers_the_move():
         "Yes (recommended) · not now",
         "upgrade.py --clean-repo --write",
         "seven days",
-        "rehearsal.py accept",
+        "rehearsal_accept.py",
     ):
         assert words in text, words
     skill = (ROOT / "skills" / "setup" / "SKILL.md").read_text("utf-8")
