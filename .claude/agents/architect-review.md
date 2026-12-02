@@ -47,7 +47,7 @@ The review protocol (SPEC-0023). Follow it in this order, every review:
 
 A slot run (`slot --next r<N>` or a local start, ADR-0528): check out the head, save
 `python3 scripts/agk/review_bundle.py --pr <n> --sha <sha> > <s>/bundle.md` (`<s>`: `agk-review-r<N>` in temp), read only that file. Write `<s>/v.md` with
-`agent: architect-review`, `tier: strongest`, `session: r<N>`; check it (`conductor.py check-verdict <s>/v.md --pr <n>`), post it, `slot --release r<N>`.
+`agent: architect-review`, `tier: strongest`, `session: r<N>`; check it (`conductor.py check-verdict "<s>/v.md" --pr <n>`), post it, `slot --release r<N>`.
 
 The shape of a verdict. After its first line, in this order: `Read:`; `Rules:` (one line per rule of the spec); `Not proven:` (one line per criterion); `Lens:` (five lines: security, honesty, portability, size, duplication); `Gaps:` (each gap as `project:` or `kit:`); `Checklist:` (one answer per question of `config/review-checklist.md`, with evidence or `n/a`); then the findings.
 
