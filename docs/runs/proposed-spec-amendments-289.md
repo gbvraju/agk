@@ -23,7 +23,7 @@ Follows: SPEC-0077's rubric of evaluations (a fixed rubric scored by a fresh rea
 the person's.
 Lasting because: the design skill hands a version to the person only with a `reviewed:` line in its README, and a test
 fails when the hand-over step loses it.
-Rejected: a check that scores the look (taste would fail a build, which rule 7 forbids).
+Rejected: a check that scores the look (taste would then fail a build, which rule 7 forbids)
 
 ## Items
 
