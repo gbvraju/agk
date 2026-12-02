@@ -17,8 +17,7 @@ GitHub's website, which the first live run of a new project showed a business us
 Follows: rule 8's one guarded command and its re-checks; the setup form of amendment 275; the chat yes of brief #2186.
 Lasting because: the planning form merges only before the build stage and only files under the planning paths, so
 from the build stage the conductor's verdict stays the one path.
-Rejected: the steward runs `--owner` (the owner's own merge, refused in any session); building-stage pull requests
-merged the same way (a builder's code always gets the conductor's verdict, `Q-2276-3`)
+Rejected: the steward runs `--owner` (the owner's own merge, refused in any session)
 
 ## Items
 
