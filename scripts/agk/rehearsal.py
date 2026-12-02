@@ -193,11 +193,14 @@ def record(root: Path, installed: Path, clean: Path) -> tuple[int, list[str]]:
 
 
 def options(args: list[str], allowed: tuple[str, ...]) -> dict[str, str] | None:
-    if len(args) % 2:
-        return None
-    pairs = dict(zip(args[::2], args[1::2], strict=True))
-    if len(pairs) != len(args) // 2 or any(k not in allowed for k in pairs):
-        return None
+    """`--name value` pairs, each name of ALLOWED at most once, or None for a bad call."""
+    pairs: dict[str, str] = {}
+    words = iter(args)
+    for name in words:
+        value = next(words, None)
+        if name not in allowed or name in pairs or value is None:
+            return None
+        pairs[name] = value
     return pairs
 
 
