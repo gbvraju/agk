@@ -23,6 +23,8 @@ import pytest  # noqa: E402
 import steward  # noqa: E402
 import steward_voice as voice  # noqa: E402
 
+if not (ROOT / "kit" / "manifest.json").is_file():  # an install, or a copy of the kit's tests
+    pytest.skip("reads the kit's own files (kit/ is kit-only)", allow_module_level=True)
 ROLE = (ROOT / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
 VOICE = (ROOT / "docs" / "guides" / "steward-voice.md").read_text(encoding="utf-8")
 FIRST_RUN = (ROOT / "docs" / "guides" / "steward-first-run.md").read_text(encoding="utf-8")
@@ -64,7 +66,7 @@ def test_req073_the_role_file_says_one_plain_line_before_each_step_and_no_raw_ou
 
 
 def test_req073_the_role_file_stays_open_while_the_person_is_there():
-    assert "never end after each answer" in FLAT and "`end` only when they are done" in FLAT
+    assert "never after each answer" in FLAT and "`end` only when they are done" in FLAT
     assert "`AGK_STEWARD_START=conductor`" in FLAT and "end when your queue is empty" in FLAT
 
 
