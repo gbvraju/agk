@@ -319,9 +319,8 @@ def cmd_check(root: Path) -> int:
     imported = design_import.versions(root)
     held = front_door.design_holds(root)  # SPEC-0073 rule 6, before the no-record return
     liked = (root / design_inspiration.RECORD).is_file()  # brief #2181, ADR-0904
-    fixtures = (root / design_prototype_check.PROJECT_FIXTURES).is_file()  # brief #2281
+    liked = liked or (root / design_prototype_check.PROJECT_FIXTURES).is_file()  # brief #2281
     records = (theme.is_file(), folders, inventory, versions, signoffs, imported, held, liked)
-    records += (fixtures,)
     if not any(records):
         print("ok design (no design record)")
         return 0

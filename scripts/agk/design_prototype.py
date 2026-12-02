@@ -34,17 +34,17 @@ record, source lines and evidence line carried over unchanged (rule 12). Nothing
 every refusal has been checked, and a folder is never overwritten. Files only: no network, no model,
 no process.
 
-`compose(root)` (`design.py prototype --compose`; brief #2281, ADR-0946, SPEC-0037 rules 4 and 6 by
-amendment 288) writes the newest version folder that holds only `screens/`: the bodies the design
-session wrote, `<screen>--<state>.html`, from the pattern library's markup and classes. Each body
-takes the place of the pattern's block inside the same shell, frame and panel, with no list of links
-to other screens: its own tabs, back control, buttons and list rows link on. A body with a `style`
-attribute, a class outside the standard, a script, a `style` or `link` element, an event attribute
-or a reference outside the folder is refused naming the rule and the screen; a state with no body
-keeps the pattern's page and is printed `not composed: <screen>/<state>`. Only `[delivery]
-work_type` `mobile` and `web-app` compose. A version with its pages (or signed off) is never
-recomposed. Fixture slots are filled from the kit's set extended by the project's invented
-`docs/design/fixtures.json`, refused unless it passes the data guard
+`write(root, compose=True)` (`design.py prototype --compose`; brief #2281, ADR-0946, SPEC-0037
+rules 4 and 6 by amendment 288) writes the newest version folder that holds only `screens/`: the
+bodies the design session wrote, `<screen>--<state>.html`, from the pattern library's markup and
+classes. Each body takes the place of the pattern's block inside the same shell, frame and panel,
+with no list of links to other screens: its own tabs, back control, buttons and list rows link on.
+A body with a `style` attribute, a class outside the standard, a script, a `style` or `link`
+element, an event attribute or a reference outside the folder is refused naming the rule and the
+screen; a state with no body keeps the pattern's page and is printed `not composed:
+<screen>/<state>`. Only `[delivery] work_type` `mobile` and `web-app` compose. A version with its
+pages (or signed off) is never recomposed. Fixture slots are filled from the kit's set extended by
+the project's invented `docs/design/fixtures.json`, refused unless it passes the data guard
 (`design_prototype_check.fixture_problems`); a state named by its `languages` list (`te`, `en`)
 writes its page with that `lang`.
 """
@@ -735,13 +735,21 @@ def build(
     return out, theme_out, note
 
 
-def write(root: Path, palette: str | None = None) -> int:
-    agreed(root)
-    version = next_version(root)
-    out, theme_out, note = build(root, version, palette)
+def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
+    """Write the next version, or with COMPOSE the draft version from its bodies (brief #2281)."""
+    if compose:
+        version, bodies = composed(root)
+    else:
+        agreed(root)
+        version, bodies = next_version(root), None
+    out, theme_out, note = build(root, version, palette, bodies)
     folder = root / PROTOTYPE / version
+    for name in sorted(set(bodies or {}) - set(out)):
+        raise CheckError(
+            f"rule 4: {name[:-5]}: the body is for no screen and state of the inventory"
+        )
     try:
-        folder.mkdir(parents=True, exist_ok=False)  # never overwritten
+        folder.mkdir(parents=True, exist_ok=compose)  # never overwritten
     except (FileExistsError, NotADirectoryError):
         raise CheckError(
             f"rule 4: {PROTOTYPE}/{version}/ cannot be made; nothing is overwritten"
@@ -753,6 +761,9 @@ def write(root: Path, palette: str | None = None) -> int:
         copied[ICONS[0]] = ICONS[1]
     for name, source in copied.items():
         (folder / name).write_bytes(source.read_bytes())  # byte-equal to the kit's file
+    for name in sorted(n for n in out if "--" in n and bodies is not None and n not in bodies):
+        screen, state = name[:-5].split("--", 1)
+        print(f"not composed: {screen}/{state}")
     print(f"wrote {PROTOTYPE}/{version}/")
     if theme_out is not None:
         (root / THEME).write_text(theme_out, encoding="utf-8")
@@ -779,17 +790,16 @@ def draft(root: Path) -> str:
     return version
 
 
-def compose(root: Path, palette: str | None = None) -> int:
-    """Brief #2281 answer 1: wrap the session's composed bodies into the version's pages."""
+def composed(root: Path) -> tuple[str, dict[str, str]]:
+    """Brief #2281 answer 1: the draft version and its bodies, each kept to the library."""
     work = playbook_format.declaration(root)[0]
     if work not in SCREEN_FORMS:
         raise CheckError("rule 4: composition is for [delivery] work_type mobile or web-app")
     agreed(root)
     version = draft(root)
-    folder = root / PROTOTYPE / version
     classes = allowed_classes()
     bodies: dict[str, str] = {}
-    for path in sorted((folder / SCREENS).glob("*.html")):
+    for path in sorted((root / PROTOTYPE / version / SCREENS).glob("*.html")):
         text = path.read_text(encoding="utf-8")
         check = Body(classes)
         check.feed(text)
@@ -797,20 +807,4 @@ def compose(root: Path, palette: str | None = None) -> int:
         if check.problem:
             raise CheckError(f"rule 4: {path.stem}: the body holds {check.problem}")
         bodies[path.name] = text.strip("\n")
-    out, theme_out, note = build(root, version, palette, bodies)
-    for name in sorted(set(bodies) - set(out)):
-        raise CheckError(
-            f"rule 4: {name[:-5]}: the body is for no screen and state of the inventory"
-        )
-    for name, text in out.items():
-        (folder / name).write_text(text, encoding="utf-8")
-    for name, source in (*COPIED.items(), ICONS):
-        (folder / name).write_bytes(source.read_bytes())  # byte-equal to the kit's file
-    for name in sorted(n for n in out if "--" in n and n not in bodies):
-        screen, state = name[:-5].split("--", 1)
-        print(f"not composed: {screen}/{state}")
-    print(f"wrote {PROTOTYPE}/{version}/ from {len(bodies)} composed screens")
-    if theme_out is not None:
-        (root / THEME).write_text(theme_out, encoding="utf-8")
-        print(note)
-    return 0
+    return version, bodies

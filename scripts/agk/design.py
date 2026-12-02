@@ -237,7 +237,7 @@ def cmd_prototype(root: Path, opts: dict[str, str]) -> int:
     if set(opts) - {"root", "palette", "compose"}:
         raise UsageError("prototype takes only --root, --palette and --compose")
     if "compose" in opts:  # brief #2281: the session's composed screen bodies
-        return design_prototype.compose(root, opts.get("palette"))
+        return design_prototype.write(root, opts.get("palette"), compose=True)
     return design_prototype.write(root, opts.get("palette"))
 
 
