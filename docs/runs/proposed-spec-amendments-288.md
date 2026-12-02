@@ -21,7 +21,7 @@ from nothing else".
 Follows: rule 1's pattern library as the only markup, rule 5's runtime unchanged and rule 9's freeze.
 Lasting because: `check_design.py` fails a composed version whose screen is plain links or whose flow is walkable only
 from the panel, and the data guard runs on the project's fixture file at write and in the check.
-Rejected: free-form screens by the model (the checks could no longer hold the standard's markup).
+Rejected: free-form screens by the model (the checks could no longer hold the standard's markup)
 
 ## Items
 
