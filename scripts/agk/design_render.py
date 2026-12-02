@@ -30,6 +30,15 @@ which hides its presenter panel (brief #2279), so the record and the shots are o
 leaves the machine; `proxied(port)` is the flags of the one call through `design_compare.py`'s files
 server (ADR-0762). Messages name the rule, never a value; a found browser that fails adds one
 fixed cause, `design.browser_cause` (brief #1876, ADR-0779).
+
+The review shots (brief #2282, ADR-0947, amendment 289): for `work_type` `mobile` and `web-app`
+`reflow` also writes `screenshots/review-<page>-<width>-<mode>.png` of `index.html` and each page at
+`design_standard.review_sizes` (390 x 844 in the phone frame; 1280 for a web app), screen only, in
+light and dark, and `screenshots/review.json`, `{"version", "work_type", "review": "not run",
+"entries": [{"page", "width", "height", "mode", "result"}]}`, `result` `ok` or `not run`. With
+no browser, or with `render = false` in `[design]` (the boolean; a command string is rule 11's),
+every entry reads `not run` and no screenshot is made; another work type gets neither. The fresh
+reviewer reads those shots.
 """
 
 from __future__ import annotations
@@ -50,7 +59,7 @@ import design
 import design_prototype_check
 import design_signoff
 import design_standard
-from common import CheckError
+from common import CheckError, config_source
 
 BREAKPOINTS = design_standard.BREAKPOINTS  # the web widths, as `design_compare.py` reads them
 HEIGHT = 800
@@ -65,6 +74,8 @@ MARK = re.compile(r'id="agk-reflow">(ok|sideways)<')
 PAGE = re.compile(r"^[a-z0-9][a-z0-9-]*--[a-z0-9][a-z0-9-]*\.html$")
 REFLOW = "reflow.json"
 NO_BROWSER = "design: no headless browser found; reflow not run"
+REVIEW = "review.json"
+RENDER_OFF = "design: [design] render is false; screenshots skipped, the review reads not run"
 WRAPPER = (
     '<!doctype html><html><body style="margin:0"><iframe style="width:{width}px;height:{height}px;'
     'border:0" src="{src}" onload="var d=this.contentDocument.documentElement;'
@@ -350,7 +361,8 @@ def reflow(root: Path, version: str) -> int:
     """`design.py screenshots --version`: the screenshots and `reflow.json` of a version."""
     folder = version_folder(root, version)
     out = folder / design_signoff.SCREENSHOTS
-    browser = find_browser()
+    off = render_off(root)
+    browser = None if off else find_browser()
     entries, sideways = [], []
     phone = design_prototype_check.phone_version(folder)
     if browser is not None:
@@ -376,11 +388,46 @@ def reflow(root: Path, version: str) -> int:
     out.mkdir(exist_ok=True)
     text = json.dumps({"version": version, "entries": entries}, indent=2) + "\n"
     (out / REFLOW).write_text(text, encoding="utf-8")
+    review_shots(root, version, folder, browser)
     if browser is None:
-        print(NO_BROWSER)
+        print(RENDER_OFF if off else NO_BROWSER)
         return 0
     where = f"{design_signoff.PROTOTYPE}/{version}/{design_signoff.SCREENSHOTS}/"
     print(f"wrote {len(entries)} screenshots and {REFLOW} in {where}")
     for line in sideways:
         print(f"sideways: {line}")
     return 0
+
+
+def render_off(root: Path) -> bool:
+    """True when `[design] render` is the boolean false (brief #2282 answer 5)."""
+    try:
+        section = config_source(root).get("design", {})
+    except (OSError, UnicodeDecodeError, ValueError):
+        return False
+    return isinstance(section, dict) and section.get("render") is False
+
+
+def review_shots(root: Path, version: str, folder: Path, browser: str | None) -> None:
+    """The review shots and `screenshots/review.json` of a version (brief #2282)."""
+    import playbook_format
+
+    work = playbook_format.declaration(root)[0]
+    if not design_standard.review_sizes(work):
+        return  # any other work type keeps today's screenshots
+    entries = []
+    shots = folder / design_signoff.SCREENSHOTS
+    index = ["index.html"] if (folder / "index.html").is_file() else []
+    for name in [*index, *pages(folder)]:
+        for width, height in design_standard.review_sizes(work):
+            for mode in MODES:
+                entry = {"page": name, "width": width, "height": height, "mode": mode}
+                shot = shots / f"review-{name[:-5]}-{width}-{mode}.png"
+                if browser is not None:
+                    # a phone-wide shot in the phone wrapper, the web width as a page; screen only
+                    phone = width < design_standard.BREAKPOINTS[1]
+                    shoot(browser, folder / name, width, mode, shot, height if phone else None)
+                entries.append({**entry, "result": "not run" if browser is None else "ok"})
+    record = {"version": version, "work_type": work, "review": "not run", "entries": entries}
+    path = folder / design_signoff.SCREENSHOTS / REVIEW
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
