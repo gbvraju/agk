@@ -16,18 +16,29 @@ the standard's roles in a mode is written as the first one-per-cent shade toward
 white (dark) that passes, with a proposal comment and an `ask the person:` line naming no value
 (ADR-0770). The theme is read by the data guard before it is returned. Nothing of
 `docs/design/imported/` is read (rule 13). Files only: no network, no model, nothing written.
+
+For `[delivery] work_type` `mobile` and `web-app` (brief #2280, ADR-0945, amendment 287): with no
+brand colour the theme block takes the recommended palette of `PALETTES` (each passes every accent
+pair in light and dark), the primary line stays a placeholder (at risk) and `palette_ask()` offers
+`offered()` to the person; `palette=<name>` writes that palette with the primary line's source
+`the person's choice, <date>`, and an unknown name is refused naming the setting `--palette`. The
+layout block gains `- style: <preset>` and its density from `docs/design/inspirations.md`
+(`style_of`). Any other work type gets today's theme.
 """
 
 from __future__ import annotations
 
 import re
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import design_inspiration
 import design_standard
 import guard
+import playbook_format
 from check_design import contrast
 from common import CheckError
 
@@ -56,6 +67,59 @@ NO_SHADE = (
     "ask the person: The brand colour reads below 4.5:1 on the page in {modes} and no shade of it "
     "passes (rule 7); which colour should the theme use?"
 )
+
+
+# The accessible accent palettes (brief #2280 answer 3): (name, words, light shade, dark shade).
+PALETTES = (
+    ("blue", "Blue like the ride apps", "#1a56db", "#8ab4ff"),
+    ("green", "green", "#1e7b34", "#6dd58c"),
+    ("deep-orange", "deep orange", "#b4410b", "#ffab70"),
+    ("purple", "purple", "#6b3fc4", "#c4a7ff"),
+    ("teal", "teal", "#0b6e6e", "#5fd4d0"),
+)
+OFFERED = 3
+STYLED = ("mobile", "web-app")  # the work types with the palettes, presets and icons
+CALM_WORDS = re.compile(r"(?i)\b(calm|quiet|spacious|space|airy|minimal)\b")
+RIDE_WORDS = re.compile(r"(?i)\bride\b")
+RIDE_PATTERNS = set(design_standard.MOBILE_PATTERNS) | {
+    "map with bottom sheet",
+    "live status",
+    "booking steps",
+    "chat",
+    "feed",
+    "checkout and payment",
+}
+PALETTE_REFUSAL = "rule 2: the setting --palette is not one of the kit's palettes"
+
+
+def offered() -> tuple[tuple[str, str, str, str], ...]:
+    """The palettes offered when no brand colour was given; the first is recommended."""
+    return PALETTES[:OFFERED]
+
+
+def palette_ask() -> str:
+    words = [w for _, w, _, _ in offered()]
+    choices = f"{words[0]} (recommended), " + ", ".join(words[1:-1])
+    choices = (choices + " or " if len(words) > 2 else choices.rstrip(", ") + " or ") + words[-1]
+    return (
+        "ask the person: No brand colour was given. Which colours should the app use: "
+        f"{choices}? Until you choose, the prototype uses the recommended one."
+    )
+
+
+def style_of(root: Path) -> str | None:
+    """The preset the first inspiration maps to (brief #2280 answer 4); None with no record."""
+    path = root / design_inspiration.RECORD
+    if not path.is_file() or design_inspiration.problems(root):
+        return None
+    text = path.read_text(encoding="utf-8")
+    liked = " ".join(re.findall(r"(?m)^- Liked:(.*)$", text))
+    if CALM_WORDS.search(liked):
+        return "calm"
+    patterns = [p for p, _ in design_inspiration.proposed(root)]
+    if RIDE_WORDS.search(liked) or (patterns and patterns[0] in RIDE_PATTERNS):
+        return "ride"
+    return "office"
 
 
 def answers(root: Path) -> list[tuple[str, str, str]]:
@@ -157,11 +221,21 @@ def shade(colour: str, mode: str) -> str | None:
     return None
 
 
-def theme_block(template: str, primary: str | None, font: str | None) -> tuple[str, list[str]]:
-    """The template's theme block with the brand's accent and font, and the lines to print."""
+def theme_block(
+    template: str,
+    primary: str | None,
+    font: str | None,
+    palette: tuple[str, str, str, str] | None = None,
+) -> tuple[str, list[str]]:
+    """The template's theme block with the brand's accent and font, and the lines to print; with
+    PALETTE and no PRIMARY, the palette's light and dark accents."""
     found = design_standard._theme_block(template)
     light, dark = (dict(found[0]), dict(found[1])) if found else ({}, {})
     proposed, failed = [], []
+    if palette and not primary:
+        for mode, values, colour in (("light", light, palette[2]), ("dark", dark, palette[3])):
+            values["--color-accent"] = colour
+            values["--color-on-accent"] = on_accent(colour, mode)
     if primary:
         for mode, values in (("light", light), ("dark", dark)):
             chosen = shade(primary, mode)
@@ -194,17 +268,42 @@ def theme_block(template: str, primary: str | None, font: str | None) -> tuple[s
     return "\n".join(lines) + "\n", notes
 
 
-def theme_text(root: Path, evidence: str) -> tuple[str, list[str]]:
-    """(the new theme for EVIDENCE, the lines to print); refuses a theme the data guard flags."""
+def theme_text(
+    root: Path, evidence: str, palette: str | None = None, date: str | None = None
+) -> tuple[str, list[str]]:
+    """(the new theme for EVIDENCE, the lines to print); refuses a theme the data guard flags and
+    an unknown PALETTE, naming the setting."""
+    chosen = None
+    if palette is not None:
+        chosen = next((p for p in PALETTES if p[0] == palette), None)
+        if chosen is None:
+            raise CheckError(PALETTE_REFUSAL)
     text = TEMPLATE.read_text(encoding="utf-8").replace("{{evidence}}", evidence)
     values, notes = brand(root)
+    styled = playbook_format.declaration(root)[0] in STYLED
+    use = None
+    if styled and "primary" not in values:  # brief #2280 answer 3: a palette, chosen or not
+        use = chosen or offered()[0]
+        if chosen:
+            day = date or datetime.now(UTC).strftime("%Y-%m-%d")
+            source = f"the person's choice, {day} (palette {chosen[0]})"
+            values["primary"] = (chosen[2], source)
+        else:
+            notes = notes + [palette_ask()]
     if values:
         for key, (value, source) in values.items():
             line = f"- {key}: {value} — source: {source}"
             text = re.sub(rf"(?m)^- {key}: .*$", line.replace("\\", "\\\\"), text)
     primary, font = (values[k][0] if k in values else "" for k in ("primary", "font"))
-    if primary or font:
-        block, more = theme_block(text, primary, font)
+    if chosen and values.get("primary", ("", ""))[0] == chosen[2]:
+        primary = ""  # the palette's own shades, light and dark
+    style = style_of(root) if styled else None
+    if style:  # brief #2280 answer 4: the preset and its density in the layout block
+        density = design_standard.PRESETS[style]
+        text = re.sub(r"(?m)^- density: .*$", f"- density: {density}", text, count=1)
+        text = re.sub(r"(?m)^(- alignment: .*)$", rf"\1\n- style: {style}", text, count=1)
+    if primary or font or use:
+        block, more = theme_block(text, primary, font, use)
         fence = r"(?s)(## Theme\n\n```css\n).*?(```)"
         text = re.sub(fence, lambda m: m.group(1) + block + m.group(2), text)
         notes += more
