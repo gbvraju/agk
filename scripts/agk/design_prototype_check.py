@@ -90,7 +90,8 @@ FRAMED_FROM = 1  # the first runtime of the framed prototype; an older one keeps
 ICON_FILE = "icons.svg"  # the kit's icon set, copied unchanged (brief #2280, ADR-0945)
 # The SHA-256 of each released icon set of the kit (`design-icons.svg`), oldest first.
 ICON_HASHES = ("cf193c88367cec08be30b29dfef1f442279715cec3ca744e432fa78891b76def",)
-ICON_USE = re.compile(r"^icons\.svg#[a-z][a-z0-9-]*$")
+ICON_USE = re.compile(r"^icons\.svg#([a-z][a-z0-9-]*)$")
+ICON_SYMBOL = re.compile(r'<symbol id="([a-z][a-z0-9-]*)"')
 # The values of the kit's fixture set, `fixtures.json` (a kit test keeps them equal).
 FIXTURE_EMAILS = ("ada.fenwick@example.com", "tomas.okafor@example.org")
 FIXTURE_HOSTS = ("www.example.org",)
@@ -854,19 +855,22 @@ def frame_problems(root: Path, version: str) -> list[str]:
 
 
 class Icons(HTMLParser):
-    """Each tab and primary action of a page, and whether it holds an icon of the icon file."""
+    """Each tab and primary action of a page, and whether it holds an icon that names a symbol of
+    the version's icon file (SYMBOLS)."""
 
     VOID = Frame.VOID
 
-    def __init__(self) -> None:
+    def __init__(self, symbols: set[str]) -> None:
         super().__init__(convert_charrefs=True)
+        self.symbols = symbols
         self.open: list[list] = []  # [tag, needs an icon, has one] per open element
         self.missing = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         found = dict(attrs)
         classes = set(str(found.get("class") or "").split())
-        if tag == "use" and ICON_USE.match(str(found.get("href") or "")):
+        named = ICON_USE.match(str(found.get("href") or ""))
+        if tag == "use" and named and named.group(1) in self.symbols:
             for item in self.open:
                 item[2] = True
         if tag in self.VOID:
@@ -885,7 +889,7 @@ class Icons(HTMLParser):
 def icon_problems(root: Path, version: str) -> list[str]:
     """Brief #2280 (ADR-0945, SPEC-0037 rule 1 by amendment 287): a version's `icons.svg` that is
     not a released icon set, and in a phone version holding it, a tab or primary action without an
-    icon of it, naming the screen. [] for a version with no `icons.svg`."""
+    icon whose name is a symbol of it, naming the screen. [] for a version with no `icons.svg`."""
     folder = root / PROTOTYPE / version
     icons = folder / ICON_FILE
     if not icons.is_file():
@@ -897,12 +901,13 @@ def icon_problems(root: Path, version: str) -> list[str]:
         out.append(f"rule 1: {rel}/{ICON_FILE}: the icon file is not the kit's icon set")
     if not phone_version(folder):
         return out
+    symbols = set(ICON_SYMBOL.findall(data.decode("utf-8", errors="replace")))
     for path in sorted(folder.glob("*.html")):
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue  # version_problems names it
-        page = Icons()
+        page = Icons(symbols)
         page.feed(text)
         page.close()
         if page.missing:

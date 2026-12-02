@@ -44,7 +44,7 @@ apps") changed nothing on the screens.
    unknown style fails the theme check naming the layout block, never the value.
 5. **The check.** `design_prototype_check.icon_problems` (called by `check_design.py`) fails, as rule 1, a version's
    `icons.svg` whose SHA-256 is not in `ICON_HASHES`, and, in a phone version that holds `icons.svg`, a tab or a
-   primary action with no icon of it, naming the screen. A `use` reference outside the folder fails as a link (rule 7).
+   primary action with no `use` naming a `<symbol id>` of that file, naming the screen. A `use` reference outside the folder fails as a link (rule 7).
 
 ## Consequences
 

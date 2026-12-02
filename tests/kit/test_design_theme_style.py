@@ -254,3 +254,14 @@ def test_req044_other_work_types_write_no_icons(tmp_path):
         text = page.read_text(encoding="utf-8")
         assert 'class="icon"' not in text and "data-style" not in text
     assert fails(check(root)) == []
+
+
+def test_req044_a_tab_naming_an_icon_the_file_lacks_fails_naming_the_screen(tmp_path):
+    """REQ-044: brief #2280 answer 7 ("no icon from the version's icons.svg"; fix list item 1)."""
+    root = project(tmp_path)
+    folder = prototype(root)
+    page = next(p for p in sorted(folder.glob("*.html")) if 'class="tab"' in p.read_text())
+    text = page.read_text(encoding="utf-8")
+    page.write_text(text.replace('icons.svg#home"', 'icons.svg#no-such-icon"'), encoding="utf-8")
+    found = fails(check(root))
+    assert any(page.stem in f and "rule 1" in f and "icon" in f for f in found), found
