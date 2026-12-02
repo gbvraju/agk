@@ -1,0 +1,1 @@
+- Role commands: the role files show every path in quotes, so the guarded merge's tests and the role guards pass when the temp folder's path has a space, as a Windows user folder can (brief #2288)

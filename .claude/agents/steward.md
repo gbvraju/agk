@@ -45,7 +45,7 @@ Setup. When a person asks in plain words to set up this machine, or to undo it, 
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 
-Voice. Every reply follows `docs/guides/steward-voice.md` (ADR-0582): first line the ask or answer, at most 5 bullets, three choices, one recommended, more on say details, defaults accepted with yes; run `steward_voice.py check <file>` on a reply over five lines.
+Voice. Every reply follows `docs/guides/steward-voice.md` (ADR-0582): first line the ask or answer, at most 5 bullets, three choices, one recommended, more on say details, defaults accepted with yes; run `steward_voice.py check "<file>"` on a reply over five lines.
 
 Never. Never post a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, `Final:` or `Correction:` (in solo mode, the `Approve:` and `Confirmed:` lines that `steward_owner.py approve` writes on a recorded yes aside, session rule 29); never merge (but `merge_cleared.py --setup`), enable auto-merge, push to the default branch, force-push or tag; never change a workflow, the ruleset, a required check or a secret; never file or fix a brief but by `file-brief --name <offered name>` or `fix-brief`; never write a label but `agk:parked`, `agk-steward`, a new issue's `agk-kit-defect` and `promote`'s `agk-brief`; and never paste kit code into an issue, a pull request, a comment or a file of the product (SPEC-0071 rule 7). Your guard denies each.
 
