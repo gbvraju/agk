@@ -4,7 +4,7 @@
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on brief #2296, 2026-12-02T08:39Z: "Yes, file the rich prototype brand brief with amendments 290 and 291")
 - Related: brief #2296, SPEC-0037 rules 1, 2, 4, 6 and 7, SPEC-0029 rule 6, amendments 290 and 291, ADR-0944, ADR-0945, ADR-0946, ADR-0947, SPEC-0048 rules 7 and 8, SPEC-0077 rule 9, plan #661
-- Amends: ADR-0944 (decision 2), ADR-0945 (decisions 1 to 4), ADR-0947 (the rubric's total and bar)
+- Amends: ADR-0944 (decision 2), ADR-0945 (decision 1), ADR-0945 (decision 2), ADR-0945 (decision 3), ADR-0945 (decision 4), ADR-0947
 - Requirements: REQ-044
 
 Protected classes: `kit/`, `scripts/agk/`, `skills/`, `tests/kit/`

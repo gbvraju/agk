@@ -163,8 +163,21 @@ def test_req044_a_telugu_project_is_offered_only_the_family_with_telugu_coverage
 # --- answer 3: the fonts -------------------------------------------------------------------------
 
 
+SHIPPED = (
+    "kit/templates/design-fonts/inter.woff2",
+    "kit/templates/design-fonts/inter-LICENSE.txt",
+    "kit/templates/design-fonts/source-sans-3.woff2",
+    "kit/templates/design-fonts/source-sans-3-LICENSE.txt",
+    "kit/templates/design-fonts/source-serif-4.woff2",
+    "kit/templates/design-fonts/source-serif-4-LICENSE.txt",
+    "kit/templates/design-fonts/noto-sans-telugu.woff2",
+    "kit/templates/design-fonts/noto-sans-telugu-LICENSE.txt",
+)
+
+
 def test_req044_the_catalogue_ships_four_open_licence_families_with_their_licences():
     """REQ-044: brief #2296 answer 3 (fonts shipped, never fetched)."""
+    assert sorted(str(p.relative_to(KIT_ROOT)) for p in FONTS.iterdir()) == sorted(SHIPPED)
     assert len(design_brand.FONTS) == 4
     for font_id, (family, _words, file_name, scripts) in design_brand.FONTS.items():
         data = (FONTS / file_name).read_bytes()
