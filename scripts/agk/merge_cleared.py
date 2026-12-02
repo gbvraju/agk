@@ -222,6 +222,15 @@ Brief #2269 (ADR-0937, amendment 275): in solo mode with `[steward] run_setup` o
 on the person's recorded yes; it merges only a first install's one setup pull request (no
 `agk.toml` on the default branch, the `agk/install` branch, the manifest's files only, one person
 listed, every check green, in local mode the evidence record) and otherwise prints one `held:` line.
+
+Brief #2276 (ADR-0942, amendment 280): in solo mode with `[steward] hands = "steward"`, before the
+build stage, the steward runs
+
+    python3 scripts/agk/merge_cleared.py --planning --pr <n> <sha>
+
+on the person's recorded yes for that head; it merges only a pull request whose every file lies
+under the planning paths, with a protected class's ADR beside it, every check green and, in local
+mode, the evidence record, and otherwise prints one `held:` line.
 """
 
 from __future__ import annotations
@@ -3755,6 +3764,152 @@ def setup_guarded(root: Path, number: int, sha: str) -> tuple[str, int]:
     return f"{prefix} merged {merged[:12]} (setup)", EXIT_CLEARED
 
 
+# --- brief #2276 (ADR-0942, SPEC-0039 rule 8 by amendment 280): the planning form ---------------
+
+PLANNING_PATHS = (  # answer 3: what a planning skill writes before the build stage
+    "constitution/vision.md", "docs/adr/", "docs/sources/", "docs/discovery/", "docs/research/",
+    "docs/design/", "docs/specs/", "docs/requirements.md", "docs/plan/", "docs/parts.md",
+    "docs/architecture.md",
+)  # fmt: skip
+PLANNING_ADR = re.compile(r"docs/adr/\d{4}-[^/]+\.md")
+BUILD_STAGE = "the build stage: the conductor merges (setting: the agk-conductor issue)"
+
+
+def planning_args(argv: list[str]) -> tuple[int, str] | None:
+    """`--planning --pr <n> <sha>`, exactly (answer 3): (the number, the sha), else None."""
+    if len(argv) != 4 or argv[:2] != ["--planning", "--pr"] or not NUMBER.fullmatch(argv[2]):
+        return None
+    return (int(argv[2]), argv[3]) if SHA.fullmatch(argv[3]) else None
+
+
+def planning_class(name: str, kit: set[str]) -> str | None:
+    """None for a file under the planning paths that is not one of the kit's own files, else its
+    path class: the kit's manifest, or the top folder (with its slash) or the file's name."""
+    if not any(name == p or (p.endswith("/") and name.startswith(p)) for p in PLANNING_PATHS):
+        top, slash, _ = name.partition("/")
+        return top + slash
+    return SETUP_MANIFEST if name in kit else None
+
+
+def planning_kit_files(root: Path) -> set[str]:
+    """The kit's own files (the manifest's `verbatim` list), which a planning change never
+    touches; an unreadable manifest refuses (fails closed)."""
+    try:
+        path = kit_root.kit_file(root, SETUP_MANIFEST)
+        if not path.is_file():
+            path = kit_root.plugin_root(root) / SETUP_MANIFEST
+        return {str(n) for n in json.loads(path.read_text(encoding="utf-8"))["verbatim"]}
+    except (OSError, ValueError, KeyError, TypeError, kit_root.Refused):
+        raise Refused("the kit's manifest cannot be read (path class: kit/manifest.json)") from None
+
+
+def planning_mode(data: dict) -> bool:
+    """Answers 1 and 6: refuses personal and team mode naming the setting; holds `hands =
+    "person"`; whether the person approves in the chat."""
+    from config import HANDS, hands_of  # noqa: PLC0415 - read only for this form
+
+    if "personal" in data:
+        raise Refused("personal mode has no pull request (setting: [personal])")
+    if data.get("review_mode", "solo") != "solo":
+        raise Refused("only solo mode merges a planning change (setting: review_mode)")
+    table = data.get("steward", {})
+    value = table.get("hands") if isinstance(table, dict) else ""
+    if value is not None and value not in HANDS:
+        raise Refused("the [steward] table is refused (setting: steward.hands)")
+    if hands_of(data, value) != "steward":
+        raise Held("the person sends and merges planning changes (setting: steward.hands)")
+    auto_merge_setting(data)  # `auto_merge_method` is read; `auto_merge` itself is not
+    return chat_approvals(data)
+
+
+def planning_files(root: Path, files: list[dict]) -> None:
+    """Answer 3: every changed file (and a renamed file's old name) under the planning paths and
+    none of the kit's own; a protected class needs its ADR in the same pull request
+    (principle 1)."""
+    kit = planning_kit_files(root)
+    names = [str(f.get(k) or "") for f in files for k in ("filename", "previous_filename")]
+    for name in [n for n in names if n] or [""]:
+        if (klass := planning_class(name, kit)) is not None:
+            raise Held(f"a file outside the planning paths (path class: {klass})")
+    if released(files):
+        raise Held("release (rule 5)")
+    adrs = [f for f in files if PLANNING_ADR.fullmatch(str(f.get("filename") or ""))]
+    adr = any(f.get("status") in ("added", "modified", "renamed") for f in adrs)
+    if (klass := protected_class(files)) is not None and not adr:
+        raise Held(f"protected class {klass} without its ADR (principle 1)")
+
+
+def planning_yes(comments: list, number: int, sha: str, person: str, chat: bool) -> None:
+    """Answer 3: the person's recorded yes for this exact head, else held: `head moved` when a
+    yes names another head of this pull request, so the steward asks again."""
+    if setup_yes(comments, number, sha, person, chat):
+        return
+    for item in comments:
+        found = OWNER_LIFT.fullmatch(first_line(item)) if isinstance(item, dict) else None
+        if found and int(found[1]) == number and found[2] != sha:
+            raise Held("head moved since the yes (rule 6)")
+    raise Held("no recorded yes for this head (setting: [steward] approvals)")
+
+
+def planning_outcome(root: Path, number: int, sha: str) -> str:
+    """Answer 3: the merge of a planning change on the person's recorded yes for its head."""
+    from steward_evidence import building, stage_of  # noqa: PLC0415 - read only for this form
+
+    repo = repo_of(root)
+    branch = default_branch(root)
+    base = fetched_base(root, branch, number, sha)
+    if base is None:
+        raise Refused("the default branch or the head cannot be fetched (setting: remote origin)")
+    try:
+        data = tomllib.loads(show(root, base, "agk.toml") or "")
+    except tomllib.TOMLDecodeError:
+        raise Refused("agk.toml of the default branch is not TOML (path class: agk.toml)") from None
+    chat = planning_mode(data)
+    endpoint = f"repos/{repo}/issues?labels=agk-conductor&state=open&per_page=1"
+    running = bool(read_pages(endpoint, "the conductor issue"))
+    if building(stage_of(root, datetime.now(UTC).date(), running)):
+        raise Held(BUILD_STAGE)
+    people = parse(show(root, base, CONFIG) or "")
+    listed = {str(p).lstrip("@").lower() for p in [*authors_of(people), *approvers_of(people)]}
+    user = str(read_json("user", dict, "the signed-in account").get("login") or "").lower()
+    if len(listed) != 1 or listed != {user}:
+        raise Held(SETUP_ONE)
+    pull = read_json(f"repos/{repo}/pulls/{number}", dict, "the pull request")
+    head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+    if head.get("sha") != sha:
+        raise Held("head moved (rule 6)")
+    if pull.get("state") != "open" or pull.get("draft"):
+        raise Held("draft (rule 5)")
+    planning_files(root, read_pages(f"repos/{repo}/pulls/{number}/files", "the changed files"))
+    setup_checks(repo, sha, required_of(data))
+    if execution_setting(data) == "local" and not setup_evidence(root, sha):
+        raise Held("no passing evidence record for this head (rule 4)")
+    planning_yes(read_comments(repo, number), number, sha, user, chat)
+    if would_be_merge(root, branch, number, sha)[0] is None:
+        raise Held(f"{WOULD_BE}: fail")
+    with merge_lock(root):
+        merged = merge_pull(repo, number, sha, [f"{MERGED_BY} (planning, the person's yes)"], True)
+    line = f"Merged: #{number} {sha[:12]} as {merged[:12]} on the person's recorded yes (planning)"
+    write_once([f"repos/{repo}/issues/{number}/comments", "-f", f"body={line}"])  # a POST
+    return merged
+
+
+def planning_guarded(root: Path, number: int, sha: str) -> tuple[str, int]:
+    """`--planning`: its one line and exit code, as `setup_guarded`."""
+    prefix = f"merge-cleared #{number} {sha[:12]}:"
+    try:
+        merged = planning_outcome(root, number, sha)
+    except Held as err:
+        return f"{prefix} held: {err}", EXIT_HELD
+    except Refused as err:
+        return f"{prefix} refused: {err}", err.code
+    except CheckError as err:
+        return f"{prefix} refused: {err}", EXIT_REFUSED
+    except Unreadable as err:
+        return f"{prefix} refused: GitHub cannot be read ({err})", EXIT_UNREADABLE
+    return f"{prefix} merged {merged[:12]} (planning)", EXIT_CLEARED
+
+
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     utf8_output()
     argv = sys.argv[1:] if argv is None else argv
@@ -3780,6 +3935,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         return report_main(int(job[1][0]), job[1][1], job[1][2], here)
     if (setup := setup_args(argv)) is not None:  # brief #2269 (ADR-0937)
         line, code = setup_guarded(Path.cwd() if root is None else root, *setup)
+        print(line)
+        return code
+    if (planning := planning_args(argv)) is not None:  # brief #2276 (ADR-0942)
+        line, code = planning_guarded(Path.cwd() if root is None else root, *planning)
         print(line)
         return code
     if (number := owner_args(argv)) is not None:

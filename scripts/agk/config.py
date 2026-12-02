@@ -794,8 +794,10 @@ STEWARD_DEFAULTS = {
     "settle_amendments": False,  # ADR-0813
     "approvals": "chat",  # brief #2229 (ADR-0920): how a solo person approves
     "run_setup": None,  # brief #2250 (ADR-0930): unset follows `review_mode`
+    "hands": None,  # brief #2276 (ADR-0942): who sends and merges planning changes
 }
 APPROVAL_CHANNELS = ("chat", "github")
+HANDS = ("steward", "person")
 STEWARD_SWITCHES = ("fix_briefs", "settle_amendments", "run_setup")  # ADR-0714, #1957, ADR-0930
 
 
@@ -812,7 +814,10 @@ def steward_settings(root: Path) -> dict:
     clause (`settle_refusal` names principle 6). `approvals`: `"chat"` (unset) or `"github"`, how a
     solo person approves (brief #2229, ADR-0920). `run_setup`: whether the steward runs the
     day-zero and setup settings commands itself after the person's one yes (brief #2250,
-    ADR-0930); unset, `true` when `review_mode` is `"solo"` or unset, `false` in team mode."""
+    ADR-0930); unset, `true` when `review_mode` is `"solo"` or unset, `false` in team mode.
+    `hands`: `"steward"` or `"person"`, who sends and merges a planning change (brief #2276,
+    ADR-0942); unset, `"steward"` in solo mode and `"person"` in team mode; personal mode
+    (SPEC-0041) reads `"person"`."""
     try:
         source = config_source(root)
         table = source.get("steward", {})
@@ -825,14 +830,27 @@ def steward_settings(root: Path) -> dict:
         ok = isinstance(value, bool) if key in STEWARD_SWITCHES else number or value is False
         if key == "approvals":
             ok = isinstance(value, str) and value in APPROVAL_CHANNELS
+        if key == "hands":
+            ok = isinstance(value, str) and value in HANDS
         if key not in STEWARD_DEFAULTS or not ok:
             raise StewardSettingError(f"the [steward] table is refused (setting: steward.{key})")
     found = {**STEWARD_DEFAULTS, **table}
     if found["run_setup"] is None:
         found["run_setup"] = source.get("review_mode", "solo") == "solo"
+    found["hands"] = hands_of(source, found["hands"])
     if found["settle_amendments"] is True and not principle_six_applied(root):
         found["settle_amendments"] = False  # refused alone (`settle_refusal`); the rest still read
     return found
+
+
+def hands_of(source: dict, value: object = None) -> str:
+    """`[steward] hands` of a parsed agk.toml SOURCE (brief #2276 answer 1): personal mode reads
+    `"person"`; unset follows `review_mode`."""
+    if "personal" in source:
+        return "person"
+    if value is None:
+        return "steward" if source.get("review_mode", "solo") == "solo" else "person"
+    return str(value)
 
 
 def settle_refusal(root: Path) -> str | None:

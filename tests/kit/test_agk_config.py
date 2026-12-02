@@ -263,7 +263,7 @@ def test_req072_steward_hands_follows_review_mode_and_refuses_another_value(tmp_
         ('review_mode = "solo"\n[personal]\nforge = "files"\n', "person"),
         ('review_mode = "team"\n[steward]\nhands = "steward"\n', "steward"),
         ('review_mode = "solo"\n[steward]\nhands = "person"\n', "person"),
-        ('review_mode = "solo"\n[personal]\nforge = "files"\n[steward]\nhands = "steward"\n', "person"),
+        ('[personal]\nforge = "files"\n[steward]\nhands = "steward"\n', "person"),
     )
     for text, want in cases:
         (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
