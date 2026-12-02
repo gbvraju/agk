@@ -17,3 +17,8 @@ design standard, `docs/design/theme.md` and the agreed `docs/design/inventory.md
 Sign-off is the person's line `Approve: design {{version}} <full head ID>` on this folder's pull request; a session never
 posts it. Once signed off this folder is frozen: a change is a new version, never an edit in place. `screenshots/` is
 written only by `design.py screenshots`.
+
+The visual review before the person sees this version (`kit/templates/design-review.md`, scored on the phone
+screenshots by a fresh reviewer; advice, never a check and never a sign-off). `design.py review` writes the line:
+
+reviewed: not run
