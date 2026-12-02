@@ -228,9 +228,10 @@ def test_req044_each_flow_walks_from_its_first_screen_through_the_apps_own_links
     seen, page = [], f"{names[0]}--default.html"
     while page not in seen:
         seen.append(page)
-        links = re.findall(r'href="([a-z0-9-]+--[a-z-]+\.html)"', screen_part(
-            (folder / page).read_text(encoding="utf-8")
-        ))
+        links = re.findall(
+            r'href="([a-z0-9-]+--[a-z-]+\.html)"',
+            screen_part((folder / page).read_text(encoding="utf-8")),
+        )
         page = next(link for link in links if link.split("--")[0] != page.split("--")[0])
     assert [p.split("--")[0] for p in seen] == names
 
@@ -270,8 +271,9 @@ def test_req044_a_language_state_page_carries_its_lang(tmp_path):
     root = project(tmp_path)
     path = root / "docs/design/inventory.md"
     path.write_text(
-        path.read_text(encoding="utf-8").replace("- State offline: yes", "- State offline: yes\n"
-                                                 "- State te: yes"),
+        path.read_text(encoding="utf-8").replace(
+            "- State offline: yes", "- State offline: yes\n- State te: yes"
+        ),
         encoding="utf-8",
     )
     resign(root)
@@ -284,10 +286,10 @@ def test_req044_a_language_state_page_carries_its_lang(tmp_path):
     )
     out = composed(root)
     text = (out / f"{first}--te.html").read_text(encoding="utf-8")
-    assert '<html lang="te"' in text and "ఈరోజు ఆర్డర్లు" in text
+    assert re.search(r'<html\b[^>]* lang="te"', text) and "ఈరోజు ఆర్డర్లు" in text
     panel = text.split("data-presenter", 1)[1].split("</aside>", 1)[0]
     assert f'href="{first}--te.html"' in panel
-    assert '<html lang="en"' in (out / f"{first}--default.html").read_text(encoding="utf-8")
+    assert re.search(r'<html\b[^>]* lang="en"', (out / f"{first}--default.html").read_text("utf-8"))
 
 
 # --- answers 5 and 6: settings and edge cases ---------------------------------------------------
