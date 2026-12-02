@@ -20,11 +20,12 @@ app's screen, which for `mobile` is drawn in the standard's phone frame. Since b
 work type than `mobile` is drawn in the browser frame, with the width switch (desktop 1280, tablet
 834, phone 390 px) in the panel; an inventory with no screens writes no version (rule 4).
 `theme.css` loads the catalogue fonts its stacks name by `@font-face`, copied from the kit's
-`design-fonts/`, and the chosen logo of the brand kit is copied as `logo.svg`. A page is the pattern's block of
-`kit/templates/design-patterns.md` for its state (a state the standard does not name uses the
-`default` block), its fixture slots filled from `kit/templates/design-prototype/fixtures.json`
-alone, inside `page.html`, with a state bar of plain relative links, plain relative links to the
-screens of its `- Links to:` line and, on a demo step, plain links to the previous and next step.
+`design-fonts/`, and the chosen logo of the brand kit is copied as `logo.svg`. A page is the
+pattern's block of `kit/templates/design-patterns.md` for its state (a state the standard does not
+name uses the `default` block), its fixture slots filled from
+`kit/templates/design-prototype/fixtures.json` alone, inside `page.html`, with a state bar of plain
+relative links, plain relative links to the screens of its `- Links to:` line and, on a demo step,
+plain links to the previous and next step.
 
 It refuses, naming the rule and never a value: an inventory that does not exist or does not pass its
 check; an inventory whose digest has no `inventory` row in `docs/design/signoffs.md` (rule 3); a
