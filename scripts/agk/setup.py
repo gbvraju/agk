@@ -52,7 +52,8 @@ mode.
 `<git dir>/agk/setup.json`: with `--yes` it deletes each recorded scheduler task by its name and
 prepares the reverse of each proposed setting the default branch still holds, on a new branch with
 the project's next ADR; it uninstalls nothing, deletes no file and commits or pushes nothing.
-`install` (rule 7) installs, after `--yes`, each tool missing or below the one `MINIMUM` table:
+`install` (rule 7) installs, after `--yes`, each tool missing or below the one `MINIMUM` table (with
+`make`, `ruff` and `pytest`, which the checks run; brief #2298, ADR-0953):
 native Windows through winget (build (c), ADR-0620); Linux and cloud virtual machines (build (e),
 ADR-0622) through apt or dnf, with Node.js, gitleaks and Claude Code by `setup_linux.sh`'s steps;
 on macOS it prints one line and changes nothing.
@@ -104,18 +105,20 @@ GIB = 1024**3
 MINIMUM = {  # rule 7's one table, read by every platform script and the tests (ADR-0620, verify)
     "python": "3.11", "git": "2.43", "gh": "2.45", "claude": "2.0", "node": "20",
     "podman": "4.9", "docker": None, "pwsh": "7.6", "wt": "1.23", "gitleaks": "8.30.1",
+    "make": None, "ruff": "0.17.4", "pytest": "9.2.0",  # brief #2298: config/ci-tools.txt's pins
 }  # fmt: skip
+PIP = ("ruff", "pytest")  # brief #2298 (ADR-0953): by `pip --user`, read through `python -m`
 WINGET = {  # build (c): each tool's winget package, in the order installed (verify)
     "python": "Python.Python.3.13", "git": "Git.Git", "gh": "GitHub.cli",
     "node": "OpenJS.NodeJS.LTS", "pwsh": "Microsoft.PowerShell", "wt": "Microsoft.WindowsTerminal",
-    "gitleaks": "Gitleaks.Gitleaks", "podman": "RedHat.Podman",
+    "gitleaks": "Gitleaks.Gitleaks", "make": "ezwinports.make", "podman": "RedHat.Podman",
 }  # fmt: skip
 CLAUDE_INSTALL = [  # Claude Code by its own installer (verify: the Windows installer command)
     "powershell", "-NoProfile", "-Command", "irm https://claude.ai/install.ps1 | iex",
 ]  # fmt: skip
 LINUX_PACKAGES = {  # build (e): each tool's distribution package, per package manager (verify)
-    "apt": {"git": "git", "gh": "gh", "podman": "podman"},
-    "dnf": {"git": "git", "gh": "gh", "podman": "podman"},
+    "apt": {"git": "git", "gh": "gh", "podman": "podman", "make": "make"},
+    "dnf": {"git": "git", "gh": "gh", "podman": "podman", "make": "make"},
 }  # fmt: skip
 LINUX_INSTALL = {"apt": ["apt-get", "install", "-y", "-q"], "dnf": ["dnf", "install", "-y", "-q"]}
 LINUX_REFRESH = {"apt": ["apt-get", "update", "-q"], "dnf": ["dnf", "makecache", "-q"]}
@@ -130,7 +133,7 @@ MAC_LINE = (
 MACHINE_PATH = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
 WINGET_FLAGS = ["--exact", "--source", "winget", "--accept-package-agreements",
                 "--accept-source-agreements", "--disable-interactivity", "--silent"]  # fmt: skip
-CHECKED = ("python", "git", "gh", "claude", "node", "gitleaks")  # every install form's tools
+CHECKED = ("python", "git", "gh", "claude", "node", "gitleaks", "make", *PIP)  # every form's
 WINDOWS_CHECKED = ("pwsh", "wt")  # the native Windows form's further tools (brief #2249)
 PROOF = ("doctor", "kit_test", "container", "dry_plan")
 RESULTS = ("done", "skipped", "waiting", "failed")
@@ -211,6 +214,9 @@ def tool_version(name: str) -> str | None:
         return platform.python_version()
     if name == "wt":  # `wt` opens a window: presence only (verify)
         return "present" if shutil.which("wt") else None
+    if name in PIP:  # brief #2298: `pip --user` may leave its folder off the PATH
+        found = VERSION.search(capture([sys.executable, "-m", name, "--version"]) or "")
+        return found[1] if found else None
     if not shutil.which(name):
         return None
     found = VERSION.search(capture([name, "version" if name == "gitleaks" else "--version"]) or "")
@@ -1048,8 +1054,22 @@ def tool_of(args: list[str]) -> str | None:
     """The tool an install call is for: its winget package, or Claude Code's own installer."""
     if args == CLAUDE_INSTALL:
         return "claude"
+    if pip := pip_tool_of(args):
+        return pip
     ids = {v: k for k, v in WINGET.items()}
     return ids.get(args[3]) if args[:3] == ["winget", "install", "--id"] else None
+
+
+def pip_args(name: str, linux: bool) -> list[str]:
+    """Brief #2298: ruff or pytest at its pin for this user; on Linux past PEP 668's refusal of a
+    distribution's own Python, still only into the user's folder (verify)."""
+    env = ["env", "PIP_BREAK_SYSTEM_PACKAGES=1"] if linux else []
+    return [*env, sys.executable, "-m", "pip", "install", "--user", f"{name}=={MINIMUM[name]}"]
+
+
+def pip_tool_of(args: list[str]) -> str | None:
+    name = args[-1].split("==", 1)[0] if args[-2:-1] == ["--user"] and "pip" in args else None
+    return name if name in PIP else None
 
 
 def needs(found: str | None, least: str | None) -> bool:
@@ -1062,7 +1082,7 @@ def install_order(tools: dict, engines: bool) -> list[str]:
     names = [n for n in WINGET if n != "podman"]
     if engines and not tools.get("docker"):
         names.append("podman")
-    return [n for n in [*names, "claude"] if needs(tools.get(n), MINIMUM[n])]
+    return [n for n in [*names, "claude", *PIP] if needs(tools.get(n), MINIMUM[n])]
 
 
 def fresh_path() -> str:
@@ -1080,6 +1100,8 @@ def fresh_path() -> str:
 def installed_version(name: str) -> str | None:
     """Read after an install, or when a version is unread: winget's own list for its packages,
     else the tool on the PATH read again (an install does not refresh this process's PATH)."""
+    if name in PIP:
+        return tool_version(name)
     if name not in WINGET:
         where = shutil.which(name, path=fresh_path())
         out = capture([where, "--version"]) if where else None
@@ -1113,6 +1135,7 @@ def windows_install(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[i
     install per missing tool, checked after; a failure stops the run with the tool as it was."""
     tools, engines = machine.get("tools", {}), bool(repo["engines"])
     names = [n for n in WINGET if n != "podman"] + (["podman"] if engines else []) + ["claude"]
+    names += PIP
     tools = {
         n: v if not v or NUMBER.fullmatch(v) or n not in WINGET else installed_version(n) or v
         for n, v in tools.items()
@@ -1127,8 +1150,8 @@ def windows_install(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[i
         stop = stop_line(machine, todo, root)
     for name in [] if stop else todo:
         least = MINIMUM[name]
-        args = CLAUDE_INSTALL if name == "claude" else ["winget", "install", "--id", WINGET[name],
-                                                         *WINGET_FLAGS]  # fmt: skip
+        args = (CLAUDE_INSTALL if name == "claude" else pip_args(name, False) if name in PIP
+                else ["winget", "install", "--id", WINGET[name], *WINGET_FLAGS])  # fmt: skip
         code = run_cmd(args, root)
         found = None if code else installed_version(name)
         if found and not older(found, least):
@@ -1169,6 +1192,8 @@ def is_refresh(args: list[str]) -> bool:
 def linux_tool_of(args: list[str]) -> str | None:
     """The tool a Linux install call is for: its distribution package, or a setup_linux.sh step."""
     rest = unsudo(args)
+    if pip := pip_tool_of(rest):
+        return pip
     if rest[:2] == ["bash", str(SETUP_SH)] and len(rest) > 2:
         return rest[2]
     for manager, verb in LINUX_INSTALL.items():
@@ -1180,6 +1205,8 @@ def linux_tool_of(args: list[str]) -> str | None:
 def linux_version(name: str) -> str | None:
     """Read after an install: the PATH with the installers' own folders (this process keeps its
     PATH); gitleaks tells its version by `gitleaks version`."""
+    if name in PIP:
+        return tool_version(name)
     extra = [os.environ.get("PATH", ""), str(Path.home() / ".local" / "bin"), "/usr/local/bin"]
     where = shutil.which(name, path=os.pathsep.join(extra))
     if not where:
@@ -1194,13 +1221,13 @@ def linux_install(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int
     before and after; a stop before the first install; a failure stops the run there."""
     tools, engines = machine.get("tools", {}), bool(repo["engines"])
     engine = ["podman"] if engines and not tools.get("docker") else []
-    names = ["python", "git", "gh", *engine, "node", "gitleaks", "claude"]
+    names = ["python", "git", "gh", *engine, "node", "gitleaks", "make", "claude", *PIP]
     todo = [n for n in names[1:] if needs(tools.get(n), MINIMUM[n])]
     rows, stop = first_rows(names, tools, todo), None
     manager = str(machine.get("package_manager") or "absent")
     sudo = [] if machine.get("admin") else ["sudo"]
     hand = f"or install {', '.join(todo)} by hand, then run /agk:setup again"
-    as_root = [n for n in todo if n != "claude"]  # Claude Code installs as the user
+    as_root = [n for n in todo if n not in ("claude", *PIP)]  # these install as the user
     packaged = [n for n in as_root if n != "gitleaks"]  # the package manager's own steps
     if todo and not yes:
         stop = "stop: nothing installed: installs run only after the person's yes (setting: --yes)"
@@ -1218,7 +1245,8 @@ def linux_install(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int
     }  # fmt: skip
     for name in [] if stop else todo:
         package = LINUX_PACKAGES.get(manager, {}).get(name)
-        args = ([*sudo, *LINUX_INSTALL[manager], package] if package
+        args = (pip_args(name, True) if name in PIP
+                else [*sudo, *LINUX_INSTALL[manager], package] if package
                 else ["bash", str(SETUP_SH), name, *steps[name]])  # fmt: skip
         code = run_cmd(args, root)
         found = None if code else linux_version(name)

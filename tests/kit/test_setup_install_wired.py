@@ -175,7 +175,7 @@ def test_a_tool_at_its_floor_is_never_reinstalled(tmp_path, capsys, monkeypatch)
     """Answer 6: tools already there are `skipped` and get no install call."""
     stub = Stub(monkeypatch)
     have = {n: v for n, v in setup.MINIMUM.items() if v}
-    flags = write(tmp_path, machine(tools=have | {"claude": "2.1.0"}))
+    flags = write(tmp_path, machine(tools=have | {"claude": "2.1.0", "make": "4.3"}))
     code, out = call(capsys, "install", flags, "--json", "--yes")
     assert code == 0 and not stub.tools(), out
 
@@ -234,3 +234,70 @@ def test_day_zero_installs_the_tools_before_the_github_offer():
     assert "Shall I install them?" in day
     assert "macOS" in day and "`failed`" in day and "`stop:`" in day
     assert re.search(r"`gh` and `git` are `skipped` or `done`", day)
+
+
+# --- brief #2298 answer 1 (ADR-0953): the plan names every tool the checks run -----------------
+
+SHELL = {"echo", "@echo"}  # shell builtins of a recipe, not tools to install
+
+
+def recipe_tools() -> set[str]:
+    """The tools the targets of `agk.mk` run: each recipe's first word (`$(PY)` is python), each
+    `-m <module>` of `agk.mk` and the kit's `agk-kit.mk`, and make itself."""
+    found = {"make"}
+    for name in ("agk.mk", "kit/agk-kit.mk"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        found |= set(re.findall(r"-m ([a-z_]+)", text))
+        if name == "agk.mk":
+            for line in text.splitlines():
+                if line.startswith("\t") and (word := line.split()[0]) not in SHELL:
+                    found.add("python" if word.lstrip("@") == "$(PY)" else word.lstrip("@"))
+    return found
+
+
+def test_2298_every_tool_a_target_runs_is_in_minimum():
+    """Answer 1 and 8: a tool a target of `agk.mk` runs and `MINIMUM` lacks fails here (failed on
+    main: ruff, make and pytest)."""
+    assert {"ruff", "make", "pytest", "python"} <= recipe_tools()
+    assert recipe_tools() - set(setup.MINIMUM) == set()
+
+
+def test_2298_ruff_and_pytest_floors_are_the_ci_pins():
+    """Answer 1: the floors are the kit's own pins in `config/ci-tools.txt`; make takes any."""
+    pins = dict(re.findall(r"(?m)^([a-z-]+)==(\S+)$", (ROOT / "config" / "ci-tools.txt").read_text()))
+    assert setup.MINIMUM["ruff"] == pins["ruff"] and setup.MINIMUM["pytest"] == pins["pytest"]
+    assert setup.MINIMUM["make"] is None
+
+
+@pytest.mark.parametrize("os_name", ["Linux", "Windows"])
+def test_2298_the_plan_lists_ruff_make_and_pytest(tmp_path, capsys, os_name):
+    """Answer 1: missing, each is a `waiting` row and on the plan's `to install:` part."""
+    flags = write(tmp_path, machine(os_name))
+    rows = rows_of(capsys, flags)
+    assert all(rows[t]["result"] == "waiting" for t in ("ruff", "make", "pytest"))
+    _, out = call(capsys, "plan", flags)
+    line = next(ln for ln in out.splitlines() if ln.strip().startswith("Tools "))
+    assert all(t in line.split("to install:", 1)[1] for t in ("ruff", "make", "pytest"))
+
+
+@pytest.mark.parametrize("os_name", ["Linux", "Windows"])
+def test_2298_the_yes_installs_them_by_package_and_pip(tmp_path, capsys, monkeypatch, os_name):
+    """Answer 1: make by the platform's package, ruff and pytest by `pip --user` at their pins;
+    a lower ruff is upgraded on the same yes."""
+    stub = Stub(monkeypatch)
+    flags = write(tmp_path, machine(os_name, tools={"ruff": "0.1.0"}))
+    code, out = call(capsys, "install", flags, "--json", "--yes")
+    assert code == 0, out
+    assert {"ruff", "make", "pytest"} <= set(stub.tools())
+    pip = [c for c in stub.calls if "pip" in c]
+    assert [c[-1] for c in pip] == [f"ruff=={setup.MINIMUM['ruff']}",
+                                    f"pytest=={setup.MINIMUM['pytest']}"]  # fmt: skip
+    assert all("--user" in c for c in pip)
+
+
+def test_2298_a_pip_tool_is_read_through_python(monkeypatch):
+    """Answer 1: ruff and pytest are read by `python -m <tool> --version`, off the PATH."""
+    seen = []
+    monkeypatch.setattr(setup, "capture", lambda args, cwd=None: seen.append(args) or "ruff 0.17.4")
+    assert setup.tool_version("ruff") == "0.17.4"
+    assert seen[-1][1:] == ["-m", "ruff", "--version"]
