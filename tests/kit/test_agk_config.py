@@ -246,3 +246,30 @@ def test_req079_another_touched_files_value_is_refused_naming_the_setting(value,
     with pytest.raises(common.CheckError) as err:
         config.touched_files(tmp_path)
     assert str(err.value) == "not an accepted value (setting: touched_files)"
+
+
+def test_req072_steward_hands_follows_review_mode_and_refuses_another_value(tmp_path):
+    """REQ-072: brief #2276 answer 1 (ADR-0942): `[steward] hands` is `"steward"` or `"person"`;
+    unset, `"steward"` in solo mode, `"person"` in team mode and in personal mode; another value
+    is refused naming `steward.hands`, never the value."""
+    import pytest
+
+    from config import StewardSettingError, steward_settings
+
+    assert steward_settings(tmp_path)["hands"] == "steward"  # solo when review_mode is unset
+    cases = (
+        ('review_mode = "solo"\n', "steward"),
+        ('review_mode = "team"\n', "person"),
+        ('review_mode = "solo"\n[personal]\nforge = "files"\n', "person"),
+        ('review_mode = "team"\n[steward]\nhands = "steward"\n', "steward"),
+        ('review_mode = "solo"\n[steward]\nhands = "person"\n', "person"),
+        ('review_mode = "solo"\n[personal]\nforge = "files"\n[steward]\nhands = "steward"\n', "person"),
+    )
+    for text, want in cases:
+        (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
+        assert steward_settings(tmp_path)["hands"] == want, text
+    for value in ('"agent"', "true", "1", '""'):
+        (tmp_path / "agk.toml").write_text(f"[steward]\nhands = {value}\n", encoding="utf-8")
+        with pytest.raises(StewardSettingError) as caught:
+            steward_settings(tmp_path)
+        assert str(caught.value) == "the [steward] table is refused (setting: steward.hands)"
