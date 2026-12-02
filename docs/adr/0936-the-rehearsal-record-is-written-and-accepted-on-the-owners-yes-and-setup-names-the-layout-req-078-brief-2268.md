@@ -6,7 +6,7 @@
 - Related: brief #2268, brief #1459 (ADR-0617), brief #1603 (ADR-0683), brief #1456 (ADR-0614), brief #2243, brief #2043 (ADR-0847), plan #661
 - Requirements: REQ-078
 
-Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `agk.toml`
+Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
@@ -46,7 +46,8 @@ without a word from the steward. The clean layout of SPEC-0071 is held by the re
 
 The rehearsal itself (two sample projects, the same five briefs) is run after the merge, on the owner's yes, from
 the runbook `docs/runs/clean-rehearsal.md`. Until it is recorded and accepted every new product stays installed, and
-the steward says so and asks first. The test map in `agk.toml` names the new test file. No workflow, ruleset or
+the steward says so and asks first. The test map in `agk.toml` names the new test file and `rehearsal_accept.py`, and
+`tests/kit_dev/test_kit_manifest.py` lists `rehearsal_accept.py` with the plugin-only scripts beside `rehearsal.py`. No workflow, ruleset or
 required check changes; no new setting.
 
 ## Alternatives
