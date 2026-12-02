@@ -1250,10 +1250,11 @@ def linux_install(root: Path, machine: dict, repo: dict, yes: bool) -> tuple[int
                 else ["bash", str(SETUP_SH), name, *steps[name]])  # fmt: skip
         code = run_cmd(args, root)
         found = None if code else linux_version(name)
+        least = MINIMUM[name] or "any version"  # brief #2298: make has no floor
         if found and not older(found, MINIMUM[name]):
-            rows[name] = row(name, "done", f"{found} (at least {MINIMUM[name]})")
+            rows[name] = row(name, "done", f"{found} (at least {least})")
             continue
-        why = f"exit {code}" if code else f"reads {found or 'nothing'} after, below {MINIMUM[name]}"
+        why = f"exit {code}" if code else f"reads {found or 'nothing'} after, below {least}"
         kept = "; NodeSource's package source it added stays" if name == "node" else ""
         note = f"{why}: left as it was (the installer's own transaction){kept}"
         rows[name] = row(name, "failed", note)

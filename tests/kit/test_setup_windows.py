@@ -102,13 +102,16 @@ def test_ac4_nothing_installed_gets_one_install_per_missing_tool(tmp_path, capsy
     code, table = run(tmp_path, capsys, machine(), engines=True)
     installs = stub.installs()
     tools = [setup.tool_of(c) for c in installs]
-    assert code == 0 and sorted(tools) == sorted({*setup.WINGET, "claude"} - {"docker"})
+    want = {*setup.WINGET, "claude", *setup.PIP} - {"docker"}  # brief #2298: ruff and pytest
+    assert code == 0 and sorted(tools) == sorted(want)
     assert len(tools) == len(set(tools))
     for call in installs:
         if call[0] == "winget":
             tool = setup.tool_of(call)
             assert call[:4] == ["winget", "install", "--id", setup.WINGET[tool]]
             assert "--exact" in call and "--source" in call and "--disable-interactivity" in call
+        elif setup.tool_of(call) in setup.PIP:
+            assert call == setup.pip_args(setup.tool_of(call), False)
     rows = {r["step"]: r for r in table["steps"]}
     assert all(rows[t]["result"] == "done" for t in tools)
     assert all(setup.MINIMUM[t] is None or setup.MINIMUM[t] in rows[t]["note"] for t in tools)

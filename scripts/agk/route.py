@@ -1071,7 +1071,7 @@ def read_facts(repo: str, n: int, root: Path) -> tuple[dict, dict] | None:
         "author": (pr.get("user") or {}).get("login"),
         "draft": pr.get("draft") is True,
         "body": str(pr.get("body") or ""),
-        "branch": str(pr["head"].get("ref") or ""),  # brief #2298: a planning change's state
+        "branch": pr["head"].get("ref"),  # brief #2298: a planning change's state; unread: None
         "builder_prefix": tidy_settings(root)["branch_prefix"],
         "labels": [str(x.get("name")) for x in pr.get("labels") or []],
         "files": files,
