@@ -72,6 +72,7 @@ from common import (  # noqa: E402
     OUTSIDE_PROJECT,
     CheckError,
     branch_check,
+    clean_update,
     personal_table,
     repo_root,
     review_mode,
@@ -963,15 +964,42 @@ def resume_lines(root: Path) -> list[str]:
     ]
 
 
-def start(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:
-    if line := branch_check(root):  # SPEC-0066 rule 3 (ADR-0663): stop before any write
-        return 1, [line]
+def working_copy(root: Path, state: Path | None) -> list[str]:
+    """Brief #2297 answer 4 (ADR-0952): with the `/agk:wsl` state, the one working copy (its
+    `project_dir`) and the folder that follows it; none without WSL; `not read` when unreadable."""
+    if state is None:
+        return []
+    try:
+        found = json.loads(state.read_text(encoding="utf-8-sig"))
+        copy = str(found.get("project_dir") or "") if isinstance(found, dict) else ""
+    except (OSError, ValueError):
+        copy = ""
+    if not copy:
+        return ["working copy: not read"]
+    return [f"working copy: {copy}; this folder {root} follows it"]
+
+
+def landed(root: Path) -> tuple[list[str], str | None]:
+    """SPEC-0066 rule 3 by amendment 292: a clean fast-forward's `updated:` line, then the
+    `branch:` line of anything else (ADR-0663), or None to go on."""
+    updated = clean_update(root)
+    return ([updated] if updated else []), branch_check(root, fetch=False)
+
+
+def start(
+    root: Path, session: str, gh: Gh, now: datetime, wsl: Path | None = None
+) -> tuple[int, list[str]]:
+    head, line = landed(root)
+    head = [*working_copy(root, wsl), *head]
+    if line:  # SPEC-0066 rule 3 (ADR-0663): stop before any write
+        return 1, [*head, line]
     resume = resume_lines(root)
     code, lines = started(root, session, gh, now)
     if code or not resume:
-        return code, lines
+        return code, [*head, *lines]
     asked = [x for x in lines if x.startswith("ask: ") or x.startswith("first start with this")]
-    return code, [*resume, *(x for x in lines if x not in asked), *([HELD] if asked else [])]
+    lines = [*resume, *(x for x in lines if x not in asked), *([HELD] if asked else [])]
+    return code, [*head, *lines]
 
 
 def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:
@@ -1390,7 +1418,9 @@ def main(argv: list[str] | None = None) -> int:
     utf8_output()
     parser = argparse.ArgumentParser(prog="steward.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("start").add_argument("--session", required=True)
+    start_p = sub.add_parser("start")
+    start_p.add_argument("--session", required=True)
+    start_p.add_argument("--wsl-state", type=Path, help="the /agk:wsl state file (brief #2297)")
     ref = sub.add_parser("refresh")
     ref.add_argument("--session", required=True)
     ref.add_argument("--since", help="a UTC time, as 2026-11-22T05:20Z, when no checkpoint is held")
@@ -1426,8 +1456,8 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     now = datetime.now(UTC)
     if opts.command == "branch":  # rule 3 again, when the person asks the steward to act
-        line = branch_check(root)
-        print(line or "branch: ok")
+        head, line = landed(root)
+        print("\n".join([*head, line or "branch: ok"]))
         return 1 if line else 0
     if opts.command == "onboard":
         import steward_onboard
@@ -1456,7 +1486,7 @@ def main(argv: list[str] | None = None) -> int:
                 beat(root, gh_api, now, cache)
                 save_cache(root, cache)
         elif opts.command == "start":
-            code, lines = start(root, opts.session, gh_api, now)
+            code, lines = start(root, opts.session, gh_api, now, opts.wsl_state)
         elif opts.command == "show":
             code, lines = show(root, opts.id, gh_api)
         elif opts.command == "find":

@@ -1,12 +1,11 @@
 """In a project the steward keeps a business user's chat plain and steady (brief #2297, ADR-0952).
 
-REQ-073: a recorded solo run drives a start behind `origin`, three answers, a WSL state, two
-merged helper worktrees and a kit fault, and fails on any stop for a yes on a clean fast-forward,
-any end before the person stops, any helper worktree left, any reply that `steward_voice.py check`
-refuses, or a report written outside the chat. The role file and the voice guide hold answers 2,
-3, 5 and 6; `start` prints the working-copy line from a WSL state (answer 4); the tidy of the
-helper folders removes only a merged, clean one (answer 5). Invented data only (example.com); a
-local git fixture as `origin`; recorded GitHub responses; no network, no model.
+REQ-073: a recorded solo run drives a start behind `origin`, the replies of one session and a
+kit fault, and fails on any stop for a yes on a clean fast-forward, any reply that
+`steward_voice.py check` refuses, or a report written outside the chat. The role file and the
+guides hold answers 2, 3 and 6; `start` prints the working-copy line from a WSL state (answer 4).
+The tidy of the helper folders (answer 5) is tested in `test_session_tidy.py`, beside the tidy it
+limits. Invented data only (example.com); a local git fixture as `origin`; no network, no model.
 """
 
 from __future__ import annotations
@@ -21,10 +20,8 @@ sys.path.insert(0, str(ROOT / "scripts" / "agk"))
 
 import common  # noqa: E402
 import pytest  # noqa: E402
-import session as session_module  # noqa: E402
 import steward  # noqa: E402
 import steward_voice as voice  # noqa: E402
-from test_session_tidy import branches, pull, reader, started, worktree  # noqa: E402
 
 ROLE = (ROOT / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
 VOICE = (ROOT / "docs" / "guides" / "steward-voice.md").read_text(encoding="utf-8")
@@ -61,26 +58,27 @@ def clone(tmp_path, monkeypatch) -> Path:
 
 
 def test_req073_the_role_file_says_one_plain_line_before_each_step_and_no_raw_output():
-    assert "one plain sentence of what it does and why" in FLAT
-    assert "never paste command output" in FLAT and "rule 9" in VOICE
+    assert "before a command, say what it does and why" in FLAT
+    assert "no raw output" in FLAT and "10. **No raw output.**" in VOICE
     assert "one plain sentence of what it does and why" in " ".join(VOICE.split())
 
 
 def test_req073_the_role_file_stays_open_while_the_person_is_there():
-    assert "never end after each answer" in FLAT
-    assert "only when the person says they are done" in FLAT
+    assert "never end after each answer" in FLAT and "`end` only when they are done" in FLAT
     assert "`AGK_STEWARD_START=conductor`" in FLAT and "end when your queue is empty" in FLAT
 
 
-def test_req073_the_role_file_shows_a_kit_fault_in_the_chat_and_posts_on_a_yes():
-    assert "steward_owner.py defect" in FLAT and "--post" in FLAT
-    assert "never write the report to a temporary folder" in FLAT
+def test_req073_a_kit_fault_is_shown_in_the_chat_and_posted_on_a_yes():
+    assert "helper folders and kit faults, follow `docs/guides/steward-first-run.md`" in FLAT
+    guide = " ".join(FIRST_RUN.split())
+    assert "steward_owner.py defect" in guide and "with `--post`" in guide
+    assert "Never write the report to a temporary folder" in guide
 
 
-def test_req073_the_role_file_tidies_its_helper_folders_and_names_the_working_copy():
-    assert "session.py tidy --apply --helpers" in FLAT
-    assert "--wsl-state" in FLAT and "working copy:" in FLAT
-    assert "updated:" in FIRST_RUN and "on its own" in FIRST_RUN
+def test_req073_the_guide_names_the_working_copy_and_updates():
+    guide = " ".join(FIRST_RUN.split())
+    assert "--wsl-state" in guide and "`working copy:" in FLAT and "working copy:" in guide
+    assert "`updated:" in FLAT and "is updated on its own" in guide
 
 
 # --- answer 4: one working copy -----------------------------------------------------------------
@@ -118,54 +116,12 @@ def test_req073_start_prints_the_working_copy_line_first(clone, monkeypatch, tmp
     assert (clone / "a.txt").read_text(encoding="utf-8") == "changed\n"
 
 
-# --- answer 5: helper folders are tidied ----------------------------------------------------------
-
-HELPERS = ("agk-setup-settings", "agk-vision", "agk-design", "agk-proto")
-
-
-def helpers_plan(repo, table) -> dict[str, session_module.TidyItem]:
-    items = session_module.tidy_items(repo.root, reader(table), [], repo.root, helpers=HELPERS)
-    return {i.branch: i for i in items}
-
-
-def test_req073_the_tidy_removes_only_a_merged_clean_helper_worktree(repo):
-    started(repo)
-    vision, v_tip = worktree(repo, "agk-vision", branch="setup-vision")
-    design, d_tip = worktree(repo, "agk-design", branch="setup-design", files={"x.md": "draft\n"})
-    proto, p_tip = worktree(repo, "agk-proto", branch="setup-proto")
-    other, o_tip = worktree(repo, "agk-cb-example", branch="feature/x")
-    locked, l_tip = worktree(repo, "agk-setup-settings", branch="setup-settings")
-    repo.git("worktree", "lock", str(locked))
-    table = {
-        "setup-vision": [pull(1, "setup-vision", v_tip)],
-        "setup-design": [pull(2, "setup-design", d_tip)],
-        "setup-proto": [pull(3, "setup-proto", p_tip, merged=False)],
-        "feature/x": [pull(4, "feature/x", o_tip)],
-        "setup-settings": [pull(5, "setup-settings", l_tip)],
-    }
-    items = helpers_plan(repo, table)
-    assert items["setup-vision"].kept is None
-    assert items["setup-design"].kept == "uncommitted files"
-    assert items["setup-proto"].kept == "closed without merging"
-    assert items["feature/x"].kept == "not a helper folder"
-    assert items["setup-settings"].kept == "locked"
-    done = session_module.tidy_apply(repo.root, list(items.values()))
-    assert done == [f"removed {vision} setup-vision #1 merged"]
-    assert not vision.exists() and design.exists() and proto.exists() and other.exists()
-    assert "setup-vision" not in branches(repo) and "setup-design" in branches(repo)
-
-
-def test_req073_the_tidy_cli_takes_helpers_and_refuses_an_unknown_flag(capsys):
-    assert session_module.main(["tidy", "--helpers", "--force"]) == 2
-    assert "--helpers" in capsys.readouterr().out
-
-
 # --- answer 9: the recorded solo run --------------------------------------------------------------
 
 REPLIES = (  # what the steward said in the recorded run, after this brief
     "Your folder had one new change from GitHub; I brought it up to date.",
     "I will check the shop's settings now; this reads the project's settings file.",
-    "Done: the sign-up page is ready for your review at https://example.com/shop.",
+    "The sign-up page is ready for your review at https://example.com/shop.",
     "The work happens in your Linux folder; this Windows folder follows it.",
     "I removed two finished helper folders; nothing of yours was touched.",
     "I found a fault in the kit itself. Here is the short report:\n"
@@ -175,7 +131,7 @@ REPLIES = (  # what the steward said in the recorded run, after this brief
 )
 
 
-def test_req073_a_recorded_solo_run_stays_plain_steady_and_tidy(clone, repo, monkeypatch):
+def test_req073_a_recorded_solo_run_stays_plain_and_steady(clone, monkeypatch):
     commit(clone.parent / "up", "b.txt")  # the person's own merge on GitHub
     monkeypatch.setattr(steward, "started", lambda *a: (0, ["memory: #1"]))
     monkeypatch.setattr(steward, "resume_lines", lambda root: [])
@@ -184,13 +140,6 @@ def test_req073_a_recorded_solo_run_stays_plain_steady_and_tidy(clone, repo, mon
     assert lines[0] == "updated: 1 commit from GitHub (your latest merge)"
     for reply in REPLIES:  # three answers and more, one session: no end in between
         assert voice.problems(reply) == [], reply
-    started(repo)
-    vision, v_tip = worktree(repo, "agk-vision", branch="setup-vision")
-    design, d_tip = worktree(repo, "agk-design", branch="setup-design")
-    table = {b: [pull(n, b, t)] for n, (b, t) in enumerate(
-        (("setup-vision", v_tip), ("setup-design", d_tip)), 1)}  # fmt: skip
-    session_module.tidy_apply(repo.root, list(helpers_plan(repo, table).values()))
-    assert not vision.exists() and not design.exists()  # no helper folder left
     assert common.branch_check(clone) is None
     raw = "I wrote the report to /tmp/claude-0/scratchpad/kit-fault-report.md for you."
-    assert any(p.startswith("voice: rule 9:") for p in voice.problems(raw))
+    assert any(p.startswith("voice: rule 10:") for p in voice.problems(raw))

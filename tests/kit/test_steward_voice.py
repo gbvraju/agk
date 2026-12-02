@@ -256,7 +256,7 @@ def test_req066_the_check_names_an_offered_filing_line_without_its_yes(tmp_path,
     assert len(steward_owner.offer_problems("`brief lesson repeat` or `file the x brief`")) == 2
 
 
-# --- brief #2297 answer 2: rule 9, no raw command output in a reply ------------------------------
+# --- brief #2297 answer 2: rule 10, no raw command output in a reply ------------------------------
 
 RAW = (
     "$ python3 setup.py install --json | grep step",
@@ -270,14 +270,14 @@ RAW = (
 )
 
 
-def test_req069_rule_9_refuses_each_raw_output_form_naming_the_rule():
+def test_req069_rule_10_refuses_each_raw_output_form_naming_the_rule():
     for raw in RAW:
         found = voice.problems(f"Your setup step stopped.\n{raw}")
-        assert any(p.startswith("voice: rule 9:") for p in found), raw
+        assert any(p.startswith("voice: rule 10:") for p in found), raw
         assert raw not in " ".join(found)
 
 
-def test_req069_rule_9_passes_a_command_the_person_runs_with_its_one_line_why():
+def test_req069_rule_10_passes_a_command_the_person_runs_with_its_one_line_why():
     text = (
         "Please sign in to GitHub once; I cannot do it for you.\n"
         "This opens the sign-in page in your browser:\n"
@@ -285,4 +285,4 @@ def test_req069_rule_9_passes_a_command_the_person_runs_with_its_one_line_why():
     )
     assert voice.problems(text) == [], voice.problems(text)
     bare = "Please sign in to GitHub once.\n\n```\n$ gh auth login --web\n```"  # no why line
-    assert any(p.startswith("voice: rule 9:") for p in voice.problems(bare))
+    assert any(p.startswith("voice: rule 10:") for p in voice.problems(bare))

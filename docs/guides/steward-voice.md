@@ -31,6 +31,11 @@ the steward's words, not those lines.
 8. **Plain units and the person's own clock.** Times in the person's zone, numbers with units, no kit term (SPEC-0062
    rule 5).
 9. **Lists that are not decisions go to the board.** A count and the top three, with the link.
+10. **No raw output.** Before a command, one plain sentence of what it does and why. A reply carries no command output,
+   log, record row (JSON or a table), file-format text or path a person cannot open, such as a temporary folder; a
+   command the person must run goes in a code block right after the one line that says why (brief #2297, ADR-0952).
+   What the runtime itself shows of a tool call is the runtime's, not the steward's: a person who wants less of it sets
+   the runtime's own display setting `(verify: the Claude Code setting that folds tool output)`.
 
 ## Solo mode
 
@@ -130,7 +135,7 @@ The planted list that `check` and `explained` read (SPEC-0062 rule 5). A term mi
 
 ## The commands
 
-    python3 scripts/agk/steward_voice.py check FILE        # rules 1, 2, 3, 4, 5 and 8; names the rule, never the text
+    python3 scripts/agk/steward_voice.py check FILE        # rules 1, 2, 3, 4, 5, 8 and 10; names the rule, never the text
     python3 scripts/agk/steward_voice.py choose FILE       # a decision JSON in rule 3's and rule 4's form
     python3 scripts/agk/steward_voice.py form FILE         # rule 7's form, each default filled in
     python3 scripts/agk/steward_voice.py confirm FILE --answers FILE   # rule 7's play-back

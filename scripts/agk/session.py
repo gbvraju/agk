@@ -114,6 +114,8 @@ unlocked worktree holding no ignored file outside the `[tidy] caches` and unchan
 `[tidy] min_idle_minutes` (60), that is neither the current one nor the main clone, and that no
 live lock or queue record names. A read failure keeps
 the item; never `--force`, never a remote branch; refused while paused.
+With `--helpers` (brief #2297, ADR-0952) only the steward's helper worktrees (`agk-setup-settings`,
+`agk-vision`, `agk-design`, `agk-proto`) are candidates, on any branch, merged only, no idle wait.
 Brief #623 (SPEC-0045 rule 4, ADR-0289): `kind --brief N` (GET only, posts nothing) prints one line
 `kind: <kind>` from the brief's `Size:` and `Touches:` lines alone: `design` for a missing, repeated
 or unreadable line, a brief that cannot be read, or a glob that may match a design path (`**`, the
@@ -290,7 +292,7 @@ USAGE = (
     "       session.py kind --brief N\n"
     "       session.py route --brief N\n"
     "       session.py prompt --brief N [--session ID] [--follow-up TEXT]\n"
-    "       session.py tidy [--apply] [--json]\n"
+    "       session.py tidy [--apply] [--json] [--helpers]\n"
     "       session.py fallback --kind KIND [--after LABEL]\n"
     "       session.py ask-lines --pr N"
 )
@@ -4100,8 +4102,15 @@ def raise_error(error: OSError) -> None:
     raise error
 
 
-def tidy_items(root, read_pulls, records: list[dict], here, now=None) -> list[TidyItem]:
-    """Every linked worktree and local branch with its reason kept (answer 3) or none."""
+STEWARD_HELPERS = ("agk-setup-settings", "agk-vision", "agk-design", "agk-proto")  # brief #2297
+
+
+def tidy_items(
+    root, read_pulls, records: list[dict], here, now=None, helpers=None
+) -> list[TidyItem]:
+    """Every linked worktree and local branch with its reason kept (answer 3) or none. With
+    HELPERS (folder names; brief #2297 answer 5, ADR-0952) only those worktrees are candidates,
+    on any branch, and only once merged; the idle wait is the builders' and does not apply."""
     settings = tidy_settings(root)
     now = time.time() if now is None else now
     items = worktrees_of(root)
@@ -4122,18 +4131,22 @@ def tidy_items(root, read_pulls, records: list[dict], here, now=None) -> list[Ti
             item.kept = "no branch"
         elif item.branch == default:
             item.kept = "default branch"
-        elif not is_builder(item.branch, settings["branch_prefix"]):
+        elif helpers is not None and not (item.path and Path(item.path).name in helpers):
+            item.kept = "not a helper folder"
+        elif helpers is None and not is_builder(item.branch, settings["branch_prefix"]):
             item.kept = "not a builder branch"
         elif item.path and (state := worktree_state(item.path, settings["caches"])):
             item.kept = state
         elif item.path and (changed := newest_change(item.path)) is None:
             item.kept = "could not read the worktree"
-        elif item.path and now - changed < settings["min_idle_minutes"] * 60:
+        elif helpers is None and item.path and now - changed < settings["min_idle_minutes"] * 60:
             item.kept = "recently active"
         elif any(names_item(r, item) for r in records):
             item.kept = "running"
         else:
             item.kept = pull_verdict(item, read_pulls(item.branch), branch_tip(root, item.branch))
+            if helpers is not None and item.kept is None and item.state != "merged":
+                item.kept = "closed without merging"
     return items
 
 
@@ -4176,8 +4189,11 @@ def live_records(root) -> list[dict]:
         return [{"session": ""}]
 
 
-def tidy(root, apply: bool, as_json: bool) -> int:
-    items = tidy_items(root, github_pulls(repo_name(root)), live_records(root), repo_root())
+def tidy(root, apply: bool, as_json: bool, helpers: bool = False) -> int:
+    items = tidy_items(
+        root, github_pulls(repo_name(root)), live_records(root), repo_root(),
+        helpers=STEWARD_HELPERS if helpers else None,
+    )  # fmt: skip
     done = tidy_apply(root, items) if apply else []
     planned = [
         f"remove {i.path or '-'} {i.branch} #{i.pr} {i.state}" for i in items if i.kept is None
@@ -5859,7 +5875,7 @@ def main(argv: list[str] | None = None) -> int:
             return refused(exc)
     if args[:1] == ["tidy"]:
         flags = args[1:]
-        if len(set(flags)) != len(flags) or not set(flags) <= {"--apply", "--json"}:
+        if len(set(flags)) != len(flags) or not set(flags) <= {"--apply", "--json", "--helpers"}:
             print(USAGE)
             return 2
         try:
@@ -5867,7 +5883,7 @@ def main(argv: list[str] | None = None) -> int:
             if paused_default(root):
                 print(PAUSED_REFUSAL)
                 return PAUSED_EXIT
-            return tidy(root, "--apply" in flags, "--json" in flags)
+            return tidy(root, "--apply" in flags, "--json" in flags, "--helpers" in flags)
         except CheckError as exc:
             return refused(exc)
     if args[:1] == ["review-queue"]:
