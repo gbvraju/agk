@@ -169,6 +169,18 @@ def sizes(work_type: str | None) -> tuple[tuple[int, int, str], ...]:
     return tuple((width, WEB_HEIGHT, "web") for width in BREAKPOINTS)
 
 
+REVIEW_SIZES = {  # brief #2282 (amendment 289): the sizes of the visual review's screenshots
+    MOBILE_WORK_TYPE: ((390, 844),),
+    "web-app": ((1280, WEB_HEIGHT), (390, 844)),
+}
+
+
+def review_sizes(work_type: str | None) -> tuple[tuple[int, int], ...]:
+    """The (width, height) sizes of the review screenshots: 390 x 844 for a phone, 1280 and 390 for
+    a web app, none for any other work type (today's screenshots only)."""
+    return REVIEW_SIZES.get(work_type or "", ())
+
+
 def token(role: str) -> str:
     return f"--color-{role}"
 

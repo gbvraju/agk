@@ -1526,6 +1526,7 @@ named in its `evals`; the scorecard prints one `evals:` note.
 ## Design screenshots and comparison
 
     python3 scripts/agk/design.py screenshots --version v<n> [--root DIR]
+    python3 scripts/agk/design.py review [--version v<n> --score <0-12>|not-run] [--root DIR]
     python3 scripts/agk/design_compare.py --version v<n> --screens "<screen>/<state>, ..." [--root DIR]
 
 Two kit-only commands of SPEC-0037 rules 8 and 11 (brief #461, ADR-0350), never run by CI. `design.py screenshots --version`
@@ -1535,6 +1536,14 @@ into the version's `screenshots/` folder and `screenshots/reflow.json`, one entr
 `sideways` (the page is wider than the viewport). Without a browser it prints `design: no headless browser found; reflow not run`,
 writes every entry as `not run` and succeeds. `screenshots/` is written only by this command and is outside the signed-off
 digest. `--folder FOLDER` still takes the four pictures of an old mockup folder.
+
+For `[delivery] work_type` `mobile` and `web-app` it also writes the review shots (brief #2282, ADR-0947): `index.html` and
+each page at 390 by 844 (and 1280 for a web app), screen only, in light and dark, as `screenshots/review-*.png`, and
+`screenshots/review.json`; with no browser, or with `render = false` in `[design]`, each entry reads `not run`.
+`design.py review --version v<n> --score <n>` records a fresh reviewer's score against `kit/templates/design-review.md` as
+the version's README line `reviewed: <n>/12` (`--score not-run` writes `reviewed: not run`), refused for a signed-off
+version; with or without it, the command prints the next step: `revise: write v<n+1> ...` below 9 of 12, at most three
+rounds, else `show v<n>: ...`. The review is advice, never a check failure and never a sign-off.
 
 `design_compare.py` is the builder's step before a UI build is marked ready: for each screen and state of the brief's `Screens:`
 line (`<screen>/*` is every state, a bare `*` every page of the version) it runs the project's `render` command with

@@ -31,6 +31,7 @@ KIT_ONLY = {
     "scripts/agk/design_brand.py",
     "scripts/agk/design_render.py",
     "scripts/agk/design_compare.py",
+    "scripts/agk/design_review.py",  # the visual review line, used by design.py (ADR-0947)
     "scripts/agk/shadow_count.py",
     "scripts/agk/pr_body.py",
     "scripts/agk/core_audit.py",

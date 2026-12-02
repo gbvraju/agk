@@ -88,10 +88,24 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/check_design.py"
 ```
 
    then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/kit_root.py" governance` (in an installed project it runs `make -f agk.mk agk-governance`). Both must pass. `design: the theme is not approved yet` is information, not a failure.
-5. Last, say what the checks cannot check: that the pages look right, that the brand values are the owner's, and that the
-   colours suit the product. Sign-off is the person's: a comment on the pull request whose first line is
-   `Approve: design <version> <full head ID>`, from an account listed in `spec_approvers`. A session never posts that
-   line and never approves a version itself; once signed off a version is frozen, and a change is a new version.
+5. Before the person sees the version, review its look (SPEC-0037 rule 8, amendment 289). Write the screenshots with
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" screenshots --version <version>`: for `mobile` and `web-app`
+   they add the review shots, 390 by 844 (and 1280 for a web app), screen only, in light and dark. Start a fresh
+   read-only reviewer agent (kind `review`) with only those `screenshots/review-*.png` and
+   `${CLAUDE_PLUGIN_ROOT}/kit/templates/design-review.md`; it returns a score of 12 and at most five findings. Record it
+   with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" review --version <version> --score <score>` (or
+   `--score not-run` when no browser or no model could run it), which writes the version's line `reviewed: <score>/12`
+   or `reviewed: not run` and prints the next step. Below 9 of 12 write a new version from the findings (never an edit
+   of a signed-off one) and review it again, at most three rounds; then show the best with its findings named. Never hand
+   a version over without its `reviewed:` line. The review is advice: never a check failure and never a sign-off. In
+   team mode it is advice to the spec approvers; in personal mode it runs the same in the sidecar; an imported version
+   `i<n>` is reviewed as information only, and nothing is written into its frozen folder.
+   Then show the person three phone screenshots in the chat (the first screen of the two main flows and one state),
+   with the path of the version's `index.html` to open, and ask the one sign-off question in plain words. Say what the
+   checks cannot check: that the brand values are the owner's and that the colours suit the product. Sign-off is the
+   person's: a comment on the pull request whose first line is `Approve: design <version> <full head ID>`, from an
+   account listed in `spec_approvers`. A session never posts that line and never approves a version itself; once
+   signed off a version is frozen, and a change is a new version.
 6. Print the next steps, with the requirement the design serves. A change of only `docs/design/` carries `Brief: none (design)`,
    which passes whether or not the repository has an open brief; add `--brief <n>` when the work answers one. The script prints
    the body as a file path and its text, only after the repository's own `check_pr_body.py` passed it; use the body unchanged.
