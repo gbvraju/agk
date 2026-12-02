@@ -670,3 +670,67 @@ def test_req072_only_the_setup_and_planning_forms_pass_for_the_steward(tmp_path,
     #2269's `--setup` and this `--planning` pass, so a new merge path fails this table."""
     found = bash(project(tmp_path, SOLO_SETUP), command)
     assert found is not None and found["permissionDecision"] == "deny", command
+
+
+# --- brief #2274 (ADR-0940, SPEC-0059 rule 11 by amendment 277): one retry of the first push ------
+
+RETRY = "git push -u origin main"
+ID = ("-c", "user.email=member-example-1@example.com", "-c", "user.name=member-example-1")
+
+
+def first_push_folder(tmp_path: Path, commits: int = 1, branch_on_origin: bool = False) -> Path:
+    """A day-zero folder whose create made `origin` (a local bare repository here) but whose push
+    was refused: `origin` set, no branch on it, one local commit."""
+    def git(*args: str, cwd: Path) -> None:
+        subprocess.run(  # nosec B603 B607 - fixed argument list, the scratch repository
+            ["git", *ID, *args], cwd=cwd, capture_output=True, check=True
+        )
+
+    bare, root = tmp_path / "origin.git", tmp_path / "demo"
+    git("init", "-q", "--bare", str(bare), cwd=tmp_path)
+    root.mkdir()
+    git("init", "-q", "-b", "main", cwd=root)
+    for n in range(commits):
+        (root / "README.md").write_text(f"# demo {n}\n", encoding="utf-8")
+        git("add", "-A", cwd=root)
+        git("commit", "-q", "-m", f"Start demo {n}", cwd=root)
+    git("remote", "add", "origin", str(bare), cwd=root)
+    if branch_on_origin:
+        git("push", "-q", "origin", "main:someone-else", cwd=root)
+    return root
+
+
+def test_req073_the_first_push_retry_into_an_empty_origin_is_allowed(tmp_path):
+    """REQ-073: brief #2274 answer 4: an empty `origin`, one commit, `run_setup` on (no
+    `agk.toml`, the day-zero folder)."""
+    assert bash(first_push_folder(tmp_path), RETRY) is None
+
+
+@pytest.mark.parametrize(
+    ("state", "command"),
+    [
+        ("branch on origin", RETRY),
+        ("two commits", RETRY),
+        ("run_setup off", RETRY),
+        ("empty", "git push origin main"),
+        ("empty", "git push -u origin main:main"),
+        ("empty", "git push -u --force origin main"),
+        ("empty", "git push -u origin HEAD"),
+    ],
+)
+def test_req073_any_other_push_to_the_default_branch_stays_denied(tmp_path, state, command):
+    """REQ-073: brief #2274 answers 4 and 7: denied naming the default branch or the setting."""
+    root = first_push_folder(
+        tmp_path, commits=2 if state == "two commits" else 1,
+        branch_on_origin=state == "branch on origin",
+    )  # fmt: skip
+    if state == "run_setup off":
+        (root / "agk.toml").write_text(
+            'default_branch = "main"\nreview_mode = "solo"\n[steward]\nrun_setup = false\n',
+            encoding="utf-8",
+        )
+    found = bash(root, command)
+    assert found is not None and found["permissionDecision"] == "deny", (state, command)
+    text = found["permissionDecisionReason"]
+    want = "steward.run_setup" if state == "run_setup off" else "(path class: "
+    assert RULE in text and want in text and "demo" not in text
