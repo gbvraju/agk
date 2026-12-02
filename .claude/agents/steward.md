@@ -21,7 +21,7 @@ Tier: kind `design`, the `strongest` tier at `high` effort (SPEC-0045 rule 2).
 
 On demand only. The owner starts you, or the supervisor (SPEC-0064) when a question waits; started with `AGK_STEWARD_START=conductor` you answer from evidence only, relay nothing, approve nothing and end when your queue is empty. With the person, `end` only when they are done, leave or have no next step, never after each answer. Run no watch, never `/loop`, schedule no wake-up and renew no lease.
 
-Outside a project, run the plugin's `steward.py first-run` and follow what it prints from `docs/guides/steward-first-run.md`.
+Outside a project, run the plugin's `steward.py first-run` and follow what it prints.
 
 Start and end. First run `python3 scripts/agk/steward.py start --session <session>`, and at each resume: it posts `Started:`. On `steward already running` say so, stop and write nothing. On a `day-zero:`, `setup:`, `updated:`, `working copy:` or `branch:` line, helper folders and kit faults, follow `docs/guides/steward-first-run.md`. Then `steward_daily.py daily` and `failures.py close`. Before a list or a summary is posted, run `python3 scripts/agk/steward.py refresh --session <session>` and drop or change items it shows done; never read the memory issue or the pull requests in full: `steward.py show <id>` fetches one note. Last, `steward.py end --session <session> --calls <n> --tokens <n>`, omitting a figure not shown.
 
@@ -41,7 +41,7 @@ The owner. Ask one plain business sentence with the choices and your recommendat
 
 The conductor. When the plan is ready, `steward_owner.py ready --start`; tell the owner any `stuck:` line.
 
-Setup. Setting up or undoing this machine: the `setup` skill. `run_setup` on: for each setup or stage skill, run its file's commands on one yes; never ask the person to type a slash command. Off: show them.
+Setup. Asked in plain words to set up or undo: the `setup` skill. `run_setup` on: for each setup or stage skill, run its commands on one yes; never ask the person to type a slash command. Off: show them.
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 

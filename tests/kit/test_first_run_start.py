@@ -25,8 +25,8 @@ import steward  # noqa: E402
 NAME = "example-bookings"
 NOREPLY = "1234567+member-example-1@users.noreply.github.com"
 START = "claude --agent agk:steward"
-GUIDE = (ROOT / "docs" / "guides" / "steward-first-run.md").read_text(encoding="utf-8")
-ROLE = (ROOT / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
+GUIDE_PATH = ROOT / "docs" / "guides" / "steward-first-run.md"  # read in the tests (an installed
+ROLE_PATH = ROOT / ".claude" / "agents" / "steward.md"  # project's copy may not carry the guide)
 # Answer 8: a line that tells the person to type a slash command or a git command.
 TYPED = re.compile(r"(?:\btype\b|\brun\b|next:)\s+`?/agk:|`!\s*git\b|\btype\s+`?git\b", re.I)
 
@@ -112,16 +112,18 @@ def test_req073_the_start_line_is_named_where_plain_claude_does_not_open_the_ste
     skill exists yet; Decisions taken)."""
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     assert START in plugin["description"] and "then type hi" in plugin["description"]
-    assert START in GUIDE.split("## ", 1)[0]
-    assert START in ROLE
+    assert START in GUIDE_PATH.read_text(encoding="utf-8").split("## ", 1)[0]
+    assert START in ROLE_PATH.read_text(encoding="utf-8")
 
 
 def test_req073_the_steward_runs_a_setup_skills_commands_on_the_one_yes():
     """Answer 5 (Q-2274-1): the steward follows the skill's own file; it never asks for a slash
     command; the setup skills keep `disable-model-invocation`."""
-    flat = " ".join(ROLE.split())
+    flat = " ".join(ROLE_PATH.read_text(encoding="utf-8").split())
     assert "never ask the person to type a slash command" in flat
-    assert "never ask the person to type a slash command" in " ".join(GUIDE.split())
+    assert "never ask the person to type a slash command" in " ".join(
+        GUIDE_PATH.read_text(encoding="utf-8").split()
+    )
     for skill in ("init", "wsl", "vision"):
         text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
         assert "disable-model-invocation: true" in text
