@@ -163,6 +163,38 @@ a {
   margin-inline: auto;
 }
 
+/* Style presets (amendment 287): the layout block may name one; each sets only the radius tokens. */
+[data-style="ride"] {
+  --radius-1: 0.75rem;
+  --radius-2: 1rem;
+  --radius-3: 1.5rem;
+}
+
+[data-style="office"] {
+  --radius-1: 0.125rem;
+  --radius-2: 0.25rem;
+  --radius-3: 0.5rem;
+}
+
+[data-style="calm"] {
+  --radius-1: 0.5rem;
+  --radius-2: 0.75rem;
+  --radius-3: 1.25rem;
+}
+
+/* Icons (amendment 287): <svg class="icon" aria-hidden="true"><use href="icons.svg#name"></use></svg>,
+   drawn in the text colour, so their contrast follows the tokens. */
+.icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  vertical-align: middle;
+}
+
+.button .icon {
+  margin-inline-end: var(--space-2);
+}
+
 /* Layout */
 .page {
   max-width: var(--page-width);
@@ -585,6 +617,31 @@ a {
   min-width: 48px;
   border-radius: var(--radius-1);
   text-decoration: none;
+}
+
+.tab .icon {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+[data-platform="mobile"] .tab {
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-1);
+}
+
+[data-platform="mobile"] .list-item {
+  padding: var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  box-shadow: var(--elevation-1);
+}
+
+[data-platform="mobile"] .button-primary {
+  inline-size: 100%;
+  min-height: 52px;
+  justify-content: center;
+  border-radius: var(--radius-2);
 }
 
 .tab[aria-current="page"] {
