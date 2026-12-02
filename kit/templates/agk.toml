@@ -172,6 +172,8 @@ brief_study_fails_from = "{{date}}"
 # render = ""
 # The share of a screenshot's pixels that may differ before the comparison reports pixel drift; it only reports, never fails.
 # pixel_tolerance = 0.01
+# Whether design.py brand offers the person a logo, a theme pairing and a tone before the first prototype (brief #2296); false skips it.
+# brand_step = true
 # The steward (SPEC-0059 rule 12, REQ-066), absent by default: auto_file is the highest brief priority the steward files without the
 # owner's word, a whole number from 0 to 3, or false for none; 0 when unset. Another key or value is refused naming the setting.
 # [steward]

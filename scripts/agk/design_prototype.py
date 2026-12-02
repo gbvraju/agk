@@ -15,12 +15,17 @@ and `index.html` carry `data-platform="mobile"` on `html`, the standard's phone 
 ADR-0905). For `mobile` and `web-app` (`SCREEN_FORMS`; brief #2279, ADR-0944, amendment 286)
 `index.html` is the page of the first screen of the first flow, and every page sits beside a
 presenter panel (`data-presenter`: the state bar, the demo step and every flow folded) outside the
-app's screen, which for `mobile` is drawn in the standard's phone frame; any other work type writes
-the index and pages as before. A page is the pattern's block of
-`kit/templates/design-patterns.md` for its state (a state the standard does not name uses the
-`default` block), its fixture slots filled from `kit/templates/design-prototype/fixtures.json`
-alone, inside `page.html`, with a state bar of plain relative links, plain relative links to the
-screens of its `- Links to:` line and, on a demo step, plain links to the previous and next step.
+app's screen, which for `mobile` is drawn in the standard's phone frame. Since brief #2296
+(ADR-0951) every work type whose inventory lists screens is written so, with `icons.svg`; any other
+work type than `mobile` is drawn in the browser frame, with the width switch (desktop 1280, tablet
+834, phone 390 px) in the panel; an inventory with no screens writes no version (rule 4).
+`theme.css` loads the catalogue fonts its stacks name by `@font-face`, copied from the kit's
+`design-fonts/`, and the chosen logo of the brand kit is copied as `logo.svg`. A page is the
+pattern's block of `kit/templates/design-patterns.md` for its state (a state the standard does not
+name uses the `default` block), its fixture slots filled from
+`kit/templates/design-prototype/fixtures.json` alone, inside `page.html`, with a state bar of plain
+relative links, plain relative links to the screens of its `- Links to:` line and, on a demo step,
+plain links to the previous and next step.
 
 It refuses, naming the rule and never a value: an inventory that does not exist or does not pass its
 check; an inventory whose digest has no `inventory` row in `docs/design/signoffs.md` (rule 3); a
@@ -93,7 +98,9 @@ ICON_MARKUP = re.compile(
 REFUSAL = "rule 3: the inventory has no inventory row in docs/design/signoffs.md for its digest"
 SCREENS = design_prototype_check.SCREENS
 BANNED_TAGS = frozenset("script style link iframe frame object embed base portal meta".split())
-LOCAL_FILE = re.compile(r"^(?:[a-z0-9][a-z0-9-]*--[a-z0-9-]+\.html|icons\.svg)?(?:#[\w-]*)?$")
+LOCAL_FILE = re.compile(  # a page, the icon set or the chosen logo (brief #2296), of the folder
+    r"^(?:[a-z0-9][a-z0-9-]*--[a-z0-9-]+\.html|(?:icons|logo)\.svg)?(?:#[\w-]*)?$"
+)
 
 
 # --- reading -------------------------------------------------------------------------------------
@@ -537,9 +544,25 @@ STATUS = (  # the frame's status bar, drawn by standard.css: no image (brief #22
 )
 
 
+BREAKPOINT_SWITCH = (  # the browser frame's widths, no script (brief #2296 answer 1)
+    '<fieldset class="breakpoints stack"><legend>Width</legend>'
+    + "".join(
+        f'<label><input type="radio" name="width" value="{w}"{" checked" if i == 0 else ""}> '
+        f"{n} {w}</label>"
+        for i, (n, w) in enumerate(
+            zip(("Desktop", "Tablet", "Phone"), design_brand.BREAKPOINTS, strict=True)
+        )
+    )
+    + "</fieldset>"
+)
+
+
 def framed(title: str, side: list[str], content: str, phone: bool) -> str:
     """The presenter panel beside the app's screen; for a phone, the screen in the phone frame
-    (SPEC-0037 rule 4 by amendment 286; brief #2279, ADR-0944)."""
+    (SPEC-0037 rule 4 by amendment 286; brief #2279, ADR-0944); else in the browser frame with the
+    width switch in the panel (brief #2296, ADR-0951)."""
+    if not phone:
+        side = [*side, BREAKPOINT_SWITCH]
     panel = "\n".join(
         [
             '<aside class="presenter stack" aria-label="Presenter panel" data-presenter>',
@@ -561,7 +584,15 @@ def framed(title: str, side: list[str], content: str, phone: bool) -> str:
             ]
         )
     else:
-        screen = f'<div class="app-screen" id="screen">\n{screen}\n</div>'
+        screen = "\n".join(
+            [
+                '<div class="browser-frame">',
+                '<div class="browser-bar" aria-hidden="true"><span class="browser-dots"></span>'
+                f'<span class="browser-address">{html.escape(title)}</span></div>',
+                f'<div class="app-screen" id="screen">\n{screen}\n</div>',
+                "</div>",
+            ]
+        )
     return f'<div class="prototype">\n{panel}\n{screen}\n</div>'
 
 
@@ -678,17 +709,17 @@ def build(
 
     work = playbook_format.declaration(root)[0]
     phone = work == design_standard.MOBILE_WORK_TYPE
-    icons = work in SCREEN_FORMS  # icons and the style preset (brief #2280, ADR-0945)
+    declared = work is not None  # every declared work type with screens (brief #2296, ADR-0951)
 
     def shell(name: str) -> str:
         text = (PROTOTYPE_KIT / name).read_text(encoding="utf-8")
         if phone:  # a phone screen in the standard's mobile rules (brief #2183, ADR-0905)
             text = text.replace("<html ", f"<html {design_standard.PLATFORM_MARK} ", 1)
-        if icons and style in design_standard.PRESETS:
+        if declared and style in design_standard.PRESETS:  # every work type (brief #2296)
             text = text.replace("<html ", f'<html data-style="{style}" ', 1)
         return text.replace("{{density}}", density).replace("{{alignment}}", alignment)
 
-    if not icons:  # any other work type keeps today's pages, with no icon markup
+    if not declared:  # no `[delivery] work_type`: today's pages, with no icon markup
         library = {
             name: {state: ICON_MARKUP.sub("", block) for state, block in blocks.items()}
             for name, blocks in library.items()
@@ -698,7 +729,7 @@ def build(
     steps, demo_text = demo_steps(paths, by_id)
     out: dict[str, str] = {}
     page_shell = shell("page.html")
-    panel = flow_panel(paths) if work in SCREEN_FORMS and paths else None
+    panel = flow_panel(paths) if declared and paths else None  # every work type (brief #2296)
     for screen in all_screens:
         for state in screen["states"]:
             name = page_name(screen["id"], state)
@@ -722,7 +753,9 @@ def build(
     block = FENCE.findall(joined([s for s in sections(theme) if s[0] == "Theme"]))[0]
     out["theme.css"] = (
         f"/* theme.css of {PROTOTYPE}/{version}/: the theme block of {THEME} "
-        "(SPEC-0037 rule 2), loaded after standard.css. */\n" + block
+        "(SPEC-0037 rule 2), loaded after standard.css. */\n"
+        + design_brand.face_rules(design_brand.font_faces(block))  # brief #2296 answer 3
+        + block
     )
     out["demo.md"] = (
         f"# Demo paths of {version}\n\nOne sentence for the presenter per step of each flow "
@@ -737,6 +770,12 @@ def build(
 
 def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
     """Write the next version, or with COMPOSE the draft version from its bodies (brief #2281)."""
+    if (root / INVENTORY).is_file() and not screens(root):  # brief #2296 answer 1
+        print(
+            "no prototype: the inventory lists no screens; a product with no screens is shown by "
+            "its Demo: or Walkthrough: line (rule 4)"
+        )
+        return 0
     if compose:
         version, bodies = composed(root)
     else:
@@ -757,8 +796,14 @@ def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
     for name, text in out.items():
         (folder / name).write_text(text, encoding="utf-8")
     copied = dict(COPIED)
-    if playbook_format.declaration(root)[0] in SCREEN_FORMS:
+    if playbook_format.declaration(root)[0] is not None:  # every work type (brief #2296)
         copied[ICONS[0]] = ICONS[1]
+    for name in design_brand.font_faces(out["theme.css"]):  # only the chosen families
+        copied[name] = design_brand.FONT_DIR / name
+    theme = theme_out if theme_out is not None else (root / THEME).read_text(encoding="utf-8")
+    logo = re.search(r"(?m)^- logo: (docs/design/brand/[\w.-]+\.svg) — ", theme)
+    if logo and (root / logo.group(1)).is_file():  # the chosen logo, as `logo.svg`
+        copied["logo.svg"] = root / logo.group(1)
     for name, source in copied.items():
         (folder / name).write_bytes(source.read_bytes())  # byte-equal to the kit's file
     for name in sorted(n for n in out if "--" in n and bodies is not None and n not in bodies):

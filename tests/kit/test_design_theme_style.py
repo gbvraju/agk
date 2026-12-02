@@ -138,15 +138,15 @@ def test_req044_an_unknown_palette_is_refused_naming_the_setting(tmp_path):
     assert "--palette" in str(caught.value) and "neon-plum" not in str(caught.value)
 
 
-def test_req044_other_work_types_keep_todays_theme(tmp_path):
-    """REQ-044: brief #2280 answer 5 (`[delivery] work_type`: only mobile and web-app)."""
+def test_req044_every_work_type_with_screens_gets_the_theme(tmp_path):
+    """REQ-044: brief #2280 answer 5, changed by brief #2296 answer 1 (ADR-0951): every product
+    with screens gets the palette and the preset, whatever its work type."""
     root = project(tmp_path, work_type="data-pipeline", patterns=("detail",))
     put(root, "docs/design/inspirations.md", RIDE)
     text, notes = design_brand.theme_text(root, f"{V1}/")
-    template = design_brand.TEMPLATE.read_text(encoding="utf-8")
-    assert theme_block(text) == theme_block(template)
-    assert "style" not in layout(text)
-    assert design_brand.palette_ask() not in notes
+    assert f"--color-accent: {design_brand.offered()[0][2]};" in theme_block(text)
+    assert layout(text)["style"] == "ride"
+    assert design_brand.palette_ask() in notes
 
 
 # --- answer 4: the presets -----------------------------------------------------------------------
@@ -245,14 +245,12 @@ def test_req044_a_phone_tab_without_an_icon_fails_naming_the_screen(tmp_path):
     assert any(page.stem in f and "rule 1" in f and "icon" in f for f in found), found
 
 
-def test_req044_other_work_types_write_no_icons(tmp_path):
-    """REQ-044: brief #2280 answer 5 (other work types keep today's pages)."""
+def test_req044_every_work_type_with_screens_writes_icons(tmp_path):
+    """REQ-044: brief #2280 answer 5, changed by brief #2296 answer 1 (ADR-0951)."""
     root = project(tmp_path, work_type="data-pipeline", patterns=("bottom tab bar", "detail"))
     folder = prototype(root)
-    assert not (folder / "icons.svg").exists()
-    for page in folder.glob("*.html"):
-        text = page.read_text(encoding="utf-8")
-        assert 'class="icon"' not in text and "data-style" not in text
+    assert (folder / "icons.svg").is_file()
+    assert any('class="icon"' in p.read_text(encoding="utf-8") for p in folder.glob("*.html"))
     assert fails(check(root)) == []
 
 

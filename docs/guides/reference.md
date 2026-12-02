@@ -1464,6 +1464,8 @@ has no line `Approved by <name> on <YYYY-MM-DD>`, and `at risk design: placehold
 
     python3 scripts/agk/design.py theme [--palette NAME] [--root DIR]
     python3 scripts/agk/design.py palettes [--root DIR]
+    python3 scripts/agk/design.py brand [--logo-file FILE] [--root DIR]
+    python3 scripts/agk/design.py brand --choose --logo L --pairing N --voice V --look K --said S [--root DIR]
 
 A kit-only command (brief #1840, ADR-0770). It writes `docs/design/theme.md` from the kit's template, its brand record (`name`, `primary`,
 `font`) filled from the discovery brand answer with a `source: docs/discovery/<file>.md (brand, given: <where>)` line, and its evidence line
@@ -1476,6 +1478,18 @@ For `[delivery] work_type` `mobile` and `web-app` (brief #2280, ADR-0945): with 
 theme uses the recommended palette and its primary line stays a placeholder (at risk). `--palette NAME` on `theme` or `prototype` writes that
 palette, with the source `the person's choice, <date>`; an unknown name is refused naming the setting `--palette`. The layout block gains
 `- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set.
+
+The brand step (brief #2296, ADR-0951; SPEC-0037 rule 2 by amendment 290): `brand` writes `docs/design/brand.md` and, under
+`docs/design/brand/`, three logo concepts (`logo-wordmark.svg`, `logo-monogram.svg`, `logo-icon.svg`, each at most 2 KB, made only
+from the product's name and the kit's shapes), or the person's own logo copied unchanged with `--logo-file`; two or three theme
+pairings (a palette and a heading and body font of the kit's catalogue, `kit/templates/design-fonts/`, open-licence files) as swatch
+cards; and the tones (voice: friendly, professional or simple and local; look: calm, bold or playful, mapped to the presets).
+`brand --choose` records the choice with `source: the person's choice, <date> ("<words>")` and fills the theme's placeholder
+logo, font, voice, colour and preset lines. With no choice the theme uses the recommended pairing, at risk. A version folder copies
+only the chosen font files, loaded by `@font-face` from the folder. Every product whose inventory lists screens gets the theme, the
+icons and a frame: `mobile` the phone frame, any other work type the browser frame with the desktop 1280, tablet 834 and phone
+390 px widths in the panel; an inventory with no screens writes no prototype. `[design] brand_step = false` skips the step;
+another value is refused naming `design.brand_step`.
 
 ## Evaluations
 
@@ -1526,7 +1540,7 @@ named in its `evals`; the scorecard prints one `evals:` note.
 ## Design screenshots and comparison
 
     python3 scripts/agk/design.py screenshots --version v<n> [--root DIR]
-    python3 scripts/agk/design.py review [--version v<n> --score <0-12>|not-run] [--root DIR]
+    python3 scripts/agk/design.py review [--version v<n> --score <0-18>|not-run] [--root DIR]
     python3 scripts/agk/design_compare.py --version v<n> --screens "<screen>/<state>, ..." [--root DIR]
 
 Two kit-only commands of SPEC-0037 rules 8 and 11 (brief #461, ADR-0350), never run by CI. `design.py screenshots --version`
@@ -1541,8 +1555,8 @@ For `[delivery] work_type` `mobile` and `web-app` it also writes the review shot
 each page at 390 by 844 (and 1280 for a web app), screen only, in light and dark, as `screenshots/review-*.png`, and
 `screenshots/review.json`; with no browser, or with `render = false` in `[design]`, each entry reads `not run`.
 `design.py review --version v<n> --score <n>` records a fresh reviewer's score against `kit/templates/design-review.md` as
-the version's README line `reviewed: <n>/12` (`--score not-run` writes `reviewed: not run`), refused for a signed-off
-version; with or without it, the command prints the next step: `revise: write v<n+1> ...` below 9 of 12, at most three
+the version's README line `reviewed: <n>/18` (`--score not-run` writes `reviewed: not run`; a line of 12 written before is
+read scaled to 18), refused for a signed-off version; with or without it, the command prints the next step: `revise: write v<n+1> ...` below 13 of 18, at most three
 rounds, else `show v<n>: ...`. The review is advice, never a check failure and never a sign-off.
 
 `design_compare.py` is the builder's step before a UI build is marked ready: for each screen and state of the brief's `Screens:`
@@ -1584,7 +1598,8 @@ whole machine's. A person who turns it off on their own machine, with a browser 
 The `[design]` table of `agk.toml` (off when absent): `ui_paths`, the globs of the project's UI files (a brief whose
 `Touches:` meets one needs a `Screens:` line); `render`, the project's command that writes the built
 page of a screen and state into `AGK_DESIGN_OUT`; and `pixel_tolerance`, the share of a screenshot's pixels that may differ
-before pixels are reported as drift (0.01 by default; it only reports, never fails).
+before pixels are reported as drift (0.01 by default; it only reports, never fails); and `brand_step` (true by default), whether
+`design.py brand` runs the brand step (brief #2296).
 
 ## Plan intake
 

@@ -53,6 +53,26 @@ and state, `standard.css`, `theme.css`, the kit's runtime `agk-prototype.js` unc
 presenter per step) and `README.md`. Every page has a state bar of plain links to every state of its screen and plain
 links to the screens it links to, so it works by clicking, opened from the files, with no build step and no server.
 
+Before the first version, run the brand step (SPEC-0037 rule 2 by amendment 290; ADR-0951) unless `[design] brand_step
+= false`. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" brand` (with `--logo-file <file>` when the person
+has a logo, which is copied unchanged and no concepts are drawn). It writes `docs/design/brand.md` and, under
+`docs/design/brand/`, three logo concepts made only from the product's name and the kit's shapes, two or three theme
+pairings (an accessible palette and a typeface pairing from the kit's open-licence fonts) as light and dark swatch cards,
+and the tones: the voice of the words (friendly, professional or simple and local) and the look (calm, bold or playful).
+Show the logos and the swatch cards to the person as preview cards in the chat, say that each logo concept is original,
+made from the product's name and the kit's shapes only, with no trademark search, and say each `ask the person:` line.
+Record the answer with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" brand --choose --logo <wordmark|monogram|icon|own>
+--pairing <n> --voice <voice> --look <look> --said "<the person's words>"`; the theme's logo, fonts, colours and preset
+are then filled from it. With no reply the recommended pairing is used and reported as at risk until chosen. In team
+mode the choice is a spec approver's.
+
+Compose every screen by `${CLAUDE_PLUGIN_ROOT}/kit/templates/design-principles.md`: one main action per screen, the
+8-point spacing grid, the type scale, colour roles and contrast, consistent components, the mobile patterns, the states
+that guide the next step and the words in the chosen voice. Where a pinned pack's design skill is in use (SPEC-0077),
+follow it as well, never weakening a kit check. A product whose inventory lists screens gets a framed prototype: `mobile`
+the phone frame, every other work type the browser frame with the desktop, tablet and phone widths in the panel; a
+product with no screens gets no prototype (its `Demo:` or `Walkthrough:` line).
+
 1. Fetch the default branch and make sure the work tree is clean; if it is not, stop and say so. Create the branch from the
    default branch, and write the version; with `[plan] stage_pulls = "stage"` (ADR-0836) stay instead on the design pull
    request's branch, which holds the agreed inventory, and write the version there:
@@ -114,10 +134,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/check_design.py"
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" screenshots --version <version>`: for `mobile` and `web-app`
    they add the review shots, 390 by 844 (and 1280 for a web app), screen only, in light and dark. Start a fresh
    read-only reviewer agent (kind `review`) with only those `screenshots/review-*.png` and
-   `${CLAUDE_PLUGIN_ROOT}/kit/templates/design-review.md`; it returns a score of 12 and at most five findings. Record it
+   `${CLAUDE_PLUGIN_ROOT}/kit/templates/design-review.md`; it returns a score of 18 and at most five findings. Record it
    with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" review --version <version> --score <score>` (or
-   `--score not-run` when no browser or no model could run it), which writes the version's line `reviewed: <score>/12`
-   or `reviewed: not run` and prints the next step. Below 9 of 12 write a new version from the findings (never an edit
+   `--score not-run` when no browser or no model could run it), which writes the version's line `reviewed: <score>/18`
+   or `reviewed: not run` and prints the next step. Below 13 of 18 write a new version from the findings (never an edit
    of a signed-off one) and review it again, at most three rounds; then show the best with its findings named. Never hand
    a version over without its `reviewed:` line. The review is advice: never a check failure and never a sign-off. In
    team mode it is advice to the spec approvers; in personal mode it runs the same in the sidecar; an imported version

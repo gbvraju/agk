@@ -1218,3 +1218,82 @@ def version_problems(root: Path, version: str) -> list[str]:
         out += page_problems(folder, f"{rel}/{name}", text, sheets, extra)
     out += reflow_problems(root, version)
     return out
+
+
+# --- the brand kit, the fonts and the browser frame (brief #2296, ADR-0951) ----------------------
+
+# The SHA-256 of each font file of the kit's font catalogue (`design-fonts/*.woff2`).
+FONT_HASHES = (
+    "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",  # inter
+    "0f73f35e08cde0a2f10c109c6e01d71459d97e4099ecd9a50f1b6c0209e4de2b",  # source-sans-3
+    "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",  # source-serif-4
+    "98b86e85da4f346bad6585b1e8b695696e38d002ed0e874da26c762f488f3d57",  # noto-sans-telugu
+)
+BRAND_DIR = "docs/design/brand"
+BRAND_RECORD = "docs/design/brand.md"
+THEME_FILE = "docs/design/theme.md"
+EMBEDS = re.compile(
+    r"(?i)<(?:image|script|font|foreignobject|style|iframe)\b|@font-face|data:|\bon[a-z]+\s*="
+    r"|href\s*=\s*[\"'](?!#)"
+)
+BROWSER_FRAME = re.compile(r'class="[^"]*\bbrowser-frame\b')
+PLACEHOLDER_LINE = re.compile(r"\[|— source: the kit's default")
+
+
+def logo_problems(path: Path, rel: str) -> list[str]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return [f"rule 5: {rel}: the logo cannot be read as SVG text"]
+    if EMBEDS.search(text):
+        return [f"rule 5: {rel}: the logo embeds an image, a font or a script"]
+    return []
+
+
+def brand_problems(root: Path) -> list[str]:
+    """Brief #2296 answer 8: a logo SVG of the brand kit that embeds an image, a font or a script,
+    and a theme whose brand record keeps a placeholder logo or font after the person chose."""
+    out: list[str] = []
+    folder = root / BRAND_DIR
+    for path in sorted(folder.glob("*.svg")) if folder.is_dir() else []:
+        out += logo_problems(path, f"{BRAND_DIR}/{path.name}")
+    try:
+        record = (root / BRAND_RECORD).read_text(encoding="utf-8")
+        theme = (root / THEME_FILE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return out
+    chosen = record.split("## Chosen", 1)[-1] if "## Chosen" in record else ""
+    if not re.search(r"(?m)^- logo: .+ — source: the person's choice, ", chosen):
+        return out
+    lines = re.findall(r"(?m)^- (?:logo|font): .*$", theme)
+    if any(PLACEHOLDER_LINE.search(line) for line in lines):
+        out.append(
+            f"rule 2: {THEME_FILE}: the brand record keeps a placeholder logo or font after the "
+            "person chose"
+        )
+    return out
+
+
+def kit_problems(root: Path, version: str) -> list[str]:
+    """Brief #2296 answer 8 for one version: a font file that is not a catalogue file by hash, a
+    logo SVG that embeds an image, a font or a script, and, in the latest kit version of a project
+    whose `[delivery] work_type` is declared and not `mobile` and whose inventory lists screens, a
+    page with no browser frame (versions before the latest stay as they are)."""
+    folder = root / PROTOTYPE / version
+    rel = f"{PROTOTYPE}/{version}"
+    out: list[str] = []
+    for path in sorted(folder.glob("*.woff2")):
+        if hashlib.sha256(path.read_bytes()).hexdigest() not in FONT_HASHES:
+            out.append(f"rule 5: {rel}/{path.name}: the font is not a catalogue file")
+    for path in sorted(folder.glob("*.svg")):
+        if path.name != ICON_FILE:
+            out += logo_problems(path, f"{rel}/{path.name}")
+    work = playbook_format.declaration(root)[0]
+    framed = work not in (None, design_standard.MOBILE_WORK_TYPE) and is_latest(root, version)
+    if not framed or not expected_pages(root):
+        return out
+    for path in sorted(folder.glob("*.html")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not BROWSER_FRAME.search(text):
+            out.append(f"rule 4: {rel}/{path.stem}: the page carries no frame")
+    return out
