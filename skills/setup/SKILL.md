@@ -52,6 +52,11 @@ tool shows as `waiting` with what to install, and step 5 installs it on the plan
 
 ## /agk:setup
 
+On a first run setup comes in two parts (brief #2277, ADR-0943, amendment 285): at the person's yes to the vision, the
+project part only (`ask` and `plan` with `--part project`: the repository, the kit, where the work runs, solo or team,
+autopilot); once the plan is approved, the machine part (`--part machine`: the tools, WSL, the engine, the scheduler, the
+roles, a mobile project's device tools). Without `--part` both are shown, as when the person asks to set up first.
+
 1. Read the questions the machine and the project leave open (at most five, often none):
 
    ```

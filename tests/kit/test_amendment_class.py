@@ -178,9 +178,13 @@ def test_req066_the_setting_is_read_and_refused_naming_it(tmp_path):
         handle.write("auto_file = 2\nfix_briefs = true\n")
     found = steward_settings(root)  # fix list item 5: only settle_amendments is refused
     assert found == {
-        "auto_file": 2, "fix_briefs": True, "settle_amendments": False, "approvals": "chat",
+        "auto_file": 2,
+        "fix_briefs": True,
+        "settle_amendments": False,
+        "approvals": "chat",
         "run_setup": True,  # brief #2250 (ADR-0930): unset in solo
         "hands": "steward",  # brief #2276 (ADR-0942): unset in solo
+        "setup_first": False,  # brief #2277 (ADR-0943)
     }
     assert "principle 6" in (settle_refusal(root) or "")
     assert "steward.settle_amendments" in (settle_refusal(root) or "")

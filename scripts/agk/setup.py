@@ -65,6 +65,11 @@ emulator row of `docs/test/device-matrix.md`, named `agk-<id>`; and the `AGK_TES
 packages by sdkmanager, makes the AVDs (none started) and writes the profile line, each recorded
 for `back`, which deletes the AVDs and the line and lists the SDK packages, never removing them.
 Inside WSL it says the device level runs from Windows; without KVM it makes no AVD.
+Setup in two parts (brief #2277, ADR-0943, amendment 285): `plan` and `ask` take `--part project`
+(the clone and kit rows, the project and team lines; where the work runs, solo or team, autopilot),
+asked at the person's yes to the vision, or `--part machine` (the tools, WSL, the engine, the mobile
+and proof rows, sizing and roles; the engine and Windows questions), asked once the plan is
+approved; no `--part` shows both.
 Exit 0, 1 on a refusal, 2 on a usage error.
 """
 
@@ -565,6 +570,17 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
         f"  Roles here: {', '.join(roles[0]) or 'none'} ({roles[1]}). This run changes "
         "nothing; /agk:setup status runs the proofs.",
     ]
+
+
+PROJECT_STEPS = ("clone", "kit")  # brief #2277: the project part's rows; the rest are the machine's
+PROJECT_QUESTIONS = ("where", "team", "autopilot")
+PROJECT_LINES = ("  Project:", "  Team:")
+PROJECT_KEYS = {(None, "execution"), (None, "review_mode"), ("autopilot", "mode")}
+
+
+def in_part(part: str | None, project: bool) -> bool:
+    """Brief #2277 answer 3: whether an item of the project (or the machine) part is shown."""
+    return part is None or (part == "project") == project
 
 
 def table_lines(rows: list[dict]) -> list[str]:
@@ -1815,6 +1831,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--answer", action="append", default=[])
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--part", choices=("project", "machine"))  # brief #2277
     try:
         args = parser.parse_args(argv)
     except SystemExit:
@@ -1907,7 +1924,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(table, indent=2) if args.json else said)
         return code
     if args.form == "ask":
-        found = [q for q in questions(machine, repo, config, builders) if q["id"] not in answers]
+        found = [q for q in questions(machine, repo, config, builders) if q["id"] not in answers
+                 and in_part(args.part, q["id"] in PROJECT_QUESTIONS)]  # fmt: skip
         text = [f"  {n}. {q['text']}" for n, q in enumerate(found, 1)]
         none = ["No question: this machine and the project answer them all."]
         listed = "\n".join(["Questions:", *text] if text else none)
@@ -1937,6 +1955,8 @@ def main(argv: list[str] | None = None) -> int:
         *mobile_rows(machine, repo, root),
         *proof_rows(root, machine, repo, args.form == "status"),
     ]
+    rows = [r for r in rows if in_part(args.part, r["step"] in PROJECT_STEPS)]
+    items = [i for i in items if in_part(args.part, (i[0], i[1]) in PROJECT_KEYS)]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
     kept(rows)
     team = team_view(repo, roles[0])
@@ -1951,6 +1971,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(table, indent=2))
         return 0
     lines = plan_lines(machine, repo, builders, rows, roles) if args.form == "plan" else []
+    lines = [x for x in lines if x == "Plan:" or in_part(args.part, x.startswith(PROJECT_LINES))]
     if lines and answers.get("where") == "personal":  # rule 16
         lines.append("  For the developer: for me only, nothing is proposed to the project.")
     elif lines and items:  # rule 4: the settings only in the plan's last line, for the developer

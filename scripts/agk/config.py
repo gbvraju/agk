@@ -795,10 +795,11 @@ STEWARD_DEFAULTS = {
     "approvals": "chat",  # brief #2229 (ADR-0920): how a solo person approves
     "run_setup": None,  # brief #2250 (ADR-0930): unset follows `review_mode`
     "hands": None,  # brief #2276 (ADR-0942): who sends and merges planning changes
+    "setup_first": False,  # brief #2277 (ADR-0943): true keeps setup right after the idea
 }
 APPROVAL_CHANNELS = ("chat", "github")
 HANDS = ("steward", "person")
-STEWARD_SWITCHES = ("fix_briefs", "settle_amendments", "run_setup")  # ADR-0714, #1957, ADR-0930
+STEWARD_SWITCHES = ("fix_briefs", "settle_amendments", "run_setup", "setup_first")  # ADR-0943
 
 
 class StewardSettingError(CheckError):
@@ -817,7 +818,9 @@ def steward_settings(root: Path) -> dict:
     ADR-0930); unset, `true` when `review_mode` is `"solo"` or unset, `false` in team mode.
     `hands`: `"steward"` or `"person"`, who sends and merges a planning change (brief #2276,
     ADR-0942); unset, `"steward"` in solo mode and `"person"` in team mode; personal mode
-    (SPEC-0041) reads `"person"`."""
+    (SPEC-0041) reads `"person"`. `setup_first`: `true` keeps setup right after a new idea,
+    `false` (unset) drafts the vision first and waits with the machine for the approved plan
+    (brief #2277, ADR-0943)."""
     try:
         source = config_source(root)
         table = source.get("steward", {})

@@ -6,7 +6,15 @@
 
     day_zero.py offer [--folder DIR]
         `offer: github` for a folder that is not a git repository with `origin` and not a
-        personal-mode project, else `offer: none`; reads only
+        personal-mode project, else `offer: none`; reads only. Before the person's yes to the
+        vision is kept (`keep --id vision-yes`), it prints `offer: vision` instead: discovery and
+        the vision come first, needing only Claude, unless `keep --id setup-first` kept their wish
+        to set up first (brief #2277, ADR-0943, amendment 284)
+    day_zero.py draft [--root DIR] [--folder DIR]
+        makes the vision's draft folder, `agk-day-zero/<hash>-draft` of the person's Claude folder
+        unless `--root` names another outside the opened folder, with the kit's playbooks, so
+        `engines.py vision-write|vision-check --root` and `grill.py questions|record|ready --root`
+        run on it before a repository exists; prints `draft: <folder>` (brief #2277)
     day_zero.py keep --yes --id TOPIC --answer-file FILE [--who NAME] [--folder DIR]
         keeps one answer, quoted as given with its UTC time, in `agk-day-zero/<hash>.json` of the
         person's Claude folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`); `<hash>` is the greeting
@@ -15,18 +23,20 @@
         prints step N (default 1) of the seven commands that create the repository, private unless
         `--public`; with `[steward] run_setup` on the steward runs each after the one yes, else the
         person does (brief #2250, ADR-0930); the next step only after an exit of 0
-    day_zero.py write --root DIR [--folder DIR] [--answers FILE]
+    day_zero.py write --root DIR [--folder DIR] [--answers FILE] [--draft DIR]
         writes the kept answers to `docs/sources/day-zero.md` of DIR (SPEC-0043 rule 1, `Kind:
         other`), and with `--answers` the `vision` skill's answers file (its `answers` on rule 4's
         ids, its `grill` list on the grill ids, SPEC-0073 rule 4); the kept file stays, marked
         `written` with DIR's branch, so the answers ride in the setup change (brief #2272);
-        never overwrites a source (exit 1)
+        never overwrites a source (exit 1); with `--draft` it also carries the draft's vision,
+        charter and discovery record into DIR, only once the vision yes is kept (exit 1 naming
+        `vision-yes`, nothing written, without it), never over a file (brief #2277)
     day_zero.py tidy --root DIR [--folder DIR]
         deletes a kept file marked `written` only once `docs/sources/day-zero.md` is on
         `origin/<default branch>` of DIR (the merged page is the record, Q-2272-1); a change
         closed without merging leaves it; `steward.py start` runs it
 
-ADR-0664, ADR-0802, ADR-0938. Refusals name the setting, never a value.
+ADR-0664, ADR-0802, ADR-0938, ADR-0943. Refusals name the setting, never a value.
 Exit 0 ok, 1 refused, 2 usage.
 """
 
@@ -35,6 +45,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import UTC, datetime
@@ -50,6 +61,10 @@ KEPT = "agk-day-zero"
 SOURCE = "docs/sources/day-zero.md"
 TOPIC = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+VISION_YES = "vision-yes"  # brief #2277: the person's yes to the drafted vision, kept with its time
+SETUP_FIRST = "setup-first"  # the person asked, in plain words, to set up before the vision
+KIT = Path(__file__).resolve().parents[2]
+CARRIED = ("constitution/vision.md", "docs/adr/*-project-charter.md", "docs/discovery/*.md")
 
 
 def kept_path(folder: Path) -> Path:
@@ -60,7 +75,8 @@ def offer(folder: Path) -> str:
     folder = folder.resolve()
     top = next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
     if top is None:
-        return "github"
+        ids = {r.get("id") for r in read_kept(kept_path(folder))}
+        return "github" if ids & {VISION_YES, SETUP_FIRST} else "vision"
     try:
         if personal_table(top) is not None:
             return "none"
@@ -129,7 +145,27 @@ def source_text(rows: list[dict], today: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def write(root: Path, folder: Path, answers: Path | None) -> tuple[int, str]:
+def draft(folder: Path, root: Path | None) -> tuple[int, str]:
+    """Brief #2277 answer 1 (b): the vision's draft folder, never inside the opened folder."""
+    folder = folder.resolve()
+    where = (root or kept_path(folder).with_name(f"{folder_key(folder)}-draft")).resolve()
+    if where == folder or where.is_relative_to(folder):
+        return 1, "refused: the draft is never inside the opened folder (setting: --root)"
+    playbooks = where / "config" / "playbooks"
+    if not playbooks.is_dir():
+        shutil.copytree(KIT / "config" / "playbooks", playbooks)
+    return 0, f"draft: {where}"
+
+
+def carried(source: Path) -> list[str]:
+    """The draft's files that ride in the setup change (answer 1 (c)), relative, in order."""
+    found = {p.relative_to(source).as_posix() for g in CARRIED for p in source.glob(g)}
+    return sorted(found)
+
+
+def write(
+    root: Path, folder: Path, answers: Path | None, source: Path | None = None
+) -> tuple[int, str]:
     path = kept_path(folder)
     rows = read_kept(path)
     if not rows:
@@ -137,6 +173,15 @@ def write(root: Path, folder: Path, answers: Path | None) -> tuple[int, str]:
     target = root / SOURCE
     if target.exists():
         return 1, f"refused: {SOURCE} exists and is never overwritten (path: {SOURCE})"
+    pairs = [(source / f, f) for f in carried(source)] if source is not None else []
+    files = [f for _, f in pairs]
+    if source is not None and VISION_YES not in {r.get("id") for r in rows}:
+        return 1, f"refused: no draft is carried without the vision yes (setting: {VISION_YES})"
+    if taken := [f for f in files if (root / f).exists()]:
+        return 1, f"refused: a drafted file exists and is never overwritten (path: {taken[0]})"
+    for drafted, rel in pairs:  # brief #2277 answer 1 (c): one setup change carries the draft
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(drafted, root / rel)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(source_text(rows, datetime.now(UTC).date().isoformat()), encoding="utf-8")
     if answers is not None:
@@ -170,7 +215,7 @@ def write(root: Path, folder: Path, answers: Path | None) -> tuple[int, str]:
     mark = branch.stdout.strip() if branch.returncode == 0 else ""
     state = {"answers": rows, "written": mark or "not a branch"}
     path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")  # kept until the merge
-    return 0, f"wrote: {SOURCE}"
+    return 0, f"wrote: {SOURCE}" + "".join(f", {f}" for f in files)
 
 
 def written(path: Path) -> str | None:
@@ -202,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="day_zero.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("offer").add_argument("--folder", type=Path)
+    draft_p = sub.add_parser("draft")
+    draft_p.add_argument("--root", type=Path)
+    draft_p.add_argument("--folder", type=Path)
     keep_p = sub.add_parser("keep")
     keep_p.add_argument("--yes", action="store_true")
     keep_p.add_argument("--id", required=True)
@@ -217,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     write_p.add_argument("--root", type=Path, required=True)
     write_p.add_argument("--folder", type=Path)
     write_p.add_argument("--answers", type=Path)
+    write_p.add_argument("--draft", type=Path)
     tidy_p = sub.add_parser("tidy")
     tidy_p.add_argument("--root", type=Path, required=True)
     tidy_p.add_argument("--folder", type=Path)
@@ -263,10 +312,14 @@ def main(argv: list[str] | None = None) -> int:
         keep(folder, opts.id, words, opts.who)
         print(f"kept: {opts.id}")
         return 0
+    if opts.command == "draft":
+        code, line = draft(folder, opts.root)
+        print(line, file=sys.stderr if code else sys.stdout)
+        return code
     if opts.command == "tidy":
         print(tidy(opts.root, folder))
         return 0
-    code, line = write(opts.root, folder, opts.answers)
+    code, line = write(opts.root, folder, opts.answers, opts.draft)
     print(line, file=sys.stderr if code else sys.stdout)
     return code
 
