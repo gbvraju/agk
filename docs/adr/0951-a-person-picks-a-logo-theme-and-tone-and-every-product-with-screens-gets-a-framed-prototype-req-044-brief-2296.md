@@ -59,14 +59,15 @@ heuristics and WCAG 2.2 AA.
    `check_design.py`, fail: a version's `woff2` whose SHA-256 is not in `FONT_HASHES`; a logo SVG of the version or of
    `docs/design/brand/` that holds an image, a script, a font, a style element, a `data:` reference, an event attribute
    or an outside reference; a theme whose logo or font line is still a placeholder or the kit's default after the
-   person's choice; and, in a browser-framed version (its `index.html` holds the width switch, not a phone version), a
-   page with no browser frame, naming the rule and the file.
+   person's choice; and, in the latest kit version of a project whose `[delivery] work_type` is declared and not
+   `mobile` and whose inventory lists screens, a page with no browser frame, naming the rule and the file.
 
 ## Consequences
 
 A person picks a logo, colours, a typeface and a tone from previews before the first version, and every product with
-screens is shown as a framed, branded app. Versions written before this build hold no width switch and no font file and
-pass as before; an existing theme keeps every value the person gave.
+screens is shown as a framed, branded app. A version before the latest is not checked for the frame, and the latest
+version of a project that was written before this build fails until a new version is written; an existing theme keeps
+every value the person gave.
 
 ## Residual
 

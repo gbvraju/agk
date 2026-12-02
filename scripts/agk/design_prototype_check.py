@@ -1236,7 +1236,6 @@ EMBEDS = re.compile(
     r"(?i)<(?:image|script|font|foreignobject|style|iframe)\b|@font-face|data:|\bon[a-z]+\s*="
     r"|href\s*=\s*[\"'](?!#)"
 )
-BREAKPOINT_SWITCH = '<fieldset class="breakpoints'  # the browser frame's width switch
 BROWSER_FRAME = re.compile(r'class="[^"]*\bbrowser-frame\b')
 PLACEHOLDER_LINE = re.compile(r"\[|— source: the kit's default")
 
@@ -1277,8 +1276,9 @@ def brand_problems(root: Path) -> list[str]:
 
 def kit_problems(root: Path, version: str) -> list[str]:
     """Brief #2296 answer 8 for one version: a font file that is not a catalogue file by hash, a
-    logo SVG that embeds an image, a font or a script, and, in a browser-framed version (its
-    `index.html` holds the width switch, not a phone version), a page with no frame."""
+    logo SVG that embeds an image, a font or a script, and, in the latest kit version of a project
+    whose `[delivery] work_type` is declared and not `mobile` and whose inventory lists screens, a
+    page with no browser frame (versions before the latest stay as they are)."""
     folder = root / PROTOTYPE / version
     rel = f"{PROTOTYPE}/{version}"
     out: list[str] = []
@@ -1288,11 +1288,9 @@ def kit_problems(root: Path, version: str) -> list[str]:
     for path in sorted(folder.glob("*.svg")):
         if path.name != ICON_FILE:
             out += logo_problems(path, f"{rel}/{path.name}")
-    index = folder / "index.html"
-    framed = index.is_file() and BREAKPOINT_SWITCH in index.read_text(
-        encoding="utf-8", errors="replace"
-    )
-    if not framed or phone_version(folder):
+    work = playbook_format.declaration(root)[0]
+    framed = work not in (None, design_standard.MOBILE_WORK_TYPE) and is_latest(root, version)
+    if not framed or not expected_pages(root):
         return out
     for path in sorted(folder.glob("*.html")):
         text = path.read_text(encoding="utf-8", errors="replace")

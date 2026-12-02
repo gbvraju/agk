@@ -274,6 +274,19 @@ def test_req044_a_browser_framed_page_without_its_frame_fails(tmp_path):
     assert any(f"{page.stem}: the page carries no frame" in ln for ln in found), found
 
 
+def test_req044_a_version_without_the_switch_or_any_frame_fails(tmp_path):
+    """REQ-044: brief #2296 answer 8 (keyed on the inventory and work type, not on the switch)."""
+    root = project(tmp_path, "web-app", WEB)
+    folder = prototype(root)
+    for page in folder.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        text = re.sub(r'<fieldset class="breakpoints.*?</fieldset>', "", text, flags=re.S)
+        page.write_text(text.replace('class="browser-frame"', 'class="plain"'), "utf-8")
+    found = fails(check(root))
+    for page in folder.glob("*.html"):
+        assert any(f"{page.stem}: the page carries no frame" in ln for ln in found), page.name
+
+
 def test_req044_a_product_with_no_screens_gets_no_prototype(tmp_path):
     """REQ-044: brief #2296 answer 1 (no screens: SPEC-0048's demo, no prototype)."""
     root = project(tmp_path, "data-pipeline", ())
