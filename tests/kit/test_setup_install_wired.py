@@ -89,14 +89,15 @@ def rows_of(capsys, flags) -> dict:
 
 def test_the_plan_names_gitleaks_waiting_and_to_install(tmp_path, capsys):
     """Answer 1: without gitleaks the plan has a `gitleaks` row `waiting` with its floor, and the
-    `Tools:` line's `to install:` part names it (failed on main: no gitleaks row)."""
+    `Tools <side>:` line's `to install:` part names it (failed on main: no gitleaks row)."""
     flags = write(tmp_path, machine(tools={"git": "2.45.0", "gh": "2.60.0", "claude": "2.1.0",
                                             "node": "22.1.0"}))  # fmt: skip
     rows = rows_of(capsys, flags)
     assert rows["gitleaks"]["result"] == "waiting"
     assert setup.MINIMUM["gitleaks"] in rows["gitleaks"]["note"]
     _, out = call(capsys, "plan", flags)
-    tools_line = next(ln for ln in out.splitlines() if ln.strip().startswith("Tools:"))
+    tools_line = next(ln for ln in out.splitlines() if ln.strip().startswith("Tools "))
+    assert tools_line.strip().startswith("Tools on this machine: ")  # its side (brief #2273)
     assert "gitleaks" in tools_line.split("to install:", 1)[1]
 
 

@@ -58,10 +58,14 @@ prints a password or a sign-in secret. Save each `-Json` output to a file in the
    ```
 
    For each step that says `waiting`, tell the person exactly what its note says and where: the GitHub and Claude
-   sign-ins are the normal sign-ins in the browser, started in the `AGK shell (WSL)` tab of Windows Terminal. When
-   `packages`, `gitleaks`, `gh_cli` or `nodejs` failed with a note about a certificate, ask the person for the path of
-   the company root certificate and run the setup again with `-CorpCaFile <path>`. When a step needs a restart of Windows
-   or a new window, say so and stop; the next `/agk:wsl` resumes.
+   sign-ins are the normal sign-ins in the browser, started where the note says:
+   the `AGK shell (WSL)` tab once Windows Terminal shows it, else a new tab after `wsl -d <distro>`.
+   When `distro` waits with the offer of the person's existing Ubuntu, ask which they want (their existing Ubuntu
+   is recommended) and run again with `-Distro <name>`; nothing is installed before that word. When `packages`,
+   `gitleaks`, `gh_cli` or `nodejs` failed with a note about a certificate, ask the person for the path of the
+   company root certificate and run the setup again with `-CorpCaFile <path>`. When a step needs a restart of
+   Windows or of Windows Terminal, say that this window closes; afterwards the person opens the project folder and
+   types `claude --agent agk:steward`, then hi; stop there, and the next `/agk:wsl` resumes.
 4. When every step is done or skipped and the plan's line says `pull request`, prepare the one adapter pull request
    in the clone inside WSL (the folder the status names), running each command there with
    `wsl.exe -d <distro> --cd <folder> -- bash -lc "<command>"`:
