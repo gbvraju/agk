@@ -107,8 +107,8 @@ def test_the_pass_prints_the_prompts_off_and_starts_through_the_adapter_on():
     for phrase in (
         "`auto_start`",
         "`launch_adapter`",
-        "python3 scripts/agk/launch.py prompts --plan <the scratch file>",
-        "launch.py prompts --plan <the scratch file> --adapter <launch_adapter>",
+        'python3 scripts/agk/launch.py prompts --plan "<the scratch file>"',
+        'launch.py prompts --plan "<the scratch file>" --adapter "<launch_adapter>"',
         "ready-to-paste",
         "never more than the plan's capacity",
         "never for a brief that is taken",
