@@ -1462,13 +1462,20 @@ has no line `Approved by <name> on <YYYY-MM-DD>`, and `at risk design: placehold
 
 ## Design theme
 
-    python3 scripts/agk/design.py theme [--root DIR]
+    python3 scripts/agk/design.py theme [--palette NAME] [--root DIR]
+    python3 scripts/agk/design.py palettes [--root DIR]
 
 A kit-only command (brief #1840, ADR-0770). It writes `docs/design/theme.md` from the kit's template, its brand record (`name`, `primary`,
 `font`) filled from the discovery brand answer with a `source: docs/discovery/<file>.md (brand, given: <where>)` line, and its evidence line
 naming the newest kit version, else the newest imported version. A brand colour that reads below 4.5:1 in a mode is written as the first shade
 that passes, with a proposal comment and an `ask the person:` line. It refuses an existing theme (rule 2) and a project with no version (rule 7),
 writing nothing; `design.py prototype` fills a new theme the same way.
+
+For `[delivery] work_type` `mobile` and `web-app` (brief #2280, ADR-0945): with no brand colour, `palettes` prints the three offered palettes
+(name, words, light and dark accent; the first recommended) and the `ask the person:` line for the swatches; until the person chooses, the new
+theme uses the recommended palette and its primary line stays a placeholder (at risk). `--palette NAME` on `theme` or `prototype` writes that
+palette, with the source `the person's choice, <date>`; an unknown name is refused naming the setting `--palette`. The layout block gains
+`- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set.
 
 ## Evaluations
 
