@@ -1,11 +1,11 @@
-"""A role's path forms pass its guard when the temp folder's path has a space (brief #2288, ADR-0950;
-REQ-046).
+"""A role's path forms pass its guard when the temp folder's path has a space (brief #2288,
+ADR-0950; REQ-046).
 
 Answer 1: every path placeholder of a form a guard judges is written inside double quotes. Answer 2:
 `fill` writes the path as a person types it, inside the form's own quotes, so a form that drops them
 splits. Answer 3: under a temp folder with a space (and a non-ASCII letter) each quoted form passes,
-the plugin layout decides alike, and an unquoted path form is refused naming the guard rule. Files and
-the fixture `git` only; no network.
+the plugin layout decides alike, and an unquoted path form is refused naming the guard rule. Files
+and the fixture `git` only; no network.
 """
 
 from __future__ import annotations
@@ -68,7 +68,8 @@ def test_fill_writes_the_path_inside_the_forms_quotes(spaced):
     """REQ-046: answer 2, a quoted form fills to one word, an unquoted one to two."""
     path = spaced["conductor"]["file"]
     assert " " in path
-    quoted = rc.fill('python3 scripts/agk/launch.py prompts --plan "<that file>"', spaced["conductor"])
+    form = 'python3 scripts/agk/launch.py prompts --plan "<that file>"'
+    quoted = rc.fill(form, spaced["conductor"])
     assert shlex.split(quoted)[-1] == path
     bare = rc.fill("python3 scripts/agk/launch.py prompts --plan <that file>", spaced["conductor"])
     assert shlex.split(bare)[-1] != path
@@ -87,8 +88,8 @@ def test_every_role_form_passes_under_a_spaced_temp_folder(spaced):
 
 
 def test_an_unquoted_path_form_is_refused_naming_the_rule(spaced, tmp_path, monkeypatch):
-    """REQ-046: answers 3 and 6, the guard allows the quoted path and refuses it unquoted, naming the
-    rule and never the path."""
+    """REQ-046: answers 3 and 6, the guard allows the quoted path and refuses it unquoted, naming
+    the rule and never the path."""
     monkeypatch.setattr(rc, "ROLE_PARAGRAPHS", {})
     role = rc.invented(
         tmp_path,
