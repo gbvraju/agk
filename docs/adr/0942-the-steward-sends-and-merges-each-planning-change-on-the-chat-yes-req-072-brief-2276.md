@@ -41,8 +41,8 @@ conductor's merge and the setup form of brief #2269.
    <sha>` in solo mode with `hands = "steward"` (as `config.steward_settings` reads it in the working tree), beside
    brief #2269's `--setup`; every other merge form stays denied (a table test). A push of a named branch and `gh pr
    create` already pass; a push of `HEAD` or the default branch stays denied.
-4. **The steward's role and guide.** `.claude/agents/steward.md` gains one `Planning hands.` sentence; the
-   `steward-first-run` guide gives the ask of answer 5 and the plain meaning of each held line. The skills' "the
+4. **The steward's role and guide.** `.claude/agents/steward.md` names `--planning` in its `Never.` line only (no
+   `Planning hands.` sentence: `Q-2276-4` answer B); the `steward-first-run` guide gives the ask of answer 5 and the plain meaning of each held line. The skills' "the
    person or their session" line is unchanged.
 5. **Principle 2.** Its second exception is rewritten to name both steward forms in one sentence, on the person's
    recorded yes for the head: the setup form with `run_setup` on and the planning form with `hands = "steward"`
@@ -50,8 +50,9 @@ conductor's merge and the setup form of brief #2269.
 6. **The test map.** `agk.toml`'s `[[testing.map]]` entries of `merge_cleared.py` and `steward_guard.py` name
    `tests/kit/test_merge_planning.py` (`agk.toml` is named for that alone).
 7. **The rule budget.** Principle 2 grows by 17 words (one sentence for both forms instead of a third exception of 31)
-   and the steward's role by 35; the ceiling in `tests/kit/test_rule_budget.py` rises by 52, from 14909 to 14961, and
-   `config/rule-budget.txt` records the two files (`Q-2276-4`). Session rule 2 gains no sentence: it never named the
+   and the steward's role by 2 (`and \`--planning\`` in its `Never.` line); the ceiling in `tests/kit/test_rule_budget.py`
+   rises by 19, from 14909 to 14928, and `config/rule-budget.txt` records the two files (`Q-2276-4` answer B, the
+   owner, 2026-12-02 08:18 UTC: cut the role line and raise by 19). Session rule 2 gains no sentence: it never named the
    setup form either, and principle 2 holds both.
 
 ## Consequences
