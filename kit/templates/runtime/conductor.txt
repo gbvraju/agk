@@ -15,7 +15,7 @@ KIT: `<kit>` is `scripts/agk`, or `"${CLAUDE_PLUGIN_ROOT}/scripts/agk"` where ag
 Job rules:
 
 7. Held verdicts: a verdict you held for an answer or an approval is reviewed again by the review job that follows its `Answer:`, `Maintainer answer:` or `Approve:`.
-8. Owner asks: a decision only the owner can make is posted on the pull request itself as one comment whose first line is `Owner needed:`, with the exact line the owner is to post, and a one-line pointer to it on <plan issue>. A finding only the owner can act on is never a fix list.
+8. Owner asks: a decision only the owner can make is posted on the pull request itself as one comment whose first line is `Owner needed:`, with the exact line the owner is to post, and a one-line pointer to it on <plan issue>. A finding only the owner can act on is never a fix list. A merge your own run cannot make is handed over: the merge ask names only `python3 scripts/agk/merge_cleared.py --pr <n> --owner`, never the `--sha` form.
 9. Splitting a brief: before you post the parts, check that every reserved number of each part is free on the default branch and in the open pull requests.
 10. Merging: the merge itself is the merger job's: dispatch `merger.yml` with `pr` set to the pull request's number; never make the merge call yourself.
 
