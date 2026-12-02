@@ -97,6 +97,7 @@ import merge_cleared  # noqa: E402
 import reviewers  # noqa: E402
 import session_plan  # noqa: E402
 import wsl  # noqa: E402
+from rehearsal import proof_held  # noqa: E402
 
 PLUGIN = Path(__file__).resolve().parents[2]
 GIB = 1024**3
@@ -329,7 +330,9 @@ def read_repository(root: Path, github: dict) -> dict:
 
     heavy = any((root / n).is_file() for n in BROWSER_FILES) or bool(wsl.project_engines(root))
     return {
-        "kit": kit, "execution": toml.get("execution", "hosted"),
+        "kit": kit, "execution": toml.get("execution", "hosted"), "personal": "personal" in toml,
+        "layout": (toml.get("kit") or {}).get("layout") if isinstance(toml.get("kit"), dict)
+        else None,
         "review_mode": toml.get("review_mode"), "autopilot": "autopilot" in toml,
         "profile": cap.get("profile"), "max_builders": least("max_builders") or MAX_BUILDERS,
         "builder_memory_gb": least("builder_memory_gb"), "heavy": heavy,
@@ -540,7 +543,37 @@ def gb(value) -> str:
     return "unknown" if value is None else f"{value:.0f} GB"
 
 
-def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], roles) -> list[str]:
+# Brief #2268 (ADR-0936): the layout the steward names before any install, never a silent default.
+LAYOUTS = {
+    "clean": ("clean", "the AI team's files stay out of your product"),
+    "personal": ("personal", "the AI team's files stay out of your product already"),
+    "ci": ("installed", "CI mode keeps the kit in the repository"),
+    "waits": ("installed", "the clean layout waits for its trial"),
+    "move": ("installed", "moving the AI team's files out is offered"),
+}
+
+
+def layout_of(repo: dict, answers: dict, held: bool) -> dict:
+    """Answers 3, 5 and 6: clean only for a local project once the rehearsal's proof is held (or a
+    project already clean); an installed local project is offered the move once held."""
+    where = answers.get("where")
+    if where == "personal" or repo.get("personal"):
+        key = "personal"
+    elif repo.get("layout") == "plugin":
+        key = "clean"
+    elif (where if where in ("local", "hosted") else repo["execution"]) != "local":
+        key = "ci"
+    elif not held:
+        key = "waits"
+    else:
+        key = "move" if repo["kit"] else "clean"
+    kind, why = LAYOUTS[key]
+    return {"kind": kind, "why": why}
+
+
+def plan_lines(
+    machine: dict, repo: dict, builders: dict, rows: list[dict], roles, layout: dict | None = None
+) -> list[str]:
     """Rule 5: one plan of at most eight lines; nothing is asked."""
     m, tools = machine, machine.get("tools", {})
     total, avail = m.get("memory_total_gb"), m.get("memory_available_gb")
@@ -557,11 +590,12 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
     return [
         "Plan:",
         f"  This machine: {m['os']} {m['os_version']}, {memory}, {m.get('cores') or 'unknown'}"
-        f" cores, {gb(m.get('disk_free_gb'))} free disk, administrator {admin}.",
-        f"  Also: WSL {m.get('wsl')}, winget {m.get('winget')}, proxy {m.get('proxy')}.",
+        f" cores, {gb(m.get('disk_free_gb'))} free disk, administrator {admin}; also WSL "
+        f"{m.get('wsl')}, winget {m.get('winget')}, proxy {m.get('proxy')}.",
         f"  Tools {side}: {have or 'none'}; to install: {missing}.",
         f"  Project: {m.get('remote') or 'not a GitHub clone'}; kit {kit}, execution "
         f"{repo['execution']}, review mode {repo['review_mode'] or 'unset'}.",
+        *([f"  Layout: {layout['kind']} ({layout['why']})"] if layout else []),
         f"  Team: {repo['verdict_authors']} verdict authors, {repo['members']} members; lease "
         f"{repo['lease'] or 'unknown'}; running builders {running}; live steward "
         f"{repo['steward'] or 'none seen'}.",
@@ -574,7 +608,7 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
 
 PROJECT_STEPS = ("clone", "kit")  # brief #2277: the project part's rows; the rest are the machine's
 PROJECT_QUESTIONS = ("where", "team", "autopilot")
-PROJECT_LINES = ("  Project:", "  Team:")
+PROJECT_LINES = ("  Project:", "  Team:", "  Layout:")
 PROJECT_KEYS = {(None, "execution"), (None, "review_mode"), ("autopilot", "mode")}
 
 
@@ -1958,6 +1992,7 @@ def main(argv: list[str] | None = None) -> int:
     rows = [r for r in rows if in_part(args.part, r["step"] in PROJECT_STEPS)]
     items = [i for i in items if in_part(args.part, (i[0], i[1]) in PROJECT_KEYS)]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
+    layout = layout_of(repo, answers, proof_held(PLUGIN))
     kept(rows)
     team = team_view(repo, roles[0])
     if args.json:
@@ -1967,10 +2002,11 @@ def main(argv: list[str] | None = None) -> int:
             "roles": roles[0],
             "roles_why": roles[1],
             "builders": builders,
+            "layout": layout,
         } | ({"team": team} if args.form == "status" else {})
         print(json.dumps(table, indent=2))
         return 0
-    lines = plan_lines(machine, repo, builders, rows, roles) if args.form == "plan" else []
+    lines = plan_lines(machine, repo, builders, rows, roles, layout) if args.form == "plan" else []
     lines = [x for x in lines if x == "Plan:" or in_part(args.part, x.startswith(PROJECT_LINES))]
     if lines and answers.get("where") == "personal":  # rule 16
         lines.append("  For the developer: for me only, nothing is proposed to the project.")

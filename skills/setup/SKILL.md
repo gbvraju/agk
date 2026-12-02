@@ -115,6 +115,11 @@ roles, a mobile project's device tools). Without `--part` both are shown, as whe
    to run. When it says every setting already matches, or the answer was "for me only", there is nothing to send. You
    never merge, never enable auto-merge and never push the default branch, with the one exception below.
 
+   **The layout (brief #2268).** Before the first install, say the plan's `Layout:` line in your own words; `/agk:init`
+   follows it, and the steward's guide (The layout) asks before an installed fallback. In the kit itself, the trial's
+   acceptance is the person's plain yes, written with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal_accept.py"
+   <date> --said <file of their words> --at <UTC time>`; any other reply writes nothing.
+
    **The first install (brief #2269).** When the default branch has no `agk.toml` yet, run this on the `agk/install`
    branch that holds `/agk:init`'s files (`git checkout -b agk/install` before `/agk:init` writes them): the settings
    go into that branch, its `git add` line names the install's own files only, and the `open` line titles the one pull request `Set up AGK: the

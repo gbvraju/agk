@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 import rehearsal
+import rehearsal_accept
 import upgrade
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,3 +136,125 @@ def test_the_check_reads_only_and_the_kit_repository_keeps_its_layout(tmp_path):
     rehearsal.main(["check", "--root", str(root)])
     assert sorted((p, p.read_bytes()) for p in root.rglob("*") if p.is_file()) == before
     assert "kit" not in tomllib.loads((ROOT / "agk.toml").read_text(encoding="utf-8"))
+
+
+# Brief #2268 (ADR-0936): the record is written, never typed; the acceptance is the owner's yes.
+
+FIGURES = {
+    "lead time per brief": 10,
+    "tokens per merged pull request": 100000,
+    "first-review pass rate": 80,
+    "failed checks": 2,
+}
+SPEC_TEXT = "# SPEC-0071: sample\n\n## Proof\n\nREQ-078 AC6.\n\n## Residual\n\n- none\n"
+
+
+def summary(tmp_path: Path, name: str, **over) -> Path:
+    import json
+
+    data = {"dates": "2026-12-03..2026-12-04", "briefs": [1, 2, 3, 4, 5], **FIGURES, **over}
+    path = tmp_path / f"{name}.json"
+    path.write_text(json.dumps({k: v for k, v in data.items() if v is not None}), "utf-8")
+    return path
+
+
+def recorded(tmp_path: Path, mode: str = "solo", **clean) -> tuple[Path, int, str]:
+    root = write(tmp_path, SPEC_TEXT)
+    (root / "agk.toml").write_text(f'review_mode = "{mode}"\n', "utf-8")
+    args = ["record", "--installed", str(summary(tmp_path, "installed")),
+            "--clean", str(summary(tmp_path, "clean", **clean)), "--root", str(root)]  # fmt: skip
+    return root, rehearsal.main(args), (root / rehearsal.SPEC).read_text("utf-8")
+
+
+def said(tmp_path: Path, words: str) -> Path:
+    path = tmp_path / "said.txt"
+    path.write_text(words, "utf-8")
+    return path
+
+
+def test_record_writes_a_table_the_check_reads_and_never_an_acceptance(tmp_path, capsys):
+    """REQ-078 AC6: brief #2268 answer 1: the record goes in the Proof section, unaccepted."""
+    root, code, text = recorded(tmp_path)
+    assert code == 0
+    problems, accepted = rehearsal.read(text)
+    assert problems == [] and not accepted and "Accepted:" not in text
+    assert text.index(rehearsal.HEADING) < text.index("## Residual")
+    assert rehearsal.main(["check", "--root", str(root)]) == 1
+    assert "not accepted" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("clean", "named"),
+    [
+        ({"failed checks": None}, "failed checks (clean)"),
+        ({"dates": None}, "the run dates (clean)"),
+        ({"briefs": [1, 2, 3, 4, 6]}, "not the same five briefs"),
+        ({"briefs": [1, 2, 3, 4]}, "not the same five briefs"),
+    ],
+)
+def test_record_refuses_a_missing_figure_or_other_briefs(tmp_path, capsys, clean, named):
+    """REQ-078 AC6: brief #2268 answer 1: a refusal names the figure; nothing is written."""
+    _, code, text = recorded(tmp_path, **clean)
+    assert code == 1 and named in capsys.readouterr().err
+    assert text == SPEC_TEXT
+
+
+def accept(root: Path, tmp_path: Path, words: str, monkeypatch) -> tuple[int, list[str]]:
+    entries: list[str] = []
+    monkeypatch.setattr(
+        rehearsal_accept, "remember", lambda r, text: entries.append(text) or (0, ["recorded"])
+    )
+    code, _ = rehearsal_accept.accept(
+        root, "2026-12-05", said(tmp_path, words), "2026-12-05T10:00Z", None
+    )
+    return code, entries
+
+
+def test_accept_writes_the_line_only_on_a_plain_yes(tmp_path, monkeypatch):
+    """REQ-078 AC6: brief #2268 answer 2 (Q-1): the person's yes is the maintainers' acceptance."""
+    root, _, _ = recorded(tmp_path)
+    code, entries = accept(root, tmp_path, "not sure yet", monkeypatch)
+    assert code == 1 and entries == [] and not rehearsal.proof_held(root)
+    code, entries = accept(root, tmp_path, "Yes", monkeypatch)
+    assert code == 0 and rehearsal.proof_held(root)
+    assert len(entries) == 1 and entries[0].startswith("clean-rehearsal: accepted because")
+    text = (root / rehearsal.SPEC).read_text("utf-8")
+    assert "Accepted: 2026-12-05 by the maintainers" in text
+
+
+def test_in_team_mode_only_a_spec_approvers_yes_accepts(tmp_path, monkeypatch):
+    """REQ-078 AC6: brief #2268 answer 6: `review_mode = "team"` takes a `spec_approvers` login."""
+    root, _, _ = recorded(tmp_path, mode="team")
+    code, entries = accept(root, tmp_path, "yes", monkeypatch)
+    assert code == 2 and entries == [] and not rehearsal.proof_held(root)
+
+
+def test_accept_refuses_a_record_the_check_fails(tmp_path, monkeypatch):
+    """REQ-078 AC6: brief #2268 answer 7: a clean figure worse by over 10% is never accepted."""
+    root, _, _ = recorded(tmp_path, **{"failed checks": 5})
+    code, entries = accept(root, tmp_path, "yes", monkeypatch)
+    assert code == 1 and entries == [] and not rehearsal.proof_held(root)
+    assert "Accepted:" not in (root / rehearsal.SPEC).read_text("utf-8")
+
+
+def test_a_held_capability_always_has_a_command_that_writes_its_record():
+    """REQ-078 AC7: brief #2268 answer 8: every refusal that waits on a proof or an acceptance
+    names a reader whose module also has a command that writes the record it waits on."""
+    import re
+
+    scripts = ROOT / "scripts" / "agk"
+    # reader -> (the module's writer forms that the usage line must name)
+    writers = {"proof_held": (("rehearsal", "record"), ("rehearsal_accept", "<YYYY-MM-DD>")),
+               "accepted": (("eval_record", "write"), ("eval_record", "accept"))}  # fmt: skip
+    found = set()
+    for path in scripts.glob("*.py"):
+        text = path.read_text("utf-8")
+        for name in re.findall(r"from (rehearsal|eval_record) import (\w+)", text):
+            found.add(name[1])
+        found |= {"proof_held" for _ in re.findall(r"\bproof\.proof_held\(", text)}
+        found |= {"accepted" for _ in re.findall(r"\beval_record\.accepted\(", text)}
+    assert "proof_held" in found
+    for reader in found & set(writers):
+        for module, form in writers[reader]:
+            usage = (scripts / f"{module}.py").read_text("utf-8")
+            assert f"{module}.py {form}" in usage or f"| {form} " in usage, (module, form)
