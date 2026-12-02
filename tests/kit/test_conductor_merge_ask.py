@@ -10,7 +10,7 @@ form. Invented logins; no network.
 
 from __future__ import annotations
 
-import subprocess
+import subprocess  # nosec B404 - runs the kit's own conductor.py, no shell
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -46,7 +46,7 @@ def ask(command: str, quoted: bool = False) -> str:
 def check(tmp_path: Path, body: str) -> tuple[int, str]:
     path = tmp_path / "ask.md"
     path.write_text(body, encoding="utf-8")
-    done = subprocess.run(  # noqa: S603 - the kit's own script, fixed arguments
+    done = subprocess.run(  # nosec B603 - the kit's own script, fixed arguments, no shell
         [sys.executable, str(ROOT / "scripts/agk/conductor.py"), "check-verdict", str(path)],
         capture_output=True,
         text=True,

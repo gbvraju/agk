@@ -6,7 +6,7 @@
 - Related: brief #2287, SPEC-0032 rule 2, SPEC-0039 rule 5, ADR-0722, ADR-0747, ADR-0872, ADR-0885, plan #661
 - Requirements: REQ-039
 
-Protected classes: `scripts/agk/`, `.claude/`, `kit/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `.claude/`, `kit/`, `tests/kit/`, `agk.toml`
 
 ## Context
 
@@ -25,7 +25,9 @@ conductor withdrew the ask by hand. No post check asked for the form of a merge 
    (Q-2287-1, the most conservative reading).
 3. **The form.** `.claude/agents/conductor.md` and `kit/templates/runtime/conductor.txt` give the one merge-ask line,
    `python3 scripts/agk/merge_cleared.py --pr <n> --owner`, for any merge the conductor's own run cannot make.
-4. **Settings unchanged.** `[flow] auto_merge`, `execution`, `owner_wait_minutes`, `owner_rest_hours` and `review_mode`
+4. **The test map.** `tests/kit/test_conductor_merge_ask.py` joins the `[[testing.map]]` entries of `agk.toml` for
+   `conductor.py`, `merge_cleared.py`, `session.py` and `steward_owner.py`, the scripts it names or reads.
+5. **Settings unchanged.** `[flow] auto_merge`, `execution`, `owner_wait_minutes`, `owner_rest_hours` and `review_mode`
    keep their readers and meanings; with any of their values the owner form is the one merge ask. No setting is added.
 
 ## Consequences
