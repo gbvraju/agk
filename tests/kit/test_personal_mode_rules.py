@@ -37,9 +37,10 @@ OTHERS = {
         "Agents never merge, and never bypass checks. The one exception: with "
         "`auto_merge = true` on the default branch, the conductor alone may merge a pull "
         "request it cleared, and only through `scripts/agk/merge_cleared.py`. The second "
-        "exception: in solo mode, with `[steward] run_setup` on, the steward may merge the first "
-        "setup pull request on the person's recorded yes, only through `merge_cleared.py "
-        "--setup`."  # brief #2269 (ADR-0937)
+        "exception: in solo mode, on the person's recorded yes for the head, the steward may "
+        "merge the first setup pull request with `[steward] run_setup` on, only through "
+        "`merge_cleared.py --setup`, and a planning-stage pull request with `[steward] hands = "
+        "\"steward\"`, only through `merge_cleared.py --planning`."  # #2269, #2276
     ),
     3: (
         "One PR per item, branched from the default branch; never stacked on another's "
