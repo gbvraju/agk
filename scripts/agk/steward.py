@@ -45,8 +45,9 @@ person's `--answer`, the install command; after the install it refuses `--answer
 (a `[personal]` table) the memory is `docs/runs/steward/memory.md` of the sidecar and nothing is
 posted. A failed GitHub call exits 4. Outside a git repository every command but `first-run`
 prints `outside: no project here`, exit 3, and writes nothing; `first-run` prints `first-run:
-<step>`, one of `kit`, `project`, `adopt`, `greet` and `greeted`, and writes only the greeting mark
-of a `greet` to the person's Claude folder (SPEC-0066 rule 8; brief #1583, ADR-0663).
+<step>`, one of `kit`, `project`, `adopt`, `greet` and `greeted`, then the first-run guide's text
+for that step (brief #2274, ADR-0940), and writes only the greeting mark of a `greet` to the
+person's Claude folder (SPEC-0066 rule 8; brief #1583, ADR-0663).
 Before its other lines `start` runs `day_zero.py tidy` and prints `day-zero: kept <n> answers
 (written: <branch>|not yet)` for a kept day-zero file of this folder and `setup: waiting <step>` for
 each step `setup.py` recorded as waiting (`setup: record unreadable (setting: setup.json)` when the
@@ -1426,6 +1427,30 @@ def first_run(folder: Path, today: str) -> str:
     return "greet"
 
 
+FIRST_RUN_GUIDE = Path(__file__).resolve().parents[2] / "docs" / "guides" / "steward-first-run.md"
+
+
+def first_run_text(step: str, guide: Path = FIRST_RUN_GUIDE) -> str:
+    """Brief #2274 answer 2: the guide's part for STEP (its item and the `Every step` one under
+    `## First steps`, and `## Day zero` after `greet` or `greeted`), printed so the steward reads
+    no file outside the opened folder; empty when the guide does not read."""
+    try:
+        text = guide.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    sections = re.finditer(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    parts = {m[1]: m[2].strip() for m in sections}
+    items: dict[str, str] = {}
+    for item in re.split(r"^(?=- )", parts.get("First steps", ""), flags=re.M):
+        if found := re.match(r"- (`(\w+)`|Every step):", item):
+            items[found[2] or "every"] = item.strip()
+    want = [items.get(step, ""), items.get("every", "")]
+    if step in ("greet", "greeted"):
+        want = [items.get("greet", "") if step == "greet" else "", *want]
+        want.append("## Day zero\n\n" + parts.get("Day zero", ""))
+    return "\n\n".join(w for w in want if w)
+
+
 def gh_api(method: str, endpoint: str, fields: dict | None = None):
     """One `gh api` call; None when it fails or answers no JSON."""
     args = ["gh", "api", "-X", method, endpoint]
@@ -1477,7 +1502,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("find").add_argument("word")
     opts = parser.parse_args(argv)
     if opts.command == "first-run":
-        print(f"first-run: {first_run(opts.folder or Path.cwd(), now_day())}")
+        step = first_run(opts.folder or Path.cwd(), now_day())
+        print("\n\n".join(x for x in (f"first-run: {step}", first_run_text(step)) if x))
         return 0
     try:
         root = repo_root()

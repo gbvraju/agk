@@ -136,14 +136,18 @@ POWERSHELL = [
 
 @pytest.mark.parametrize(("shell", "want"), [("posix", POSIX), ("powershell", POWERSHELL)])
 def test_commands_prints_the_seven_steps_one_at_a_time_in_order(shell, want, capsys):
-    """REQ-072: one command per call, each shown only after the one before it exited 0."""
+    """REQ-072: one command per call, each shown only after the one before it exited 0; with
+    `--keep-email` (brief #2274: else the noreply step makes eight, test_first_run_start.py)."""
     for step, command in enumerate(want, start=1):
-        args = ["commands", "--name", NAME, "--shell", shell, "--step", str(step)]
+        args = ["commands", "--name", NAME, "--shell", shell, "--keep-email", "--step", str(step)]
         assert day_zero.main(args) == 0
         lines = capsys.readouterr().out.splitlines()
         assert lines[0] == f"step {step}/7: {command}"
         assert len(lines) == 2 and "exit" in lines[1]
-    assert day_zero.main(["commands", "--name", NAME, "--shell", shell, "--step", "8"]) == 0
+    assert (
+        day_zero.main(["commands", "--name", NAME, "--shell", shell, "--keep-email", "--step", "8"])
+        == 0
+    )
     assert capsys.readouterr().out.startswith("done:")
 
 

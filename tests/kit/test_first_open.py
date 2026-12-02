@@ -260,7 +260,7 @@ def test_first_run_prints_its_step(tmp_path, home, capsys, monkeypatch):
     folder.mkdir()
     monkeypatch.chdir(folder)
     assert steward.main(["first-run"]) == 0
-    assert capsys.readouterr().out == "first-run: greet\n"
+    assert capsys.readouterr().out.splitlines()[0] == "first-run: greet"  # then the guide's text
 
 
 def greeting() -> list[str]:
