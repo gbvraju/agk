@@ -1663,6 +1663,31 @@ def branch_check(root: Path, fetch: bool = True) -> str | None:
     return f"branch: {where}; fix: {fix}"
 
 
+def clean_update(root: Path, fetch: bool = True) -> str | None:
+    """SPEC-0066 rule 3 by amendment 292 (brief #2297 answer 1, ADR-0952): the main folder on the
+    default branch, behind `origin`, with no uncommitted change and a fast-forward, is updated
+    with `git merge --ff-only` and one `updated:` line is returned. None in every other case, with
+    nothing changed; git itself refuses to overwrite an untracked file, and `branch_check` then
+    prints today's line."""
+    if _git_text(root, "rev-parse", "--git-dir") is None or not is_main_worktree(root):
+        return None
+    if _git_text(root, "remote", "get-url", "origin") is None:
+        return None
+    default = _default_branch_of(root)
+    if fetch:
+        _git_text(root, "fetch", "-q", "origin", default)
+    behind = _git_text(root, "rev-list", "--count", f"HEAD..origin/{default}")
+    if _git_text(root, "symbolic-ref", "--short", "-q", "HEAD") != default or behind in (None, "0"):
+        return None
+    if _git_text(root, "status", "--porcelain", "--untracked-files=no") != "":
+        return None
+    if _git_text(root, "merge-base", "--is-ancestor", "HEAD", f"origin/{default}") is None:
+        return None
+    if _git_text(root, "merge", "--ff-only", "-q", f"origin/{default}") is None:
+        return None
+    return f"updated: {_many(int(behind or 0), 'commit')} from GitHub (your latest merge)"
+
+
 def json_records(path: Path, label: str) -> list[dict]:
     """The objects in a file written by `gh api`: an array, arrays, pages or one object a line."""
     try:

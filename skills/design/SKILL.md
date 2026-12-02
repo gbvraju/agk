@@ -67,11 +67,33 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" prototype
    answer (`docs/discovery/*.md`) with each value's source; a brand colour too light or dark to read at 4.5:1 is
    written as a proposed shade. Say each `ask the person:` line it prints to the person as printed. An existing theme
    is never rewritten; an old-format theme is moved onto the standard, its five tokens kept in value and its brand
-   record, source lines and evidence line carried over unchanged.
-2. Do not edit the pages, `standard.css` or `agk-prototype.js`, and add no script. Every name, address, amount, date,
-   phone number, email address and link on a page comes from the kit's invented fixture set, never from `private/`,
-   `reference/` or a real record. Fill the brand record from what the owner gave, and from nothing else; a value still
-   unknown stays in brackets and is reported as at risk.
+   record, source lines and evidence line carried over unchanged. For `mobile` or `web-app` do not run it: compose in
+   step 2, which makes the theme the same way.
+2. For `[delivery] work_type` `mobile` or `web-app`, compose the screens for the product (SPEC-0037 rules 4 and 6 by
+   amendment 288; ADR-0946). First write `docs/design/fixtures.json`: the kit's groups extended with the product's
+   nouns, units and amounts and sample text in each language in scope (`"languages": ["en", "te"]`), every value
+   invented in the same shape as a real one, never the person's real words, town or counts, and never from
+   `private/`, `reference/` or a real record; email addresses and links on `example.com`, `example.org` or
+   `example.net`, phone numbers in the invented ranges. Then, as the design tier, for each screen and state of the
+   inventory write its body into `docs/design/prototype/v<n>/screens/<screen>--<state>.html` (the next free version)
+   using only the markup, classes and icon slots of `${CLAUDE_PLUGIN_ROOT}/kit/templates/design-patterns.md` and fixture
+   slots such as `{{tanker.name}}`: no `style` attribute, no script, no event attribute, no class outside the
+   standard and no reference outside the folder. Make it click through like the app: each tab, back control, primary
+   button and list row is a plain link to the page of the screen it opens in the inventory's flow
+   (`<screen>--<state>.html`); the presenter panel keeps the state switch and the demo path. A second language in
+   scope for this milestone is a state of each screen (`- State te: yes` in the inventory), its body in that language;
+   a later-milestone language is one sample screen marked as later. Then compose:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" prototype --compose
+```
+
+   It refuses a body outside the library naming the rule and the screen, and a fixture file that fails the data guard
+   naming `docs/design/`; a state with no body keeps the pattern's page and is printed `not composed: <screen>/<state>`,
+   which is reported, never passed. Any other work type keeps the step 1 pages. Do not edit the composed pages,
+   `standard.css` or `agk-prototype.js`, and add no script; a signed-off version is never recomposed (a change is a new
+   version). Fill the brand record from what the owner gave, and from nothing else; a value still unknown stays in
+   brackets and is reported as at risk.
 3. `screenshots/` in a version folder is written only by `design.py screenshots`, never by hand. Where a headless
    browser is found, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/design.py" screenshots --version v<n>` writes one
    screenshot of each page at each breakpoint, in light and dark, and `screenshots/reflow.json` (`ok` or `sideways`);
