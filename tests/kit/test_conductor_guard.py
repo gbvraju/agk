@@ -573,8 +573,10 @@ def numbered(path: Path, number: int) -> str:
 PRINCIPLE_2 = (
     "2. Agents never merge, and never bypass checks. The one exception: with `auto_merge = true` "
     "on the default branch, the conductor alone may merge a pull request it cleared, and only "
-    "through `scripts/agk/merge_cleared.py`."
-)
+    "through `scripts/agk/merge_cleared.py`. The second exception: in solo mode, with `[steward] "
+    "run_setup` on, the steward may merge the first setup pull request on the person's recorded "
+    "yes, only through `merge_cleared.py --setup`."
+)  # the second sentence: brief #2269 (ADR-0937, amendment 275)
 SESSION_RULE_2 = (
     "2. A session never merges, never tags, never enables auto-merge, never posts a verdict and "
     "never touches a secret. The one exception: with `auto_merge = true` on the default branch, "

@@ -83,8 +83,9 @@ def test_req066_principle_7_and_claude_item_1_carry_the_steward_class():
     principles = (ROOT / "constitution" / "principles.md").read_text(encoding="utf-8")
     seven = re.search(r"^7\. (.+)$", principles, re.M).group(1)
     assert "steward" in seven and "evidence" in seven and "(verify)" in seven
-    for n in (1, 2):
-        assert "steward" not in re.search(rf"^{n}\. (.+)$", principles, re.M).group(1)
+    assert "steward" not in re.search(r"^1\. (.+)$", principles, re.M).group(1)
+    two = re.search(r"^2\. (.+)$", principles, re.M).group(1)  # brief #2269: its setup sentence
+    assert "steward" not in two.split(" The second exception: ", 1)[0]
     core = (ROOT / "config" / "core-rules.md").read_text(encoding="utf-8")
     item = core.split("\n1. You implement;", 1)[1].split("\n\n", 1)[0]
     assert "steward" in item and "SPEC-0059 rule 3" in item and "the owner" in item

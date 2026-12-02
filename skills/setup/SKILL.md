@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes install the missing tools, propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. With `[steward] run_setup` on (unset: on in solo mode, off in team mode), the steward sends the settings change itself after the yes; it never merges.
+description: Read this machine and this project, size the AI workforce from memory and cores, ask at most five plain questions, show the plan and the setup table, and on the person's yes install the missing tools, propose the project settings as one change for review and, on Windows with WSL 2 chosen, set up the WSL workforce through /agk:wsl's own script (agk setup); the status form changes nothing and shows the team, the restart form restarts only the roles this machine may run, the mobile form gets a mobile project's machine ready for device tests on the yes, and the back form removes only the scheduler tasks, emulators and profile line it added and prepares the reverse settings change. With `[steward] run_setup` on (unset: on in solo mode, off in team mode), the steward sends the settings change itself after the yes; it never merges, but a first install's one setup pull request on the person's recorded yes once its checks are green (`merge_cleared.py --setup`, brief #2269).
 disable-model-invocation: true
 argument-hint: "[status|restart|mobile|back]"
 ---
@@ -108,7 +108,28 @@ tool shows as `waiting` with what to install, and step 5 installs it on the plan
    --record`, the push of the new branch and the `open` line; a failed `prepush.py` stops before the push, naming the
    check. Then tell the person the change waits for their merge. With it off (`then you run`), show them for the person
    to run. When it says every setting already matches, or the answer was "for me only", there is nothing to send. You
-   never merge, never enable auto-merge and never push the default branch.
+   never merge, never enable auto-merge and never push the default branch, with the one exception below.
+
+   **The first install (brief #2269).** When the default branch has no `agk.toml` yet, run this on the `agk/install`
+   branch that holds `/agk:init`'s files (`git checkout -b agk/install` before `/agk:init` writes them): the settings
+   go into that branch, its `git add` line names the install's own files only, and the `open` line titles the one pull request `Set up AGK: the
+   workforce and your choices`. With `[steward] run_setup` on in solo mode, wait for its checks with `python3
+   scripts/agk/session.py watch --pr <n> --until-event` (at most 9 minutes a round, never a tight loop), saying so in
+   one line. When every check is green, ask: "Your setup change passed every check. Shall I add it to your project
+   now? Yes (recommended) · not now". On the yes, with `[steward] approvals` unset or `"chat"`, record it with
+   `steward_owner.py ask --target pr:<n> --line <file holding: Owner lift: #<n> <sha>>` and `approve`, then run
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/merge_cleared.py" --setup --pr <n> <sha>
+   ```
+
+   which merges only this first setup pull request, and only when every check is green (in local mode also the
+   evidence record) and the yes names this head. Tell the person what its one line says: `merged` (done), `held:
+   checks pending` (wait again), `held: <check> failed` (explain it plainly and stop), `held: checks missing (setting:
+   Actions on the repository)` (tell them the one click that turns Actions on or approves the first run), `held: head
+   moved` (ask again). On "not now", stop and say that `/agk:setup` asks again. With `approvals = "github"`, give the
+   person the line `Owner lift: #<n> <sha>` to post on the pull request, and run the merge only after it is there. In
+   team mode, with `run_setup` off or in personal mode, the person merges as before. Never run any other merge.
 7. On Windows, when the person chose WSL 2 (`windows=wsl`) and the AI work runs on this machine or for them only, run
    the WSL form after the same yes, with the same answers. Podman is the engine unless the person chose Docker
    (`--answer engine=docker`). Show its lines as printed: `/agk:wsl`'s plan, the table and the status lines.

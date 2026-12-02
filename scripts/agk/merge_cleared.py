@@ -214,6 +214,14 @@ Brief #2173 (ADR-0899, SPEC-0059 rule 7): for a body with `Brief: #n` the brief'
 `Started:` or `taken:` comment that the body's `Corrections applied:` line does not name holds:
 `held: brief correction <id> not applied (SPEC-0059 rule 7)`; an unreadable thread holds. `--owner`
 never lifts it.
+
+Brief #2269 (ADR-0937, amendment 275): in solo mode with `[steward] run_setup` on, the steward runs
+
+    python3 scripts/agk/merge_cleared.py --setup --pr <n> <sha>
+
+on the person's recorded yes; it merges only a first install's one setup pull request (no
+`agk.toml` on the default branch, the `agk/install` branch, the manifest's files only, one person
+listed, every check green, in local mode the evidence record) and otherwise prints one `held:` line.
 """
 
 from __future__ import annotations
@@ -3579,6 +3587,174 @@ def guarded(
     return (f"{prefix} {word}: {reason}" if reason else f"{prefix} {word}"), code
 
 
+# --- brief #2269 (ADR-0937, SPEC-0039 rule 8 by amendment 275): the setup form ------------------
+
+SETUP_BRANCH = "agk/install"  # the install branch of `/agk:init` and `setup.py settings` (answer 1)
+SETUP_MANIFEST = "kit/manifest.json"
+SETUP_ADR = re.compile(r"docs/adr/\d{4}-the-project-settings-chosen-in-setup\.md")
+SETUP_ONE = "not one person, the signed-in login (setting: verdict_authors and spec_approvers)"
+SETUP_MISSING = "checks missing (setting: Actions on the repository)"
+
+
+def setup_args(argv: list[str]) -> tuple[int, str] | None:
+    """`--setup --pr <n> <sha>`, exactly (answer 3): (the number, the sha), else None."""
+    if len(argv) != 4 or argv[:2] != ["--setup", "--pr"] or not NUMBER.fullmatch(argv[2]):
+        return None
+    return (int(argv[2]), argv[3]) if SHA.fullmatch(argv[3]) else None
+
+
+def setup_files(root: Path) -> set[str]:
+    """The files the kit's manifest installs, any layout (answer 2), and the setup's own two: the
+    manifest `kit_root` finds for ROOT, else the plugin's, where the steward runs this."""
+    try:
+        path = kit_root.kit_file(root, SETUP_MANIFEST)
+        if not path.is_file():
+            path = kit_root.plugin_root(root) / SETUP_MANIFEST
+        found = json.loads(path.read_text(encoding="utf-8"))
+        names = [*found["verbatim"], *found.get("experimental", []), *found["templates"]]
+        names += found.get("rendered", [])
+    except (OSError, ValueError, KeyError, TypeError, kit_root.Refused):
+        raise Refused("the kit's manifest cannot be read (path class: kit/manifest.json)") from None
+    return {str(n) for n in names} | {"agk.toml", CONFIG}
+
+
+def setup_mode(data: dict) -> tuple[bool, bool]:
+    """Answer 5: refuses personal and team mode naming the setting; (run_setup, chat approvals)."""
+    if "personal" in data:
+        raise Refused("personal mode has no pull request (setting: [personal])")
+    if data.get("review_mode", "solo") != "solo":
+        raise Refused("only solo mode merges the setup (setting: review_mode)")
+    table = data.get("steward", {})
+    run = table.get("run_setup", True) if isinstance(table, dict) else None
+    if not isinstance(run, bool):
+        raise Refused("the [steward] table is refused (setting: steward.run_setup)")
+    return run, chat_approvals(data)
+
+
+def setup_checks(repo: str, sha: str, required: list[str]) -> None:
+    """Answers 2 and 6: the latest run or status of every name reported on the head ended
+    `success` (a name whose latest run is `skipped` is not red), and every required name reported:
+    else held `checks pending`, `<name> failed` or `checks missing`. Runs and statuses are read
+    as `ci_evidence` reads them (`route.latest_runs`, `route.latest_statuses`)."""
+    from route import latest_runs, latest_statuses  # route imports session; read here only
+
+    runs = read_pages(f"repos/{repo}/commits/{sha}/check-runs", "the check runs", "check_runs")
+    statuses = read_pages(f"repos/{repo}/commits/{sha}/status", "the commit status", "statuses")
+    seen = {str(r.get("name") or ""): r for r in latest_runs(runs)}
+    seen.update({str(s.get("context") or ""): s for s in latest_statuses(statuses)})
+    for name, item in sorted(seen.items()):
+        state = item.get("state") if "context" in item else item.get("conclusion")
+        if "context" not in item and item.get("status") != "completed":
+            raise Held(PENDING)
+        if state == "pending":
+            raise Held(PENDING)
+        green = ("success",) if "context" in item else ("success", "skipped")
+        if state not in green:
+            raise Held(f"{name} failed")
+    if not seen or any(n not in seen for n in required):
+        raise Held(SETUP_MISSING)
+
+
+def setup_change(item: dict, allowed: set[str]) -> bool:
+    """Answer 2 (the fix list of a90220ad item 2): only additions and the install's own edits
+    merge: a removed file never, a renamed one only when its old name is an install file too."""
+    status = item.get("status")
+    if status == "removed":
+        return False
+    if status == "renamed":
+        return str(item.get("previous_filename") or "") in allowed
+    return True
+
+
+def setup_evidence(root: Path, sha: str) -> bool:
+    """Local mode (answer 5): the head's evidence record passes `evidence.py check`."""
+    proc = subprocess.run(  # nosec B603 - fixed argument list, the kit's own script, no shell
+        [sys.executable, str(Path(__file__).with_name("evidence.py")), "check", "--head", sha],
+        cwd=root, capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    return proc.returncode == 0
+
+
+def setup_yes(comments: list, number: int, sha: str, person: str, chat: bool) -> bool:
+    """The person's yes to this head: the steward's post of the recorded chat yes (`owner_lifted`,
+    `approvals = "chat"`), or the person's own typed `Owner lift:` line (`approvals = "github"`)."""
+    if owner_lifted(comments, number, sha, Signers([], True, person, chat)):
+        return True
+    for item in comments:
+        found = OWNER_LIFT.fullmatch(first_line(item))
+        typed = isinstance(item, dict) and not item.get("performed_via_github_app")
+        if typed and login(item) == person and "Who:" not in str(item.get("body") or ""):
+            if found and int(found[1]) == number and found[2] == sha:
+                return True
+    return False
+
+
+def setup_outcome(root: Path, number: int, sha: str) -> str:
+    """Answer 2: the merge of a first install's one setup pull request on the recorded yes."""
+    repo = repo_of(root)
+    branch = default_branch(root)
+    base = fetched_base(root, branch, number, sha)
+    if base is None:
+        raise Refused("the default branch or the head cannot be fetched (setting: remote origin)")
+    if show(root, base, "agk.toml") is not None:
+        raise Held("not a first install: the default branch holds it (path class: agk.toml)")
+    try:
+        data = tomllib.loads(show(root, sha, "agk.toml") or "")
+    except tomllib.TOMLDecodeError:
+        raise Refused("agk.toml of the head is not readable TOML (path class: agk.toml)") from None
+    run, chat = setup_mode(data)
+    if not run:
+        raise Held("the person merges the setup (setting: steward.run_setup)")
+    pull = read_json(f"repos/{repo}/pulls/{number}", dict, "the pull request")
+    head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+    if head.get("sha") != sha:
+        raise Held("head moved (rule 6)")
+    if head.get("ref") != SETUP_BRANCH or pull.get("state") != "open" or pull.get("draft"):
+        raise Held("not the open install pull request (path class: the setup branch)")
+    files = read_pages(f"repos/{repo}/pulls/{number}/files", "the changed files")
+    allowed, names = setup_files(root), [str(f.get("filename") or "") for f in files]
+    if (
+        not names
+        or sum(bool(SETUP_ADR.fullmatch(n)) for n in names) > 1
+        or any(n not in allowed and not SETUP_ADR.fullmatch(n) for n in names)
+        or not all(setup_change(f, allowed) for f in files)
+    ):
+        raise Held("a file outside the install (path class: kit/manifest.json)")
+    people = parse(show(root, sha, CONFIG) or "")
+    listed = {str(p).lstrip("@").lower() for p in [*authors_of(people), *approvers_of(people)]}
+    user = str(read_json("user", dict, "the signed-in account").get("login") or "").lower()
+    if len(listed) != 1 or listed != {user}:
+        raise Held(SETUP_ONE)
+    setup_checks(repo, sha, required_of(data))
+    if execution_setting(data) == "local" and not setup_evidence(root, sha):
+        raise Held("no passing evidence record for this head (rule 4)")
+    if not setup_yes(read_comments(repo, number), number, sha, user, chat):
+        raise Held("no recorded yes for this head (setting: [steward] approvals)")
+    if would_be_merge(root, branch, number, sha)[0] is None:
+        raise Held(f"{WOULD_BE}: fail")
+    with merge_lock(root):
+        merged = merge_pull(repo, number, sha, [f"{MERGED_BY} (setup, the person's yes)"], True)
+    line = f"Merged: #{number} {sha[:12]} as {merged[:12]} on the person's recorded yes (setup)"
+    write_once([f"repos/{repo}/issues/{number}/comments", "-f", f"body={line}"])  # a POST
+    return merged
+
+
+def setup_guarded(root: Path, number: int, sha: str) -> tuple[str, int]:
+    """`--setup`: its one line and exit code, as `guarded`."""
+    prefix = f"merge-cleared #{number} {sha[:12]}:"
+    try:
+        merged = setup_outcome(root, number, sha)
+    except Held as err:
+        return f"{prefix} held: {err}", EXIT_HELD
+    except Refused as err:
+        return f"{prefix} refused: {err}", err.code
+    except CheckError as err:
+        return f"{prefix} refused: {err}", EXIT_REFUSED
+    except Unreadable as err:
+        return f"{prefix} refused: GitHub cannot be read ({err})", EXIT_UNREADABLE
+    return f"{prefix} merged {merged[:12]} (setup)", EXIT_CLEARED
+
+
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     utf8_output()
     argv = sys.argv[1:] if argv is None else argv
@@ -3602,6 +3778,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         if job[0] == "no-secret":
             return no_secret_main(int(job[1][0]), here)
         return report_main(int(job[1][0]), job[1][1], job[1][2], here)
+    if (setup := setup_args(argv)) is not None:  # brief #2269 (ADR-0937)
+        line, code = setup_guarded(Path.cwd() if root is None else root, *setup)
+        print(line)
+        return code
     if (number := owner_args(argv)) is not None:
         return owner_main(Path.cwd() if root is None else root, number)
     args = parse_args(argv)
