@@ -1435,11 +1435,12 @@ code = "scripts/agk/status_only.py"
 tests = ["tests/kit/test_ci_saving.py", "tests/kit/test_status_only.py", "tests/kit/test_status_only_governance.py"]
 [[testing.map]]
 code = "scripts/agk/steward.py"
-tests = ["tests/kit/test_usage_split.py", "tests/kit/test_day_zero.py", "tests/kit/test_steward_memory.py", "tests/kit/test_steward_person.py", "tests/kit/test_steward_setup.py", "tests/kit/test_steward_agent.py", "tests/kit/test_steward_evidence.py", "tests/kit/test_steward_daily.py", "tests/kit/test_steward_onboarding.py", "tests/kit/test_steward_memory_digest.py"]
+tests = ["tests/kit/test_usage_split.py", "tests/kit/test_day_zero.py", "tests/kit/test_steward_memory.py", "tests/kit/test_steward_person.py", "tests/kit/test_steward_setup.py", "tests/kit/test_steward_agent.py", "tests/kit/test_steward_evidence.py", "tests/kit/test_steward_daily.py", "tests/kit/test_steward_onboarding.py", "tests/kit/test_steward_memory_digest.py",
+  "tests/kit/test_steward_resume.py"]
 [[testing.map]]
 code = "scripts/agk/day_zero.py"
 tests = ["tests/kit/test_day_zero.py", "tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py",
-  "tests/kit/test_steward_runs_setup.py"]
+  "tests/kit/test_steward_runs_setup.py", "tests/kit/test_day_zero_state.py", "tests/kit/test_steward_resume.py"]
 [[testing.map]]
 code = "scripts/agk/steward_daily.py"
 tests = ["tests/kit/test_metrics_signals.py", "tests/kit/test_steward_daily.py", "tests/kit/test_steward_evidence.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_root_cause.py"]
@@ -1677,7 +1678,7 @@ code = "scripts/agk/setup.py"
 tests = ["tests/kit/test_setup_read.py", "tests/kit/test_setup_settings.py", "tests/kit/test_setup_windows.py", "tests/kit/test_setup_linux.py", "tests/kit/test_setup_ci.py",
   "tests/kit/test_setup_wsl.py", "tests/kit/test_setup_back.py", "tests/kit/test_setup_team_roles.py",
   "tests/kit/test_setup_mobile.py", "tests/kit/test_steward_runs_setup.py",
-  "tests/kit/test_setup_settings_branch.py",
+  "tests/kit/test_setup_settings_branch.py", "tests/kit/test_steward_resume.py",
   "tests/kit_dev/test_kit_manifest.py",
   "tests/kit_dev/test_distribution.py"]
 [[testing.map]]

@@ -102,12 +102,14 @@ def asked(root: Path, capsys) -> list[str]:
 
 
 def started(root: Path) -> list[str]:
+    """A restart: a fresh memory double and no cache left by the run before."""
+    (root.parent / "cache.json").unlink(missing_ok=True)
     code, lines = steward.start(root, "s1", GitHub(), NOW)
-    assert code == 0
+    assert code == 0, lines
     return lines
 
 
-# --- answer 3: the setup record keeps the choices and the waiting steps ---------------------------
+# --- answer 3: the setup record keeps the choices and the waiting steps ---
 
 
 def test_plan_records_the_answers_and_a_recorded_engine_is_never_asked_again(project, capsys):
@@ -150,7 +152,7 @@ def test_an_unreadable_record_is_never_overwritten_by_plan(project, capsys):
     assert record_file(project).read_text(encoding="utf-8") == "not json"
 
 
-# --- answer 4: every start reads them first ---------------------------------------------------------
+# --- answer 4: every start reads them first ---
 
 
 def test_start_names_the_kept_answers_and_the_waiting_step_before_its_other_lines(
@@ -169,7 +171,7 @@ def test_start_holds_the_onboarding_question_back_while_state_is_kept(tmp_path, 
     """REQ-073 AC7: answer 4: no onboarding question until the playback is confirmed."""
     assert any(line.startswith("ask: ") for line in started(project))
     keep(tmp_path, project)
-    lines = steward.start(project, "s2", GitHub(), NOW)[1]
+    lines = started(project)
     assert not any(line.startswith("ask: ") for line in lines)
 
 
@@ -188,10 +190,10 @@ def test_personal_mode_reads_the_same_records(tmp_path, project):
     gh = GitHub()
     code, lines = steward.start(project, "s1", gh, NOW)
     assert code == 0 and lines[0].startswith("day-zero: kept 1 answers")
-    assert gh.calls == []
+    assert gh.calls == [] and not any(line.startswith("ask: ") for line in lines)
 
 
-# --- answer 8: the class stays closed: a recorded first run stopped after each step -----------------
+# --- answer 8: the class stays closed: a recorded first run stopped after each step ---
 
 
 def test_a_restart_at_each_point_of_a_first_run_opens_with_the_playback(tmp_path, project, capsys):
@@ -203,16 +205,16 @@ def test_a_restart_at_each_point_of_a_first_run_opens_with_the_playback(tmp_path
     git(project, *WHO, "add", ".")
     git(project, *WHO, "commit", "-q", "-m", "setup")
     git(project, "switch", "-q", "main")
-    seen.append(steward.start(project, "s2", GitHub(), NOW)[1][0])
+    seen.append(started(project)[0])
     save(project, {"tasks": [], "settings": [], "waiting": [{"step": "wsl", "note": "sign in"}]})
-    third = steward.start(project, "s3", GitHub(), NOW)[1]
+    third = started(project)
     origin = tmp_path / "origin.git"
     git(tmp_path, "init", "-q", "--bare", str(origin))
     git(project, "remote", "add", "origin", str(origin))
     git(project, *WHO, "merge", "-q", "--ff-only", "agk/setup")
     git(project, "push", "-q", "origin", "main")
     git(project, "fetch", "-q", "origin")
-    fourth = steward.start(project, "s4", GitHub(), NOW)[1]
+    fourth = started(project)
     assert seen == [
         "day-zero: kept 1 answers (written: not yet)",
         "day-zero: kept 1 answers (written: agk/setup)",
@@ -224,11 +226,11 @@ def test_a_restart_at_each_point_of_a_first_run_opens_with_the_playback(tmp_path
         assert not any(line.startswith("ask: ") for line in lines)
 
 
-# --- answer 5: the approval question comes first -----------------------------------------------------
+# --- answer 5: the approval question comes first ---
 
 
 def test_the_role_file_and_the_guide_post_the_ask_before_asking_for_a_yes():
-    """REQ-073 AC8: answer 5: `ask --target` is posted first; a yes is never refused to the person."""
+    """REQ-073 AC8: answer 5: `ask --target` is posted first; a yes is never refused."""
     for path in (AGENT, GUIDE):
         text = " ".join(path.read_text(encoding="utf-8").split())
         assert "never ask for a yes that `approve` would refuse" in text, path.name

@@ -26,6 +26,10 @@ signed-in login (one `gh api user`, compared and never printed) against `verdict
 `restart` (rule 15) restarts exactly those roles after `--yes`: the conductor by one
 `conductor.py watchdog`, the builders by `/agk:launch`'s line, the steward by its open command.
 `status` adds the team as the repository records it (`--json`: `team`), read-only.
+Brief #2272 (ADR-0938): `plan`, `status`, `settings`, `wsl` and `install` keep the person's
+`--answer` choices (`answers`) and each step left `waiting` or `failed` with its note (`waiting`) in
+`<git dir>/agk/setup.json`; a later run reads `answers` first, so `ask` never asks one twice, and a
+step this run finds met leaves `waiting`. An unreadable record is read as none and left as it was.
 The tool rows are the install form's tools on this platform (brief #2249, ADR-0929).
 `--builders N` lowers the figure; above the cap it is refused. A remote's or a proxy's
 credentials are never read back. `--machine` and `--github` take a saved read (the tests'
@@ -861,12 +865,18 @@ def load_record(root: Path) -> dict:
     settings = found.get("settings", []) if isinstance(found, dict) else None
     keys = ("avds", "profile", "packages", "env_before")  # the mobile part's (brief #2185)
     lists = [found.get(k, []) for k in keys] if tasks is not None else []
+    said = found.get("answers", {}) if tasks is not None else {}  # brief #2272
+    waits = found.get("waiting", []) if tasks is not None else []
     if not (
         isinstance(tasks, list)
         and all(isinstance(t, str) for t in tasks)
         and isinstance(settings, list)
         and all(isinstance(s, dict) for s in settings)
         and all(isinstance(v, list) and all(isinstance(i, str) for i in v) for v in lists)
+        and isinstance(said, dict)
+        and all(isinstance(v, str) for v in said.values())
+        and isinstance(waits, list)
+        and all(isinstance(w, dict) and isinstance(w.get("step"), str) for w in waits)
     ):
         raise wsl.Refusal("the record cannot be read; nothing done (setting: setup.json)")
     return found
@@ -878,6 +888,31 @@ def remember(root: Path, key: str, items: list) -> None:
         return
     record = load_record(root)
     record[key] = record.get(key, []) + [i for i in items if i not in record.get(key, [])]
+    save_record(root, record)
+
+
+def recorded_answers(root: Path) -> dict | None:
+    """Brief #2272 answer 3: the person's earlier choices, each still a choice of `ask`; None
+    when the record cannot be read (then nothing is written over it)."""
+    try:
+        said = load_record(root).get("answers", {})
+    except wsl.Refusal:
+        return None
+    return {k: v for k, v in said.items() if v in ANSWERS.get(k, ())}
+
+
+def keep_state(root: Path, answers: dict, steps: list[dict]) -> None:
+    """Brief #2272 answer 3: keep the choices and each step left `waiting` or `failed`, with its
+    note; a step this run covered and found met leaves the list. Never a secret: only `ask`'s
+    choices and the rows' own notes."""
+    if record_path(root) is None:
+        return
+    record = load_record(root)
+    covered = {s["step"] for s in steps}
+    kept = [w for w in record.get("waiting", []) if w["step"] not in covered]
+    left = [{"step": s["step"], "note": s["note"]} for s in steps
+            if s["result"] in ("waiting", "failed")]  # fmt: skip
+    record |= {"answers": answers, "waiting": kept + left} if answers else {"waiting": kept + left}
     save_record(root, record)
 
 
@@ -1785,6 +1820,13 @@ def main(argv: list[str] | None = None) -> int:
         print("usage: --answer ID=CHOICE with an ID and a choice of setup.py ask", file=sys.stderr)
         return 2
     root = Path(args.root or ".").resolve()
+    earlier = None if args.form in ("back", "ci", "restart") else recorded_answers(root)
+    answers = (earlier or {}) | answers  # brief #2272: a recorded answer is never asked twice
+
+    def kept(steps: list[dict]) -> None:
+        if earlier is not None and args.form != "ask":  # an unreadable record stays as it was
+            keep_state(root, answers, steps)
+
     if args.form == "back":  # build (g): nothing of the machine is read
         try:
             code, undone, notes = back(root, today, args.yes)
@@ -1837,6 +1879,7 @@ def main(argv: list[str] | None = None) -> int:
     _, config = config_of(root)
     if args.form == "wsl":
         table = wsl_path(root, machine, config, answers, args.yes)
+        kept(table["steps"])
         lines = table["plan"] + table_lines(table["steps"]) + table["status"]
         said = "\n".join(lines + ([table["stop"]] if table["stop"] else []))
         print(json.dumps(table, indent=2) if args.json else said)
@@ -1848,6 +1891,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         install = linux_install if machine.get("os") == "Linux" else windows_install
         code, table = install(root, machine, repo, args.yes)
+        kept(table["steps"])
         said = "\n".join(table_lines(table["steps"]) + ([table["stop"]] if table["stop"] else []))
         print(json.dumps(table, indent=2) if args.json else said)
         return code
@@ -1857,7 +1901,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(table, indent=2) if args.json else said)
         return code
     if args.form == "ask":
-        found = questions(machine, repo, config, builders)
+        found = [q for q in questions(machine, repo, config, builders) if q["id"] not in answers]
         text = [f"  {n}. {q['text']}" for n, q in enumerate(found, 1)]
         none = ["No question: this machine and the project answer them all."]
         listed = "\n".join(["Questions:", *text] if text else none)
@@ -1877,6 +1921,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             find = lambda base: proposals(base, answers, builders, machine)  # noqa: E731
             print("\n".join(write_settings(root, find, today)))
+            kept([])
         except wsl.Refusal as exc:
             print(f"setup: {exc}")
             return 1
@@ -1887,6 +1932,7 @@ def main(argv: list[str] | None = None) -> int:
         *proof_rows(root, machine, repo, args.form == "status"),
     ]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
+    kept(rows)
     team = team_view(repo, roles[0])
     if args.json:
         table = {
