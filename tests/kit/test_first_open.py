@@ -411,3 +411,60 @@ def test_the_agent_line_brings_the_start_hook_and_the_kit_has_none():
     manifest = json.loads((ROOT / "kit" / "manifest.json").read_text(encoding="utf-8"))
     assert ".claude/hooks/branch_check.py" in manifest["verbatim"]
     assert "`branch:` line" in ROLE and "steward.py branch" in GUIDE and "`branch: ok`" in GUIDE
+
+
+# --- brief #2297 answer 1 (amendment 292): a clean folder updates on its own ----------------------
+
+UPDATED = "updated: 1 commit from GitHub (your latest merge)"
+
+
+def test_req073_a_clean_behind_folder_fast_forwards_and_says_so(clone, capsys, monkeypatch):
+    commit(clone.parent / "up", "b.txt")
+    (clone / "notes.txt").write_text("kept\n", encoding="utf-8")  # untracked, untouched by the pull
+    assert common.clean_update(clone) == UPDATED
+    assert (clone / "b.txt").exists() and (clone / "notes.txt").exists()
+    assert common.branch_check(clone) is None
+    commit(clone.parent / "up", "c.txt")
+    monkeypatch.chdir(clone)
+    assert steward.main(["branch"]) == 0
+    assert capsys.readouterr().out == f"{UPDATED}\nbranch: ok\n"
+
+
+def test_req073_a_dirty_folder_keeps_the_branch_line_and_changes_nothing(clone):
+    commit(clone.parent / "up", "b.txt")
+    (clone / "a.txt").write_text("changed\n", encoding="utf-8")
+    assert common.clean_update(clone) is None
+    assert not (clone / "b.txt").exists()
+    assert common.branch_check(clone, fetch=False).startswith("branch: main is 1 commit behind")
+
+
+def test_req073_another_branch_keeps_the_branch_line_and_changes_nothing(clone):
+    commit(clone.parent / "up", "b.txt")
+    git("switch", "-q", "-c", "feature-example", cwd=clone)
+    assert common.clean_update(clone) is None
+    assert head(clone) == "feature-example" and not (clone / "b.txt").exists()
+
+
+def test_req073_a_diverged_folder_keeps_the_branch_line_and_changes_nothing(clone):
+    commit(clone.parent / "up", "b.txt")
+    commit(clone, "mine.txt")
+    before = common.git(clone, "rev-parse", "HEAD")
+    assert common.clean_update(clone) is None
+    assert common.git(clone, "rev-parse", "HEAD") == before
+    assert common.branch_check(clone, fetch=False).startswith("branch: main is 1 commit behind")
+
+
+def test_req073_an_untracked_file_the_pull_would_overwrite_keeps_the_line(clone):
+    commit(clone.parent / "up", "b.txt")
+    (clone / "b.txt").write_text("mine\n", encoding="utf-8")
+    assert common.clean_update(clone) is None
+    assert (clone / "b.txt").read_text(encoding="utf-8") == "mine\n"
+
+
+def test_req073_start_updates_a_clean_folder_before_it_goes_on(clone, monkeypatch):
+    commit(clone.parent / "up", "b.txt")
+    seen = []
+    monkeypatch.setattr(steward, "started", lambda *a: (seen.append(a) or (0, ["memory: #1"])))
+    monkeypatch.setattr(steward, "resume_lines", lambda root: [])
+    code, lines = steward.start(clone, "s-example-1", None, None)
+    assert (code, lines) == (0, [UPDATED, "memory: #1"]) and seen
