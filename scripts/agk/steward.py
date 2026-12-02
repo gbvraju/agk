@@ -943,7 +943,10 @@ def resume_lines(root: Path) -> list[str]:
             f"day-zero: kept {len(rows)} answers (written: {day_zero.written(path) or 'not yet'})"
         )
     git_dir = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True
+        ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
     )
     record = (
         Path(git_dir.stdout.strip()).joinpath(*SETUP_RECORD) if git_dir.returncode == 0 else None

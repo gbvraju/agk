@@ -162,7 +162,10 @@ def write(root: Path, folder: Path, answers: Path | None) -> tuple[int, str]:
         data = {"answers": known, **({"grill": grill} if grill else {})}
         answers.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     branch = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", "-C", str(root), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True
+        ["git", "-C", str(root), "symbolic-ref", "--short", "HEAD"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
     )
     mark = branch.stdout.strip() if branch.returncode == 0 else ""
     state = {"answers": rows, "written": mark or "not a branch"}
