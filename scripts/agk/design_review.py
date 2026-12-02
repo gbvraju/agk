@@ -5,11 +5,13 @@
 """The visual review of a prototype version (SPEC-0037 rule 8, amendment 289; brief #2282).
 
 Kit-only (never installed); `design.py review` uses it. A fresh read-only reviewer scores a
-version's review screenshots against `kit/templates/design-review.md` (six items, 0 to 2 each, of
-12). The score is the version's README line `reviewed: <score>/12`, or `reviewed: not run` as the
-writer leaves it. `next_step(root)` reads the lines of the versions written since the last
-signed-off one: a review at or above `BAR`, or one that did not run, shows the person the latest
-version; one below it asks for a new version, at most `MAX_ROUNDS`, after which the best is shown.
+version's review screenshots against `kit/templates/design-review.md` (nine items, 0 to 2 each, of
+18; brief #2296 answer 5 added the brand and tone, the guide's spacing and type, and one main action
+per screen). The score is the version's README line `reviewed: <score>/18`, or `reviewed: not run`
+as the writer leaves it; a line of 12 written before is read scaled to 18 (9 of 12 passes).
+`next_step(root)` reads the lines of the versions written since the last signed-off one: a
+review at or above `BAR`, or one that did not run, shows the person the latest version; one below
+it asks for a new version, at most `MAX_ROUNDS`, after which the best is shown.
 The review is advice: never a check failure and never a sign-off. Files only: no network, no model.
 """
 
@@ -25,12 +27,13 @@ import design_prototype_check
 import design_signoff
 from common import CheckError
 
-BAR = 9
-TOP = 12
+BAR = 13
+TOP = 18
+OLD_BAR, OLD_TOP = 9, 12  # a review line written before brief #2296
 MAX_ROUNDS = 3
 NOT_RUN = "not run"
-LINE = re.compile(r"^reviewed: (?:(\d{1,2})/12|not run)$", re.M)
-BAD_SCORE = "rule 8: --score is a whole number from 0 to 12, or not-run"
+LINE = re.compile(r"^reviewed: (?:(\d{1,2})/(12|18)|not run)$", re.M)
+BAD_SCORE = "rule 8: --score is a whole number from 0 to 18, or not-run"
 FROZEN = "rule 9: the version is signed off; its review line is not changed"
 NO_VERSION = "rule 8: the version is not a prototype version folder"
 
@@ -43,7 +46,10 @@ def reviewed(folder: Path) -> int | str | None:
         return None
     if not found:
         return None
-    return int(found[-1]) if found[-1] else NOT_RUN
+    score, top = found[-1]
+    if not score:
+        return NOT_RUN
+    return int(score) if top == str(TOP) else round(int(score) * TOP / OLD_TOP)
 
 
 def set_review(root: Path, version: str, score: str) -> str:

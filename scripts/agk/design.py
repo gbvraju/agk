@@ -95,6 +95,7 @@ TEMPLATES = KIT / "kit" / "templates"
 USAGE = (
     "usage: design.py prototype [--compose] | screenshots --folder FOLDER"
     " | screenshots --version v<n> | inventory | import <folder> | theme | palettes"
+    " | brand [--logo-file FILE] | brand --choose --logo L --pairing N --voice V --look K --said S"
     " | review [--version v<n> --score N|not-run]"
     "  [--root DIR] [--palette NAME]"
 )
@@ -107,6 +108,7 @@ COMMANDS = (
     "theme",
     "palettes",
     "review",
+    "brand",
 )
 WRITE_REFUSAL = "rule 12: a new mockup folder is not written; use /agk:design prototype"
 FLAGS = (
@@ -118,6 +120,12 @@ FLAGS = (
     "--version",
     "--palette",
     "--score",
+    "--logo-file",
+    "--logo",
+    "--pairing",
+    "--voice",
+    "--look",
+    "--said",
 )
 FOLDER = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$")
 MOCKUPS = "docs/design/mockups"
@@ -249,6 +257,23 @@ def cmd_palettes(root: Path, opts: dict[str, str]) -> int:
         mark = " (recommended)" if i == 0 else ""
         print(f"{name}: {words}{mark}; light {light}, dark {dark}")
     print(design_brand.palette_ask())
+    return 0
+
+
+def cmd_brand(root: Path, opts: dict[str, str]) -> int:
+    """Brief #2296 answer 2 (ADR-0951): the brand kit's proposals, or the person's choices."""
+    choosing = {"logo", "pairing", "voice", "look", "said"}
+    if "choose" in opts:
+        if set(opts) - choosing - {"root", "choose"}:
+            raise UsageError("brand --choose takes --logo, --pairing, --voice, --look and --said")
+        lines = design_brand.choose(root, opts)
+    else:
+        if set(opts) - {"root", "logo-file"}:
+            raise UsageError("brand takes only --root and --logo-file")
+        own = opts.get("logo-file")
+        lines = design_brand.write_kit(root, Path(own) if own else None)
+    for line in lines:
+        print(line)
     return 0
 
 
@@ -540,6 +565,9 @@ def main(argv: list[str] | None = None) -> int:
     if args[0] == "prototype" and "--compose" in rest:  # a flag without a value (brief #2281)
         rest = [a for a in rest if a != "--compose"]
         opts["compose"] = "yes"
+    if args[0] == "brand" and "--choose" in rest:  # a flag without a value (brief #2296)
+        rest = [a for a in rest if a != "--choose"]
+        opts["choose"] = "yes"
     it = iter(rest)
     for arg in it:
         value = next(it, None)
@@ -559,6 +587,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_theme(root, opts)
         if args[0] == "palettes":
             return cmd_palettes(root, opts)
+        if args[0] == "brand":
+            return cmd_brand(root, opts)
         if args[0] == "review":
             return cmd_review(root, opts)
         if source is not None:

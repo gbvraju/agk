@@ -36,7 +36,11 @@ PRINCIPLES = KIT_ROOT / "kit" / "templates" / "design-principles.md"
 REVIEW = KIT_ROOT / "kit" / "templates" / "design-review.md"
 SKILL = KIT_ROOT / "skills" / "design" / "SKILL.md"
 BRAND = "docs/design/brand.md"
-WEB = ("app shell and navigation", "list with filter and sort", "form with validation")  # patterns of the standard a web page uses
+WEB = (
+    "app shell and navigation",
+    "list with filter and sort",
+    "form with validation",
+)  # patterns of the standard a web page uses
 DISCOVERY = """# Discovery
 
 - brand: (given: the first discovery call)
@@ -107,7 +111,7 @@ def test_req044_the_persons_choices_are_written_with_their_source_lines(tmp_path
     for line in ("logo: docs/design/brand/logo-wordmark.svg", "pairing: 2", "voice: friendly"):
         assert re.search(rf"(?m)^- {line} — source: the person's choice, {day} ", record), line
     assert '"the second one, friendly and calm"' in record
-    theme = prototype(root).parent.parent.parent / "theme.md"
+    theme = prototype(root).parent.parent / "theme.md"
     text = theme.read_text(encoding="utf-8")
     _, heading, body = design_brand.pairings(root)[1]
     family = design_brand.FONTS[body][0]
@@ -138,7 +142,7 @@ def test_req044_brand_step_false_keeps_todays_record_and_a_bad_value_names_the_s
     proc = design(root, "brand")
     assert proc.returncode == 0 and "brand_step" in proc.stdout
     assert not (root / BRAND).exists()
-    text = (prototype(root).parent.parent.parent / "theme.md").read_text(encoding="utf-8")
+    text = (prototype(root).parent.parent / "theme.md").read_text(encoding="utf-8")
     assert "- font: system-ui — source: the kit's default" in text
     assert "- logo: [logo file]" in text
     put(root, "agk.toml", toml + '\n[design]\nbrand_step = "sometimes"\n')
@@ -220,7 +224,9 @@ def test_req044_a_placeholder_logo_after_the_persons_choice_fails(tmp_path):
     assert fails(check(root)) == []
     theme = root / "docs/design/theme.md"
     text = theme.read_text(encoding="utf-8")
-    theme.write_text(re.sub(r"(?m)^- logo: .*$", "- logo: [logo file] — source: [x]", text), "utf-8")
+    theme.write_text(
+        re.sub(r"(?m)^- logo: .*$", "- logo: [logo file] — source: [x]", text), "utf-8"
+    )
     found = fails(check(root))
     assert any("placeholder logo or font after the person chose" in ln for ln in found), found
 
@@ -275,9 +281,9 @@ def test_req044_the_principles_guide_names_a_source_and_how_each_is_held():
     assert [int(n) for n, _ in items] == list(range(1, len(items) + 1))
     for number, line in items:
         assert "Source:" in line, number
-        assert re.search(r"Held by: (?:check \(.+\)|judgement)\.$", line), number
+        assert re.search(r"Held by: (?:check \(.+\)(?:; judgement)?|judgement)\.$", line), number
     skill = SKILL.read_text(encoding="utf-8")
-    assert "design-principles.md" in skill and "design.py\" brand" in skill
+    assert "design-principles.md" in skill and 'design.py" brand' in skill
 
 
 def test_req044_the_review_scores_brand_spacing_and_main_action_of_18_with_a_bar_of_13():

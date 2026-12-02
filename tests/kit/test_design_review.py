@@ -189,13 +189,14 @@ def test_req044_an_api_service_version_writes_no_review_shots(tmp_path, monkeypa
 # --- answers 3, 4 and 7: the review and the hand-over -------------------------------------------
 
 
-def test_req044_the_rubric_has_six_items_scored_zero_to_two():
-    """REQ-044: brief #2282 answer 3 (kit/templates/design-review.md)."""
+def test_req044_the_rubric_has_nine_items_scored_zero_to_two():
+    """REQ-044: brief #2282 answer 3 (kit/templates/design-review.md); brief #2296 answer 5 added
+    three items: of 18, the bar 13."""
     text = RUBRIC.read_text(encoding="utf-8")
     items = [ln for ln in text.splitlines() if ln[:2] in {f"{n}." for n in range(1, 10)}]
-    assert len(items) == 6
-    assert "0 to 2" in text and "of 12" in text and "at most five findings" in text
-    assert design_review.BAR == 9 and design_review.TOP == 12 and design_review.MAX_ROUNDS == 3
+    assert len(items) == 9
+    assert "0 to 2" in text and "of 18" in text and "at most five findings" in text
+    assert design_review.BAR == 13 and design_review.TOP == 18 and design_review.MAX_ROUNDS == 3
 
 
 def test_req044_a_new_version_reads_reviewed_not_run(tmp_path):
@@ -227,14 +228,17 @@ def test_req044_a_review_at_the_bar_or_not_run_shows_the_person(tmp_path):
     project(tmp_path)
     prototype(tmp_path)
     assert design_review.next_step(tmp_path).startswith("show v1: the review did not run")
-    design(tmp_path, "review", "--version", "v1", "--score", "9")
-    assert design_review.reviewed(tmp_path / V1) == 9
-    assert design_review.next_step(tmp_path).startswith("show v1: reviewed 9/12")
+    design(tmp_path, "review", "--version", "v1", "--score", "13")
+    assert design_review.reviewed(tmp_path / V1) == 13
+    assert design_review.next_step(tmp_path).startswith("show v1: reviewed 13/18")
+    readme = tmp_path / V1 / "README.md"  # a line of 12 written before brief #2296
+    readme.write_text(readme.read_text(encoding="utf-8").replace("13/18", "9/12"), "utf-8")
+    assert design_review.next_step(tmp_path).startswith("show v1: reviewed 14/18")
 
 
-@pytest.mark.parametrize("score", ["13", "-1", "nine"])
+@pytest.mark.parametrize("score", ["19", "-1", "nine"])
 def test_req044_a_score_outside_the_rubric_is_refused(tmp_path, score):
-    """REQ-044: brief #2282 answer 3 (scores 0 to 12 or not-run; the refusal names the flag)."""
+    """REQ-044: brief #2282 answer 3 (scores 0 to 18 or not-run; the refusal names the flag)."""
     project(tmp_path)
     prototype(tmp_path)
     proc = design(tmp_path, "review", "--version", "v1", "--score", score)
@@ -246,11 +250,11 @@ def test_req044_the_skill_hands_over_only_with_a_review_line():
     text = SKILL.read_text(encoding="utf-8")
     for needle in (
         "design-review.md",
-        "reviewed: <score>/12",
+        "reviewed: <score>/18",
         "reviewed: not run",
         "review --version <version> --score <score>",
         "three phone screenshots",
-        "9 of 12",
+        "13 of 18",
         "advice",
     ):
         assert needle in text, needle

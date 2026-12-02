@@ -874,3 +874,50 @@ a {
     inline-size: 20rem;
   }
 }
+
+/* The browser frame (brief #2296, ADR-0951): a page of a version of any work type but `mobile`
+   whose inventory lists screens sits in one neutral window outline with an address bar drawn here
+   (no image). The presenter panel's width switch (desktop 1280, tablet 834, phone 390 px) sets the
+   frame's largest width; no script. Tokens only, so the dark tokens draw it in dark mode. */
+.browser-frame {
+  max-inline-size: 1280px;
+  margin-inline: auto;
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-background);
+  box-shadow: var(--elevation-2);
+}
+
+.browser-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.browser-dots {
+  inline-size: 44px;
+  block-size: 12px;
+  background: radial-gradient(circle, var(--color-border) 5px, transparent 6px) 0 0 / 16px 12px;
+}
+
+.browser-address {
+  flex: 1;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-3);
+  background: var(--color-background);
+  color: var(--color-muted);
+  font-size: var(--font-size-1);
+}
+
+.prototype:has(.breakpoints input[value="834"]:checked) .browser-frame {
+  max-inline-size: 834px;
+}
+
+.prototype:has(.breakpoints input[value="390"]:checked) .browser-frame {
+  max-inline-size: 390px;
+}

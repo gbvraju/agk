@@ -352,6 +352,7 @@ def cmd_check(root: Path) -> int:
         problems += design_prototype_check.icon_problems(root, version)  # brief #2280
         problems += design_prototype_check.look_problems(root, version)  # brief #2282
         problems += design_prototype_check.compose_problems(root, version)  # brief #2281
+        problems += design_prototype_check.kit_problems(root, version)  # brief #2296
         if design_prototype_check.predates_phone(root, version):
             print(
                 f"design: {version} predates the phone frame; write a new version for phone sizes"
@@ -364,6 +365,7 @@ def cmd_check(root: Path) -> int:
                 f"{versions[-1]} is the version checked for coverage"
             )
     problems += design_prototype_check.fixture_problems(root)  # brief #2281: the data guard
+    problems += design_prototype_check.brand_problems(root)  # brief #2296: the brand kit
     problems += design_import.imported_problems(root)  # rule 15: rules 5 to 7 do not apply
     problems += design_inventory.all_out_problems(root)  # rule 15: amendment 219
     problems += design_signoff.frozen_problems(root)  # rule 9: a signed-off version is frozen

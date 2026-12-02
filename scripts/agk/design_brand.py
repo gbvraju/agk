@@ -38,7 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 import design_inspiration
 import design_standard
 import guard
-import playbook_format
 from check_design import contrast
 from common import CheckError
 
@@ -226,6 +225,7 @@ def theme_block(
     primary: str | None,
     font: str | None,
     palette: tuple[str, str, str, str] | None = None,
+    heading: str | None = None,
 ) -> tuple[str, list[str]]:
     """The template's theme block with the brand's accent and font, and the lines to print; with
     PALETTE and no PRIMARY, the palette's light and dark accents."""
@@ -247,9 +247,12 @@ def theme_block(
             values["--color-accent"] = chosen
             values["--color-on-accent"] = on_accent(chosen, mode)
     if font:
-        name = f'"{font}"' if " " in font else font
-        stack = f"{name}, system-ui, sans-serif"
-        light.update({"--font-body": stack, "--font-heading": stack})
+
+        def stack(family: str) -> str:
+            name = f'"{family}"' if " " in family else family
+            return f"{name}, system-ui, sans-serif"
+
+        light.update({"--font-body": stack(font), "--font-heading": stack(heading or font)})
 
     def rule(values: dict[str, str], mode: str, indent: str) -> list[str]:
         note = [f"{indent}{PROPOSAL}"] if mode in proposed else []
@@ -280,7 +283,7 @@ def theme_text(
             raise CheckError(PALETTE_REFUSAL)
     text = TEMPLATE.read_text(encoding="utf-8").replace("{{evidence}}", evidence)
     values, notes = brand(root)
-    styled = playbook_format.declaration(root)[0] in STYLED
+    styled = True  # every product with screens (brief #2296 answer 1; was STYLED, brief #2280)
     use = None
     if styled and "primary" not in values:  # brief #2280 answer 3: a palette, chosen or not
         use = chosen or offered()[0]
@@ -307,8 +310,297 @@ def theme_text(
         fence = r"(?s)(## Theme\n\n```css\n).*?(```)"
         text = re.sub(fence, lambda m: m.group(1) + block + m.group(2), text)
         notes += more
+    text, more = fill(root, text)  # brief #2296: the brand kit's choice, or its pairing at risk
+    notes += more
     if guard.scan_text(text):
         raise CheckError(
             f"rule 14: {THEME}: the theme holds text the data guard flags; nothing is written"
         )
     return text, notes
+
+
+# --- the brand kit (brief #2296, ADR-0951, SPEC-0037 rule 2 by amendment 290) --------------------
+
+BRAND = "docs/design/brand.md"
+BRAND_DIR = "docs/design/brand"
+FONT_DIR = KIT / "kit" / "templates" / "design-fonts"
+# The kit's catalogue of open-licence fonts (OFL-1.1), shipped as files, never fetched (answer 3):
+# id: (family, words, file, scripts).
+FONTS = {
+    "inter": ("Inter", "a clear modern sans", "inter.woff2", ("latin",)),
+    "source-sans-3": ("Source Sans 3", "a humanist sans", "source-sans-3.woff2", ("latin",)),
+    "source-serif-4": ("Source Serif 4", "a calm serif", "source-serif-4.woff2", ("latin",)),
+    "noto-sans-telugu": ("Noto Sans Telugu", "a sans with Telugu letters", "noto-sans-telugu.woff2",
+                         ("te",)),
+}  # fmt: skip
+TELUGU = "noto-sans-telugu"
+PAIRINGS = (
+    ("blue", "inter", "inter"),
+    ("green", "source-serif-4", "source-sans-3"),
+    ("deep-orange", "source-sans-3", "source-sans-3"),
+)  # (palette, heading, body) fmt: skip
+VOICES = ("friendly", "professional", "simple and local")
+LOOKS = {"calm": "calm", "bold": "office", "playful": "ride"}  # the look and its preset
+LOGO_KINDS = ("wordmark", "monogram", "icon")
+BREAKPOINTS = (1280, 834, 390)  # the browser frame's widths: desktop, tablet and phone (answer 1)
+BRAND_STEP_REFUSAL = "the [design] table is refused (setting: design.brand_step)"
+STEP_OFF = "brand step: off (setting: design.brand_step); the theme keeps today's brand record"
+KEPT = "rule 2: docs/design/brand.md holds the person's choice; it is never overwritten"
+AT_RISK = "[the person's choice] (recommended until chosen)"
+CHOSEN = re.compile(r"(?m)^- (logo|pairing|voice|look): (.+?) — source: (the person's choice, .+)$")
+FILLABLE = re.compile(r"\[|— source: the kit's default")
+
+
+def brand_step(root: Path) -> bool:
+    """`[design] brand_step` (answer 6): true unless false; any other value is refused."""
+    from common import config_source
+
+    try:
+        table = config_source(root).get("design", {})
+    except (OSError, ValueError):
+        raise CheckError(BRAND_STEP_REFUSAL) from None
+    value = table.get("brand_step", True) if isinstance(table, dict) else None
+    if not isinstance(value, bool):
+        raise CheckError(BRAND_STEP_REFUSAL)
+    return value
+
+
+def spoken(root: Path) -> tuple[str, ...]:
+    """The `languages` of the project's fixture file (brief #2281), or ()."""
+    import json
+
+    path = root / "docs/design/fixtures.json"
+    try:
+        listed = json.loads(path.read_text(encoding="utf-8")).get("languages", [])
+    except (OSError, ValueError, AttributeError):
+        return ()
+    return tuple(str(code) for code in listed if isinstance(code, str))
+
+
+def pairings(root: Path) -> list[tuple[tuple[str, str, str, str], str, str]]:
+    """[(palette, heading font id, body font id)], the first recommended; a Telugu project is
+    offered only the family with Telugu coverage for its words (answer 7)."""
+    telugu = "te" in spoken(root)
+    by_name = {p[0]: p for p in PALETTES}
+    return [(by_name[p], h, TELUGU if telugu else b) for p, h, b in PAIRINGS]
+
+
+def logo_concepts(name: str) -> dict[str, str]:
+    """Three original concepts made only from NAME and the kit's shapes: SVG, no image, font file
+    or script (answer 2)."""
+    import html
+
+    words = html.escape(name)
+    initials = html.escape("".join(w[0] for w in name.split()[:2]).upper())
+    accent, ink = PALETTES[0][2], design_standard.LIGHT["text"]
+    head = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + words + '" '
+    font = 'font-family="system-ui, sans-serif" font-weight="700"'
+    return {
+        "wordmark": f'{head}viewBox="0 0 360 64"><rect x="0" y="16" width="32" height="32" '
+        f'rx="8" fill="{accent}"/><text x="44" y="43" {font} font-size="26" fill="{ink}">'
+        f"{words}</text></svg>\n",
+        "monogram": f'{head}viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="{accent}"/>'
+        f'<text x="32" y="41" text-anchor="middle" {font} font-size="24" fill="#ffffff">'
+        f"{initials}</text></svg>\n",
+        "icon": f'{head}viewBox="0 0 200 120"><rect x="76" y="8" width="48" height="48" rx="14" '
+        f'fill="{accent}"/><path d="M88 44 L100 20 L112 44 Z" fill="#ffffff"/><text x="100" '
+        f'y="96" text-anchor="middle" {font} font-size="20" fill="{ink}">{words}</text></svg>\n',
+    }
+
+
+def pairing_card(palette: tuple[str, str, str, str], heading: str, body: str) -> str:
+    """A swatch card of a pairing in light and dark."""
+    light, dark = design_standard.LIGHT, design_standard.DARK
+    label = f"{FONTS[heading][0]} and {FONTS[body][0]}"
+    halves = []
+    for x, roles, accent in ((0, light, palette[2]), (160, dark, palette[3])):
+        halves.append(
+            f'<rect x="{x}" width="160" height="96" fill="{roles["background"]}"/>'
+            f'<rect x="{x + 16}" y="16" width="48" height="32" rx="6" fill="{accent}"/>'
+            f'<text x="{x + 16}" y="76" font-family="system-ui, sans-serif" font-size="12" '
+            f'fill="{roles["text"]}">{label}</text>'
+        )
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96">{"".join(halves)}</svg>\n'
+
+
+def write_kit(root: Path, logo_file: Path | None = None) -> list[str]:
+    """`design.py brand`: the brand kit's proposals in BRAND and BRAND_DIR (answer 2)."""
+    if not brand_step(root):
+        return [STEP_OFF]
+    record = root / BRAND
+    if record.is_file() and choice(root):
+        raise CheckError(KEPT)
+    folder = root / BRAND_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    logos: list[str] = []
+    notes: list[str] = []
+    if logo_file is not None:  # the person's own logo, copied unchanged (answer 7)
+        if logo_file.suffix.lower() not in (".svg", ".png") or not logo_file.is_file():
+            raise CheckError("rule 2: the setting --logo-file is not an SVG or PNG file")
+        target = folder / f"logo{logo_file.suffix.lower()}"
+        target.write_bytes(logo_file.read_bytes())
+        logos.append(f"- own: {BRAND_DIR}/{target.name}")
+    else:
+        name = brand(root)[0].get("name", ("", ""))[0]
+        if not name:
+            notes.append("ask the person: What is the product's name? The logos are made from it.")
+        for kind, svg in logo_concepts(name).items() if name else []:
+            (folder / f"logo-{kind}.svg").write_text(svg, encoding="utf-8")
+            logos.append(f"- {kind}: {BRAND_DIR}/logo-{kind}.svg")
+    rows = []
+    for number, (palette, heading, body) in enumerate(pairings(root), 1):
+        (folder / f"pairing-{number}.svg").write_text(
+            pairing_card(palette, heading, body), encoding="utf-8"
+        )
+        mark = " (recommended)" if number == 1 else ""
+        rows.append(
+            f"{number}. {palette[1]} with {FONTS[heading][0]} headings and {FONTS[body][0]} text"
+            f"{mark}: light {palette[2]}, dark {palette[3]}; {BRAND_DIR}/pairing-{number}.svg"
+        )
+    looks = ", ".join(f"{k} ({v})" for k, v in LOOKS.items())
+    record.write_text(
+        "\n".join(
+            [
+                "# Brand kit",
+                "",
+                "The person's choice of a logo, a theme pairing and a tone before the first",
+                "prototype (SPEC-0037 rule 2 by amendment 290). Each logo concept is original,",
+                "made only from the product's name and the kit's shapes; the kit runs no",
+                "trademark search, and the person's choice is the approval.",
+                "",
+                "## Logo",
+                "",
+                *logos,
+                "",
+                "## Theme pairings",
+                "",
+                *rows,
+                "",
+                "## Tone",
+                "",
+                f"- voice: {', '.join(VOICES)}",
+                f"- look: {looks}",
+                "",
+                "## Chosen",
+                "",
+                "None yet: the recommended pairing is used and reported as at risk until chosen.",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    ask = (
+        "ask the person: Which logo, which colours and typeface, and which tone (voice: "
+        f"{', '.join(VOICES)}; look: {', '.join(LOOKS)})? I recommend pairing 1."
+    )
+    return [f"wrote {BRAND}", *notes, ask]
+
+
+def choice(root: Path) -> dict[str, tuple[str, str]]:
+    """{logo|pairing|voice|look: (value, source)} of the record's Chosen section, all four or {}."""
+    try:
+        text = (root / BRAND).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    found = {k: (v, s) for k, v, s in CHOSEN.findall(text.split("## Chosen", 1)[-1])}
+    return found if len(found) == 4 else {}
+
+
+def choose(root: Path, opts: dict[str, str], date: str | None = None) -> list[str]:
+    """`design.py brand --choose`: the person's choices with their source lines (answer 2)."""
+    if not brand_step(root):
+        return [STEP_OFF]
+    record = root / BRAND
+    if not record.is_file():
+        raise CheckError(f"rule 2: {BRAND} does not exist; run design.py brand first")
+    text = record.read_text(encoding="utf-8")
+    logo = opts.get("logo", "")
+    own = sorted((root / BRAND_DIR).glob("logo.*"))
+    path = f"{BRAND_DIR}/{own[0].name}" if logo == "own" and own else f"{BRAND_DIR}/logo-{logo}.svg"
+    if (logo == "own" and not own) or (logo != "own" and not (root / path).is_file()):
+        raise CheckError("rule 2: the setting --logo is not a logo of the brand kit")
+    pairing = opts.get("pairing", "")
+    if not (pairing.isdigit() and 1 <= int(pairing) <= len(PAIRINGS)):
+        raise CheckError("rule 2: the setting --pairing is not a pairing of the brand kit")
+    for flag, allowed in (("voice", VOICES), ("look", tuple(LOOKS))):
+        if opts.get(flag) not in allowed:
+            raise CheckError(f"rule 2: the setting --{flag} is not one of the kit's tones")
+    said = opts.get("said", "").strip()
+    if not said or "\n" in said or '"' in said or guard.scan_text(said):
+        raise CheckError("rule 2: the setting --said is not one line of the person's words")
+    day = date or datetime.now(UTC).strftime("%Y-%m-%d")
+    source = f'the person\'s choice, {day} ("{said}")'
+    values = {"logo": path, "pairing": pairing, "voice": opts["voice"], "look": opts["look"]}
+    lines = [f"- {k}: {v} — source: {source}" for k, v in values.items()]
+    record.write_text(text.split("## Chosen", 1)[0] + "## Chosen\n\n" + "\n".join(lines) + "\n",
+                      encoding="utf-8")  # fmt: skip
+    out = [f"wrote {BRAND}"]
+    theme = root / THEME
+    if theme.is_file() and design_standard.theme_format(theme.read_text(encoding="utf-8")) != "old":
+        filled, _ = fill(root, theme.read_text(encoding="utf-8"))
+        if filled != theme.read_text(encoding="utf-8"):
+            theme.write_text(filled, encoding="utf-8")
+            out.append(f"filled the brand record of {THEME}")
+    return out
+
+
+def fill(root: Path, text: str) -> tuple[str, list[str]]:
+    """TEXT with the brand kit's choice, or its recommended pairing at risk, in the brand lines
+    that are still placeholders or the kit's default, their theme block and the preset."""
+    if not brand_step(root) or not (root / BRAND).is_file():
+        return text, []
+    chosen = choice(root)
+    number = int(chosen["pairing"][0]) if chosen else 1
+    palette, heading, body = pairings(root)[number - 1]
+    source = chosen["pairing"][1] if chosen else AT_RISK
+
+    def line(key: str) -> str:
+        found = re.search(rf"(?m)^- {key}: .*$", text)
+        return found.group(0) if found else ""
+
+    sets: dict[str, str] = {"font": FONTS[body][0]}
+    if chosen:
+        sets.update(logo=chosen["logo"][0], voice=chosen["voice"][0], primary=palette[2])
+    colour = not line("primary") or bool(FILLABLE.search(line("primary")))
+    done = []
+    for key, value in sets.items():
+        old = line(key)
+        if old and not FILLABLE.search(old):
+            continue  # the person's own value stays
+        new = f"- {key}: {value} — source: {source}"
+        new += f" (palette {palette[0]})" if key == "primary" else ""
+        if old:
+            text = text.replace(old, new, 1)
+        else:  # the voice line (amendment 291), after the logo line
+            text = re.sub(
+                r"(?m)^(- logo: .*)$", lambda m, n=new: m.group(1) + "\n" + n, text, count=1
+            )
+        done.append(key)
+    font = FONTS[body][0] if "font" in done else None
+    block, _ = theme_block(text, None, font, palette if colour else None, heading=FONTS[heading][0])
+    fence = r"(?s)(## Theme\n\n```css\n).*?(```)"
+    text = re.sub(fence, lambda m: m.group(1) + block + m.group(2), text, count=1)
+    if chosen:
+        style = LOOKS[chosen["look"][0]]
+        text = re.sub(r"(?m)^- density: .*$", f"- density: {design_standard.PRESETS[style]}", text)
+        if re.search(r"(?m)^- style: ", text):
+            text = re.sub(r"(?m)^- style: .*$", f"- style: {style}", text)
+        else:
+            text = re.sub(r"(?m)^(- alignment: .*)$", rf"\1\n- style: {style}", text, count=1)
+    notes = [] if chosen else ["ask the person: the brand kit has no choice yet (design.py brand)"]
+    return text, notes
+
+
+def font_faces(theme_css: str) -> list[str]:
+    """The catalogue files the font stacks of THEME_CSS name, in catalogue order."""
+    named = set(re.findall(r'--font-(?:body|heading):\s*"?([^",;]+)"?\s*,', theme_css))
+    return [f[2] for f in FONTS.values() if f[0] in named]
+
+
+def face_rules(files: list[str]) -> str:
+    by_file = {f[2]: f[0] for f in FONTS.values()}
+    return "".join(
+        f'@font-face {{ font-family: "{by_file[n]}"; src: url("{n}") format("woff2"); '
+        "font-display: swap; }\n"
+        for n in files
+    )
