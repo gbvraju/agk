@@ -51,9 +51,10 @@ Before its other lines `start` runs `day_zero.py tidy` and prints `day-zero: kep
 (written: <branch>|not yet)` for a kept day-zero file of this folder and `setup: waiting <step>` for
 each step `setup.py` recorded as waiting (`setup: record unreadable (setting: setup.json)` when the
 record does not read); while any is printed the onboarding question is held back (brief #2272).
-Last, until the plan is approved (`docs/plan/baseline.json`), `start` prints `setup: machine waits
-for the approved plan`, so the machine setup is never offered earlier; not in personal mode, nor
-with `[steward] setup_first = true` (brief #2277, ADR-0943).
+Last, on a first run (`setup.py` kept its record on this machine) and until the plan is approved
+(`docs/plan/baseline.json`), `start` prints `setup: machine waits for the approved plan`, so the
+machine setup is never offered earlier; not in personal mode, nor with `[steward] setup_first =
+true` (brief #2277, ADR-0943).
 """
 
 from __future__ import annotations
@@ -937,6 +938,20 @@ SETUP_RECORD = ("agk", "setup.json")
 HELD = "first start with this person: play back the lines above first; ask after they confirm"
 
 
+def setup_record(root: Path) -> Path | None:
+    """`<git dir>/agk/setup.json` when `setup.py` kept one on this machine, else None."""
+    git_dir = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if git_dir.returncode != 0:
+        return None
+    record = Path(git_dir.stdout.strip()).joinpath(*SETUP_RECORD)
+    return record if record.is_file() else None
+
+
 def resume_lines(root: Path) -> list[str]:
     """Brief #2272 answer 4: what a first run left, read before any question: the kept day-zero
     answers (tidied once merged) and the setup steps still waiting."""
@@ -948,16 +963,8 @@ def resume_lines(root: Path) -> list[str]:
         lines.append(
             f"day-zero: kept {len(rows)} answers (written: {day_zero.written(path) or 'not yet'})"
         )
-    git_dir = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"],
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-    record = (
-        Path(git_dir.stdout.strip()).joinpath(*SETUP_RECORD) if git_dir.returncode == 0 else None
-    )
-    if record is None or not record.is_file():
+    record = setup_record(root)
+    if record is None:
         return lines
     try:
         waits = json.loads(record.read_text(encoding="utf-8")).get("waiting", [])
@@ -996,9 +1003,9 @@ BASELINE = Path("docs", "plan", "baseline.json")  # the approved plan (plan_stat
 
 
 def machine_wait(root: Path) -> list[str]:
-    """Brief #2277 answer 3 (amendment 285): the machine part of setup waits for the approved
-    plan; none in personal mode or with `[steward] setup_first = true`."""
-    if (root / BASELINE).is_file():
+    """Brief #2277 answer 3 (amendment 285): on a first run (setup kept a record on this machine),
+    the machine part waits for the approved plan; none in personal mode or with `setup_first`."""
+    if (root / BASELINE).is_file() or setup_record(root) is None:
         return []
     try:
         if personal_table(root) is not None or steward_settings(root)["setup_first"]:

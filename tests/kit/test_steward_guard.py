@@ -191,6 +191,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
         "settle_amendments": False,
         "approvals": "chat",  # brief #2229 (ADR-0920)
         "run_setup": True,  # brief #2250 (ADR-0930): unset in solo
+        "setup_first": False,  # brief #2277 (ADR-0943)
     }
     for value, want in (("false", False), ("3", 3), ("0", 0)):
         root = project(tmp_path, f"[steward]\nauto_file = {value}\n")
@@ -200,6 +201,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
             "settle_amendments": False,
             "approvals": "chat",
             "run_setup": True,
+            "setup_first": False,
         }
     for table in ("auto_file = 4", "auto_file = true", "auto_file = '1'", "other = 1", "x = -1"):
         root = project(tmp_path, f"[steward]\n{table}\n")

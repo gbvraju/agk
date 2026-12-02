@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from pathlib import Path
 
@@ -121,11 +122,17 @@ def test_setup_first_that_is_not_a_switch_is_refused_naming_it(tmp_path):
 
 
 def test_start_says_the_machine_waits_until_the_plan_is_approved(tmp_path, monkeypatch):
-    """REQ-073: answer 3: `start` prints the waiting line until the plan's baseline exists."""
+    """REQ-073: answer 3: on a first run `start` prints the waiting line until the plan's
+    baseline exists; a project with no setup record on this machine gets no line."""
     monkeypatch.setattr(steward, "started", lambda *a: (0, ["memory: #1"]))
     monkeypatch.setattr(steward, "resume_lines", lambda root: [])
     monkeypatch.setattr(steward, "landed", lambda root: ([], None))
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     (tmp_path / "agk.toml").write_text('review_mode = "solo"\n', encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # nosec B603 B607
+    assert steward.MACHINE_WAITS not in steward.start(tmp_path, "s-example-1", None, None)[1]
+    (tmp_path / ".git" / "agk").mkdir()  # a first run: setup kept its record on this machine
+    (tmp_path / ".git" / "agk" / "setup.json").write_text('{"waiting": []}\n', encoding="utf-8")
     code, lines = steward.start(tmp_path, "s-example-1", None, None)
     assert code == 0 and steward.MACHINE_WAITS in lines
     (tmp_path / "agk.toml").write_text("[steward]\nsetup_first = true\n", encoding="utf-8")
