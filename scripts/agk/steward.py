@@ -1438,8 +1438,8 @@ def first_run_text(step: str, guide: Path = FIRST_RUN_GUIDE) -> str:
         text = guide.read_text(encoding="utf-8")
     except OSError:
         return ""
-    found = re.finditer(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    parts = {m[1]: m[2].strip() for m in found}
+    sections = re.finditer(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    parts = {m[1]: m[2].strip() for m in sections}
     items: dict[str, str] = {}
     for item in re.split(r"^(?=- )", parts.get("First steps", ""), flags=re.M):
         if found := re.match(r"- (`(\w+)`|Every step):", item):
