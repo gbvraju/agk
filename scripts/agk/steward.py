@@ -47,6 +47,10 @@ posted. A failed GitHub call exits 4. Outside a git repository every command but
 prints `outside: no project here`, exit 3, and writes nothing; `first-run` prints `first-run:
 <step>`, one of `kit`, `project`, `adopt`, `greet` and `greeted`, and writes only the greeting mark
 of a `greet` to the person's Claude folder (SPEC-0066 rule 8; brief #1583, ADR-0663).
+Before its other lines `start` runs `day_zero.py tidy` and prints `day-zero: kept <n> answers
+(written: <branch>|not yet)` for a kept day-zero file of this folder and `setup: waiting <step>` for
+each step `setup.py` recorded as waiting (`setup: record unreadable (setting: setup.json)` when the
+record does not read); while any is printed the onboarding question is held back (brief #2272).
 """
 
 from __future__ import annotations
@@ -922,9 +926,55 @@ def setup_lines(
     return 0, [*lines, f"{run} --solo --approvals {channel}"]
 
 
+# setup.py's RECORD (SPEC-0065 rule 13), read here because setup.py is not installed
+SETUP_RECORD = ("agk", "setup.json")
+HELD = "first start with this person: play back the lines above first; ask after they confirm"
+
+
+def resume_lines(root: Path) -> list[str]:
+    """Brief #2272 answer 4: what a first run left, read before any question: the kept day-zero
+    answers (tidied once merged) and the setup steps still waiting."""
+    import day_zero  # day_zero imports this module
+
+    day_zero.tidy(root, root)
+    path, lines = day_zero.kept_path(root), []
+    if rows := day_zero.read_kept(path):
+        lines.append(
+            f"day-zero: kept {len(rows)} answers (written: {day_zero.written(path) or 'not yet'})"
+        )
+    git_dir = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    record = (
+        Path(git_dir.stdout.strip()).joinpath(*SETUP_RECORD) if git_dir.returncode == 0 else None
+    )
+    if record is None or not record.is_file():
+        return lines
+    try:
+        waits = json.loads(record.read_text(encoding="utf-8")).get("waiting", [])
+        steps = [(str(w["step"]), str(w.get("note") or "")) for w in waits]
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        return [*lines, "setup: record unreadable (setting: setup.json)"]
+    return lines + [
+        f"setup: waiting {step}" + (f": {note}" if note else "") for step, note in steps
+    ]
+
+
 def start(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:
     if line := branch_check(root):  # SPEC-0066 rule 3 (ADR-0663): stop before any write
         return 1, [line]
+    resume = resume_lines(root)
+    code, lines = started(root, session, gh, now)
+    if code or not resume:
+        return code, lines
+    asked = [x for x in lines if x.startswith("ask: ") or x.startswith("first start with this")]
+    return code, [*resume, *(x for x in lines if x not in asked), *([HELD] if asked else [])]
+
+
+def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:
     if personal_table(root) is not None:
         comments = personal_entries(root)
         if other := live_run(comments, now):
