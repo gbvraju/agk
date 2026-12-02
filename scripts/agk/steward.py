@@ -51,6 +51,9 @@ Before its other lines `start` runs `day_zero.py tidy` and prints `day-zero: kep
 (written: <branch>|not yet)` for a kept day-zero file of this folder and `setup: waiting <step>` for
 each step `setup.py` recorded as waiting (`setup: record unreadable (setting: setup.json)` when the
 record does not read); while any is printed the onboarding question is held back (brief #2272).
+Last, until the plan is approved (`docs/plan/baseline.json`), `start` prints `setup: machine waits
+for the approved plan`, so the machine setup is never offered earlier; not in personal mode, nor
+with `[steward] setup_first = true` (brief #2277, ADR-0943).
 """
 
 from __future__ import annotations
@@ -79,6 +82,8 @@ from common import (  # noqa: E402
     utf8_output,
 )  # noqa: E402
 from usage import tokens_figure  # noqa: E402  (brief #2020 answer 5)
+
+from config import steward_settings  # noqa: E402  (brief #2277)
 
 KINDS = (
     "Decision",
@@ -986,6 +991,23 @@ def landed(root: Path) -> tuple[list[str], str | None]:
     return ([updated] if updated else []), branch_check(root, fetch=False)
 
 
+MACHINE_WAITS = "setup: machine waits for the approved plan"
+BASELINE = Path("docs", "plan", "baseline.json")  # the approved plan (plan_status.waiting)
+
+
+def machine_wait(root: Path) -> list[str]:
+    """Brief #2277 answer 3 (amendment 285): the machine part of setup waits for the approved
+    plan; none in personal mode or with `[steward] setup_first = true`."""
+    if (root / BASELINE).is_file():
+        return []
+    try:
+        if personal_table(root) is not None or steward_settings(root)["setup_first"]:
+            return []
+    except CheckError:
+        return []  # a refused table is named by its own check, not here
+    return [MACHINE_WAITS]
+
+
 def start(
     root: Path, session: str, gh: Gh, now: datetime, wsl: Path | None = None
 ) -> tuple[int, list[str]]:
@@ -995,11 +1017,12 @@ def start(
         return 1, [*head, line]
     resume = resume_lines(root)
     code, lines = started(root, session, gh, now)
+    wait = [] if code else machine_wait(root)
     if code or not resume:
-        return code, [*head, *lines]
+        return code, [*head, *lines, *wait]
     asked = [x for x in lines if x.startswith("ask: ") or x.startswith("first start with this")]
     lines = [*resume, *(x for x in lines if x not in asked), *([HELD] if asked else [])]
-    return code, [*head, *lines]
+    return code, [*head, *lines, *wait]
 
 
 def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[str]]:

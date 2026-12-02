@@ -74,7 +74,8 @@ def drafted_vision(tmp_path: Path, draft: Path) -> None:
 
 
 def test_draft_is_made_outside_the_opened_folder(tmp_path, home, empty, capsys):
-    """REQ-073: answer 1 (b): the draft lives in the person's Claude folder; the opened folder stays empty."""
+    """REQ-073: answer 1 (b): the draft lives in the person's Claude folder; the opened folder
+    stays empty."""
     draft = made_draft(empty, capsys)
     assert draft.is_relative_to(home) and not draft.is_relative_to(empty)
     assert (draft / "config" / "playbooks" / "default.toml").is_file()
@@ -103,7 +104,8 @@ def test_vision_check_and_readiness_pass_on_the_draft(tmp_path, home, empty, cap
 
 
 def test_offer_waits_for_the_vision_yes(tmp_path, home, empty, capsys):
-    """REQ-073: answers 1 and 4: no GitHub offer before the person's yes to the vision, or setup_first."""
+    """REQ-073: answers 1 and 4: no GitHub offer before the person's yes to the vision, or
+    setup_first."""
     assert day_zero.main(["offer", "--folder", str(empty)]) == 0
     assert capsys.readouterr().out.strip() == "offer: vision"
     yes = said(tmp_path, "Yes, that is my product.")
@@ -125,8 +127,8 @@ def test_setup_first_keeps_the_earlier_order(tmp_path, home, empty, capsys):
 
 
 def test_write_carries_the_draft_into_the_setup_change(tmp_path, home, empty, capsys):
-    """REQ-073: answer 1 (c): the answers, vision, charter and discovery record ride in one change, the
-    yes quoted with its time."""
+    """REQ-073: answer 1 (c): the answers, vision, charter and discovery record ride in one
+    change, the yes quoted with its time."""
     draft = made_draft(empty, capsys)
     drafted_vision(tmp_path, draft)
     yes = said(tmp_path, "Yes, build that.")
@@ -162,9 +164,11 @@ MACHINE = {"gh", "winget", "apt", "apt-get", "dnf", "wsl", "wsl.exe", "podman", 
            "podman-compose", "schtasks", "crontab", "systemctl", "sdkmanager", "brew"}  # fmt: skip
 
 
-def test_no_github_or_machine_step_before_the_vision_yes(tmp_path, home, empty, capsys, monkeypatch):
-    """REQ-073: answer 6: welcome, discovery, the draft, the checks and the vision yes start no GitHub
-    call and no machine step; the class stays closed."""
+def test_no_github_or_machine_step_before_the_vision_yes(
+    tmp_path, home, empty, capsys, monkeypatch
+):
+    """REQ-073: answer 6: welcome, discovery, the draft, the checks and the vision yes start no
+    GitHub call and no machine step; the class stays closed."""
     started: list[str] = []
     real = subprocess.run
 
@@ -178,6 +182,7 @@ def test_no_github_or_machine_step_before_the_vision_yes(tmp_path, home, empty, 
     keep = ["keep", "--yes", "--folder", str(empty), "--answer-file", str(words)]
     assert day_zero.main([*keep, "--id", "users"]) == 0
     assert day_zero.main(["offer", "--folder", str(empty)]) == 0
+    capsys.readouterr()
     draft = made_draft(empty, capsys)
     drafted_vision(tmp_path, draft)
     assert engines.main(["vision-check", "--root", str(draft)]) == 0

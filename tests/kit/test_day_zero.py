@@ -96,6 +96,11 @@ def test_the_folder_key_is_the_greeting_marks_hash(tmp_path, home, empty):
 
 def test_a_folder_that_is_a_repository_with_origin_gets_no_offer(tmp_path, home, empty, capsys):
     assert day_zero.main(["offer", "--folder", str(empty)]) == 0
+    assert capsys.readouterr().out.strip() == "offer: vision"  # brief #2277: the vision first
+    yes = ["keep", "--yes", "--folder", str(empty), "--answer-file", str(answer(tmp_path, "Yes."))]
+    assert day_zero.main([*yes, "--id", day_zero.VISION_YES]) == 0
+    capsys.readouterr()
+    assert day_zero.main(["offer", "--folder", str(empty)]) == 0
     assert capsys.readouterr().out.strip() == "offer: github"
     git("init", "-q", "-b", "main", cwd=empty)
     assert day_zero.main(["offer", "--folder", str(empty)]) == 0

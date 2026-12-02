@@ -464,7 +464,8 @@ def test_req073_an_untracked_file_the_pull_would_overwrite_keeps_the_line(clone)
 def test_req073_start_updates_a_clean_folder_before_it_goes_on(clone, monkeypatch):
     commit(clone.parent / "up", "b.txt")
     seen = []
-    monkeypatch.setattr(steward, "started", lambda *a: (seen.append(a) or (0, ["memory: #1"])))
+    monkeypatch.setattr(steward, "started", lambda *a: seen.append(a) or (0, ["memory: #1"]))
     monkeypatch.setattr(steward, "resume_lines", lambda root: [])
+    monkeypatch.setattr(steward, "machine_wait", lambda root: [])  # brief #2277's own test
     code, lines = steward.start(clone, "s-example-1", None, None)
     assert (code, lines) == (0, [UPDATED, "memory: #1"]) and seen

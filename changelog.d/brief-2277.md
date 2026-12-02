@@ -1,0 +1,1 @@
+- Steward: after a new idea the steward goes straight to discovery and the vision, drafted outside the folder (`day_zero.py draft`); the repository comes at the vision yes in one setup change that carries the vision and charter (`write --draft`), and the machine setup waits for the approved plan (`setup.py --part project|machine`, `[steward] setup_first`) (brief #2277)

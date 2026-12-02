@@ -26,6 +26,7 @@ assert _spec.loader is not None
 _spec.loader.exec_module(setup)
 
 import steward  # noqa: E402
+
 from config import StewardSettingError, steward_settings  # noqa: E402
 
 TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0",
