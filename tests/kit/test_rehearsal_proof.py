@@ -219,7 +219,7 @@ def test_accept_writes_the_line_only_on_a_plain_yes(tmp_path, monkeypatch):
 
 
 def test_accept_refuses_a_record_the_check_fails(tmp_path, monkeypatch):
-    """REQ-078 AC6: brief #2268 answer 7: a clean figure worse by more than 10% is never accepted."""
+    """REQ-078 AC6: brief #2268 answer 7: a clean figure worse by over 10% is never accepted."""
     root, _, _ = recorded(tmp_path, **{"failed checks": 5})
     code, entries = accept(root, tmp_path, "yes", monkeypatch)
     assert code == 1 and entries == [] and not rehearsal.proof_held(root)

@@ -102,7 +102,8 @@ def test_the_json_names_the_layout(tmp_path, monkeypatch, capsys):
             "--answer", "where=local"]  # fmt: skip
     assert setup.main(args) == 0
     assert json.loads(capsys.readouterr().out)["layout"] == {
-        "kind": "clean", "why": "the AI team's files stay out of your product"
+        "kind": "clean",
+        "why": "the AI team's files stay out of your product",
     }
 
 
