@@ -77,7 +77,7 @@ def test_2287_1_the_owner_form_passes(tmp_path):
 
 
 def test_2287_5_a_quoted_sha_form_is_refused_too(tmp_path):
-    """REQ-039: answer 5 and Q-2287-1, the `--sha` form quoted as history is refused all the same."""
+    """REQ-039: answer 5 and Q-2287-1, the `--sha` form quoted as history is refused too."""
     body = ask(OWNER_FORM) + f"\nEarlier: `merge_cleared.py --pr 7 --sha {SHA}` was refused.\n"
     assert check(tmp_path, body) == (1, REFUSED)
 
