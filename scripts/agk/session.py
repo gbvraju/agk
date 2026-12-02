@@ -1960,21 +1960,49 @@ def live_takes(comments: list, number: int, prs: list, hours: int) -> list[tuple
 
     A take is live until a `released:` comment of its session, and for `hours` hours or while an
     open pull request has the line `Brief: #<number>` (or a merged one for `hours` hours after its
-    merge, the next build of the brief; SPEC-0034 rule 5)."""
+    merge, the next build of the brief; SPEC-0034 rule 5). A take made before the merge of a pull
+    request that finishes the brief is not live (brief #2309, ADR-0955)."""
     now = datetime.now(UTC)
+    done = finished_at(prs, number)
     named = any(
         brief_number(pr) == number
         and (
             pr.get("state") == "open"
-            or (pr.get("merged_at") and now - moment(pr["merged_at"]) < timedelta(hours=hours))
+            or (
+                pr.get("merged_at")
+                and now - moment(pr["merged_at"]) < timedelta(hours=hours)
+                and (done is None or moment(pr["merged_at"]) > done)
+            )
         )
         for pr in prs
     )
     return [
         (*t[:5], t[6])
         for t in all_takes(comments)
-        if not t[5] and (named or now - t[0] < timedelta(hours=hours))
+        if not t[5]
+        and (done is None or t[0] > done)
+        and (named or now - t[0] < timedelta(hours=hours))
     ]
+
+
+def finishers(prs: list, number: int) -> list[dict]:
+    """The merged pull requests of PRS whose body finishes brief NUMBER (`route.closing_brief`,
+    brief #2309): its line `Finishes: #n`, or `Closes #n` beside `Brief: #n`."""
+    import route  # here: route.py imports this module
+
+    return [
+        pr
+        for pr in prs
+        if isinstance(pr, dict)
+        and pr.get("merged_at")
+        and f"#{number}" in str(pr.get("body") or "")
+        and route.closing_brief(pr.get("body")) == number
+    ]
+
+
+def finished_at(prs: list, number: int) -> datetime | None:
+    """The newest merge of a pull request of PRS that finishes brief NUMBER, else None."""
+    return max((moment(pr["merged_at"]) for pr in finishers(prs, number)), default=None)
 
 
 # --- next (SPEC-0030 rule 3; SPEC-0034 rules 1, 3 and 4) -------------------------------------
@@ -2258,9 +2286,17 @@ def survey(
         known_open = {i["number"] for i in everything if isinstance(i.get("number"), int)}
         known_open |= {p["number"] for p in prs if p.get("state") == "open" and "number" in p}
 
+    # Brief #2309 (ADR-0955): a listed brief that a merged pull request read here finished, with
+    # no open pull request, is closed though the listing lags: it holds nothing and is not offered.
+    finished = {
+        i["number"]: pr["number"]
+        for i in issues
+        if i["number"] not in named and (pr := next(iter(finishers(prs, i["number"])), None))
+    }
     want = 0
     if walk is not None:  # the free slots: the ceiling less the running work the listings show
-        running = {i["number"] for i in issues if has_label(i, TAKEN_LABEL)} | (named - {None})
+        labelled = {i["number"] for i in issues if has_label(i, TAKEN_LABEL)} - set(finished)
+        running = labelled | (named - {None})
         want = max(1, walk.want - len(running))
 
     def order(briefs: list) -> list:
@@ -2281,6 +2317,8 @@ def survey(
             why, comments = judge(repo, brief, me, pulls, hours, shape, root, known_open)
             comments = comments or []
             found.comments[brief["number"]] = comments
+            if why is None and brief["number"] in finished:
+                why = f"finished by #{finished[brief['number']]}"
             if why is None:
                 found.free.append(brief)
                 continue
