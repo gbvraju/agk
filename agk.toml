@@ -865,6 +865,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/merge_cleared.py"
 tests = [
+  "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_merge_setup.py",
   "tests/kit/test_setup_settings_branch.py",
   "tests/kit/test_evidence.py",
@@ -1288,6 +1289,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/route.py"
 tests = [
+  "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_role_commands.py",
   "tests/kit/test_owner_park_flap.py",
   "tests/kit/test_route_settled_amendment.py",
@@ -1345,6 +1347,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_session_next_found_bug.py",
   "tests/kit/test_role_commands.py",
   "tests/kit/test_watchdog_cleared_retry.py",

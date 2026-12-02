@@ -6,7 +6,7 @@
 - Related: brief #2286, SPEC-0032 rule 2, SPEC-0039 rule 5, ADR-0747 (brief #1784), ADR-0483 (brief #1134), ADR-0788 (brief #1901), plan #661
 - Requirements: REQ-039
 
-Protected classes: `scripts/agk/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `agk.toml`
 
 ## Context
 
@@ -28,8 +28,14 @@ router's `owner_ask` never read that agreement, so it still labelled the pull re
    keep `agk:question` (fail closed).
 3. The merger keeps reading the label (Q-2286-1, the brief's reading): the router stays the one writer of the owner
    state. No setting is added or changed.
+4. The new test file joins the `[[testing.map]]` entries of `route.py`, `session.py` and `merge_cleared.py` in
+   `agk.toml`, so a change to any of them runs it.
 
 ## Consequences
 
 A cleared head whose only open question is for a later build merges at once (with `[flow] auto_merge = true`, or on the
 owner's `--owner` run), and the owner wait, the label and the merger read one function.
+
+## Residual
+
+- 2026-12-02: whether the merger itself should read the agreement rather than the label is Q-2286-1; the brief's reading (no) is taken.
