@@ -1,0 +1,1 @@
+- Clean layout: `rehearsal.py record` and `accept` write the trial's record and the owner's acceptance, and `setup.py plan` names the layout in one `Layout:` line that `/agk:init` and the steward follow, never falling back silently (brief #2268)

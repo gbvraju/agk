@@ -157,8 +157,9 @@ def summary(tmp_path: Path, name: str, **over) -> Path:
     return path
 
 
-def recorded(tmp_path: Path, **clean) -> tuple[Path, int, str]:
+def recorded(tmp_path: Path, mode: str = "solo", **clean) -> tuple[Path, int, str]:
     root = write(tmp_path, SPEC_TEXT)
+    (root / "agk.toml").write_text(f'review_mode = "{mode}"\n', "utf-8")
     args = ["record", "--installed", str(summary(tmp_path, "installed")),
             "--clean", str(summary(tmp_path, "clean", **clean)), "--root", str(root)]  # fmt: skip
     return root, rehearsal.main(args), (root / rehearsal.SPEC).read_text("utf-8")
@@ -216,6 +217,13 @@ def test_accept_writes_the_line_only_on_a_plain_yes(tmp_path, monkeypatch):
     assert len(entries) == 1 and entries[0].startswith("clean-rehearsal: accepted because")
     text = (root / rehearsal.SPEC).read_text("utf-8")
     assert "Accepted: 2026-12-05 by the maintainers" in text
+
+
+def test_in_team_mode_only_a_spec_approvers_yes_accepts(tmp_path, monkeypatch):
+    """REQ-078 AC6: brief #2268 answer 6: `review_mode = "team"` takes a `spec_approvers` login."""
+    root, _, _ = recorded(tmp_path, mode="team")
+    code, entries = accept(root, tmp_path, "yes", monkeypatch)
+    assert code == 2 and entries == [] and not rehearsal.proof_held(root)
 
 
 def test_accept_refuses_a_record_the_check_fails(tmp_path, monkeypatch):

@@ -16,10 +16,21 @@ than 10% (higher is worse but for the pass rate, and 10% of the installed figure
 line names the figure, never a value. The proof is held, and `upgrade.py --clean-repo` stops
 refusing without `--rehearsal`, only when the check passes and the acceptance line is dated. It
 reads one file, writes nothing, uses no network and no model; exit 0 held, 1 not held, 2 a bad call.
+
+    python3 rehearsal.py record --installed FILE --clean FILE [--root KIT_ROOT]
+    python3 rehearsal.py accept <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN]
+                                [--root KIT_ROOT]
+
+Brief #2268 (ADR-0936): `record` writes the table from two run summaries (JSON: `dates`, `briefs`
+and the four figures by name) into the spec's Proof section, refusing a missing figure or other
+briefs and never writing `Accepted:`; `accept` writes `Accepted: <date> by the maintainers` and one
+`Setup` entry only on the person's plain yes (`steward_owner.yes_of`, `steward_voice.is_yes`) to a
+record `check` passes but for its acceptance. Runbook: docs/runs/clean-rehearsal.md.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from decimal import Decimal, InvalidOperation
@@ -41,7 +52,11 @@ FIGURES = (
 BOUND = Decimal("0.10")
 DATES = re.compile(r"^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$")
 ACCEPTED = re.compile(r"^Accepted: \d{4}-\d{2}-\d{2} by the maintainers\s*$", re.M)
-USAGE = "usage: rehearsal.py check [--root KIT_ROOT]"
+USAGE = (
+    "usage: rehearsal.py check [--root KIT_ROOT]"
+    " | record --installed FILE --clean FILE [--root KIT_ROOT]"
+    " | accept <YYYY-MM-DD> --said FILE --at <UTC time> [--by LOGIN] [--root KIT_ROOT]"
+)
 NO_RECORD = "the rehearsal record of SPEC-0071 rule 11 is missing (path class docs/specs/)"
 
 
@@ -115,9 +130,153 @@ def proof_held(root: Path) -> bool:
     return not problems and accepted
 
 
+# Brief #2268 (ADR-0936): the record is written from two run summaries, never typed, and accepted
+# only on the person's plain yes.
+KEYS = ("dates", "briefs", *(name for name, _ in FIGURES))
+TABLE_HEAD = (
+    "| Run | Dates | Briefs | Lead time per brief (hours) | Tokens per merged pull request "
+    "| First-review pass rate (%) | Failed checks |\n|---|---|---|---|---|---|---|\n"
+)
+NO_PROOF = "the spec has no Proof section (path class docs/specs/)"
+ALREADY = "refused: the rehearsal record is accepted already (path class docs/specs/)"
+
+
+def summary_cells(path: Path, run: str) -> tuple[list[str], list[str]]:
+    """(cells, problems) of one run summary: a JSON object of `dates`, `briefs` and the figures."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return [], [f"the {run} summary is not readable JSON (option: --{run})"]
+    if not isinstance(data, dict):
+        return [], [f"the {run} summary is not readable JSON (option: --{run})"]
+    briefs = data.get("briefs")
+    briefs = briefs if isinstance(briefs, list) else []
+    cells = [
+        str(data.get("dates") or ""),
+        ", ".join(f"#{str(b).lstrip('#')}" for b in briefs),
+        *(str(data.get(name, "")) for name, _ in FIGURES),
+    ]
+    return cells, []
+
+
+def record(root: Path, installed: Path, clean: Path) -> tuple[int, list[str]]:
+    """Answer 1: write the `### Rehearsal record` table into SPEC-0071's Proof section."""
+    path = Path(root) / SPEC
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return 1, [f"refused: {NO_RECORD}"]
+    cells: dict[str, list[str]] = {}
+    for run, file in (("installed", installed), ("clean", clean)):
+        cells[run], problems = summary_cells(file, run)
+        if problems:
+            return 2, problems
+    table = f"{HEADING}\n\n{TABLE_HEAD}" + "".join(
+        f"| {run} | {' | '.join(cells[run])} |\n" for run in RUNS
+    )
+    found, _ = read(table)
+    problems = [p for p in found if not p.startswith("worse by more than 10%")]
+    if problems:
+        return 1, [f"refused: {p}" for p in problems]
+    if HEADING in text:
+        before, after = text.split(HEADING, 1)
+        if ACCEPTED.search(after):
+            return 1, [ALREADY]
+        rest = re.search(r"^#", after, re.M)
+        text = f"{before}{table}\n{after[rest.start() :] if rest else ''}"
+    else:
+        proof = re.search(r"^## Proof\s*$", text, re.M)
+        if proof is None:
+            return 1, [f"refused: {NO_PROOF}"]
+        nxt = re.search(r"^## ", text[proof.end() :], re.M)
+        at = proof.end() + nxt.start() if nxt else len(text)
+        text = f"{text[:at].rstrip()}\n\n{table}\n{text[at:]}"
+    path.write_text(text, encoding="utf-8")
+    return 0, [f"recorded: {SPEC} {HEADING[4:].lower()}; rehearsal.py accept follows the yes"]
+
+
+def remember(root: Path, text: str) -> tuple[int, list[str]]:
+    """One `Setup` entry of the steward's memory (SPEC-0062 rule 9)."""
+    import steward  # noqa: PLC0415 - only `accept` writes memory
+
+    return steward.record(root, "Setup", text, steward.gh_api)
+
+
+def accept(root: Path, day: str, said: Path, at: str, by: str | None) -> tuple[int, list[str]]:
+    """Answer 2: `Accepted: DAY by the maintainers` only on a plain yes to a passing record."""
+    import steward_owner  # noqa: PLC0415
+    import steward_voice  # noqa: PLC0415
+
+    path = Path(root) / SPEC
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return 1, [f"refused: {NO_RECORD}"]
+    problems, accepted = read(text)
+    if accepted:
+        return 1, [ALREADY]
+    if problems:
+        return 1, [f"refused: {p}" for p in problems]
+    code, refusal, words = steward_owner.yes_of(Path(root), Path(said), by)
+    if refusal:
+        return code, [refusal]
+    if not words or not steward_voice.is_yes(words):
+        return 1, ["clean-rehearsal: not accepted"]
+    who = f" (by {by})" if by else ""
+    code, out = remember(
+        root,
+        f'clean-rehearsal: accepted because the person said "{" ".join(words.split())}"'
+        f" at {at}{who}",
+    )
+    if code:
+        return code, out
+    before, after = text.split(HEADING, 1)
+    rest = re.search(r"^#", after, re.M)
+    end = rest.start() if rest else len(after)
+    line = f"Accepted: {day} by the maintainers\n"
+    path.write_text(f"{before}{HEADING}{after[:end].rstrip()}\n\n{line}\n{after[end:]}", "utf-8")
+    return 0, [*out, f"accepted: {SPEC} rehearsal record"]
+
+
+def options(args: list[str], allowed: tuple[str, ...]) -> dict[str, str] | None:
+    if len(args) % 2:
+        return None
+    pairs = dict(zip(args[::2], args[1::2], strict=True))
+    if len(pairs) != len(args) // 2 or any(k not in allowed for k in pairs):
+        return None
+    return pairs
+
+
 def main(argv: list[str]) -> int:
     root = Path(__file__).resolve().parents[2]
-    if argv[:1] != ["check"] or len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != "--root"):
+    form = argv[:1]
+    if form == ["record"]:
+        opts = options(argv[1:], ("--installed", "--clean", "--root"))
+        if opts is None or not {"--installed", "--clean"} <= set(opts):
+            print(USAGE, file=sys.stderr)
+            return 2
+        code, lines = record(
+            Path(opts.get("--root", root)), Path(opts["--installed"]), Path(opts["--clean"])
+        )
+        print("\n".join(lines), file=sys.stderr if code else sys.stdout)
+        return code
+    if form == ["accept"] and len(argv) >= 2:
+        opts = options(argv[2:], ("--said", "--at", "--by", "--root"))
+        if (
+            opts is None
+            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", argv[1])
+            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z", opts.get("--at", ""))
+            or not Path(opts.get("--said", "")).is_file()
+        ):
+            print(f"{USAGE} (option: the date, --said or --at)", file=sys.stderr)
+            return 2
+        code, lines = accept(
+            Path(opts.get("--root", root)), argv[1], Path(opts["--said"]), opts["--at"],
+            opts.get("--by"),
+        )  # fmt: skip
+        print("\n".join(lines), file=sys.stderr if code else sys.stdout)
+        return code
+    if form != ["check"] or len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != "--root"):
         print(USAGE)
         return 2
     if len(argv) == 3:

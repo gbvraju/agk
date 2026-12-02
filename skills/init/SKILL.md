@@ -31,9 +31,13 @@ overwrite, and writes nothing when any file conflicts.
    settings entries and stop: the person installs the plugin at that release's tag (the `ref` of the agk marketplace
    entry), then runs `/agk:init` again.
 
-   For the clean layout (no kit file in the product, SPEC-0071 rule 2), add `--layout plugin` to both commands; it
-   refuses, naming the proof, until the rehearsal's figures are accepted, and outside local mode. Show a refusal as it
-   is and stop.
+   The layout follows the `Layout:` line of `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/setup.py" plan` (brief
+   #2268, ADR-0936), said to the person before either command. Add `--layout plugin` to both commands exactly when
+   that line reads `Layout: clean` (no kit file in the product, SPEC-0071 rule 2), and never otherwise. When it reads
+   `Layout: installed (the clean layout waits for its trial)`, ask the person first, as the steward's guide says
+   (`docs/guides/steward-first-run.md`, The layout), and install only on "add now": never fall back to the installed
+   layout without that answer. `--layout plugin` still refuses, naming the proof, outside local mode or before the
+   rehearsal is accepted; show a refusal as it is and stop.
 
 3. Show the printed branch rules, scanner exclusions and plugin settings entries as they are. Do not apply any of them.
 

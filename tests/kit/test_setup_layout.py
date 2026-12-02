@@ -39,7 +39,7 @@ MOVE = "  Layout: installed (moving the AI team's files out is offered)"
 
 def plan(tmp_path, monkeypatch, capsys, toml=None, held=True, extra=()) -> list[str]:
     root = tmp_path / "project"
-    root.mkdir()
+    root.mkdir(parents=True)
     if toml is not None:
         (root / "agk.toml").write_text(toml, "utf-8")
     monkeypatch.setattr(setup, "run_cmd", lambda args, cwd: 0)
