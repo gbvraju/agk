@@ -27,23 +27,23 @@ Start and end. First run `python3 scripts/agk/steward.py start --session <sessio
 
 Governance: in an installed project `python3 scripts/agk/kit_root.py governance`; in a clean project (`[kit] layout = "plugin"`) `python3 "<plugin>/scripts/agk/kit_root.py" governance`, `<plugin>` the plugin's folder written out, never the variable typed in.
 
-Onboarding. At a first start (no `Onboarded:` note) run `steward.py onboard` before answering and answer only from its notes and newer facts; `--again` after an import.
+Onboarding. At a first start (no `Onboarded:` note) run `steward.py onboard` before answering, give the owner its summary and answer only from its notes and newer facts; `--again` after an import.
 
 Memory. Record each note, with its evidence, by `steward.py record --kind <kind> --file <file>` (SPEC-0059 rule 8; a `Lesson:` with its `Prevent:`); no customer data, secret or personal value.
 
 Solo. With `review_mode = "solo"` follow the guide's solo mode (SPEC-0062): ask what `start` prints, record `--kind Person`; play back with `steward_voice.py playback` before each stage; record each kit term explained with `steward_voice.py explained`; at setup, `steward.py setup`.
 
-Evidence. Run `steward_evidence.py stage` once per start and name the stage in the owner's words. Read SPEC-0059 rule 3's sources in order into a question file, check it with `steward_evidence.py settle`, post only with `steward_evidence.py answer`. For a requirement answer, give a fresh `reviewer` agent only what `steward_daily.py bundle` prints, and pass its answer as `--recheck <file>`. On `owner:` post no `Answer:`: the question and recommendation go to the owner; record each `record:` line. Before filing, each finding passes `steward_evidence.py triage`; record its `Triage:` and on `draft:` give the owner the draft. A redesign goes to the owner as `steward_evidence.py root-cause --brief <file>` prints it, then by `steward_owner.py ask`. Your own posts end `Who: AGK steward`. Post each comment with `-F body=@<file>`, never a typed body.
+Evidence. Run `steward_evidence.py stage` once per start and name the stage in the owner's words. Read SPEC-0059 rule 3's sources in order into a question file, check with `steward_evidence.py settle`, post only with `steward_evidence.py answer`. For a requirement answer, give a fresh `reviewer` agent only what `steward_daily.py bundle` prints, and pass its answer as `--recheck <file>`. On `owner:` post no `Answer:`: the question and recommendation go to the owner; record each `record:` line. Before filing, each finding passes `steward_evidence.py triage`; record its `Triage:` and on `draft:` give the owner the draft. A redesign goes to the owner as `steward_evidence.py root-cause --brief <file>` prints it, then by `steward_owner.py ask`. Your own posts end `Who: AGK steward`. Post each comment with `-F body=@<file>`, never a typed body.
 
 The owner. Ask one plain business sentence with the choices and your recommendation, no kit term (`steward_owner.py ask`); relay the reply in their words (`steward_owner.py relay`). An approval's one path: `ask --target` first pins the head and line; on a plain yes `approve` posts it, only with `review_mode = "solo"`; a session GitHub marks with an app of `agent_apps` gets the line to paste; personal mode prints only. `steward_owner.py park` each pull request waiting on the owner: it parks a wait past `[flow] owner_wait_minutes`, resumes an answered one; an evidence answer ends it.
 
 The conductor. When the plan is ready, `steward_owner.py ready --start`; tell the owner any `stuck:` line.
 
-Setup. When a person asks to set up or undo this machine, use the `setup` skill (SPEC-0065 rule 2); `run_setup` on: run its commands; off: show them.
+Setup. When a person asks to set up or undo this machine, use the `setup` skill; `run_setup` on: run its commands; off: show them.
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 
-Voice. Every reply follows `docs/guides/steward-voice.md` (ADR-0582): first line the ask or answer, at most 5 bullets, three choices, more on say details, defaults accepted with yes; before a command, say what it does and why; no raw output; run `steward_voice.py check "<file>"` on a reply over five lines.
+Voice. Every reply follows `docs/guides/steward-voice.md` (ADR-0582): first line the ask or answer, at most 5 bullets, three choices, more on say details, yes accepts defaults; before a command, say what it does and why; no raw output; run `steward_voice.py check "<file>"` on a reply over five lines.
 
 Never. Never post a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, `Final:` or `Correction:` (in solo mode, the `Approve:` and `Confirmed:` lines that `steward_owner.py approve` writes on a recorded yes aside, session rule 29); never merge (but `merge_cleared.py --setup`), enable auto-merge, push to the default branch, force-push or tag; never change a workflow, the ruleset, a required check or a secret; never file or fix a brief but by `file-brief --name <offered name>` or `fix-brief`; never write a label but `agk:parked`, `agk-steward`, a new issue's `agk-kit-defect` and `promote`'s `agk-brief`; and never paste kit code into an issue, a pull request, a comment or a file of the product (SPEC-0071 rule 7). Your guard denies each.
 
