@@ -163,9 +163,7 @@ def test_a_name_that_is_not_a_repository_name_is_refused_naming_the_setting(bad,
 # --- answer 4: the answers become the first source ------------------------------------------------
 
 
-def test_write_makes_a_source_the_plan_check_accepts_and_removes_the_kept_file(
-    tmp_path, home, empty
-):
+def test_write_makes_a_source_the_plan_check_accepts_and_marks_the_kept_file(tmp_path, home, empty):
     """REQ-069 AC1, SPEC-0043 rule 1: `Kind: other`, the person's words quoted, never rewritten."""
     words = "People who book a table.\n## not a heading\nThe restaurant pays."
     path = answer(tmp_path, words)
@@ -186,7 +184,8 @@ def test_write_makes_a_source_the_plan_check_accepts_and_removes_the_kept_file(
     assert check_plan.header_problems(text) == []
     assert check_plan.source_problems(empty) == []
     assert "> ## not a heading" in text and "> The restaurant pays." in text
-    assert all_files(home) == []  # the kept file is removed
+    kept = json.loads(day_zero.kept_path(empty).read_text(encoding="utf-8"))
+    assert kept["written"] == "main"  # kept until the change merges (brief #2272, `tidy`)
     rows = json.loads(out.read_text(encoding="utf-8"))["answers"]
     assert [r["id"] for r in rows] == ["users"]  # only the ids the vision's answers file knows
     assert rows[0]["answer"] == words

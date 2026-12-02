@@ -1,0 +1,1 @@
+- Steward: a restart keeps a first run's state: the day-zero answers ride in the setup change and stay kept until it merges (`day_zero.py tidy`), setup keeps the person's choices and the waiting steps, and every start plays them back before any other question (brief #2272)
