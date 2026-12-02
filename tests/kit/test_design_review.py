@@ -183,7 +183,7 @@ def test_req044_an_api_service_version_writes_no_review_shots(tmp_path, monkeypa
     prototype(project(tmp_path, "api-service"))
     monkeypatch.setattr(design_render, "find_browser", lambda: None)
     assert design_render.reflow(tmp_path, "v1") == 0
-    assert review_record(tmp_path)["entries"] == []
+    assert not (tmp_path / V1 / "screenshots" / "review.json").exists()
 
 
 # --- answers 3, 4 and 7: the review and the hand-over -------------------------------------------
