@@ -572,9 +572,9 @@ def fill(root: Path, text: str) -> tuple[str, list[str]]:
         if old:
             text = text.replace(old, new, 1)
         else:  # the voice line (amendment 291), after the logo line
-            text = re.sub(
-                r"(?m)^(- logo: .*)$", lambda m, n=new: m.group(1) + "\n" + n, text, count=1
-            )
+            logo = re.search(r"(?m)^- logo: .*$", text)
+            if logo:
+                text = text[: logo.end()] + "\n" + new + text[logo.end() :]
         done.append(key)
     font = FONTS[body][0] if "font" in done else None
     block, _ = theme_block(text, None, font, palette if colour else None, heading=FONTS[heading][0])
