@@ -1361,7 +1361,8 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     closes issue #b,
     and only while #b is an open issue (not a pull request) labelled `agk-brief`. The router posts
     one comment on it that names the pull request and the merge commit, unless one for this pull
-    request is there already, then closes it as completed. It touches no other issue."""
+    request is there already, then closes it as completed, and removes its label `agk:taken`
+    (brief #2309; a failed removal is one `note:` line). It touches no other issue."""
     pr = gh(f"repos/{repo}/pulls/{n}")
     if not isinstance(pr, dict):
         raise CheckError(f"rule 8: pull request #{n} cannot be read")
@@ -1376,8 +1377,11 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     labels = {str((x or {}).get("name")) for x in issue.get("labels") or []}
     if "pull_request" in issue or issue.get("state") != "open" or "agk-brief" not in labels:
         return None
+    taken = "agk:taken" in labels  # brief #2309 (ADR-0955): the close takes the take's mark
     if dry:
         print(f"#{brief} would be closed (finished by #{n})")
+        if taken:
+            print(f"#{brief} would lose the label agk:taken")
         return brief
     comments = listing(f"repos/{repo}/issues/{brief}/comments")
     if comments is None:
@@ -1391,6 +1395,11 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     args = ("-f", "state=closed", "-f", "state_reason=completed")
     write(f"repos/{repo}/issues/{brief}", *args, method="PATCH", what="rule 8: the brief")
     print(f"#{brief} closed (finished by #{n})")
+    if taken:
+        try:
+            write(f"repos/{repo}/issues/{brief}/labels/agk%3Ataken", method="DELETE")
+        except (CheckError, ReadOnly):
+            print(f"note: the label agk:taken could not be removed from #{brief}; the close stands")
     return brief
 
 
