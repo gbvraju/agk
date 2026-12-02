@@ -6,7 +6,7 @@
 - Related: brief #2288, brief #1540, brief #1797, brief #2053 (ADR-0851), SPEC-0039 rule 6, plan #661
 - Requirements: REQ-046
 
-Protected classes: `.claude/`, `skills/`, `tests/kit/`
+Protected classes: `.claude/`, `skills/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 

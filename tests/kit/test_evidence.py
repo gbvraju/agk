@@ -893,7 +893,7 @@ def test_the_conductor_passes_the_body():
     """REQ-046: brief #1566 answer 2 (the local-mode step names the form with `--body`)."""
     agent = (SCRIPTS.parents[1] / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     local = next(p for p in agent.split("\n\n") if p.startswith("Local mode."))
-    assert "python3 scripts/agk/evidence.py check --head <sha> --body <file>" in local
+    assert 'python3 scripts/agk/evidence.py check --head <sha> --body "<file>"' in local
 
 
 # --- brief #1650: governance gets the records' Final comments, as prepush gives them -------------
