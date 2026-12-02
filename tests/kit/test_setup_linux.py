@@ -30,7 +30,7 @@ _spec.loader.exec_module(setup)
 
 SH = SCRIPTS / "setup_linux.sh"
 NOTHING = dict.fromkeys(setup.MINIMUM) | {"python": "3.12.3"}  # setup.py runs: Python is there
-LINUX_TOOLS = {"git", "gh", "node", "gitleaks", "claude"}
+LINUX_TOOLS = {"git", "gh", "node", "gitleaks", "claude", "make", "ruff", "pytest"}  # brief #2298
 
 
 def machine(tools=None, **over) -> dict:
@@ -90,8 +90,8 @@ def test_ac4_the_linux_table_reads_the_one_minimum_table():
     name a package for the distribution's tools; no version is held twice."""
     assert set(setup.LINUX_PACKAGES) == {"apt", "dnf"}
     for packages in setup.LINUX_PACKAGES.values():
-        assert {"git", "gh", "podman"} == set(packages)
-    assert all(setup.MINIMUM[t] for t in LINUX_TOOLS | {"podman"})
+        assert {"git", "gh", "podman", "make"} == set(packages)
+    assert all(setup.MINIMUM[t] for t in LINUX_TOOLS - {"make"} | {"podman"})  # make: any
     assert set(setup.NODE_SETUP) == {"apt", "dnf"}
     urls = setup.NODE_SETUP.values()
     assert all(u.startswith("https://") and "nodesource.com" in u for u in urls)
@@ -116,6 +116,8 @@ def test_ac4_nothing_installed_gets_one_install_per_missing_tool(
             assert call[-1] == setup.LINUX_PACKAGES[manager][tool] and "-y" in call
             assert (manager == "apt") == ("apt-get" in call)
             assert (manager == "dnf") == ("dnf" in call)
+        elif tool in setup.PIP:  # brief #2298: ruff and pytest by pip --user
+            assert call == setup.pip_args(tool, True)
         else:
             assert call[:2] == ["bash", str(SH)]
     node = next(c for c in stub.installs() if setup.linux_tool_of(c) == "node")
@@ -123,7 +125,8 @@ def test_ac4_nothing_installed_gets_one_install_per_missing_tool(
     gitleaks = next(c for c in stub.installs() if setup.linux_tool_of(c) == "gitleaks")
     assert gitleaks[2:] == ["gitleaks", setup.common.GITLEAKS_PIN]
     rows = {r["step"]: r for r in table["steps"]}
-    assert all(rows[t]["result"] == "done" and setup.MINIMUM[t] in rows[t]["note"] for t in tools)
+    least = {t: setup.MINIMUM[t] or "any version" for t in tools}
+    assert all(rows[t]["result"] == "done" and least[t] in rows[t]["note"] for t in tools)
     assert rows["python"]["result"] == "skipped" and table["pending"] == []
 
 
@@ -138,7 +141,7 @@ def test_ac4_without_root_the_package_installs_go_through_sudo(tmp_path, capsys,
 def test_ac4_a_second_run_installs_nothing(tmp_path, capsys, monkeypatch):
     """REQ-072 AC4 (AC1): a set-up machine skips every install and downloads nothing."""
     stub = Stub(monkeypatch)
-    have = {t: setup.MINIMUM[t] for t in LINUX_TOOLS} | {"python": "3.12.3"}
+    have = {t: setup.MINIMUM[t] or "4.3" for t in LINUX_TOOLS} | {"python": "3.12.3"}
     code, table = run(tmp_path, capsys, machine(tools=have))
     assert code == 0 and stub.calls == []
     assert all(r["result"] == "skipped" for r in table["steps"])
@@ -147,7 +150,8 @@ def test_ac4_a_second_run_installs_nothing(tmp_path, capsys, monkeypatch):
 def test_ac4_docker_present_means_no_podman(tmp_path, capsys, monkeypatch):
     """REQ-072 AC4: the engine is installed only when the project uses containers and none is."""
     stub = Stub(monkeypatch)
-    have = {t: setup.MINIMUM[t] for t in LINUX_TOOLS} | {"python": "3.12.3", "docker": "27.1.0"}
+    have = {t: setup.MINIMUM[t] or "4.3" for t in LINUX_TOOLS}
+    have |= {"python": "3.12.3", "docker": "27.1.0"}
     code, _ = run(tmp_path, capsys, machine(tools=have), engines=True)
     assert code == 0 and stub.calls == []
     (tmp_path / "project" / "compose.yaml").unlink()
@@ -269,7 +273,7 @@ def test_ac4_claude_code_alone_needs_no_root_and_no_refresh(tmp_path, capsys, mo
     """REQ-072 AC4: a machine that lacks only Claude Code (a user install) is not stopped for
     sudo or apt, and refreshes no package list."""
     stub = Stub(monkeypatch)
-    have = {t: setup.MINIMUM[t] for t in LINUX_TOOLS - {"claude"}} | {"python": "3.12.3"}
+    have = {t: setup.MINIMUM[t] or "4.3" for t in LINUX_TOOLS - {"claude"}} | {"python": "3.12.3"}
     fake = machine(tools=have, admin=False, sudo=False, package_manager="absent")
     code, table = run(tmp_path, capsys, fake)
     assert code == 0 and [setup.linux_tool_of(c) for c in stub.calls] == ["claude"]

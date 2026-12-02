@@ -2427,6 +2427,25 @@ def brief_reserved(body: str) -> list[str] | None:
     return list(dict.fromkeys(found))
 
 
+def number_taken(root, s: Survey, own: list[str]) -> str | None:
+    """Brief #2298 answer 4 (ADR-0953): the first of OWN that the default branch holds (an ADR or
+    spec file, a requirement heading), an open pull request adds, an open brief's `Reserved:` line
+    or a live take holds; None when every one is free. A draft's numbers are read at filing."""
+    ref = f"origin/{load_config(root)['default_branch']}"
+    _, names = run_git(root, "ls-tree", "--name-only", ref, "docs/adr/", "docs/specs/")
+    reqs = show(root, ref, "docs/requirements.md") or ""
+    folders = {"ADR": "docs/adr/", "SPEC": "docs/specs/"}
+    for held in own:
+        kind, _, digits = held.partition("-")
+        if kind == "REQ" and re.search(rf"(?m)^### REQ-{digits}\b", reqs):
+            return held
+        start = f"{folders.get(kind)}{digits}-"
+        if kind in folders and any(n.startswith(start) for n in names.split()):
+            return held
+    found = held_elsewhere(s, 10**9, own)  # a brief not yet filed: every open brief is earlier
+    return found[0] if found else None
+
+
 class ReservationHeld(Exception):
     """A number of a brief's `Reserved:` line is held elsewhere; the message names both."""
 

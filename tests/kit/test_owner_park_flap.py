@@ -9,6 +9,7 @@ follow #1945, #1949 and #1961 with invented logins (example.com accounts) and sh
 
 from __future__ import annotations
 
+import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -577,3 +578,130 @@ def test_1968_item3_paused_runs_no_owner_step(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(route, "gh", lambda *a, **k: pytest.fail("no read"))
     assert route.main(["--pr", "1961"]) == 0
     assert common.PAUSED_LINE in capsys.readouterr().out
+
+
+# --- brief #2298 answer 2 (ADR-0953, amendment 293): a planning change is not a build ----------
+
+PREFIX = "claude/brief-"
+
+
+def run(conclusion: str | None, status: str = "completed") -> dict:
+    return {"name": "governance", "status": status, "conclusion": conclusion, "id": 1,
+            "started_at": "2026-12-02T08:00:00Z"}  # fmt: skip
+
+
+def plan_facts(draft=True, body="Brief: none", branch="agk/setup-settings", checks=(), **more):
+    facts = {"head": HEAD, "draft": draft, "body": body, "branch": branch, "required":
+             ["governance"], "builder_prefix": PREFIX, "checks": list(checks), "comments": []}
+    return facts | more  # fmt: skip
+
+
+@pytest.mark.parametrize("draft", [True, False])
+@pytest.mark.parametrize(
+    ("checks", "label"),
+    [
+        ((), "agk:ci-running"),
+        ((run(None, "in_progress"),), "agk:ci-running"),
+        ((run("failure"),), "agk:ci-red"),
+        ((run("success"),), "agk:approve"),
+    ],
+)
+def test_2298_a_planning_change_never_takes_a_builder_state(draft, checks, label):
+    """Answer 2: no `Brief: #<n>` and a head that is not a builder's branch: never `agk:build`
+    (failed on main: a draft was `agk:build`); green with no verdict on the head is the owner's."""
+    assert route.base_state(plan_facts(draft, checks=checks)) == label
+    assert route.state_of(plan_facts(draft, checks=checks)) == label
+
+
+def test_2298_a_planning_change_in_local_mode_waits_on_its_checks():
+    """Answer 2: in local mode a planning head with no reported check is not sent to a builder."""
+    assert route.base_state(plan_facts(local=True)) == "agk:ci-running"
+
+
+@pytest.mark.parametrize(
+    ("body", "branch"),
+    [
+        ("Brief: none", f"{PREFIX}2298"),  # a builder session's Brief: none keeps its states
+        ("Brief: #2298", "agk/setup-settings"),  # a brief's change keeps them on any branch
+        ("Brief: #2298", f"{PREFIX}2298"),
+    ],
+)
+def test_2298_a_builders_draft_is_still_a_build(body, branch):
+    """Answer 2 and 7: a builder's pull request keeps today's states."""
+    facts = plan_facts(body=body, branch=branch, checks=(run("success"),))
+    assert route.base_state(facts) == "agk:build"
+
+
+def test_2298_facts_read_without_the_branch_keep_todays_states():
+    """Answer 2: a caller that reads no branch (the facts of today) labels a draft a build."""
+    facts = plan_facts(checks=(run("success"),))
+    del facts["branch"]
+    assert route.base_state(facts) == "agk:build"
+
+
+def test_2298_a_cleared_planning_head_goes_on_as_today():
+    """Answer 2: a verdict naming the head decides as before (the rest of the order)."""
+    verdict = at(9, CONDUCTOR, f"Verdict: cleared {HEAD[:12]}", 5)
+    facts = plan_facts(False, checks=(run("success"),), comments=[verdict], authors=[CONDUCTOR])
+    assert route.base_state(facts) != "agk:approve"
+
+
+def test_2298_the_branch_prefix_setting_is_read_and_refused_by_name(tmp_path):
+    """Answer 6: `[tidy] branch_prefix` tells a builder's branch; a wrong value is refused by its
+    existing reader naming the setting."""
+    (tmp_path / "agk.toml").write_text('[tidy]\nbranch_prefix = "agk/build-"\n', encoding="utf-8")
+    prefix = session.tidy_settings(tmp_path)["branch_prefix"]
+    facts = plan_facts(branch="agk/build-7", builder_prefix=prefix)
+    assert route.base_state(facts) == "agk:build"
+    (tmp_path / "agk.toml").write_text("[tidy]\nbranch_prefix = 7\n", encoding="utf-8")
+    with pytest.raises(common.CheckError, match=r"setting: \[tidy\] branch_prefix"):
+        session.tidy_settings(tmp_path)
+
+
+# --- brief #2298 answer 4 (ADR-0953): a draft's numbers are checked at filing -----------------
+
+
+def clone(root: Path) -> Path:
+    def git(*args: str) -> None:
+        subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(root), *args], check=True, capture_output=True
+        )
+
+    (root / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    (root / "docs" / "adr").mkdir(parents=True)
+    (root / "docs" / "specs").mkdir()
+    (root / "docs" / "adr" / "0932-an-example.md").write_text("x\n", encoding="utf-8")
+    (root / "docs" / "specs" / "0070-an-example.md").write_text("x\n", encoding="utf-8")
+    (root / "docs" / "requirements.md").write_text("### REQ-090 An example\n", encoding="utf-8")
+    git("init", "-q", "-b", "main")
+    who = ("-c", "user.email=b@example.com", "-c", "user.name=b")
+    git("add", "-A")
+    git(*who, "commit", "-qm", "y")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    return root
+
+
+def empty_survey() -> session.Survey:
+    return session.Survey(repo="example/widgets", me="", max_builders=1, hours=6, prs=[],
+                          builders=[])  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("own", "taken"),
+    [
+        (["ADR-0932"], "ADR-0932"),
+        (["ADR-0933", "SPEC-0070"], "SPEC-0070"),
+        (["REQ-090"], "REQ-090"),
+        (["ADR-0933", "SPEC-0071", "REQ-091"], None),
+    ],
+)
+def test_2298_req066_a_number_on_the_default_branch_is_taken(tmp_path, own, taken):
+    """REQ-066: brief #2298 answer 4: an ADR, spec or requirement on the default branch."""
+    assert session.number_taken(clone(tmp_path), empty_survey(), own) == taken
+
+
+def test_2298_req066_a_number_an_open_brief_reserves_is_taken(tmp_path):
+    """REQ-066: brief #2298 answer 4: an open brief's `Reserved:` line holds its numbers (F2)."""
+    s = empty_survey()
+    s.briefs = {2259: {"number": 2259, "body": "Reserved: ADR-0933\n"}}
+    assert session.number_taken(clone(tmp_path), s, ["ADR-0933"]) == "ADR-0933"
