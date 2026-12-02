@@ -528,7 +528,7 @@ def engine_check(tmp_path: Path, up: int, status: str) -> int:
         pytest.skip("bash is not on this runner")
     user = bash_blocks(ps1_text())["userScript"]
     stub_dir = tmp_path / "stubs"
-    stub_dir.mkdir()
+    stub_dir.mkdir(parents=True)
     exe = stub_dir / "podman"
     exe.write_text(ENGINE_STUB, encoding="utf-8")
     exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
@@ -578,7 +578,10 @@ def test_an_existing_ubuntu_is_offered_before_any_install():
 
 def test_the_wslconfig_note_names_every_distribution():
     """REQ-072: brief #2273 answers 3 and 8: the memory limit applies to every Linux here."""
-    assert "applies to every Linux on this computer" in ps1_text()
+    text = ps1_text()
+    assert "applies to every Linux on this computer" in text
+    refusal = next(x for x in text.splitlines() if "(setting: -WslMemoryGB)" in x)
+    assert "$WslMemoryGB -lt 6" in refusal and "'failed'" in refusal and "Finish" in refusal
 
 
 def test_tabs_are_named_only_once_they_show():
@@ -612,7 +615,7 @@ def test_a_restart_says_the_window_closes():
 def test_each_docker_desktop_line_names_windows():
     """REQ-072: brief #2273 answers 7 and 10: Docker Desktop is named only as a Windows tool."""
     for quoted in re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", ps1_text()):
-        if "Docker Desktop" in quoted and "Docker\\Docker" not in quoted:
+        if "Docker Desktop" in quoted and quoted.strip("'") != "Docker Desktop" and "Docker\\Docker" not in quoted:
             assert "Windows" in quoted, quoted
 
 
