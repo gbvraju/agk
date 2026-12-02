@@ -105,7 +105,16 @@ COMMANDS = (
     "review",
 )
 WRITE_REFUSAL = "rule 12: a new mockup folder is not written; use /agk:design prototype"
-FLAGS = ("--root", "--name", "--date", "--theme-file", "--folder", "--version", "--palette", "--score")
+FLAGS = (
+    "--root",
+    "--name",
+    "--date",
+    "--theme-file",
+    "--folder",
+    "--version",
+    "--palette",
+    "--score",
+)
 FOLDER = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$")
 MOCKUPS = "docs/design/mockups"
 THEME = "docs/design/theme.md"
@@ -498,7 +507,7 @@ def scripted_one_page(root: Path, version: str) -> str | None:
 
 
 def cmd_review(root: Path, opts: dict[str, str]) -> int:
-    """`design.py review`: write a version's `reviewed:` line, or print the next step (brief #2282)."""
+    """`design.py review`: write a version's `reviewed:` line; print the next step (brief #2282)."""
     import design_review
 
     if "version" in opts or "score" in opts:

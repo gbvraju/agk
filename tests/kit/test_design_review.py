@@ -3,10 +3,10 @@ brief #2282, ADR-0947).
 
 The latest version of a mobile project, before it is signed off, fails a screen outside the phone
 frame, a screen whose main content is only a list of plain links, a bottom tab without an icon and a
-placeholder name; the screenshots add the review sizes (390 x 844 for a phone, 1280 and 390 for a web
-app) in light and dark, reading `not run` with no browser or with `[design] render = false`; and a
-recorded review below the bar of 9 of 12 leads to a new version, at most three rounds. Invented data
-only, in `tmp_path`; files only, no network, no browser.
+placeholder name; the screenshots add the review sizes (390 x 844 for a phone, 1280 and 390 for a
+web app) in light and dark, reading `not run` with no browser or with `[design] render = false`; and
+a recorded review below the bar of 9 of 12 leads to a new version, at most three rounds. Invented
+data only, in `tmp_path`; files only, no network, no browser.
 """
 
 from __future__ import annotations

@@ -37,7 +37,8 @@ The review shots (brief #2282, ADR-0947, amendment 289): for `work_type` `mobile
 light and dark, and `screenshots/review.json`, `{"version", "work_type", "review": "not run",
 "entries": [{"page", "width", "height", "mode", "result"}]}`, `result` `ok` or `not run`. With
 no browser, or with `render = false` in `[design]` (the boolean; a command string is rule 11's),
-every entry reads `not run` and no screenshot is made; another work type gets neither. The fresh reviewer reads those shots.
+every entry reads `not run` and no screenshot is made; another work type gets neither. The fresh
+reviewer reads those shots.
 """
 
 from __future__ import annotations
@@ -415,11 +416,13 @@ def review_shots(root: Path, version: str, folder: Path, browser: str | None) ->
     if not design_standard.review_sizes(work):
         return  # any other work type keeps today's screenshots
     entries = []
-    for name in ["index.html", *pages(folder)] if (folder / "index.html").is_file() else pages(folder):
+    shots = folder / design_signoff.SCREENSHOTS
+    index = ["index.html"] if (folder / "index.html").is_file() else []
+    for name in [*index, *pages(folder)]:
         for width, height in design_standard.review_sizes(work):
             for mode in MODES:
                 entry = {"page": name, "width": width, "height": height, "mode": mode}
-                shot = folder / design_signoff.SCREENSHOTS / f"review-{name[:-5]}-{width}-{mode}.png"
+                shot = shots / f"review-{name[:-5]}-{width}-{mode}.png"
                 if browser is not None:
                     # a phone-wide shot in the phone wrapper, the web width as a page; screen only
                     phone = width < design_standard.BREAKPOINTS[1]

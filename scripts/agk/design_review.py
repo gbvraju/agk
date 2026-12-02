@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: LicenseRef-AGK-Proprietary
 # AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
-"""The visual review of a prototype version (SPEC-0037 rule 8, amendment 289; brief #2282, ADR-0947).
+"""The visual review of a prototype version (SPEC-0037 rule 8, amendment 289; brief #2282).
 
-Kit-only (never installed); `design.py review` uses it. A fresh read-only reviewer scores a version's
-review screenshots against `kit/templates/design-review.md` (six items, 0 to 2 each, of 12). The
-score is the version's README line `reviewed: <score>/12`, or `reviewed: not run` as the writer
-leaves it. `next_step(root)` reads the lines of the versions written since the last signed-off one:
-a review at or above `BAR`, or one that did not run, shows the person the latest version; one below
-it asks for a new version, at most `MAX_ROUNDS`, after which the best is shown. The review is
-advice: never a check failure and never a sign-off. Files only: no network, no model.
+Kit-only (never installed); `design.py review` uses it. A fresh read-only reviewer scores a
+version's review screenshots against `kit/templates/design-review.md` (six items, 0 to 2 each, of
+12). The score is the version's README line `reviewed: <score>/12`, or `reviewed: not run` as the
+writer leaves it. `next_step(root)` reads the lines of the versions written since the last
+signed-off one: a review at or above `BAR`, or one that did not run, shows the person the latest
+version; one below it asks for a new version, at most `MAX_ROUNDS`, after which the best is shown.
+The review is advice: never a check failure and never a sign-off. Files only: no network, no model.
 """
 
 from __future__ import annotations
