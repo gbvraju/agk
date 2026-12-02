@@ -34,6 +34,7 @@ LISTED = {"conductor-example"}
 ANSWERERS = {"conductor-example", "owner-example"}
 PLAIN = {"minutes": 30, "rest": None, "offset": 0}
 OWNER_FORM = "python3 scripts/agk/merge_cleared.py --pr 7 --owner"
+RUN_TEXT = "kit/templates/runtime/conductor.txt"  # its scripts in the `<kit>` form (REQ-078)
 
 
 def ask(command: str, quoted: bool = False) -> str:
@@ -115,7 +116,7 @@ def test_2287_7_an_owner_form_ask_on_a_cleared_head_hands_over():
 
 def test_2287_2_the_role_texts_give_the_owner_form():
     """REQ-039: answer 2, the conductor's role file and run text give the one merge-ask line."""
-    line = "python3 scripts/agk/merge_cleared.py --pr <n> --owner"
-    for name in (".claude/agents/conductor.md", "kit/templates/runtime/conductor.txt"):
+    for name, kit in ((".claude/agents/conductor.md", "scripts/agk"), (RUN_TEXT, "<kit>")):
+        line = f"python3 {kit}/merge_cleared.py --pr <n> --owner"
         text = (ROOT / name).read_text(encoding="utf-8")
         assert f"merge ask names only `{line}`" in text, name
