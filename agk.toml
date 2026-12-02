@@ -871,6 +871,7 @@ code = "scripts/agk/merge_cleared.py"
 tests = [
   "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_merge_setup.py",
+  "tests/kit/test_merge_planning.py",
   "tests/kit/test_setup_settings_branch.py",
   "tests/kit/test_evidence.py",
   "tests/kit/test_reprove_carry_scan.py",
@@ -1461,6 +1462,7 @@ tests = ["tests/kit/test_steward_onboarding.py", "tests/kit/test_parts_harvest.p
 [[testing.map]]
 code = ".claude/hooks/steward_guard.py"
 tests = [
+  "tests/kit/test_merge_planning.py",
   "tests/kit/test_steward_owner_chat_only.py",
   "tests/kit/test_role_commands.py",
   "tests/kit/test_injection_set.py",
