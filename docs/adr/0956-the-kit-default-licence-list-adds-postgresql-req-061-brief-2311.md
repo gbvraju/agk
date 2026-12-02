@@ -4,6 +4,7 @@
 - Date: 2026-12-02
 - Deciders: maintainers
 - Related: SPEC-0054 rule 4, ADR-0754, ADR-0748, ADR-0676, amendment 206, brief #2311, brief #1811, Q-2264-3, plan #661
+- Amends: ADR-0754
 - Requirements: REQ-061
 
 Protected classes this pull request changes: `scripts/agk/` (`gates/licences.py`), `kit/` (`templates/licences.toml`)
