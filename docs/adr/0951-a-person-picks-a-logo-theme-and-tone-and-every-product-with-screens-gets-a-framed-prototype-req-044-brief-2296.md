@@ -20,11 +20,12 @@ heuristics and WCAG 2.2 AA.
 ## Decision
 
 1. **Every product with screens.** A version whose inventory lists screens gets the presenter panel, the theme brief's
-   palette and preset, and `icons.svg`, for every work type. `mobile` keeps the phone frame; every other work type opens
+   palette and preset, and `icons.svg`, for every declared `[delivery] work_type` (a project with none keeps today's
+   pages and theme). `mobile` keeps the phone frame; every other work type opens
    in the browser frame of `standard.css` (a window outline with an address bar drawn in CSS, no image), with a width
    switch in the panel (radio inputs, no script): desktop 1280, tablet 834 and phone 390 px. An inventory with no
-   screens writes no prototype: `design.py prototype` refuses it naming rule 4 and the product's `Demo:` or
-   `Walkthrough:` line (SPEC-0048). Composition (ADR-0946) stays for `mobile` and `web-app`.
+   screens writes no prototype: `design.py prototype` writes nothing and prints `no prototype:` naming the product's
+   `Demo:` or `Walkthrough:` line (SPEC-0048), exit 0. Composition (ADR-0946) stays for `mobile` and `web-app`.
 2. **The brand kit.** `design.py brand` writes `docs/design/brand.md` and, under `docs/design/brand/`, three original
    logo concepts made only from the product's name (the discovery brand answer) and the kit's shapes (a wordmark, a
    monogram in a circle and an icon with the name, each an SVG of at most 2 KB with no image, font file or script),

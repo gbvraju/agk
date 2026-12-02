@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 import design_inspiration
 import design_standard
 import guard
+import playbook_format
 from check_design import contrast
 from common import CheckError
 
@@ -283,7 +284,8 @@ def theme_text(
             raise CheckError(PALETTE_REFUSAL)
     text = TEMPLATE.read_text(encoding="utf-8").replace("{{evidence}}", evidence)
     values, notes = brand(root)
-    styled = True  # every product with screens (brief #2296 answer 1; was STYLED, brief #2280)
+    # every declared work type (brief #2296 answer 1; was STYLED, brief #2280)
+    styled = playbook_format.declaration(root)[0] is not None
     use = None
     if styled and "primary" not in values:  # brief #2280 answer 3: a palette, chosen or not
         use = chosen or offered()[0]

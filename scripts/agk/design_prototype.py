@@ -18,7 +18,7 @@ presenter panel (`data-presenter`: the state bar, the demo step and every flow f
 app's screen, which for `mobile` is drawn in the standard's phone frame. Since brief #2296
 (ADR-0951) every work type whose inventory lists screens is written so, with `icons.svg`; any other
 work type than `mobile` is drawn in the browser frame, with the width switch (desktop 1280, tablet
-834, phone 390 px) in the panel; an inventory with no screens is refused (rule 4). `theme.css`
+834, phone 390 px) in the panel; an inventory with no screens writes no version (rule 4). `theme.css`
 loads the catalogue fonts its stacks name by `@font-face`, copied from the kit's `design-fonts/`,
 and the chosen logo of the brand kit is copied as `logo.svg`. A page is the pattern's block of
 `kit/templates/design-patterns.md` for its state (a state the standard does not name uses the
@@ -708,20 +708,27 @@ def build(
 
     work = playbook_format.declaration(root)[0]
     phone = work == design_standard.MOBILE_WORK_TYPE
+    declared = work is not None  # every declared work type with screens (brief #2296, ADR-0951)
 
     def shell(name: str) -> str:
         text = (PROTOTYPE_KIT / name).read_text(encoding="utf-8")
         if phone:  # a phone screen in the standard's mobile rules (brief #2183, ADR-0905)
             text = text.replace("<html ", f"<html {design_standard.PLATFORM_MARK} ", 1)
-        if style in design_standard.PRESETS:  # every product with screens (brief #2296)
+        if declared and style in design_standard.PRESETS:  # every work type (brief #2296)
             text = text.replace("<html ", f'<html data-style="{style}" ', 1)
         return text.replace("{{density}}", density).replace("{{alignment}}", alignment)
+
+    if not declared:  # no `[delivery] work_type`: today's pages, with no icon markup
+        library = {
+            name: {state: ICON_MARKUP.sub("", block) for state, block in blocks.items()}
+            for name, blocks in library.items()
+        }
 
     paths = flows(all_screens)
     steps, demo_text = demo_steps(paths, by_id)
     out: dict[str, str] = {}
     page_shell = shell("page.html")
-    panel = flow_panel(paths) if paths else None  # every product with screens (brief #2296)
+    panel = flow_panel(paths) if declared and paths else None  # every work type (brief #2296)
     for screen in all_screens:
         for state in screen["states"]:
             name = page_name(screen["id"], state)
@@ -763,10 +770,11 @@ def build(
 def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
     """Write the next version, or with COMPOSE the draft version from its bodies (brief #2281)."""
     if (root / INVENTORY).is_file() and not screens(root):  # brief #2296 answer 1
-        raise CheckError(
-            "rule 4: the inventory lists no screens; a product with no screens has no prototype "
-            "(its Demo: or Walkthrough: line)"
+        print(
+            "no prototype: the inventory lists no screens; a product with no screens is shown by "
+            "its Demo: or Walkthrough: line (rule 4)"
         )
+        return 0
     if compose:
         version, bodies = composed(root)
     else:
@@ -786,7 +794,9 @@ def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
         ) from None
     for name, text in out.items():
         (folder / name).write_text(text, encoding="utf-8")
-    copied = {**COPIED, ICONS[0]: ICONS[1]}  # every product with screens (brief #2296)
+    copied = dict(COPIED)
+    if playbook_format.declaration(root)[0] is not None:  # every work type (brief #2296)
+        copied[ICONS[0]] = ICONS[1]
     for name in design_brand.font_faces(out["theme.css"]):  # only the chosen families
         copied[name] = design_brand.FONT_DIR / name
     theme = theme_out if theme_out is not None else (root / THEME).read_text(encoding="utf-8")

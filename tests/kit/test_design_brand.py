@@ -177,7 +177,7 @@ SHIPPED = (
 
 def test_req044_the_catalogue_ships_four_open_licence_families_with_their_licences():
     """REQ-044: brief #2296 answer 3 (fonts shipped, never fetched)."""
-    assert sorted(str(p.relative_to(KIT_ROOT)) for p in FONTS.iterdir()) == sorted(SHIPPED)
+    assert sorted(p.relative_to(KIT_ROOT).as_posix() for p in FONTS.iterdir()) == sorted(SHIPPED)
     assert len(design_brand.FONTS) == 4
     for font_id, (family, _words, file_name, scripts) in design_brand.FONTS.items():
         data = (FONTS / file_name).read_bytes()
@@ -278,8 +278,8 @@ def test_req044_a_product_with_no_screens_gets_no_prototype(tmp_path):
     """REQ-044: brief #2296 answer 1 (no screens: SPEC-0048's demo, no prototype)."""
     root = project(tmp_path, "data-pipeline", ())
     proc = design(root, "prototype")
-    assert proc.returncode == 1
-    assert "lists no screens" in proc.stdout
+    assert proc.returncode == 0
+    assert proc.stdout.startswith("no prototype: the inventory lists no screens")
     assert not (root / V1).exists()
 
 
