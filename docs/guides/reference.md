@@ -281,9 +281,10 @@ Claude folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`), never in the folder itsel
 Before a repository exists (brief #1584, ADR-0664). `offer` prints `offer: github` for a folder that is not a git
 repository with `origin` and not a personal-mode project, else `offer: none`. `keep` writes one answer, quoted as given
 with its UTC time, to `agk-day-zero/<hash>.json` of the person's Claude folder, the hash being the greeting mark's, and
-only with `--yes` (else exit 2, nothing written). `commands` prints step N of seven commands for the person to run (the
-README in PowerShell with `Set-Content -Encoding utf8`), private unless `--public`, the next only after an exit of 0,
-and `done:` after the seventh; a name outside letters, digits, `.`, `_` and `-` is refused (exit 2). `write` writes `docs/sources/day-zero.md`
+only with `--yes` (else exit 2, nothing written). `commands` prints step N of eight commands (seven with `--keep-email`;
+step 4 sets the account's noreply email from `gh api user` before the first commit, brief #2274) for the person or,
+with `[steward] run_setup` on, the steward to run (the README in PowerShell with `Set-Content -Encoding utf8`),
+private unless `--public`, the next only after an exit of 0, and `done:` after the last; a name outside letters, digits, `.`, `_` and `-` is refused (exit 2). `write` writes `docs/sources/day-zero.md`
 (`Kind: other`, SPEC-0043 rule 1) and with `--answers` the `vision` skill's answers file, removes the kept file, and
 never overwrites a source (exit 1).
 

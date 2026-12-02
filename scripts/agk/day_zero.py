@@ -111,8 +111,8 @@ def keep(folder: Path, topic: str, words: str, who: str | None) -> None:
 
 
 def steps(name: str, shell: str, public: bool = False, email: str | None = None) -> list[str]:
-    """The seven commands, in order, and with EMAIL its `git config` before the first commit
-    (verify: these gh flags on the person's gh version)."""
+    """The commands, in order: eight with EMAIL (its `git config` before the first commit), seven
+    without it (`--keep-email`) (verify: these gh flags on the person's gh version)."""
     readme, commit = (
         (
             f"Set-Content -Encoding utf8 -Path README.md -Value '# {name}'",
