@@ -1,0 +1,1 @@
+- Steward: in solo mode with `[steward] hands = "steward"` (the solo default) the steward sends each planning change itself and, once every check is green, merges it on the person's chat yes for that head (`merge_cleared.py --planning`), so a business user types no git command and never merges on GitHub's website (brief #2276)

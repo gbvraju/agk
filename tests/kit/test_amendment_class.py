@@ -183,6 +183,7 @@ def test_req066_the_setting_is_read_and_refused_naming_it(tmp_path):
         "settle_amendments": False,
         "approvals": "chat",
         "run_setup": True,  # brief #2250 (ADR-0930): unset in solo
+        "hands": "steward",  # brief #2276 (ADR-0942): unset in solo
         "setup_first": False,  # brief #2277 (ADR-0943)
     }
     assert "principle 6" in (settle_refusal(root) or "")

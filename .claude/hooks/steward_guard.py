@@ -17,7 +17,8 @@ ProductOwner` lines of `steward_owner.py approve` (SPEC-0062 rule 13, brief #169
 with `AGK_STEWARD_START=conductor`); a `Maintainer
 answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `merge_cleared.py`,
 auto-merge (but the exact setup form `merge_cleared.py --setup --pr <n> <sha>` in solo mode with
-`[steward] run_setup` on, brief #2269, ADR-0937), a push to the default branch, a force push, a tag
+`[steward] run_setup` on, brief #2269, ADR-0937; and the planning form `--planning` with `[steward]
+hands = "steward"`, brief #2276, ADR-0942), a push to the default branch, a force push, a tag
 (any refspec form, `--follow-tags`, a push setting, a `git config` or `-c` that writes one, an alias
 and `update-ref`, read with the local `for-each-ref` and `config`; a push it cannot judge fails
 closed; brief #1834, ADR-0763); a change
@@ -529,15 +530,22 @@ REPO_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # as `day_zero.NAM
 REPO_CHANGES = frozenset({"create", "delete", "archive", "unarchive", "rename"})
 
 
-def run_setup_on(project: Path) -> bool | None:
-    """`[steward] run_setup` as `config.steward_settings` reads it; None when it cannot be read."""
+def steward_setting(project: Path, key: str) -> object:
+    """One `[steward]` setting as `config.steward_settings` reads it; None when it cannot be
+    read."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "agk"))
     try:
-        import config  # noqa: PLC0415 - the kit's own folder, only for a `gh repo` change
+        import config  # noqa: PLC0415 - the kit's own folder, only for a guarded change
 
-        return bool(config.steward_settings(project)["run_setup"])
+        return config.steward_settings(project)[key]
     except Exception:  # noqa: BLE001 - an unreadable setting fails closed
         return None
+
+
+def run_setup_on(project: Path) -> bool | None:
+    """`[steward] run_setup` as `config.steward_settings` reads it; None when it cannot be read."""
+    found = steward_setting(project, "run_setup")
+    return None if found is None else bool(found)
 
 
 def repo_problem(words: list[str], cwd: Path, project: Path) -> str | None:
@@ -930,9 +938,12 @@ SETUP_PR = re.compile(r"[1-9][0-9]{0,9}")
 def setup_merge(words: list[str], cwd: Path, project: Path) -> str | None:
     """Brief #2269 answer 3 (ADR-0937, amendment 276): `python3 <kit>/merge_cleared.py --setup --pr
     <n> <sha>` exactly, the kit's own regular file, in solo mode with `run_setup` on: None allows
-    it; a denial names the setting. Every other form is denied as a merge."""
+    it; a denial names the setting. Brief #2276 answer 4 (ADR-0942, amendment 281): the same with
+    `--planning`, in solo mode with `[steward] hands = "steward"`. Every other form is denied as a
+    merge."""
     merge = reason("a merge", "`scripts/agk/merge_cleared.py`")
-    if len(words) != 6 or words[0] != "python3" or words[2:4] != ["--setup", "--pr"]:
+    form = words[2] if len(words) == 6 else ""
+    if words[:1] != ["python3"] or form not in ("--setup", "--planning") or words[3] != "--pr":
         return merge
     if not SETUP_PR.fullmatch(words[4]) or not SETUP_SHA.fullmatch(words[5]):
         return merge
@@ -940,8 +951,9 @@ def setup_merge(words: list[str], cwd: Path, project: Path) -> str | None:
     named = Path(words[1]) if os.path.isabs(words[1]) else cwd / words[1]
     if named.is_symlink() or not named.is_file() or named.resolve() != kit:
         return merge
+    what = "the setup merge" if form == "--setup" else "the planning merge"
     if os.environ.get("AGK_STEWARD_START") == "conductor":
-        return f"steward guard: {RULE} denies the setup merge (setting: AGK_STEWARD_START)"
+        return f"steward guard: {RULE} denies {what} (setting: AGK_STEWARD_START)"
     try:
         import tomllib
 
@@ -949,7 +961,11 @@ def setup_merge(words: list[str], cwd: Path, project: Path) -> str | None:
     except (OSError, ValueError):
         mode = None
     if mode != "solo":
-        return f"steward guard: {RULE} denies the setup merge (setting: review_mode)"
+        return f"steward guard: {RULE} denies {what} (setting: review_mode)"
+    if form == "--planning":  # brief #2276 answer 4 (ADR-0942, amendment 281)
+        if steward_setting(project, "hands") != "steward":
+            return f"steward guard: {RULE} denies {what} (setting: steward.hands)"
+        return None
     if not run_setup_on(project):
         return f"steward guard: {RULE} denies the setup merge (setting: steward.run_setup)"
     return None

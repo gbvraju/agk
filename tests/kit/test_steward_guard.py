@@ -191,6 +191,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
         "settle_amendments": False,
         "approvals": "chat",  # brief #2229 (ADR-0920)
         "run_setup": True,  # brief #2250 (ADR-0930): unset in solo
+        "hands": "steward",  # brief #2276 (ADR-0942): unset in solo
         "setup_first": False,  # brief #2277 (ADR-0943)
     }
     for value, want in (("false", False), ("3", 3), ("0", 0)):
@@ -201,6 +202,7 @@ def test_req066_the_steward_setting_is_read_and_a_bad_value_refused(tmp_path):
             "settle_amendments": False,
             "approvals": "chat",
             "run_setup": True,
+            "hands": "steward",
             "setup_first": False,
         }
     for table in ("auto_file = 4", "auto_file = true", "auto_file = '1'", "other = 1", "x = -1"):
@@ -600,5 +602,71 @@ def test_req072_the_setup_form_outside_solo_or_with_run_setup_off_is_denied(
 def test_req072_every_other_merge_form_stays_denied_for_the_steward(tmp_path, command):
     """REQ-072: brief #2269 answer 7: the class stays closed: only answer 3's exact form passes,
     so a new merge path cannot open without failing this table."""
+    found = bash(project(tmp_path, SOLO_SETUP), command)
+    assert found is not None and found["permissionDecision"] == "deny", command
+
+
+# --- brief #2276 (ADR-0942, SPEC-0059 rule 11 by amendment 281): the planning form and the push --
+
+PLANNING = f"python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA}"
+
+
+def test_req072_the_steward_pushes_its_named_planning_branch_never_head(tmp_path):
+    """REQ-072: brief #2276 answer 2: `git push -u origin <branch>` passes; `HEAD` stays denied."""
+    root = project(tmp_path, SOLO_SETUP)
+    assert bash(root, "git push -u origin agk/vision") is None
+    assert bash(root, "gh pr create --title Vision --body-file body.md") is None
+    for command in ("git push -u origin HEAD", "git push -u origin main"):
+        found = bash(root, command)
+        assert found is not None and found["permissionDecision"] == "deny", command
+
+
+def test_req072_the_exact_planning_form_is_allowed_in_solo_with_hands_steward(tmp_path):
+    """REQ-072: brief #2276 answer 4: the kit's own file, those words in that order; unset
+    `hands` reads `"steward"` in solo mode."""
+    assert bash(project(tmp_path, SOLO_SETUP), PLANNING) is None
+    toml = SOLO_SETUP + '[steward]\nhands = "steward"\n'
+    assert bash(project(tmp_path, toml), PLANNING) is None
+
+
+@pytest.mark.parametrize(
+    ("toml", "setting"),
+    [
+        ('default_branch = "main"\nreview_mode = "team"\n', "review_mode"),
+        (SOLO_SETUP + '[steward]\nhands = "person"\n', "steward.hands"),
+        (SOLO_SETUP + '[steward]\nhands = "other"\n', "steward.hands"),
+    ],
+)
+def test_req072_the_planning_form_outside_solo_or_with_hands_person_is_denied(
+    tmp_path, toml, setting
+):
+    """REQ-072: brief #2276 answers 4 and 6: the setting is named, never a value."""
+    found = bash(project(tmp_path, toml), PLANNING)
+    assert found is not None and found["permissionDecision"] == "deny"
+    assert f"setting: {setting}" in found["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"python3 {KIT_MERGE} --pr 7 --sha {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --pr 7 --owner",
+        f"python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA} --owner",
+        f"python3 {KIT_MERGE} --pr 7 --planning {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA[:12]}",
+        f"python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA.upper()}",
+        f"python3 {KIT_MERGE} --planning --pr x7 {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --planning --setup --pr 7 {SETUP_SHA}",
+        f"python3 /tmp/merge_cleared.py --planning --pr 7 {SETUP_SHA}",
+        f"python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA}; gh pr merge 7",
+        f"bash -c 'python3 {KIT_MERGE} --planning --pr 7 {SETUP_SHA} && gh pr merge 7'",
+        f"python3 {KIT_MERGE} --sweep",
+        "gh pr merge 7 --squash",
+        "gh api --method PUT repos/o/r/pulls/7/merge",
+    ],
+)
+def test_req072_only_the_setup_and_planning_forms_pass_for_the_steward(tmp_path, command):
+    """REQ-072: brief #2276 answer 8: the class stays closed: of every merge form only brief
+    #2269's `--setup` and this `--planning` pass, so a new merge path fails this table."""
     found = bash(project(tmp_path, SOLO_SETUP), command)
     assert found is not None and found["permissionDecision"] == "deny", command

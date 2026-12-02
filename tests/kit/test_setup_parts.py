@@ -129,7 +129,7 @@ def test_start_says_the_machine_waits_until_the_plan_is_approved(tmp_path, monke
     monkeypatch.setattr(steward, "landed", lambda root: ([], None))
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     (tmp_path / "agk.toml").write_text('review_mode = "solo"\n', encoding="utf-8")
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # nosec B603 B607
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # nosec B603 B607 - fixed argument list, no shell
     assert steward.MACHINE_WAITS not in steward.start(tmp_path, "s-example-1", None, None)[1]
     (tmp_path / ".git" / "agk").mkdir()  # a first run: setup kept its record on this machine
     (tmp_path / ".git" / "agk" / "setup.json").write_text('{"waiting": []}\n', encoding="utf-8")
