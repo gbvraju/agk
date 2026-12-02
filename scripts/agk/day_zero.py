@@ -18,10 +18,16 @@
     day_zero.py write --root DIR [--folder DIR] [--answers FILE]
         writes the kept answers to `docs/sources/day-zero.md` of DIR (SPEC-0043 rule 1, `Kind:
         other`), and with `--answers` the `vision` skill's answers file (its `answers` on rule 4's
-        ids, its `grill` list on the grill ids, SPEC-0073 rule 4), then removes the kept file;
+        ids, its `grill` list on the grill ids, SPEC-0073 rule 4); the kept file stays, marked
+        `written` with DIR's branch, so the answers ride in the setup change (brief #2272);
         never overwrites a source (exit 1)
+    day_zero.py tidy --root DIR [--folder DIR]
+        deletes a kept file marked `written` only once `docs/sources/day-zero.md` is on
+        `origin/<default branch>` of DIR (the merged page is the record, Q-2272-1); a change
+        closed without merging leaves it; `steward.py start` runs it
 
-ADR-0664, ADR-0802. Refusals name the setting, never a value. Exit 0 ok, 1 refused, 2 usage.
+ADR-0664, ADR-0802, ADR-0938. Refusals name the setting, never a value.
+Exit 0 ok, 1 refused, 2 usage.
 """
 
 from __future__ import annotations
@@ -36,7 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
-from common import CheckError, personal_table, utf8_output  # noqa: E402
+from common import CheckError, load_config, personal_table, show, utf8_output  # noqa: E402
 from front_door import ORDER  # noqa: E402
 from steward import claude_folder, folder_key  # noqa: E402
 
@@ -155,8 +161,40 @@ def write(root: Path, folder: Path, answers: Path | None) -> tuple[int, str]:
         ]
         data = {"answers": known, **({"grill": grill} if grill else {})}
         answers.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    path.unlink()
+    branch = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "symbolic-ref", "--short", "HEAD"],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    mark = branch.stdout.strip() if branch.returncode == 0 else ""
+    state = {"answers": rows, "written": mark or "not a branch"}
+    path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")  # kept until the merge
     return 0, f"wrote: {SOURCE}"
+
+
+def written(path: Path) -> str | None:
+    """The branch a kept file was written to, or None while it is not written yet."""
+    try:
+        found = json.loads(path.read_text(encoding="utf-8")).get("written")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return found if isinstance(found, str) and found else None
+
+
+def tidy(root: Path, folder: Path) -> str:
+    """Answer 2: delete a written kept file once its page is on the fetched default branch."""
+    path = kept_path(folder)
+    if not path.is_file():
+        return "tidy: nothing kept"
+    try:
+        default = str(load_config(root).get("default_branch") or "main")
+    except (CheckError, OSError, ValueError):
+        default = "main"
+    if written(path) is None or show(root, f"origin/{default}", SOURCE) is None:
+        return f"tidy: kept (the answers are not on origin/{default} yet)"
+    path.unlink()
+    return f"tidy: removed the kept answers ({SOURCE} is on origin/{default})"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -179,6 +217,9 @@ def main(argv: list[str] | None = None) -> int:
     write_p.add_argument("--root", type=Path, required=True)
     write_p.add_argument("--folder", type=Path)
     write_p.add_argument("--answers", type=Path)
+    tidy_p = sub.add_parser("tidy")
+    tidy_p.add_argument("--root", type=Path, required=True)
+    tidy_p.add_argument("--folder", type=Path)
     opts = parser.parse_args(argv)
     folder = getattr(opts, "folder", None) or Path.cwd()
     if opts.command == "offer":
@@ -221,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         keep(folder, opts.id, words, opts.who)
         print(f"kept: {opts.id}")
+        return 0
+    if opts.command == "tidy":
+        print(tidy(opts.root, folder))
         return 0
     code, line = write(opts.root, folder, opts.answers)
     print(line, file=sys.stderr if code else sys.stdout)
