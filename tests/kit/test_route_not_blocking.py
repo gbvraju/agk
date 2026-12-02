@@ -48,7 +48,7 @@ def test_2286_7a_an_agreed_not_blocking_question_gives_no_question_label():
 
 
 def test_2286_7b_without_the_answers_agreement_it_stays_a_question():
-    """REQ-039: brief #2286 answers 2 and 7: no agreement, or an unreadable verdict, fails closed."""
+    """REQ-039: brief #2286 answers 2 and 7: no agreement or an unreadable verdict fails closed."""
     for answers in ("Answers: none", "Notes: Q-1-3 does not block"):
         f = facts(comments=[at(8, "builder", NB, 2), verdict(answers=answers)], commit=PUSHED)
         assert route.decide(f) == "agk:question", answers

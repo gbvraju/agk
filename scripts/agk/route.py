@@ -134,12 +134,15 @@ from reviewers import (
 )
 from session import (
     ANSWER_LINE,  # brief #1901: the owner wait's id match, one reading
+    NOT_BLOCKING,  # brief #2286: the not-blocking form, one reading
     OWNER_WITHDRAWN,  # brief #2137: the withdrawal line, one reading
     QUESTION_ID,
     READY_REPORT,
     READY_REPORTS,  # noqa: F401 - route.READY_REPORTS is the one list (brief #1568)
     RED_TITLE,
     ROUTER_PAIR,
+    agreed_not_blocking,  # brief #2286: the owner wait's agreement, one reading
+    carried_check,
     count_call,
     gh,
     is_red,
@@ -576,7 +579,11 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
     approval, and no ask with no approval line or with a Q id), and questions stay open.
     Brief #2137 (ADR-0885): an `OWNER_WITHDRAWN` line by the listed author of an earlier open
     `Owner needed:`, naming its comment id, closes that ask only (a merge ask too), with the
-    approvals it alone offers, giving none; questions stay open."""
+    approvals it alone offers, giving none; questions stay open.
+    Brief #2286 (ADR-0948): a question whose newest first line is in the `NOT_BLOCKING` form is
+    dropped at the end when `agreed_not_blocking` agrees for the newest trusted verdict and the
+    head (with the facts' `carried`, as the owner wait passes it); it stays the owner's
+    `nb:<Q-id>`, and anything else fails closed."""
     approvers = {str(a).lower() for a in f.get("approvers") or []}
     listed = {str(a).lstrip("@").lower() for a in authors or []}
     pushed = str(
@@ -587,6 +594,7 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
     plain_open = False  # an open `Owner needed:` asking more than approvals (brief #1957)
     pending: set[str] = set()  # the approvals open asks offer (brief #1656, brief #1735)
     questions: set[str] = set()  # open maintainers questions by Q id: an answer or a newer head
+    marked: set[str] = set()  # brief #2286: the Q ids whose newest question is not blocking
     answerers = approvers | {str(a).lstrip("@").lower() for a in f.get("authors") or []}
     merge_at: str | None = None  # an open merge ask, when it was posted (brief #1733)
     merge_id = merge_by = ""  # its comment id and author (brief #2137)
@@ -626,6 +634,8 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
             if not pushed or str(c.get("created_at") or "") >= pushed:
                 found = QUESTION_ID.search(line)
                 questions.add(found.group(0) if found else "question")
+                if found:  # brief #2286: the newest first line for the id decides
+                    (marked.add if NOT_BLOCKING in line else marked.discard)(found.group(0))
         elif line.startswith("Answer:") and login_of(c) in answerers:
             if found := ANSWER_LINE.match(line):  # brief #1901: an evidence answer, its id only
                 questions.discard(found.group(1))
@@ -636,6 +646,9 @@ def owner_ask(f: dict, comments: list[dict], authors: list[str] | None) -> str |
                 merge_at = None
             owner_open = plain_open = False
             questions, pending, open_asks = set(), set(), {}
+    newest, head = latest_verdict_body(comments, authors), str(f.get("head") or "")
+    carried = f.get("carried") if callable(f.get("carried")) else None
+    questions -= {q for q in marked if agreed_not_blocking(q, newest, head, carried)}
     if owner_open and pending:
         return "agk:approve"
     if owner_open or questions:
@@ -1049,6 +1062,7 @@ def read_facts(repo: str, n: int, root: Path) -> tuple[dict, dict] | None:
         "settles": amendment_settles(repo, files, head, root),
         "commit": commit if isinstance(commit, dict) else {},
         "local": record_open(repo, root),
+        "carried": carried_check(root),  # brief #2286: an agreement on a carried head
     }
     facts["found"] = unreadable_lines(repo, n, facts)
     facts["unreadable"] = newest_is_unreadable(comments, facts["authors"], facts["found"])
