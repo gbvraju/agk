@@ -348,6 +348,7 @@ def cmd_check(root: Path) -> int:
         problems += design_prototype_check.mobile_problems(root, version)  # brief #2183
         problems += design_prototype_check.frame_problems(root, version)  # brief #2279
         problems += design_prototype_check.icon_problems(root, version)  # brief #2280
+        problems += design_prototype_check.look_problems(root, version)  # brief #2282
         if design_prototype_check.predates_phone(root, version):
             print(
                 f"design: {version} predates the phone frame; write a new version for phone sizes"
