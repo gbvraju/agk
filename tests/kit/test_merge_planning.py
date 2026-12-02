@@ -164,7 +164,7 @@ def test_req072_a_recorded_planning_run_needs_no_command_from_the_person(tmp_pat
     """REQ-072: answer 8: the answers, a design inventory and the plan each merge on the yes alone:
     the only writes are the merges and their records, none typed by the person."""
     for n, rel in enumerate(["docs/discovery/answers.md", "docs/design/inventory.md",
-                             "docs/plan/milestones.md"]):  # fmt: skip
+                             "docs/plan/milestones.md", "docs/requirements.md"]):  # fmt: skip
         clone, head = world(tmp_path / str(n), files={rel: "# x\n"})
         code, line, made = run_planning(monkeypatch, clone, head, files=[rel])
         assert code == 0, line

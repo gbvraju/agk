@@ -3766,11 +3766,11 @@ def setup_guarded(root: Path, number: int, sha: str) -> tuple[str, int]:
 
 # --- brief #2276 (ADR-0942, SPEC-0039 rule 8 by amendment 280): the planning form ---------------
 
-PLANNING_PATHS = (  # answer 3: what a planning skill writes before the build stage
+PLANNING_PATHS = (  # answer 3: what a planning skill writes before the build stage, with
     "constitution/vision.md", "docs/adr/", "docs/sources/", "docs/discovery/", "docs/research/",
-    "docs/design/", "docs/specs/", "docs/requirements.md", "docs/plan/", "docs/parts.md",
-    "docs/architecture.md",
+    "docs/design/", "docs/specs/", "docs/plan/",
 )  # fmt: skip
+PLANNING_RECORDS = re.compile(r"docs/(?:requirements|parts|architecture)\.md")  # matched, not read
 PLANNING_ADR = re.compile(r"docs/adr/\d{4}-[^/]+\.md")
 BUILD_STAGE = "the build stage: the conductor merges (setting: the agk-conductor issue)"
 
@@ -3785,7 +3785,8 @@ def planning_args(argv: list[str]) -> tuple[int, str] | None:
 def planning_class(name: str, kit: set[str]) -> str | None:
     """None for a file under the planning paths that is not one of the kit's own files, else its
     path class: the kit's manifest, or the top folder (with its slash) or the file's name."""
-    if not any(name == p or (p.endswith("/") and name.startswith(p)) for p in PLANNING_PATHS):
+    under = any(name == p or (p.endswith("/") and name.startswith(p)) for p in PLANNING_PATHS)
+    if not under and not PLANNING_RECORDS.fullmatch(name):
         top, slash, _ = name.partition("/")
         return top + slash
     return SETUP_MANIFEST if name in kit else None
