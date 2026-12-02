@@ -1,4 +1,6 @@
-"""An owner ask keeps open only the Q ids it asks, never one it cites (brief #2303, ADR-0954; REQ-039).
+"""An owner ask keeps open only the Q ids it asks, never one it cites (brief #2303; REQ-039).
+
+ADR-0954.
 
 `session.open_owner_items` reads an `Owner needed:` ask's open ids from its first line, its
 `Maintainer answer: Q-<id>` closing lines and its body lines that begin with a Q id (the listed
@@ -60,6 +62,7 @@ CITING_ASK = at(
     330,
 )
 PARKED_BY = at(3, CONDUCTOR, "Parked-by: wait Q-7-4", 270)
+ONE_RULING = "Owner needed: one ruling\nMaintainer answer: Q-7-1 <x>"
 ANSWER = at(4, OWNER, "Maintainer answer: Q-7-4 B, cut the line", 220)
 
 
@@ -111,7 +114,7 @@ def test_2303_a_cited_id_still_open_stays_open_through_its_own_question():
     """REQ-039: the ask closes on its own id; the cited open question keeps its own item."""
     said = [
         at(1, "builder-example", "Question: Q-7-9 for the maintainers: which name?", 400),
-        at(2, CONDUCTOR, "Owner needed: one ruling\nMaintainer answer: Q-7-1 <x>\n\nSee Q-7-9.", 300),
+        at(2, CONDUCTOR, ONE_RULING + "\n\nSee Q-7-9.", 300),
         at(3, OWNER, "Maintainer answer: Q-7-1 yes", 100),
     ]
     assert set(items(said)) == {"Q-7-9"}
@@ -122,16 +125,17 @@ def test_2303_an_answer_to_a_cited_id_still_closes_an_ask_that_asks_no_id():
     ask = at(2, CONDUCTOR, "Owner needed: one ruling\n\nSee Q-7-3 above.", 300)
     assert set(items([ask])) == {"owner-needed"}
     assert items([ask, at(3, OWNER, "Answer: Q-7-3 yes", 100)]) == {}
-    ask = at(2, CONDUCTOR, "Owner needed: one ruling\nMaintainer answer: Q-7-1 <x>\n\nSee Q-7-3.", 300)
+    ask = at(2, CONDUCTOR, ONE_RULING + "\n\nSee Q-7-3.", 300)
     assert set(items([ask, at(3, OWNER, "Answer: Q-7-3 yes", 100)])) == {"owner-needed"}
 
 
 def test_2303_the_withdrawal_path_is_unchanged():
     """REQ-039: answer 6: brief #2137's withdrawal still closes a citing ask."""
-    ask = at(2, CONDUCTOR, "Owner needed: one ruling\nMaintainer answer: Q-7-1 <x>\n\nAs Q-5-3.", 300)
+    ask = at(2, CONDUCTOR, ONE_RULING + "\n\nAs Q-5-3.", 300)
     gone = at(3, CONDUCTOR, "Owner ask withdrawn: 2: the builder settled it", 100)
     withdrawn: dict = {}
-    assert session.open_owner_items(pull(), [ask, gone], LISTED, ANSWERERS, withdrawn=withdrawn) == {}
+    found = session.open_owner_items(pull(), [ask, gone], LISTED, ANSWERERS, withdrawn=withdrawn)
+    assert found == {}
     assert withdrawn == {"owner-needed": "3"}
 
 

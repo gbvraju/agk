@@ -1,0 +1,1 @@
+- Owner wait: a pull request parked for the owner unparks on the owner's answer to the ask's own question, even when the ask mentions an earlier answer (brief #2303)

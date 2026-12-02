@@ -4828,6 +4828,18 @@ def clears_head(body: str, head: str) -> bool:
     return covered is not None and final_accepts(covered[1]) is not None
 
 
+ASKED_LINE = re.compile(r"\W*(?:Maintainer answer: )?(Q-\d+-\w+)")
+
+
+def asked_ids(body: str) -> list[str]:
+    """Brief #2303 answer 1 (ADR-0954): the Q ids an `Owner needed:` asks, in order: those of its
+    first line, of its `Maintainer answer: Q-<id>` closing lines and of its body lines that begin
+    with a Q id (ADR-0815's listed questions); a Q id inside a sentence is a citation."""
+    first, *rest = body.splitlines() or [""]
+    found = [*QUESTION_ID.findall(first), *(m.group(1) for m in map(ASKED_LINE.match, rest) if m)]
+    return list(dict.fromkeys(found))
+
+
 def open_owner_items(
     pr: dict,
     comments: list,
@@ -4877,7 +4889,9 @@ def open_owner_items(
     Brief #2137 (ADR-0885): an `OWNER_WITHDRAWN` line by the listed author of an earlier
     `Owner needed:`, naming its comment id, closes that ask while it is its key's newest (its
     offered approvals too, none given); a Q id it was keyed by stays the question's. WITHDRAWN,
-    when given, gets {key: the withdrawal's comment id}."""
+    when given, gets {key: the withdrawal's comment id}.
+    Brief #2303 (ADR-0954): an ask's open ids are `asked_ids` of its body; a Q id it only cites
+    opens nothing, and its answer still closes an ask with no open id (ADR-0685)."""
     from check_amendments import settled_key  # here, as route: read only by the owner wait
     from route import answer_step, approval_answer, approval_ask  # route imports this file
 
@@ -4888,6 +4902,7 @@ def open_owner_items(
     pending: set[str] = set()  # the approvals open asks offer (brief #1656, brief #1735)
     newest_verdict = ""
     asks: dict[str, list[str]] = {}  # brief #1968: the unanswered Q ids of each key's newest ask
+    cites: dict[str, set[str]] = {}  # brief #2303: every Q id each key's newest ask names
     offers: dict[str, set[str]] = {}  # the approvals each key's newest ask offers
     settles = pr.get("settles") if isinstance(pr.get("settles"), dict) else None  # brief #1968
     settlers = {str(a).lstrip("@").lower() for a in pr.get("settlers") or []}
@@ -4942,7 +4957,8 @@ def open_owner_items(
             found = QUESTION_ID.search(line)
             named = found.group(0) if found and found.group(0) in open_items else None
             open_items[named or "owner-needed"] = when
-            asks[named or "owner-needed"] = list(dict.fromkeys(QUESTION_ID.findall(body)))
+            asks[named or "owner-needed"] = asked_ids(body)  # brief #2303: never a citation
+            cites[named or "owner-needed"] = set(QUESTION_ID.findall(body))
             offers[named or "owner-needed"] = approval_ask(body, files)
             pending |= offers[named or "owner-needed"]
             ask_of[str(c.get("id"))] = (named or "owner-needed", who)
@@ -4955,8 +4971,10 @@ def open_owner_items(
         elif found := ANSWER_LINE.match(line):
             qid = found.group(1)
             touched = [k for k, ids in asks.items() if qid in ids]
+            touched += [k for k in cites if not asks.get(k) and qid in cites[k]]  # ADR-0685
             for key in touched:  # brief #1968 answer 1: the id leaves every open ask
-                asks[key].remove(qid)
+                if qid in asks.get(key, []):
+                    asks[key].remove(qid)
             for key in dict.fromkeys([qid, *touched]):
                 if key in open_items and (key not in asks or closed(key)):
                     open_items.pop(key, None)
