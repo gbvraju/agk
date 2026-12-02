@@ -1,0 +1,1 @@
+- Kit integrity: the setup plan names ruff, make and pytest, which the checks run; a person's planning or setup pull request is no longer labelled a build; no steward memory write lands while another steward runs; a filed draft's reserved numbers are checked; every owner question can be closed (brief #2298)

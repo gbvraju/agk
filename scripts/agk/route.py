@@ -141,13 +141,16 @@ from session import (
     READY_REPORTS,  # noqa: F401 - route.READY_REPORTS is the one list (brief #1568)
     RED_TITLE,
     ROUTER_PAIR,
+    TIDY_DEFAULTS,
     agreed_not_blocking,  # brief #2286: the owner wait's agreement, one reading
     carried_check,
     count_call,
     gh,
+    is_builder,
     is_red,
     pages,
     repo_name,
+    tidy_settings,
 )
 from session_plan import shared_indexes  # SPEC-0050 rule 3 (brief #1740)
 
@@ -816,7 +819,8 @@ def base_state(f: dict) -> str:
     ask = owner_ask(f, comments, authors)  # on a draft too (brief #1043 answer 2, ADR-0442)
     if ask is not None:
         return cleared_state(f, ask)
-    if f.get("draft"):
+    plan = planning(f)
+    if f.get("draft") and not plan:
         return "agk:build"
     if f.get("mergeable_state") == "dirty":  # before the checks: none start on it (Q-846-8)
         return "agk:conflict"
@@ -832,7 +836,7 @@ def base_state(f: dict) -> str:
     )
     unreported = missing or (not checks and not statuses)
     local = bool(f.get("local"))  # brief #1212: the local-mode record issue is open
-    if unreported and not local:
+    if unreported and (plan or not local):  # brief #2298: a planning head waits on its checks
         return "agk:ci-running"
     if any(c.get("status") != "completed" for c in checks) or any(
         s.get("state") == "pending" for s in statuses
@@ -852,6 +856,8 @@ def base_state(f: dict) -> str:
             return "agk:ci-red"
         if proof != "ok" or deferred_scan(f):
             return "agk:build"
+    if plan and not (names_head or covered):  # brief #2298 answer 2 (amendment 293)
+        return "agk:approve"
     if f.get("unreadable"):  # brief #854 answer 2: the conductor sees it at its next pass
         return "agk:review"
     flipped = specs_approved_by(f.get("files") or [])
@@ -886,6 +892,17 @@ def base_state(f: dict) -> str:
             return "agk:review"  # brief #1212: the merger needs the verdict's local evidence
         return cleared_state(f, "agk:merge-ready")
     return "agk:review"
+
+
+def planning(f: dict) -> bool:
+    """Brief #2298 answer 2 (ADR-0953, amendment 293): a pull request with no `Brief: #<n>` line
+    whose head branch is not a builder's (`[tidy] branch_prefix` and a number) never takes a
+    builder's state. Facts read without the branch are a builder's, as before."""
+    branch = f.get("branch")
+    if branch is None or BRIEF_LINE.search(str(f.get("body") or "")):
+        return False
+    prefix = f.get("builder_prefix") or TIDY_DEFAULTS["branch_prefix"]
+    return not is_builder(str(branch), str(prefix))
 
 
 def cleared_state(f: dict, label: str) -> str:
@@ -1054,6 +1071,8 @@ def read_facts(repo: str, n: int, root: Path) -> tuple[dict, dict] | None:
         "author": (pr.get("user") or {}).get("login"),
         "draft": pr.get("draft") is True,
         "body": str(pr.get("body") or ""),
+        "branch": str(pr["head"].get("ref") or ""),  # brief #2298: a planning change's state
+        "builder_prefix": tidy_settings(root)["branch_prefix"],
         "labels": [str(x.get("name")) for x in pr.get("labels") or []],
         "files": files,
         "draft_specs": draft_specs_of(repo, files, head),

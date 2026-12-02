@@ -163,6 +163,10 @@ ONLY_NEWEST = ("Owner list", "Morning list for the owner")
 NO_START = "refused: no live start in this clone; run steward.py start --session <session> first"
 ENDED = re.compile(r"^Ended: steward (\S+)")
 QID = re.compile(r"\bQ-[\w-]+\b")
+ASKED_ID = re.compile(r"\bQ-(?:\d+|S\d+)-\w+\b")  # brief #2298 answer 5: Q-<n>-<k>, Q-S<spec>-<k>
+CLOSES = re.compile(r"(?m)^Closes: comment (\d+)\s*$")  # the `comment <id>` form (ADR-0888)
+FOREIGN = ("refused: another steward's start is live and this clone holds none; no memory write"
+           " (SPEC-0059 rule 8; setting: steward.py start)")  # fmt: skip
 
 Gh = Callable[..., object]
 
@@ -294,6 +298,16 @@ def live_run(comments: list[dict], now: datetime) -> tuple[str, datetime] | None
     )
 
 
+def foreign_start(root: Path, now: datetime | None = None) -> str | None:
+    """Brief #2298 answer 3 (ADR-0953): the refusal when a steward's start is live in the memory
+    this clone holds and it is not this clone's own; None with no live start (as today)."""
+    entries = memory_entries(root)
+    when = now or datetime.now(UTC)
+    live = {s for s, r in runs(entries).items() if when - r["last"] < LIVE}
+    mine = (load_cache(root).get("running") or {}).get("session")
+    return FOREIGN if live and mine not in live else None
+
+
 def live_start(comments: list[dict], session: str, now: datetime) -> str | None:
     """The session of a live run, whatever its name, the starting one included (brief #1741)."""
     del session
@@ -326,7 +340,13 @@ def open_question_items(comments: list[dict]) -> list[dict]:
     answers += [c["body"] for c in comments if c["body"].lstrip().startswith("Maintainer answer:")]
     decided = {q for body in answers for q in QID.findall(body)}  # brief #1765 answer 2
     asked = [c for c in comments if entry_kind(c["body"]) == "Owner question"]
-    return [c for c in asked if not set(QID.findall(c["body"].strip().splitlines()[0])) & decided]
+    closed = {int(n) for body in answers for n in CLOSES.findall(body)}  # brief #2298 answer 5
+    return [
+        c
+        for c in asked
+        if not set(QID.findall(c["body"].strip().splitlines()[0])) & decided
+        and c.get("id") not in closed
+    ]
 
 
 def open_questions(comments: list[dict]) -> list[str]:
@@ -1271,6 +1291,15 @@ def record(
             "refused: a Setup entry is `<setting or matter>: <choice> because <reason>`"
             " (SPEC-0062 rule 9)"
         ]
+    if kind == "Owner question" and not ASKED_ID.search(text.strip().splitlines()[0] if text.strip()
+                                                         else ""):
+        return 2, ["refused: an Owner question names its Q id first, Q-<n>-<k> or Q-S<spec>-<k>"
+                   " (SPEC-0059 rule 8)"]  # fmt: skip
+    if kind == "Decision":  # brief #2298 answer 7: a Closes: line on no owner question is ignored
+        asked = {e.get("id") for e in memory_entries(root) if entry_kind(e.get("body") or "")
+                 == "Owner question"}  # fmt: skip
+        warnings += [f"warning: Closes: comment {n} names no Owner question; it closes nothing"
+                     for n in CLOSES.findall(text) if int(n) not in asked]  # fmt: skip
     if kind == "Draft brief" and not re.match(r"F-[\w.-]+\s", text.strip() + " "):
         return 2, ["refused: a Draft brief entry starts with its id, F-<session>-<n> (brief #1741)"]
     if kind == "Triage" and DRAFT_FOR_OWNER.search(text):
@@ -1370,6 +1399,8 @@ def beat(root: Path, gh: Gh, now: datetime, cache: dict) -> None:
 
 
 def write(root: Path, text: str, gh: Gh, who: str = WHO) -> tuple[int, list[str]]:
+    if refused := foreign_start(root):  # brief #2298 answer 3: the one writer holds the check
+        return 2, [refused]
     if personal_table(root) is not None:
         personal_append(root, text if who == WHO else f"{text}\n\n{who}")
         return 0, [f"recorded in {PERSONAL_FILE.as_posix()}"]

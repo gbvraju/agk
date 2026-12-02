@@ -1,14 +1,13 @@
 """The steward's memory has one writer, a draft's numbers are checked at filing and every owner
 question can close (brief #2298 answers 3 to 5 and 8, ADR-0953, amendment 294; REQ-066).
 
-A recorded `gh` double that counts each write; a throwaway git clone for the numbers on the
-default branch; no network, no model, invented data only (example.com).
+A recorded `gh` double that counts each write; no network, no model, invented data only
+(example.com).
 """
 
 from __future__ import annotations
 
 import ast
-import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,9 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
 
-import session  # noqa: E402
 import steward  # noqa: E402
 import steward_owner  # noqa: E402
+
+session = steward_owner.session  # its number tests are in test_owner_park_flap.py (agk.toml's map)
 
 NOW = datetime.now(UTC)
 
@@ -148,47 +148,9 @@ def test_2298_req066_the_filing_check_refuses_under_a_foreign_start(root, monkey
 # --- answer 4: a draft's numbers are checked at filing ------------------------------------------
 
 
-def clone(root: Path) -> Path:
-    def git(*args: str) -> None:
-        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)  # nosec
-
-    (root / "docs" / "adr").mkdir(parents=True)
-    (root / "docs" / "specs").mkdir()
-    (root / "docs" / "adr" / "0932-an-example.md").write_text("x\n", encoding="utf-8")
-    (root / "docs" / "specs" / "0070-an-example.md").write_text("x\n", encoding="utf-8")
-    (root / "docs" / "requirements.md").write_text("### REQ-090 An example\n", encoding="utf-8")
-    git("init", "-q", "-b", "main")
-    git("-c", "user.email=b@example.com", "-c", "user.name=b", "commit", "-qam", "x", "--allow-empty")
-    git("add", "-A")
-    git("-c", "user.email=b@example.com", "-c", "user.name=b", "commit", "-qm", "y")
-    git("update-ref", "refs/remotes/origin/main", "HEAD")
-    return root
-
-
-def empty_survey() -> session.Survey:
+def empty_survey():
     return session.Survey(repo="example/widgets", me="", max_builders=1, hours=6, prs=[],
                           builders=[])  # fmt: skip
-
-
-@pytest.mark.parametrize(
-    ("own", "taken"),
-    [
-        (["ADR-0932"], "ADR-0932"),
-        (["ADR-0933", "SPEC-0070"], "SPEC-0070"),
-        (["REQ-090"], "REQ-090"),
-        (["ADR-0933", "SPEC-0071", "REQ-091"], None),
-    ],
-)
-def test_2298_req066_a_number_on_the_default_branch_is_taken(root, own, taken):
-    """Answer 4: an ADR, spec or requirement the default branch holds is taken."""
-    assert session.number_taken(clone(root), empty_survey(), own) == taken
-
-
-def test_2298_req066_a_number_an_open_brief_reserves_is_taken(root):
-    """Answer 4: an open brief's `Reserved:` line, or a live take, holds its numbers (F2)."""
-    s = empty_survey()
-    s.briefs = {2259: {"number": 2259, "body": "Reserved: ADR-0933\n"}}
-    assert session.number_taken(clone(root), s, ["ADR-0933"]) == "ADR-0933"
 
 
 def test_2298_req066_filing_refuses_a_taken_number_and_prints_the_free_ones(root, monkeypatch):

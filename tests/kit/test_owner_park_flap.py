@@ -9,6 +9,7 @@ follow #1945, #1949 and #1961 with invented logins (example.com accounts) and sh
 
 from __future__ import annotations
 
+import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -655,3 +656,52 @@ def test_2298_the_branch_prefix_setting_is_read_and_refused_by_name(tmp_path):
     (tmp_path / "agk.toml").write_text("[tidy]\nbranch_prefix = 7\n", encoding="utf-8")
     with pytest.raises(common.CheckError, match=r"setting: \[tidy\] branch_prefix"):
         session.tidy_settings(tmp_path)
+
+
+# --- brief #2298 answer 4 (ADR-0953): a draft's numbers are checked at filing -----------------
+
+
+def clone(root: Path) -> Path:
+    def git(*args: str) -> None:
+        subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(root), *args], check=True, capture_output=True
+        )
+
+    (root / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    (root / "docs" / "adr").mkdir(parents=True)
+    (root / "docs" / "specs").mkdir()
+    (root / "docs" / "adr" / "0932-an-example.md").write_text("x\n", encoding="utf-8")
+    (root / "docs" / "specs" / "0070-an-example.md").write_text("x\n", encoding="utf-8")
+    (root / "docs" / "requirements.md").write_text("### REQ-090 An example\n", encoding="utf-8")
+    git("init", "-q", "-b", "main")
+    who = ("-c", "user.email=b@example.com", "-c", "user.name=b")
+    git("add", "-A")
+    git(*who, "commit", "-qm", "y")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    return root
+
+
+def empty_survey() -> session.Survey:
+    return session.Survey(repo="example/widgets", me="", max_builders=1, hours=6, prs=[],
+                          builders=[])  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("own", "taken"),
+    [
+        (["ADR-0932"], "ADR-0932"),
+        (["ADR-0933", "SPEC-0070"], "SPEC-0070"),
+        (["REQ-090"], "REQ-090"),
+        (["ADR-0933", "SPEC-0071", "REQ-091"], None),
+    ],
+)
+def test_2298_req066_a_number_on_the_default_branch_is_taken(tmp_path, own, taken):
+    """REQ-066: brief #2298 answer 4: an ADR, spec or requirement on the default branch."""
+    assert session.number_taken(clone(tmp_path), empty_survey(), own) == taken
+
+
+def test_2298_req066_a_number_an_open_brief_reserves_is_taken(tmp_path):
+    """REQ-066: brief #2298 answer 4: an open brief's `Reserved:` line holds its numbers (F2)."""
+    s = empty_survey()
+    s.briefs = {2259: {"number": 2259, "body": "Reserved: ADR-0933\n"}}
+    assert session.number_taken(clone(tmp_path), s, ["ADR-0933"]) == "ADR-0933"

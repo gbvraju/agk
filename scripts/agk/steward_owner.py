@@ -1703,6 +1703,8 @@ def file_brief(
         return 0, ["personal mode: nothing is posted; the developer files this brief:", *draft,
                    *printed, *approval_lines, *recurrence(root, body, "<new>", now),
                    *warned]  # fmt: skip
+    if refusal := filing_refusal(root, body):  # brief #2298 answers 3 and 4: before the POST
+        return 2, [refusal]
     if (held := duplicate(root, title, body)) is not None:
         return 2, [f"refused: #{held} is an open brief with this title or body; nothing filed"
                    " (setting: --title)"]  # fmt: skip
@@ -1731,6 +1733,25 @@ def file_brief(
     return code, [f"brief filed: #{made['number']} ({session.LABEL})", *lines, *approval_lines,
                   *counted, *warned]  # fmt: skip
 
+
+
+def filing_refusal(root: Path, body: str) -> str | None:
+    """Brief #2298 (ADR-0953): answer 3, nothing is filed that cannot be recorded (another
+    steward's start is live); answer 4, a `Reserved:` REQ, SPEC or ADR number taken since the draft
+    was written is refused by its kind, with the next free numbers; never renumbered."""
+    if refused := steward.foreign_start(root):
+        return refused
+    own = session.brief_reserved(body)
+    if not own:
+        return None
+    found = session.survey(root, session.repo_name(root), "")
+    taken = session.number_taken(root, found, own)
+    if taken is None:
+        return None
+    top = session.numbers_in_use(root, found)
+    free = f"REQ-{top['req'] + 1:03d}, SPEC-{top['spec'] + 1:04d}, ADR-{top['adr'] + 1:04d}"
+    return (f"refused: a Reserved {taken.split('-')[0]} number is taken; rewrite the Reserved:"
+            f" line, nothing filed (setting: Reserved:); next free: {free}")  # fmt: skip
 
 
 # --- brief #2245 (ADR-0927, amendments 265 and 266): a found-bug issue promoted in place -------

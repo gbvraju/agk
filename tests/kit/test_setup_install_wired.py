@@ -264,7 +264,8 @@ def test_2298_every_tool_a_target_runs_is_in_minimum():
 
 def test_2298_ruff_and_pytest_floors_are_the_ci_pins():
     """Answer 1: the floors are the kit's own pins in `config/ci-tools.txt`; make takes any."""
-    pins = dict(re.findall(r"(?m)^([a-z-]+)==(\S+)$", (ROOT / "config" / "ci-tools.txt").read_text()))
+    text = (ROOT / "config" / "ci-tools.txt").read_text(encoding="utf-8")
+    pins = dict(re.findall(r"(?m)^([a-z-]+)==(\S+)$", text))
     assert setup.MINIMUM["ruff"] == pins["ruff"] and setup.MINIMUM["pytest"] == pins["pytest"]
     assert setup.MINIMUM["make"] is None
 
