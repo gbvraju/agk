@@ -237,4 +237,5 @@ def test_the_role_file_and_the_guide_post_the_ask_before_asking_for_a_yes():
     assert "`day-zero:" in guide and "`setup: waiting" in guide
     agent = " ".join(AGENT.read_text(encoding="utf-8").split())
     assert "`ask --target` first pins" in agent
-    assert "`day-zero:`, `setup:` or `branch:` line follow `docs/guides/steward-first-run" in agent
+    assert "`day-zero:`, `setup:`, `updated:`, `working copy:` or `branch:` line" in agent
+    assert "kit faults, follow `docs/guides/steward-first-run" in agent  # brief #2297

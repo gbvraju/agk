@@ -25,6 +25,7 @@ Exit 0, 1 on a refusal, 2 on a usage error.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
@@ -362,6 +363,13 @@ def two_engines(engine: str, facts_: dict) -> str | None:
     return None
 
 
+def here_side() -> str:
+    """The side this helper runs on, from the platform and WSL's own variable."""
+    os_name = "Windows" if sys.platform == "win32" else "Linux"
+    inside = "inside WSL" if os.environ.get("WSL_DISTRO_NAME") else "absent"
+    return side(os_name, inside, os.environ.get("WSL_DISTRO_NAME"))
+
+
 def probe(exe: str, *args: str) -> list[str]:
     """One read-only call of a container engine on this machine; [] when it is absent or fails."""
     found = shutil.which(exe)
@@ -395,6 +403,15 @@ def volume_lines(engine: str, names: list[str]) -> list[str]:
     return out
 
 
+def side(os_name: str, wsl_state: str | None, distro: str | None) -> str:
+    """Where a tool was read (brief #2273 answer 7): Windows, Linux (<distro>) or this machine."""
+    if os_name == "Windows":
+        return "on Windows"
+    if str(wsl_state or "").startswith("inside"):
+        return f"in Linux ({distro or 'WSL'})"
+    return "on this machine"
+
+
 def engine_plan(root: Path, state: dict | None, choose: str | None, rootless: bool) -> list[str]:
     """Brief #1379 answers 1 to 5: which engine, why, and what comes with it."""
     uses = project_engines(root)
@@ -412,7 +429,8 @@ def engine_plan(root: Path, state: dict | None, choose: str | None, rootless: bo
     named = "; ".join(f"{e} ({', '.join(f[:3])})" for e, f in sorted(uses.items()))
     lines = [
         f"project: names {named}" if uses else "project: names no container engine",
-        "machine: " + (", ".join(f"{e} {v}" for e, v in here.items() if v) or "no engine here"),
+        f"machine ({here_side()}): "
+        + (", ".join(f"{e} {v}" for e, v in here.items() if v) or "no engine here"),
         f"engine: {engine} ({reason}); choose another with --choose podman|docker|docker-desktop",
     ]
     if "wsl_version" in facts_ or "windows_docker" in facts_ or "windows_podman" in facts_:
@@ -430,8 +448,9 @@ def engine_plan(root: Path, state: dict | None, choose: str | None, rootless: bo
         )
     if facts_.get("desktop"):
         lines.append(
-            f"Docker Desktop: found; its licence may need a paid subscription for your "
-            f"organisation, see {DOCKER_TERMS_PAGE} ; choose docker-desktop to use its WSL "
+            "Docker Desktop: found on Windows, shared into Linux by its WSL integration; its "
+            "licence may need a paid subscription for your organisation, "
+            f"see {DOCKER_TERMS_PAGE} ; choose docker-desktop to use its WSL "
             f"integration for {distro}, or docker for Docker Engine inside WSL with Desktop's "
             "engine stopped"
         )

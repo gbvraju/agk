@@ -18,7 +18,9 @@ of ADR-0582, naming the rule and never the text, exit 1, or `voice: ok`, exit 0:
 first line is an ask or an answer, not a heading or a greeting only; rule 2, at most 5 bullets,
 12 lines and 100 characters a line; rule 3, more than three choices only with a "more"; rule 4,
 a decision names its recommendation; rule 5, a status is three lines (done, in progress, waiting
-on you); rule 8, no kit term (the planted list of SPEC-0059 rule 5). `choose` renders a decision
+on you); rule 8, no kit term (the planted list of SPEC-0059 rule 5); rule 10 (ADR-0952), no raw
+command output, log, record row or temp-folder path, a command only in a fenced block after its
+one-line why. `choose` renders a decision
 (JSON: decision, options of label with an optional score, group or ruled_out, recommend,
 because, and an optional sharper `ask`) as rule 4's one shape with at most three choices: it
 drops what the evidence rules out and says how many, groups kinds, keeps the best three by score
@@ -58,6 +60,14 @@ GREETING = re.compile(
 )
 LETTERED = re.compile(r"^\s*(?:[-*•]\s+)?\(?([A-H])[).:]?\s+\S")
 OPTIONS = re.compile(r"Options: (.*?)(?: · |$)", re.M)
+RAW_ADR = "ADR-0952"  # brief #2297 answer 2: rule 10, no raw output in a reply
+FENCE = re.compile(r"^\s*```")
+RAW = re.compile(
+    r"^\s*(?:\$|PS [A-Za-z]:\\[^>]*>|[\w.-]+@[\w.-]+:\S*[$#])\s"  # a shell prompt
+    r"|make(?:\[\d+\])?: \*\*\*|^\s*(?:FAIL|FAILED|ERROR)\b|Traceback \(most recent call last\)"
+    r"|^\s*[\[{]\s*\"|^\s*\|.*\|\s*$"  # a JSON or table row of a record file
+    r"|%TEMP%|\\AppData\\Local\\Temp\\|(?:^|[\s(\"'])/tmp/|\bscratchpad\b"  # a temp-folder path
+)
 STATUS = ("Done:", "In progress:", "Waiting on you:")
 GUIDE = Path(__file__).resolve().parents[2] / "docs" / "guides" / "steward-voice.md"
 TERM_LINE = re.compile(r"^- ([a-zA-Z][\w ]*?): (\S.*\.)$")
@@ -156,9 +166,39 @@ def choices(text: str) -> int:
     return max(run, parts)
 
 
+def outside_blocks(text: str) -> tuple[str, bool]:
+    """Rule 10: the reply without each fenced block that the line just before it explains (a
+    command the person runs, with its one-line why), and whether a block has no such line."""
+    kept, inside, why, bare = [], False, False, False
+    lines = text.splitlines()
+    for at, line in enumerate(lines):
+        if FENCE.match(line):
+            if not inside:
+                why = at > 0 and bool(lines[at - 1].strip()) and not FENCE.match(lines[at - 1])
+                bare = bare or not why
+            inside = not inside
+            if why:
+                continue
+        if not (inside and why):
+            kept.append(line)
+    return "\n".join(kept), bare
+
+
+def raw_problems(text: str) -> list[str]:
+    """Rule 10 (ADR-0952): no command output, log, file-format text or temp-folder path."""
+    outside, bare = outside_blocks(text)
+    out = []
+    if any(RAW.search(line) for line in outside.splitlines() if not FENCE.match(line)):
+        out.append(f"voice: rule 10: raw output or a file's text; say it plainly ({RAW_ADR})")
+    if bare:
+        out.append(f"voice: rule 10: a command to run without its one-line why ({RAW_ADR})")
+    return out
+
+
 def problems(text: str, terms: dict[str, str] | None = None, known=frozenset()) -> list[str]:
-    """Each broken rule of ADR-0582, naming the rule, never the text."""
-    planted, masked = term_problems(text, planted_terms() if terms is None else terms, known)
+    """Each broken rule of ADR-0582 and rule 10 of ADR-0952, naming the rule, never the text."""
+    plain = outside_blocks(text)[0]
+    planted, masked = term_problems(plain, planted_terms() if terms is None else terms, known)
     rows = [line for line in text.splitlines() if line.strip()]
     out = []
     first = rows[0].strip() if rows else ""
@@ -186,7 +226,7 @@ def problems(text: str, terms: dict[str, str] | None = None, known=frozenset()) 
     out += [f"voice: {x}" for x in dict.fromkeys(offer_problems(text))]
     if not planted and kit_terms().search(masked):
         out.append("voice: rule 8: a kit term (setting: the plain-words list, SPEC-0062 rule 5)")
-    return out
+    return out + raw_problems(text)
 
 
 def shape(parts: list[str]) -> str:

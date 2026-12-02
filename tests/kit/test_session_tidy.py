@@ -529,3 +529,52 @@ def test_the_conductor_guard_allows_exactly_tidy_apply(tmp_path, words, allowed)
     out = run_hook(f"python3 {SCRIPT} {words}", project)
     assert (reason(out.stdout) is None) is allowed, out.stdout
     assert reason(run_hook(f"python3 {SCRIPT} {words}", project, shadow=True).stdout) is not None
+
+
+# --- brief #2297 answer 5 (ADR-0952): the steward's helper folders, `tidy --helpers` -----------
+
+HELPERS = ("agk-setup-settings", "agk-vision", "agk-design", "agk-proto")
+
+
+def helpers_plan(repo, table) -> dict[str, session_module.TidyItem]:
+    assert session_module.STEWARD_HELPERS == HELPERS  # the brief's four helper folders
+    items = session_module.tidy_items(repo.root, reader(table), [], repo.root, helpers=HELPERS)
+    return {i.branch: i for i in items}
+
+
+def test_req073_the_tidy_removes_only_a_merged_clean_helper_worktree(repo):
+    started(repo)
+    vision, v_tip = worktree(repo, "agk-vision", branch="setup-vision")
+    design, d_tip = worktree(repo, "agk-design", branch="setup-design", files={"x.md": "draft\n"})
+    proto, p_tip = worktree(repo, "agk-proto", branch="setup-proto")
+    other, o_tip = worktree(repo, "agk-cb-example", branch="feature/x")
+    locked, l_tip = worktree(repo, "agk-setup-settings", branch="setup-settings")
+    repo.git("worktree", "lock", str(locked))
+    table = {
+        "setup-vision": [pull(1, "setup-vision", v_tip)],
+        "setup-design": [pull(2, "setup-design", d_tip)],
+        "setup-proto": [pull(3, "setup-proto", p_tip, merged=False)],
+        "feature/x": [pull(4, "feature/x", o_tip)],
+        "setup-settings": [pull(5, "setup-settings", l_tip)],
+    }
+    items = helpers_plan(repo, table)
+    assert items["setup-vision"].kept is None
+    assert items["setup-design"].kept == "uncommitted files"
+    assert items["setup-proto"].kept == "closed without merging"
+    assert items["feature/x"].kept == "not a helper folder"
+    assert items["setup-settings"].kept == "locked"
+    done = session_module.tidy_apply(repo.root, list(items.values()))
+    assert done == [f"removed {vision} setup-vision #1 merged"]
+    assert not vision.exists() and design.exists() and proto.exists() and other.exists()
+    assert "setup-vision" not in branches(repo) and "setup-design" in branches(repo)
+
+
+def test_req073_the_tidy_cli_takes_helpers_and_refuses_an_unknown_flag(capsys):
+    assert session_module.main(["tidy", "--helpers", "--force"]) == 2
+    assert "--helpers" in capsys.readouterr().out
+
+
+def test_req073_the_first_run_guide_runs_the_helpers_tidy():
+    guide = Path(__file__).resolve().parents[2] / "docs" / "guides" / "steward-first-run.md"
+    text = " ".join(guide.read_text(encoding="utf-8").split())
+    assert "python3 scripts/agk/session.py tidy --apply --helpers" in text

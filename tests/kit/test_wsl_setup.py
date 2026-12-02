@@ -11,6 +11,7 @@ platform and the paths simulated. Invented names of example.com; no network, no 
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -494,3 +495,157 @@ def test_doctor_reads_wsl_from_the_kernel(tmp_path):
     version.write_text("Linux version 6.1.0-generic (example)\n", "utf-8")
     assert doctor.inside_wsl(version) is False
     assert doctor.inside_wsl(tmp_path / "absent") is False
+
+
+# --- brief #2273: the first run passes on a working machine and names only what it checked --------
+
+_setup_spec = importlib.util.spec_from_file_location("agk_setup_2273", SCRIPTS / "setup.py")
+setup = importlib.util.module_from_spec(_setup_spec)
+assert _setup_spec.loader is not None
+_setup_spec.loader.exec_module(setup)
+
+ENGINE_STUB = """#!/usr/bin/env bash
+case "$1 $*" in
+  "run "*) exit 0 ;;
+  *" up "*) exit "${STUB_UP:-0}" ;;
+  *" down"*) exit 0 ;;
+  "ps "*) [ -n "${STUB_STATUS:-}" ] && echo "$STUB_STATUS"; exit 0 ;;
+esac
+exit 0
+"""
+
+
+def bash_function(body: str, name: str) -> str:
+    """One function of an embedded bash script, from `name() {` to its closing `}` line."""
+    one = re.search(rf"^{name}\(\) \{{.*?\}}$", body, flags=re.S | re.M)
+    assert one, name
+    return one.group(0)
+
+
+def engine_check(tmp_path: Path, up: int, status: str) -> int:
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash is not on this runner")
+    user = bash_blocks(ps1_text())["userScript"]
+    stub_dir = tmp_path / "stubs"
+    stub_dir.mkdir(parents=True)
+    exe = stub_dir / "podman"
+    exe.write_text(ENGINE_STUB, encoding="utf-8")
+    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    names = ("engine_cmd", "service_exit", "has_engine_check")
+    script = "\n".join(bash_function(user, n) for n in names) + "\nhas_engine_check\n"
+    env = dict(os.environ, PATH=f"{stub_dir}{os.pathsep}{os.environ['PATH']}", HOME=str(tmp_path),
+               STUB_UP=str(up), STUB_STATUS=status, AGK_ENGINE="podman")  # fmt: skip
+    return subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [bash, "-c", script], env=env, capture_output=True, text=True, timeout=30
+    ).returncode
+
+
+def test_engine_check_reads_the_container_not_the_helper(tmp_path):
+    """REQ-072: brief #2273 answers 1 and 9: podman-compose 1.0.6 exits 255 after a container that
+    exited 0 (kit defect #2271): the check passes."""
+    assert engine_check(tmp_path, 255, "Exited (0) 2 seconds ago") == 0
+
+
+def test_engine_check_fails_on_a_failed_or_missing_container(tmp_path):
+    """REQ-072: brief #2273 answer 1: a container that exits 1, or none started, still fails."""
+    assert engine_check(tmp_path / "a", 1, "Exited (1) 2 seconds ago") != 0
+    assert engine_check(tmp_path / "b", 255, "") != 0
+    assert engine_check(tmp_path / "c", 0, "Exited (0) 1 second ago") == 0
+
+
+def test_podman_comes_with_its_compose_helper():
+    """REQ-072: brief #2273 answer 2: installed as root in the same apt-get step, and checked."""
+    root = bash_blocks(ps1_text())["rootScript"]
+    assert "podman-compose" in bash_function(root, "set_podman")
+    assert "podman-compose" in bash_function(root, "has_podman")
+
+
+def test_an_existing_ubuntu_is_offered_before_any_install():
+    """REQ-072: brief #2273 answers 3 and 9: an existing Ubuntu 22.04 or 24.04 is offered first;
+    no install starts without the person's word; `-Distro <name>` skips the offer."""
+    text = ps1_text()
+    assert "use your existing Ubuntu (recommended) or a separate one for AGK" in text
+    for name in ("'Ubuntu'", "'Ubuntu-24.04'", "'Ubuntu-22.04'"):
+        assert name in text
+    assert "$PSBoundParameters.ContainsKey('Distro')" in text
+    assert re.search(r"VERSION_ID.*22\.04.*24\.04", text)
+    offer = text.index("function Get-ExistingUbuntu")
+    install = text.index('Start-Process wsl.exe -ArgumentList "--install -d $Distro"')
+    assert offer < install
+    assert "if ($script:Offer)" in text[offer:install]
+
+
+def test_the_wslconfig_note_names_every_distribution():
+    """REQ-072: brief #2273 answers 3 and 8: the memory limit applies to every Linux here."""
+    text = ps1_text()
+    assert "applies to every Linux on this computer" in text
+    refusal = next(x for x in text.splitlines() if "(setting: -WslMemoryGB)" in x)
+    assert "$WslMemoryGB -lt 6" in refusal and "'failed'" in refusal and "Finish" in refusal
+
+
+def test_tabs_are_named_only_once_they_show():
+    """REQ-072: brief #2273 answers 4 and 10: the tab is named only when Windows Terminal lists
+    its profile; otherwise every note gives `wsl -d <distro>`; no line claims the tab unread."""
+    text = ps1_text()
+    assert text.count("the AGK shell (WSL) tab") == 1
+    found = next(x for x in text.splitlines() if "the AGK shell (WSL) tab" in x)
+    assert "Test-TerminalTabs" in found and "wsl -d $Distro" in found
+    for name, body in bash_blocks(text).items():
+        assert "AGK shell" not in body, name
+        assert "$AGK_SHELL" in body or name == "rootScript"
+    assert '"AGK_SHELL=$($script:Shell)"' in text
+    terminal = text[text.index("function Set-Terminal") :]
+    assert "Test-TerminalTabs" in terminal and "could not be written" in terminal
+    for skill in (SKILL, ROOT / "skills" / "setup" / "SKILL.md"):
+        for line in skill.read_text("utf-8").splitlines():
+            if "AGK shell (WSL)" in line:
+                assert "wsl -d" in line, line
+
+
+def test_a_restart_says_the_window_closes():
+    """REQ-072: brief #2273 answer 5."""
+    said = (
+        "this window closes; afterwards open your project folder and type  "
+        "claude --agent agk:steward , then hi"
+    )
+    text = ps1_text()
+    assert "$Reopen = '" + said + "'" in text
+    assert text.count("$Reopen") >= 3
+    assert "claude --agent agk:steward" in SKILL.read_text("utf-8")
+
+
+def test_each_docker_desktop_line_names_windows():
+    """REQ-072: brief #2273 answers 7 and 10: Docker Desktop is named only as a Windows tool."""
+    for quoted in re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", ps1_text()):
+        named = "Docker Desktop" in quoted and quoted.strip("'") != "Docker Desktop"
+        if named and "Docker\\Docker" not in quoted:
+            assert "Windows" in quoted, quoted
+
+
+def test_each_tool_line_names_its_side():
+    """REQ-072: brief #2273 answer 7: `setup.py plan` and `wsl.py` name where each tool was read."""
+    assert wsl.side("Windows", "present", None) == "on Windows"
+    assert wsl.side("Linux", "inside WSL 2", "Ubuntu") == "in Linux (Ubuntu)"
+    assert wsl.side("Linux", "absent", None) == "on this machine"
+    m = {"os": "Windows", "os_version": "10", "wsl": "present", "memory_total_gb": 16,
+         "memory_available_gb": 12, "cores": 8, "disk_free_gb": 100, "admin": False,
+         "tools": {"git": "2.43.0", "docker": "27.0.1"}, "winget": "allowed", "proxy": "none",
+         "remote": "example-org/example-project"}  # fmt: skip
+    repo = {"kit": True, "execution": "local", "review_mode": "solo", "running": 0,
+            "verdict_authors": 1, "members": 0, "lease": "free", "steward": None}  # fmt: skip
+    builders = {"figure": 2, "per_builder_gb": 3, "limit": 2, "reason": "memory"}
+    lines = setup.plan_lines(m, repo, builders, [], (["steward"], "solo"))
+    assert any(x.startswith("  Tools on Windows: ") for x in lines), lines
+    m.update(os="Linux", wsl="inside WSL 2", distro="Ubuntu")
+    lines = setup.plan_lines(m, repo, builders, [], (["steward"], "solo"))
+    assert any(x.startswith("  Tools in Linux (Ubuntu): ") for x in lines), lines
+
+
+def test_the_autopilot_question_keeps_the_approvals_with_the_person():
+    """REQ-072: brief #2273 answer 6 (log note #16)."""
+    repo = {"review_mode": "solo", "verdict_authors": 1, "members": 0, "engines": []}
+    found = setup.questions({"os": "Linux"}, repo, {"execution": "local"}, {"figure": 2})
+    text = next(q["text"] for q in found if q["id"] == "autopilot")
+    assert "Your approvals of the design and the plan stay with you whatever you pick" in text
+    assert "only decides whether building starts by itself after you approve the plan" in text
