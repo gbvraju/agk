@@ -79,11 +79,12 @@ def survey(prs: list, issues: list, walk=None, monkeypatch=None) -> session.Surv
 def two_briefs(world, prs: list) -> session.Survey:
     world[DONE] = [take("cb2274", -150)]
     world[NEXT] = []
-    issues = [brief(DONE, "scripts/agk/steward.py", taken=True), brief(NEXT, "scripts/agk/steward.py")]
+    shared = "scripts/agk/steward.py"
+    issues = [brief(DONE, shared, taken=True), brief(NEXT, shared)]
     return survey(prs, issues)
 
 
-# --- answer 1: a finished brief holds nothing ----------------------------------------------------
+# --- answer 1: a finished brief holds nothing -----------------------------------------------------
 
 
 def test_a_brief_finished_by_a_merged_pull_request_frees_its_overlapping_brief(world):
@@ -126,7 +127,7 @@ def test_an_open_pull_request_holds_a_reopened_brief_again(world):
     assert [n for n, _ in found.opened] == [DONE]
 
 
-# --- answer 6: every reader of a brief's hold ------------------------------------------------------
+# --- answer 6: every reader of a brief's hold -----------------------------------------------------
 
 
 def test_every_reader_of_the_hold_frees_a_finished_still_listed_brief(world, monkeypatch):
@@ -155,7 +156,7 @@ def test_every_reader_of_the_hold_frees_a_finished_still_listed_brief(world, mon
     assert holding == [], f"still held by: {holding}"
 
 
-# --- answer 3: the settings keep their readers' refusals --------------------------------------------
+# --- answer 3: the settings keep their readers' refusals ------------------------------------------
 
 
 @pytest.mark.parametrize("key", ["claim_hours", "max_builders"])
@@ -167,7 +168,7 @@ def test_a_bad_setting_is_refused_naming_the_setting_never_the_value(tmp_path, k
     assert key in str(err.value) and "-7" not in str(err.value)
 
 
-# --- answer 2: the merge removes the mark ------------------------------------------------------------
+# --- answer 2: the merge removes the mark ---------------------------------------------------------
 
 
 @pytest.fixture
