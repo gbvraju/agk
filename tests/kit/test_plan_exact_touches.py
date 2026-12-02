@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import doctor
@@ -576,3 +577,218 @@ def test_1717_personal_files_mode_reads_no_pull_request_and_keeps_the_refusal(pr
     proj.write("agk.toml", '[personal]\nforge = "files"\n')
     later_build(stub)
     assert malformed(proj, stub) == [f"MALFORMED: #5 {OWN}"]
+
+
+# --- brief #2309 (REQ-041, ADR-0955): a brief a merged pull request finished holds nothing ------
+# GitHub's open-issue listing can lag a close. A brief whose number is the `route.closing_brief`
+# of a merged pull request in the survey's own read is finished: its take is not live, it is in
+# neither `held` nor `opened`, it is not running in the free slots and it is not offered; a merged
+# `Brief: #n` without `Finishes:` keeps the `claim_hours` window. The router's `finish_brief`
+# removes `agk:taken`. Functions stubbed in process, invented data, no network.
+
+FB_ROOT = Path(__file__).resolve().parents[2]
+
+FB_REPO = "acme/widgets"
+FB_DONE, FB_NEXT, FB_OTHER = 2274, 2298, 2400
+
+
+def fb_iso(minutes: float) -> str:
+    return (datetime.now(UTC) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def fb_brief(number: int, touches: str, taken: bool = False) -> dict:
+    labels = [{"name": "agk-brief"}] + ([{"name": session.TAKEN_LABEL}] if taken else [])
+    body = f"Sentence: an example.\nTouches: {touches}\nPriority: 1\n"
+    return {"number": number, "title": f"Brief {number}", "body": body, "labels": labels}
+
+
+def fb_take(session_id: str, minutes: float, cid: int = 1) -> dict:
+    day = fb_iso(minutes)[:10]
+    return {
+        "id": cid,
+        "user": {"login": "builder"},
+        "created_at": fb_iso(minutes),
+        "body": f"taken: {session_id} {day}",
+    }
+
+
+def fb_merged(number: int, lines: str, minutes: float) -> dict:
+    return {"number": number, "state": "closed", "merged_at": fb_iso(minutes), "body": lines}
+
+
+FB_FINISHING = f"Brief: #{FB_DONE}\nFinishes: #{FB_DONE}\nCloses #{FB_DONE}\n"
+FB_BUILD_ONLY = f"Brief: #{FB_DONE}\n"
+
+
+@pytest.fixture
+def fb_world(monkeypatch):
+    comments: dict[int, list] = {}
+
+    def pages(endpoint: str):
+        for number, said in comments.items():
+            if endpoint == f"repos/{FB_REPO}/issues/{number}/comments":
+                return said
+        return []
+
+    monkeypatch.setattr(session, "pages", pages)
+    monkeypatch.setattr(session, "brief_shape", lambda *a, **k: lambda *b, **c: [])
+    return comments
+
+
+def fb_survey(prs: list, issues: list, walk=None, monkeypatch=None) -> session.Survey:
+    if walk is not None:
+        monkeypatch.setattr(session, "recent_pulls", lambda repo, hours: prs)
+        return session.survey(FB_ROOT, FB_REPO, "me", issues=issues, walk=walk)
+    return session.survey(FB_ROOT, FB_REPO, "me", issues=issues, prs_read=prs)
+
+
+def fb_two_briefs(fb_world, prs: list) -> session.Survey:
+    fb_world[FB_DONE] = [fb_take("cb2274", -150)]
+    fb_world[FB_NEXT] = []
+    shared = "scripts/agk/steward.py"
+    issues = [fb_brief(FB_DONE, shared, taken=True), fb_brief(FB_NEXT, shared)]
+    return fb_survey(prs, issues)
+
+
+# --- answer 1: a finished brief holds nothing -----------------------------------------------------
+
+
+def test_a_brief_finished_by_a_merged_pull_request_frees_its_overlapping_brief(fb_world):
+    """REQ-041"""
+    found = fb_two_briefs(fb_world, [fb_merged(2306, FB_FINISHING, -30)])
+    assert found.held == [] and found.opened == []
+    nxt = next(b for b in found.free if b["number"] == FB_NEXT)
+    assert session.overlap(FB_ROOT, found, nxt) is None
+    assert FB_DONE not in [b["number"] for b in found.free]  # closed already: never offered
+    assert (FB_DONE, "finished by #2306") in found.skipped
+
+
+def test_a_merged_build_without_finishes_still_holds_for_claim_hours(fb_world):
+    """REQ-041"""
+    found = fb_two_briefs(fb_world, [fb_merged(2306, FB_BUILD_ONLY, -30)])
+    assert [n for n, _ in found.held] == [FB_DONE]
+    nxt = next(b for b in found.free if b["number"] == FB_NEXT)
+    assert session.overlap(FB_ROOT, found, nxt) == f"overlaps the taken brief #{FB_DONE}"
+
+
+def test_the_take_of_a_finished_brief_is_not_live_but_a_newer_take_is():
+    """REQ-041"""
+    prs = [fb_merged(2306, FB_FINISHING, -30)]
+    assert session.live_takes([fb_take("cb2274", -150)], FB_DONE, prs, 5) == []
+    newer = session.live_takes([fb_take("cb9", -10, cid=2)], FB_DONE, prs, 5)
+    assert [t[2] for t in newer] == ["cb9"]  # answer 5: a new take after a reopen holds again
+
+
+def test_only_the_merge_with_finishes_ends_the_hold(fb_world):
+    """REQ-041"""
+    prs = [fb_merged(2300, FB_BUILD_ONLY, -120), fb_merged(2306, FB_FINISHING, -30)]
+    assert session.live_takes([fb_take("cb2274", -150)], FB_DONE, prs, 5) == []
+    assert session.live_takes([fb_take("cb2274", -150)], FB_DONE, prs[:1], 5) != []
+
+
+def test_an_open_pull_request_holds_a_reopened_brief_again(fb_world):
+    """REQ-041"""
+    open_pr = {"number": 2310, "state": "open", "body": f"Brief: #{FB_DONE}\n"}
+    found = fb_two_briefs(fb_world, [fb_merged(2306, FB_FINISHING, -300), open_pr])
+    assert [n for n, _ in found.opened] == [FB_DONE]
+
+
+# --- answer 6: every reader of a brief's hold -----------------------------------------------------
+
+
+def test_every_reader_of_the_hold_frees_a_finished_still_listed_brief(fb_world, monkeypatch):
+    """REQ-041"""
+    prs = [fb_merged(2306, FB_FINISHING, -30)]
+    fb_world[FB_DONE] = [fb_take("cb2274", -150)]
+    fb_world[FB_NEXT] = []
+    fb_world[FB_OTHER] = []
+    issues = [
+        fb_brief(FB_DONE, "scripts/agk/steward.py", taken=True),
+        fb_brief(FB_NEXT, "scripts/agk/steward.py"),
+        fb_brief(FB_OTHER, "docs/example.md"),
+    ]
+    holding = []
+    plain = fb_survey(prs, issues)  # session.py next, claim and ids
+    if plain.held or plain.opened:
+        holding.append("survey (next, claim, ids)")
+    walk = session.Walk(key=lambda i: i["number"], want=2, hours=5)
+    planned = fb_survey(prs, issues, walk, monkeypatch)  # session.py plan and the conductor
+    if planned.held or planned.opened:
+        holding.append("survey with a walk (plan)")
+    if planned.unread:  # one slot counted as running would leave a free brief unread
+        holding.append("the free-slot count")
+    if session.live_takes(fb_world[FB_DONE], FB_DONE, prs, 5):
+        holding.append("live_takes")
+    assert holding == [], f"still held by: {holding}"
+
+
+# --- answer 3: the settings keep their readers' refusals ------------------------------------------
+
+
+@pytest.mark.parametrize("key", ["claim_hours", "max_builders"])
+def test_a_bad_setting_is_refused_naming_the_setting_never_the_value(tmp_path, key):
+    """REQ-041"""
+    (tmp_path / "agk.toml").write_text(f"[flow]\n{key} = -7\n", encoding="utf-8")
+    with pytest.raises(session.CheckError) as err:
+        session.flow_int(tmp_path, key, 4, 5)
+    assert key in str(err.value) and "-7" not in str(err.value)
+
+
+# --- answer 2: the merge removes the mark ---------------------------------------------------------
+
+
+@pytest.fixture
+def fb_router(monkeypatch):
+    done: list[tuple] = []
+    issue = {"number": FB_DONE, "state": "open", "labels": [{"name": "agk-brief"}]}
+    pr = {"number": 2306, "merged": True, "body": FB_FINISHING, "merge_commit_sha": "f" * 40}
+
+    def gh(endpoint: str):
+        return pr if endpoint.endswith("/pulls/2306") else issue
+
+    def write(endpoint: str, *extra: str, method: str, what: str = "") -> None:
+        done.append((method, endpoint))
+        if method == "DELETE" and issue.get("fail"):
+            raise route.CheckError("rule 8: the label cannot be written")
+
+    monkeypatch.setattr(route, "gh", gh)
+    monkeypatch.setattr(route, "listing", lambda endpoint: [])
+    monkeypatch.setattr(route, "write", write)
+    return issue, done
+
+
+FB_TAKEN_PATH = f"repos/{FB_REPO}/issues/{FB_DONE}/labels/agk%3Ataken"
+
+
+def test_the_close_removes_the_taken_label_after_the_close(fb_router):
+    """REQ-041"""
+    issue, done = fb_router
+    issue["labels"].append({"name": "agk:taken"})
+    assert route.finish_brief(FB_REPO, 2306, dry=False) == FB_DONE
+    assert [m for m, _ in done] == ["POST", "PATCH", "DELETE"] and done[-1][1] == FB_TAKEN_PATH
+
+
+def test_a_dry_run_names_the_removal_and_writes_nothing(fb_router, capsys):
+    """REQ-041"""
+    issue, done = fb_router
+    issue["labels"].append({"name": "agk:taken"})
+    route.finish_brief(FB_REPO, 2306, dry=True)
+    assert done == [] and "agk:taken" in capsys.readouterr().out
+
+
+def test_a_failed_removal_prints_one_note_and_the_close_stands(fb_router, capsys):
+    """REQ-041"""
+    issue, done = fb_router
+    issue["labels"].append({"name": "agk:taken"})
+    issue["fail"] = True
+    assert route.finish_brief(FB_REPO, 2306, dry=False) == FB_DONE
+    notes = [x for x in capsys.readouterr().out.splitlines() if x.startswith("note:")]
+    assert len(notes) == 1 and "agk:taken" in notes[0]
+    assert ("PATCH", f"repos/{FB_REPO}/issues/{FB_DONE}") in done
+
+
+def test_a_brief_without_the_label_gets_no_delete(fb_router):
+    """REQ-041"""
+    _, done = fb_router
+    route.finish_brief(FB_REPO, 2306, dry=False)
+    assert "DELETE" not in [m for m, _ in done]
