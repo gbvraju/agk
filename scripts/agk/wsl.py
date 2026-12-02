@@ -404,7 +404,7 @@ def volume_lines(engine: str, names: list[str]) -> list[str]:
 
 
 def side(os_name: str, wsl_state: str | None, distro: str | None) -> str:
-    """Where a tool was read (brief #2273 answer 7): on Windows, in Linux (<distro>) or this machine."""
+    """Where a tool was read (brief #2273 answer 7): Windows, Linux (<distro>) or this machine."""
     if os_name == "Windows":
         return "on Windows"
     if str(wsl_state or "").startswith("inside"):
@@ -448,8 +448,9 @@ def engine_plan(root: Path, state: dict | None, choose: str | None, rootless: bo
         )
     if facts_.get("desktop"):
         lines.append(
-            f"Docker Desktop: found on Windows, shared into Linux by its WSL integration; its licence may need a paid subscription for your "
-            f"organisation, see {DOCKER_TERMS_PAGE} ; choose docker-desktop to use its WSL "
+            "Docker Desktop: found on Windows, shared into Linux by its WSL integration; its "
+            "licence may need a paid subscription for your organisation, "
+            f"see {DOCKER_TERMS_PAGE} ; choose docker-desktop to use its WSL "
             f"integration for {distro}, or docker for Docker Engine inside WSL with Desktop's "
             "engine stopped"
         )

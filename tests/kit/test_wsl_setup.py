@@ -595,7 +595,7 @@ def test_tabs_are_named_only_once_they_show():
         assert "AGK shell" not in body, name
         assert "$AGK_SHELL" in body or name == "rootScript"
     assert '"AGK_SHELL=$($script:Shell)"' in text
-    terminal = text[text.index("function Set-Terminal"):]
+    terminal = text[text.index("function Set-Terminal") :]
     assert "Test-TerminalTabs" in terminal and "could not be written" in terminal
     for skill in (SKILL, ROOT / "skills" / "setup" / "SKILL.md"):
         for line in skill.read_text("utf-8").splitlines():
@@ -605,7 +605,10 @@ def test_tabs_are_named_only_once_they_show():
 
 def test_a_restart_says_the_window_closes():
     """REQ-072: brief #2273 answer 5."""
-    said = "this window closes; afterwards open your project folder and type  claude --agent agk:steward , then hi"
+    said = (
+        "this window closes; afterwards open your project folder and type  "
+        "claude --agent agk:steward , then hi"
+    )
     text = ps1_text()
     assert "$Reopen = '" + said + "'" in text
     assert text.count("$Reopen") >= 3
@@ -615,7 +618,8 @@ def test_a_restart_says_the_window_closes():
 def test_each_docker_desktop_line_names_windows():
     """REQ-072: brief #2273 answers 7 and 10: Docker Desktop is named only as a Windows tool."""
     for quoted in re.findall(r"'[^'\n]*'|\"[^\"\n]*\"", ps1_text()):
-        if "Docker Desktop" in quoted and quoted.strip("'") != "Docker Desktop" and "Docker\\Docker" not in quoted:
+        named = "Docker Desktop" in quoted and quoted.strip("'") != "Docker Desktop"
+        if named and "Docker\\Docker" not in quoted:
             assert "Windows" in quoted, quoted
 
 
