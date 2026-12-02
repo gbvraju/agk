@@ -30,6 +30,8 @@ RECORD = (
 PY_RECORD = RECORD.replace("node 22.11.0 MIT", "python 3.12.7 PSF-2.0")
 OLD_SIX = ("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "PSF-2.0")
 ADDED = ("blessing", "0BSD", "Unlicense", "Zlib", "BSL-1.0")  # brief #1811, ADR-0754
+ELEVEN = (*OLD_SIX, *ADDED)
+POSTGRES = "PostgreSQL"  # brief #2311, ADR-0956
 OLD_TEMPLATE = "allowed = [" + ", ".join(f'"{i}"' for i in OLD_SIX) + "]\n"
 
 
@@ -171,12 +173,13 @@ def test_the_template_is_the_built_in_list() -> None:
     """REQ-061, REQ-079.
 
     Brief #1811 answer 1 (ADR-0754): the six of Q-1596-1 and five permissive ids, eleven;
-    `CC0-1.0` stays off (Q-1811-1, the conservative reading).
+    `CC0-1.0` stays off (Q-1811-1, the conservative reading). Brief #2311 answers 1 and 4
+    (ADR-0956): `PostgreSQL` makes twelve.
     """
     text = (KIT_ROOT / "kit" / "templates" / "licences.toml").read_text(encoding="utf-8")
     assert licences.allowed_from(text) == licences.DEFAULT
-    want = (*OLD_SIX, *ADDED)
-    assert licences.DEFAULT == frozenset(want) and len(licences.DEFAULT) == 11
+    want = (*ELEVEN, POSTGRES)
+    assert licences.DEFAULT == frozenset(want) and len(licences.DEFAULT) == 12
     assert "CC0-1.0" not in licences.DEFAULT
 
 
@@ -359,6 +362,37 @@ def test_a_project_list_of_the_old_six_still_fails_blessing(product, capsys) -> 
     product.commit({"config/licences.toml": OLD_TEMPLATE})
     assert licences.main(["--root", str(product.root)]) == 1
     assert capsys.readouterr().out == f"FAIL licences: {licences.RULE} (component class: node)\n"
+
+
+@pytest.mark.parametrize("licence", [POSTGRES, POSTGRES.casefold(), f"{POSTGRES} AND MIT"])
+def test_postgresql_passes_with_no_project_list(product, capsys, licence) -> None:
+    """REQ-061, REQ-079: brief #2311 answers 1, 5 and 7 (SPDX case, folded and under `AND`)."""
+    part = {"database-driver": {"version": "1.0.0", "license": licence}}
+    product.commit({"package-lock.json": lock(**part)})
+    assert not (product.root / "config" / "licences.toml").exists()
+    assert licences.main(["--root", str(product.root)]) == 0
+    code, out = gates(product.root, capsys)
+    assert code == 0 and "ok licences\n" in out, out
+
+
+@pytest.mark.parametrize("licence", [f"{POSTGRES}+", f"{POSTGRES} WITH x", "PHP-3.01", "NCSA"])
+def test_near_postgresql_ids_stay_off(product, capsys, licence) -> None:
+    """REQ-061, REQ-079: brief #2311 answer 7 (the whole term, as today; near names off)."""
+    other = {"other": {"version": "1.0.0", "license": licence}}
+    product.commit({"package-lock.json": lock(**other)})
+    assert licences.main(["--root", str(product.root)]) == 1
+    assert capsys.readouterr().out == f"FAIL licences: {licences.RULE} (component class: node)\n"
+
+
+def test_a_project_list_of_the_eleven_still_fails_postgresql(product, capsys) -> None:
+    """REQ-061, REQ-079: brief #2311 answer 2 (a project's own list decides; red stays red)."""
+    db = {"database-driver": {"version": "1.0.0", "license": POSTGRES}}
+    product.commit({"package-lock.json": lock(**db)})
+    eleven = "allowed = [" + ", ".join(f'"{i}"' for i in ELEVEN) + "]\n"
+    product.commit({"config/licences.toml": eleven})
+    assert licences.main(["--root", str(product.root)]) == 1
+    assert capsys.readouterr().out == f"FAIL licences: {licences.RULE} (component class: node)\n"
+    assert not licences.passes(POSTGRES, frozenset(ELEVEN))
 
 
 # Brief #1838 answer 3 (ADR-0768): the person names each failing licence; the gate's lines keep

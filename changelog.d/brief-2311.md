@@ -1,0 +1,1 @@
+- Licences: the kit's default allowed-licence list also allows `PostgreSQL`; a project's own list is unchanged (brief #2311)
