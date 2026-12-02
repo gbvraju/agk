@@ -254,3 +254,35 @@ def test_req066_the_check_names_an_offered_filing_line_without_its_yes(tmp_path,
     assert "an offered filing line" not in capsys.readouterr().out
     assert steward_owner.offer_problems("> `File the lesson repeat brief`\n`Start #1556`") == []
     assert len(steward_owner.offer_problems("`brief lesson repeat` or `file the x brief`")) == 2
+
+
+# --- brief #2297 answer 2: rule 9, no raw command output in a reply ------------------------------
+
+RAW = (
+    "$ python3 setup.py install --json | grep step",
+    "make: *** [Makefile:12: governance] Error 1",
+    "FAIL reviewers: one listed reviewer is missing",
+    "Traceback (most recent call last):",
+    '{"digest": "a1b2c3", "head": "d4e5f6"}',
+    "| digest | head | SHA-256 |",
+    r"I saved it to %TEMP%\claude\scratchpad\kit-fault-report.md for you.",
+    "I saved it to /tmp/claude-0/scratchpad/kit-fault-report.md for you.",
+)
+
+
+def test_req069_rule_9_refuses_each_raw_output_form_naming_the_rule():
+    for raw in RAW:
+        found = voice.problems(f"Your setup step stopped.\n{raw}")
+        assert any(p.startswith("voice: rule 9:") for p in found), raw
+        assert raw not in " ".join(found)
+
+
+def test_req069_rule_9_passes_a_command_the_person_runs_with_its_one_line_why():
+    text = (
+        "Please sign in to GitHub once; I cannot do it for you.\n"
+        "This opens the sign-in page in your browser:\n"
+        "```\n$ gh auth login --web\n```"
+    )
+    assert voice.problems(text) == [], voice.problems(text)
+    bare = "Please sign in to GitHub once.\n\n```\n$ gh auth login --web\n```"  # no why line
+    assert any(p.startswith("voice: rule 9:") for p in voice.problems(bare))
