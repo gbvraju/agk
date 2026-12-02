@@ -1,7 +1,7 @@
 {
   "name": "agk",
   "version": "0.67.0",
-  "description": "Agentic Governance Kit: workflow commands for repositories governed by agk (init, adopt, doctor, upgrade, spec, issue, brief, review).",
+  "description": "Agentic Governance Kit: workflow commands for repositories governed by agk (init, adopt, doctor, upgrade, spec, issue, brief, review). Start with `claude --agent agk:steward`, then type hi.",
   "author": {
     "name": "agk maintainers"
   },

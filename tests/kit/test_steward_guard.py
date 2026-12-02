@@ -681,6 +681,7 @@ ID = ("-c", "user.email=member-example-1@example.com", "-c", "user.name=member-e
 def first_push_folder(tmp_path: Path, commits: int = 1, branch_on_origin: bool = False) -> Path:
     """A day-zero folder whose create made `origin` (a local bare repository here) but whose push
     was refused: `origin` set, no branch on it, one local commit."""
+
     def git(*args: str, cwd: Path) -> None:
         subprocess.run(  # nosec B603 B607 - fixed argument list, the scratch repository
             ["git", *ID, *args], cwd=cwd, capture_output=True, check=True

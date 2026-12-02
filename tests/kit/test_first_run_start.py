@@ -61,7 +61,9 @@ def test_req073_day_zero_sets_the_noreply_email_before_the_first_commit(
     code, lines, _ = printed(capsys, "--step", "5")
     assert code == 0 and lines[0].startswith("step 5/8: git add README.md && git commit")
     code, lines, _ = printed(capsys, "--step", "6")
-    assert lines[0] == f"step 6/8: gh repo create {NAME} --private --source . --remote origin --push"
+    assert (
+        lines[0] == f"step 6/8: gh repo create {NAME} --private --source . --remote origin --push"
+    )
 
 
 def test_req073_keep_email_drops_the_step(tmp_path, monkeypatch, capsys):
@@ -82,9 +84,7 @@ def test_req073_a_failing_gh_api_user_stops_in_one_plain_sentence(tmp_path, monk
 
 
 @pytest.mark.parametrize("step", ["greet", "greeted"])
-def test_req073_first_run_prints_the_guide_text_for_its_step(
-    tmp_path, monkeypatch, capsys, step
-):
+def test_req073_first_run_prints_the_guide_text_for_its_step(tmp_path, monkeypatch, capsys, step):
     """Answer 2: the step word, then the guide's part for it and Day zero; no file to read."""
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
     folder = tmp_path / "empty"

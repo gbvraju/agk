@@ -19,10 +19,14 @@
         keeps one answer, quoted as given with its UTC time, in `agk-day-zero/<hash>.json` of the
         person's Claude folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`); `<hash>` is the greeting
         mark's folder hash (SPEC-0066 rule 8). Without `--yes` it writes nothing (exit 2)
-    day_zero.py commands --name NAME [--shell posix|powershell] [--step N] [--public]
-        prints step N (default 1) of the seven commands that create the repository, private unless
+    day_zero.py commands --name NAME [--shell posix|powershell] [--step N] [--public] [--keep-email]
+        prints step N (default 1) of the eight commands that create the repository, private unless
         `--public`; with `[steward] run_setup` on the steward runs each after the one yes, else the
-        person does (brief #2250, ADR-0930); the next step only after an exit of 0
+        person does (brief #2250, ADR-0930); the next step only after an exit of 0. Step 4 sets the
+        account's noreply address (`<id>+<login>@users.noreply.github.com`, read with `gh api user`
+        after step 1's sign-in) before the first commit, so a push from an account that hides its
+        email is not refused; `--keep-email` drops it (seven steps); a `gh api user` that fails
+        stops the step with one line, exit 1 (brief #2274, ADR-0940)
     day_zero.py write --root DIR [--folder DIR] [--answers FILE] [--draft DIR]
         writes the kept answers to `docs/sources/day-zero.md` of DIR (SPEC-0043 rule 1, `Kind:
         other`), and with `--answers` the `vision` skill's answers file (its `answers` on rule 4's
@@ -36,7 +40,7 @@
         `origin/<default branch>` of DIR (the merged page is the record, Q-2272-1); a change
         closed without merging leaves it; `steward.py start` runs it
 
-ADR-0664, ADR-0802, ADR-0938, ADR-0943. Refusals name the setting, never a value.
+ADR-0664, ADR-0802, ADR-0938, ADR-0940, ADR-0943. Refusals name the setting, never a value.
 Exit 0 ok, 1 refused, 2 usage.
 """
 
@@ -106,8 +110,9 @@ def keep(folder: Path, topic: str, words: str, who: str | None) -> None:
     path.write_text(json.dumps({"answers": [*rows, row]}, indent=2) + "\n", encoding="utf-8")
 
 
-def steps(name: str, shell: str, public: bool = False) -> list[str]:
-    """The seven commands, in order (verify: these gh flags on the person's gh version)."""
+def steps(name: str, shell: str, public: bool = False, email: str | None = None) -> list[str]:
+    """The seven commands, in order, and with EMAIL its `git config` before the first commit
+    (verify: these gh flags on the person's gh version)."""
     readme, commit = (
         (
             f"Set-Content -Encoding utf8 -Path README.md -Value '# {name}'",
@@ -124,11 +129,33 @@ def steps(name: str, shell: str, public: bool = False) -> list[str]:
         "gh auth status",
         "git init -b main",
         readme,
+        *([f"git config user.email {email}"] if email else []),
         commit,
         f"gh repo create {name} --{seen} --source . --remote origin --push",
         "git remote set-head origin --auto",
         "gh repo edit --enable-issues",
     ]
+
+
+LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+NOREPLY_STEP = 4  # brief #2274: after the README, before the first commit
+
+
+def noreply() -> str | None:
+    """The account's noreply address from `gh api user` (`id`, `login`); None when unread."""
+    try:
+        found = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["gh", "api", "user"], capture_output=True, encoding="utf-8", check=False
+        )
+        user = json.loads(found.stdout) if found.returncode == 0 else {}
+    except (OSError, ValueError):
+        return None
+    if not isinstance(user, dict):
+        return None
+    uid, login = user.get("id"), user.get("login")
+    if not isinstance(uid, int) or not isinstance(login, str) or not LOGIN.fullmatch(login):
+        return None
+    return f"{uid}+{login}@users.noreply.github.com"
 
 
 def source_text(rows: list[dict], today: str) -> str:
@@ -261,6 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd_p.add_argument("--shell", choices=("posix", "powershell"))
     cmd_p.add_argument("--step", type=int, default=1)
     cmd_p.add_argument("--public", action="store_true", help="only on the person's own choice")
+    cmd_p.add_argument("--keep-email", action="store_true", help="only when the person asks")
     write_p = sub.add_parser("write")
     write_p.add_argument("--root", type=Path, required=True)
     write_p.add_argument("--folder", type=Path)
@@ -282,9 +310,16 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         shell = opts.shell or ("powershell" if sys.platform == "win32" else "posix")
-        listed = steps(opts.name, shell, opts.public)
+        email = None if opts.keep_email else "<noreply>"
+        if email and opts.step == NOREPLY_STEP and (email := noreply()) is None:
+            print(
+                "stop: gh api user did not answer, so nothing was committed; sign in and try again",
+                file=sys.stderr,
+            )
+            return 1
+        listed = steps(opts.name, shell, opts.public, email)
         if not 1 <= opts.step <= len(listed):
-            print("done: the repository is ready; next: /agk:setup in this folder")
+            print("done: the repository is ready; next: the setup skill's project part here")
             return 0
         print(f"step {opts.step}/{len(listed)}: {listed[opts.step - 1]}")
         print(

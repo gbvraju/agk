@@ -24,7 +24,9 @@ and `update-ref`, read with the local `for-each-ref` and `config`; a push it can
 closed; brief #1834, ADR-0763); a change
 to a file under `.github/`, the ruleset, a required check or a secret; a `gh repo` delete, archive,
 rename, visibility change or create other than day zero's exact form into a folder with no `origin`
-and one commit, and that create with `[steward] run_setup` off (brief #2250, ADR-0930); an issue
+and one commit, and that create with `[steward] run_setup` off (brief #2250, ADR-0930), but after
+it one `git push -u origin <default branch>` into an `origin` with no branches from one commit with
+`run_setup` on (brief #2274, ADR-0940; its one remote read, `ls-remote`, fails closed); an issue
 creation whose `Priority:` is above `[steward] auto_file` with no `Owner said` line; any label
 write other than `agk:parked` and `agk-steward`, and `agk-kit-defect` on a new issue (brief #1411,
 ADR-0594), so `agk-brief` only through `steward_owner.py file-brief` and, on an open `found-bug`
@@ -38,7 +40,8 @@ brief #1458, ADR-0616), any write under a kit-only folder of its `snapshot`, and
 an unpack into a folder that is, lies under or holds one (brief #1752, ADR-0732; a manifest that
 cannot be read or has no `snapshot` denies the write tools and a recursive copy into the project).
 Each denial names the rule and the setting or path class, never the value. It reads the command, the
-files a body names, `agk.toml` and the plugin's kit manifest; no network, nothing stored.
+files a body names, `agk.toml` and the plugin's kit manifest; no network but that `ls-remote`,
+nothing stored.
 """
 
 from __future__ import annotations
@@ -696,7 +699,12 @@ GIT_BUILTINS = frozenset(
 GIT_SECONDS = 1.0  # each read; three fit the hook's 4-second budget
 
 
-def git_read(where: list[str], cwd: Path, *args: str) -> tuple[int, str] | None:
+REMOTE_SECONDS = 2.5  # brief #2274: the first push's one remote read, within the hook's budget
+
+
+def git_read(
+    where: list[str], cwd: Path, *args: str, seconds: float = GIT_SECONDS
+) -> tuple[int, str] | None:
     """One local read (`for-each-ref`, `config`); None when git cannot be run or passes its time."""
     import subprocess  # nosec B404 - fixed argument lists only, no shell
 
@@ -710,7 +718,7 @@ def git_read(where: list[str], cwd: Path, *args: str) -> tuple[int, str] | None:
             encoding="utf-8",
             errors="replace",
             env=env,
-            timeout=GIT_SECONDS,
+            timeout=seconds,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -864,6 +872,9 @@ def git_problem(
         return reason("a force push, a tag or a delete", "git push")
     refs = [a for a in args if not a.startswith("-")][1:]
     branch = default_branch(project)
+    if not where and args == ["-u", "origin", branch]:
+        found = first_push_problem(cwd, project, branch)
+        return found if found != "allow" else push_problem(args, where, cwd)
     if not refs:
         return reason("a push with no branch named", "git push")
     for ref in refs:
@@ -871,6 +882,23 @@ def git_problem(
         if target in (branch, "HEAD") or target.startswith("refs/tags/"):
             return reason("a push to the default branch or a tag", "default branch")
     return push_problem(args, where, cwd)
+
+
+def first_push_problem(cwd: Path, project: Path, branch: str) -> str:
+    """Rule 11 by amendment 277 (brief #2274, ADR-0940): after day zero's create whose push was
+    refused, one `git push -u origin <default branch>` while `origin` has no branches (`git
+    ls-remote --heads`, the one read that asks the remote, fail closed), the local branch has
+    exactly one commit and `[steward] run_setup` is on; "allow", else the denial."""
+    deny = reason("a push to the default branch or a tag", "default branch")
+    count = git_read([], cwd, "rev-list", "--count", "HEAD")
+    if count is None or count[0] or count[1].strip() != "1":
+        return deny
+    heads = git_read([], cwd, "ls-remote", "--heads", "origin", seconds=REMOTE_SECONDS)
+    if heads is None or heads[0] or heads[1].strip():
+        return deny
+    if not run_setup_on(project):
+        return f"steward guard: {RULE} denies a first push (setting: steward.run_setup)"
+    return "allow"
 
 
 def segments(command: str) -> list[list[str]] | None:
