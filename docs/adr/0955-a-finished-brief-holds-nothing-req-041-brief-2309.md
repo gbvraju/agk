@@ -43,3 +43,10 @@ with neither a new take nor an open pull request is not offered while its finish
 - Read each listed brief's issue again with GET: rejected, one call per brief per pass.
 - Drop a finished brief whose merge is older than the survey's recent read (`Q-2309-1`): rejected, the recent read
   already covers `claim_hours`, the only window in which the hold happens.
+
+## Residual
+
+- 2026-12-02: a finished brief is seen only while its finishing merge is in the survey's own pull-request read; the
+  plan's recent read covers `claim_hours`, the window in which the hold happens (`Q-2309-1`).
+- 2026-12-02: a reopened brief with neither a new take nor an open pull request is not offered while its finishing
+  merge is in that read (`Q-2309-2`).
