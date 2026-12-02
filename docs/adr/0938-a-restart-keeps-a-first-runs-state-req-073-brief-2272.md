@@ -32,8 +32,10 @@ had not been posted. Each fact lived only in the conversation or in a file delet
    (written: <branch>|not yet)` and one `setup: waiting <step>[: <note>]` line before its other lines, or `setup:
    record unreadable (setting: setup.json)`; while any is printed, SPEC-0062 rule 4's onboarding question is held
    back until the person confirms the playback. Personal mode prints the same lines and posts nothing.
-5. **The ask comes first.** The role file and the first-run guide post `steward_owner.py ask --target` as soon as
-   the checks are green, before asking the person, and never ask for a yes that `approve` would refuse.
+5. **The ask comes first.** The first-run guide (steps 8 and 9) posts `steward_owner.py ask --target` as soon as
+   the checks are green, before asking the person, and never asks for a yes that `approve` would refuse. The role
+   file says `ask --target` comes first and sends `day-zero:` and `setup:` lines to the guide; it stays at its rule
+   budget (1065 words, ADR-0874) by dropping two descriptive words-runs that `steward.py` documents itself.
 6. **The test map.** `agk.toml`'s `[[testing.map]]` entries of `steward.py`, `day_zero.py` and `setup.py` name the two
    new test files (`agk.toml` is named for that alone).
 

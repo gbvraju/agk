@@ -231,8 +231,10 @@ def test_a_restart_at_each_point_of_a_first_run_opens_with_the_playback(tmp_path
 
 def test_the_role_file_and_the_guide_post_the_ask_before_asking_for_a_yes():
     """REQ-073 AC8: answer 5: `ask --target` is posted first; a yes is never refused."""
-    for path in (AGENT, GUIDE):
-        text = " ".join(path.read_text(encoding="utf-8").split())
-        assert "never ask for a yes that `approve` would refuse" in text, path.name
+    guide = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    assert "post `steward_owner.py ask --target` as soon as its checks are green" in guide
+    assert "never ask for a yes that `approve` would refuse" in guide
+    assert "`day-zero:" in guide and "`setup: waiting" in guide
     agent = " ".join(AGENT.read_text(encoding="utf-8").split())
-    assert "`day-zero:`" in agent and "`setup: waiting`" in agent
+    assert "`ask --target` first pins" in agent
+    assert "`day-zero:` or `setup:` line follow `docs/guides/steward-first-run.md`" in agent
