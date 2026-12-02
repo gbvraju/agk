@@ -24,7 +24,8 @@ or a missing state fails naming the rule and the screen. Each prototype version 
 `docs/design/prototype/v<n>/` is checked by `design_prototype_check.py` (SPEC-0037 rules 5, 7 and
 8): its pages against the inventory, its links, the kit's hashed runtime as its one script, its two
 stylesheets, its colours and contrast, placeholders, fixture data, the accessibility and layout
-basics, and the reflow record, which reads `design: reflow not run (<version>)` when it is absent
+basics (a composed version's flow links and the project's fixture file too, brief #2281), and the
+reflow record, which reads `design: reflow not run (<version>)` when it is absent
 or incomplete, information and never `ok`. Only the latest kit version must cover the inventory
 (brief #1208, ADR-0512); an older version that lacks a state reads
 `design: v<n> predates the inventory; v<m> is the version checked for coverage`, information only.
@@ -318,6 +319,7 @@ def cmd_check(root: Path) -> int:
     imported = design_import.versions(root)
     held = front_door.design_holds(root)  # SPEC-0073 rule 6, before the no-record return
     liked = (root / design_inspiration.RECORD).is_file()  # brief #2181, ADR-0904
+    liked = liked or (root / design_prototype_check.PROJECT_FIXTURES).is_file()  # brief #2281
     records = (theme.is_file(), folders, inventory, versions, signoffs, imported, held, liked)
     if not any(records):
         print("ok design (no design record)")
@@ -349,6 +351,7 @@ def cmd_check(root: Path) -> int:
         problems += design_prototype_check.frame_problems(root, version)  # brief #2279
         problems += design_prototype_check.icon_problems(root, version)  # brief #2280
         problems += design_prototype_check.look_problems(root, version)  # brief #2282
+        problems += design_prototype_check.compose_problems(root, version)  # brief #2281
         if design_prototype_check.predates_phone(root, version):
             print(
                 f"design: {version} predates the phone frame; write a new version for phone sizes"
@@ -360,6 +363,7 @@ def cmd_check(root: Path) -> int:
                 f"design: {version} predates the inventory; "
                 f"{versions[-1]} is the version checked for coverage"
             )
+    problems += design_prototype_check.fixture_problems(root)  # brief #2281: the data guard
     problems += design_import.imported_problems(root)  # rule 15: rules 5 to 7 do not apply
     problems += design_inventory.all_out_problems(root)  # rule 15: amendment 219
     problems += design_signoff.frozen_problems(root)  # rule 9: a signed-off version is frozen

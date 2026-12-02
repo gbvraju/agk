@@ -5,7 +5,7 @@
 """agk design: the writer of `/agk:design`, its screenshots and the inventory skeleton.
 
 Usage:
-    python3 design.py prototype [--palette NAME] [--root DIR]
+    python3 design.py prototype [--palette NAME] [--compose] [--root DIR]
     python3 design.py screenshots --folder FOLDER [--root DIR]
     python3 design.py screenshots --version v<n> [--root DIR]
     python3 design.py inventory [--root DIR]
@@ -17,7 +17,10 @@ Usage:
 Kit-only (never installed). `prototype` writes the next version folder
 `docs/design/prototype/v<n>/` from the standard, the theme and the agreed inventory
 (`design_prototype.py`, SPEC-0037 rules 4 to 6 and 12); it refuses an inventory whose digest has no
-`inventory` row in `docs/design/signoffs.md`. `write` no longer writes a mockup folder: it refuses,
+`inventory` row in `docs/design/signoffs.md`. `prototype --compose` (brief #2281, ADR-0946) writes
+the newest version folder that holds only `screens/`, wrapping each screen body the design session
+composed from the pattern library into the kit's page shell, for `mobile` and `web-app` only.
+`write` no longer writes a mockup folder: it refuses,
 `rule 12: a new mockup folder is not written; use /agk:design prototype`, and writes nothing; the
 existing folders of `docs/design/mockups/` are only read and checked. `screenshots` takes four
 pictures (360 and 1280 px wide, light and dark) of an existing mockup folder with a headless
@@ -90,8 +93,9 @@ from playbook import charter_items
 KIT = Path(__file__).resolve().parents[2]
 TEMPLATES = KIT / "kit" / "templates"
 USAGE = (
-    "usage: design.py prototype | screenshots --folder FOLDER | screenshots --version v<n>"
-    " | inventory | import <folder> | theme | palettes | review [--version v<n> --score N|not-run]"
+    "usage: design.py prototype [--compose] | screenshots --folder FOLDER"
+    " | screenshots --version v<n> | inventory | import <folder> | theme | palettes"
+    " | review [--version v<n> --score N|not-run]"
     "  [--root DIR] [--palette NAME]"
 )
 COMMANDS = (
@@ -230,8 +234,10 @@ def cmd_write(root: Path, opts: dict[str, str]) -> int:
 
 
 def cmd_prototype(root: Path, opts: dict[str, str]) -> int:
-    if set(opts) - {"root", "palette"}:
-        raise UsageError("prototype takes only --root and --palette")
+    if set(opts) - {"root", "palette", "compose"}:
+        raise UsageError("prototype takes only --root, --palette and --compose")
+    if "compose" in opts:  # brief #2281: the session's composed screen bodies
+        return design_prototype.write(root, opts.get("palette"), compose=True)
     return design_prototype.write(root, opts.get("palette"))
 
 
@@ -531,6 +537,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         source, rest = rest[0], rest[1:]
     opts: dict[str, str] = {}
+    if args[0] == "prototype" and "--compose" in rest:  # a flag without a value (brief #2281)
+        rest = [a for a in rest if a != "--compose"]
+        opts["compose"] = "yes"
     it = iter(rest)
     for arg in it:
         value = next(it, None)

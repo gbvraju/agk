@@ -54,6 +54,16 @@ page (`index.html` too) that is not one screen inside the phone frame (`.phone-f
 `.phone-status` and `.phone-screen`), and an app screen that holds the state switch (`#states`
 inside `.phone-screen`).
 
+A composed version (brief #2281, ADR-0946; SPEC-0037 rules 4 and 6 by amendment 288) is one whose
+folder holds `screens/`, the bodies the design session wrote and `design.py prototype --compose`
+wrapped. `compose_problems(root, version)` fails, as rule 7 naming the screen: a composed page whose
+app screen is only plain links, and a flow whose next screen the previous screen's entry page opens
+only from the presenter panel. `fixture_problems(root)` is the data guard of the project's invented
+fixture file `docs/design/fixtures.json` (rule 6): an email address or link host off `example.com`,
+`example.org` or `example.net`, a phone number outside the invented ranges (`INVENTED_PHONE`), or a
+value found in a file under `private/` or `reference/`, naming the path class `docs/design/`. A
+value of a file that passes is allowed on a page beside the kit's set.
+
 It never names the value it found. Files only: no network, no model, nothing written.
 """
 
@@ -96,6 +106,13 @@ ICON_SYMBOL = re.compile(r'<symbol id="([a-z][a-z0-9-]*)"')
 FIXTURE_EMAILS = ("ada.fenwick@example.com", "tomas.okafor@example.org")
 FIXTURE_HOSTS = ("www.example.org",)
 FIXTURE_PHONES = ("+1 (202) 555-0143", "+44 (20) 7946 0958")
+PROJECT_FIXTURES = "docs/design/fixtures.json"  # the project's invented set (brief #2281)
+SCREENS = "screens"  # the composed bodies of a version (brief #2281, ADR-0946)
+EXAMPLE_HOST = re.compile(r"(?i)^(?:[\w-]+\.)*example\.(?:com|org|net)$")
+# Invented phone ranges: North America's 555-0100 to 555-0199 and the UK's drama ranges.
+INVENTED_PHONE = re.compile(r"(?:55501\d\d|7700900\d{3}|79460\d{3})$")
+GUARDED = ("private", "reference")
+MIN_GUARDED = 6  # a shorter value (a number, a unit) is not compared with the guarded files
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 HOST = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://([^/\s\"'<>:?#]+)")
@@ -392,11 +409,13 @@ def link_problems(folder: Path, where: str, page: Page) -> list[str]:
     return out
 
 
-def data_problems(where: str, text: str) -> list[str]:
-    """Email addresses, link hosts and phone numbers outside the fixture set (rule 6)."""
-    emails = {e.lower() for e in FIXTURE_EMAILS}
-    hosts = {h.lower() for h in FIXTURE_HOSTS}
-    phones = {re.sub(r"\D", "", p) for p in FIXTURE_PHONES}
+def data_problems(where: str, text: str, extra: tuple[str, ...] = ()) -> list[str]:
+    """Email addresses, link hosts and phone numbers outside the fixture set (rule 6); EXTRA is the
+    values of the project's fixture file when it passes its guard (brief #2281)."""
+    more = " ".join(extra)
+    emails = {e.lower() for e in (*FIXTURE_EMAILS, *EMAIL.findall(more))}
+    hosts = {h.lower() for h in (*FIXTURE_HOSTS, *HOST.findall(more))}
+    phones = {re.sub(r"\D", "", p) for p in (*FIXTURE_PHONES, *PHONE.findall(more))}
     if (
         any(e.lower() not in emails for e in EMAIL.findall(text))
         or any(h.lower() not in hosts for h in HOST.findall(text))
@@ -449,7 +468,9 @@ def access_problems(where: str, page: Page, sheets: str) -> list[str]:
     return out
 
 
-def page_problems(folder: Path, where: str, text: str, sheets: dict[str, str]) -> list[str]:
+def page_problems(
+    folder: Path, where: str, text: str, sheets: dict[str, str], extra: tuple[str, ...] = ()
+) -> list[str]:
     import check_design
 
     page = parse(text)
@@ -463,7 +484,7 @@ def page_problems(folder: Path, where: str, text: str, sheets: dict[str, str]) -
     readable = re.sub(r"<(script|style)\b.*?</\1\s*>", "", readable, flags=re.S | re.I)
     if PLACEHOLDER.search(readable):
         out.append(f"rule 7: {where}: the page holds a placeholder")
-    out += data_problems(where, readable)
+    out += data_problems(where, readable, extra)
     linked = [
         str(attrs.get("href"))
         for tag, attrs in page.tags
@@ -1015,6 +1036,152 @@ def look_problems(root: Path, version: str) -> list[str]:
     return out
 
 
+# --- the composed version and the project's fixtures (brief #2281, ADR-0946) --------------------
+
+
+def fixture_values(root: Path) -> tuple[str, ...]:
+    """Every string value of `docs/design/fixtures.json`, or () when it is absent or unreadable."""
+    path = root / PROJECT_FIXTURES
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, UnicodeDecodeError, ValueError):
+        return ()
+    if not isinstance(data, dict):
+        return ()
+    found: list[str] = []
+    for group in data.values():
+        if isinstance(group, dict):
+            found += [str(v) for v in group.values() if isinstance(v, (str, int, float))]
+    return tuple(found)
+
+
+def guarded_text(root: Path) -> str:
+    """The text of every file under `private/` and `reference/`: compared, never printed."""
+    parts: list[str] = []
+    for name in GUARDED:
+        folder = root / name
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                try:
+                    parts.append(path.read_text(encoding="utf-8", errors="ignore"))
+                except OSError:
+                    continue
+    return "\n".join(parts)
+
+
+def fixture_problems(root: Path) -> list[str]:
+    """The data guard of the project's fixture file (SPEC-0037 rule 6 by amendment 288)."""
+    path = root / PROJECT_FIXTURES
+    if not path.is_file():
+        return []
+    where = "rule 6: docs/design/: the project fixture file"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return [f"{where} cannot be read as JSON"]
+    if not isinstance(data, dict):
+        return [f"{where} is not one object of groups"]
+    values = fixture_values(root)
+    text = " ".join(values)
+    out: list[str] = []
+    if any(not EXAMPLE_HOST.match(e.rsplit("@", 1)[1]) for e in EMAIL.findall(text)):
+        out.append(f"{where} holds an email address off the example domains")
+    if any(not EXAMPLE_HOST.match(h) for h in HOST.findall(text)):
+        out.append(f"{where} holds a link host off the example domains")
+    if any(not INVENTED_PHONE.search(re.sub(r"\D", "", p)) for p in PHONE.findall(text)):
+        out.append(f"{where} holds a phone number outside the invented ranges")
+    guarded = guarded_text(root).lower()
+    if guarded and any(len(v) >= MIN_GUARDED and v.lower() in guarded for v in values):
+        out.append(f"{where} holds a value found under private/ or reference/")
+    return out
+
+
+def composed_version(root: Path, version: str) -> bool:
+    return (root / PROTOTYPE / version / SCREENS).is_dir()
+
+
+def flow_entries(root: Path) -> dict[str, list[tuple[str, str]]]:
+    """{flow: [(screen, its entry page stem)]} of the inventory, in its order."""
+    path = root / design_inventory.INVENTORY
+    if not path.is_file():
+        return {}
+    found: dict[str, list[tuple[str, str]]] = {}
+    for screen, lines in design_inventory._parts(path.read_text(encoding="utf-8")).get(
+        "Screens", []
+    ):
+        flow, states = "", []
+        for line in lines:
+            match = design_inventory.FIELD.match(line)
+            if not match:
+                continue
+            name, value = match.group(1).strip(), match.group(2).strip()
+            if name == "Flow":
+                flow = value
+            elif name.startswith("State ") and value == "yes":
+                states.append(name[len("State ") :].strip())
+        if states:
+            state = "default" if "default" in states else states[0]
+            found.setdefault(flow, []).append((screen, f"{screen}--{state}"))
+    return found
+
+
+class Screen(HTMLParser):
+    """The links of a page outside its presenter panel (`aside` with `data-presenter`)."""
+
+    VOID = Frame.VOID
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[bool] = []
+        self.links: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        panel = any(self.stack) or "data-presenter" in found
+        if tag == "a" and not panel and found.get("href"):
+            self.links.append(str(found["href"]).split("#", 1)[0])
+        if tag not in self.VOID:
+            self.stack.append(panel)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in self.VOID and self.stack:
+            self.stack.pop()
+
+
+def compose_problems(root: Path, version: str) -> list[str]:
+    """Brief #2281 answer 7: of a composed version, a screen of only plain links and a flow's next
+    screen that its previous screen opens only from the panel, naming the screen. [] otherwise."""
+    if not composed_version(root, version):
+        return []
+    folder = root / PROTOTYPE / version
+    rel = f"{PROTOTYPE}/{version}"
+    out: list[str] = []
+    for path in sorted((folder / SCREENS).glob("*--*.html")):
+        page_path = folder / path.name
+        if not page_path.is_file():
+            continue
+        look = Look()
+        look.feed(page_path.read_text(encoding="utf-8", errors="replace"))
+        look.close()
+        if look.links and not look.other:
+            out.append(f"rule 7: {rel}/{path.stem}: the screen is a list of plain links")
+    for members in flow_entries(root).values():
+        for (_, stem), (following, _) in zip(members, members[1:], strict=False):
+            path = folder / f"{stem}.html"
+            if not path.is_file():
+                continue
+            screen = Screen()
+            screen.feed(path.read_text(encoding="utf-8", errors="replace"))
+            screen.close()
+            if not any(link.startswith(f"{following}--") for link in screen.links):
+                out.append(
+                    f"rule 7: {rel}/{stem}: the flow's next screen opens only from the panel"
+                )
+    return out
+
+
 def version_problems(root: Path, version: str) -> list[str]:
     """The problems of `docs/design/prototype/<version>/`; an empty list when it passes."""
     folder = root / PROTOTYPE / version
@@ -1041,12 +1208,13 @@ def version_problems(root: Path, version: str) -> list[str]:
         if path.is_file():
             sheets[name] = path.read_text(encoding="utf-8", errors="replace")
     out += folder_problems(folder, rel, sheets)
+    extra = () if fixture_problems(root) else fixture_values(root)
     for name, path in pages.items():
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             out.append(f"rule 7: {rel}/{name}: the page cannot be read as UTF-8 text")
             continue
-        out += page_problems(folder, f"{rel}/{name}", text, sheets)
+        out += page_problems(folder, f"{rel}/{name}", text, sheets, extra)
     out += reflow_problems(root, version)
     return out

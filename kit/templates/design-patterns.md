@@ -4,7 +4,10 @@ The pattern library of agk design standard 1 (SPEC-0037 rule 1). Each pattern ha
 required states `empty`, `loading`, `error`, `no-permission`, `long-content` and `success`, each one block of markup
 that uses only the classes of `design-standard.css`: no `style` attribute, and no colour, size or font of its own. Status
 is always a word as well as a colour. Fixture slots are written in double braces, such as `{{person.name}}`, and are
-filled from the kit's invented fixture set by the prototype writer; a page never holds real data.
+filled from the kit's invented fixture set, extended by a project's invented `docs/design/fixtures.json`, by the
+prototype writer; a page never holds real data. For a `mobile` or `web-app` project the design session composes each
+screen's body from this markup and these classes only, with plain links where the app's controls open the next screen
+(`design.py prototype --compose`, SPEC-0037 rule 4 by amendment 288).
 
 ## app shell and navigation
 

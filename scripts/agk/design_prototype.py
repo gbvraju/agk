@@ -33,6 +33,20 @@ theme (SPEC-0029) is moved to the standard by its `Standard:` line, its five tok
 record, source lines and evidence line carried over unchanged (rule 12). Nothing is written before
 every refusal has been checked, and a folder is never overwritten. Files only: no network, no model,
 no process.
+
+`write(root, compose=True)` (`design.py prototype --compose`; brief #2281, ADR-0946, SPEC-0037
+rules 4 and 6 by amendment 288) writes the newest version folder that holds only `screens/`: the
+bodies the design session wrote, `<screen>--<state>.html`, from the pattern library's markup and
+classes. Each body takes the place of the pattern's block inside the same shell, frame and panel,
+with no list of links to other screens: its own tabs, back control, buttons and list rows link on.
+A body with a `style` attribute, a class outside the standard, a script, a `style` or `link`
+element, an event attribute or a reference outside the folder is refused naming the rule and the
+screen; a state with no body keeps the pattern's page and is printed `not composed:
+<screen>/<state>`. Only `[delivery] work_type` `mobile` and `web-app` compose. A version with its
+pages (or signed off) is never recomposed. Fixture slots are filled from the kit's set extended by
+the project's invented `docs/design/fixtures.json`, refused unless it passes the data guard
+(`design_prototype_check.fixture_problems`); a state named by its `languages` list (`te`, `en`)
+writes its page with that `lang`.
 """
 
 from __future__ import annotations
@@ -45,8 +59,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+from html.parser import HTMLParser
+
 import design_brand
 import design_inventory
+import design_prototype_check
 import design_signoff
 import design_standard
 import playbook_format
@@ -74,6 +91,9 @@ ICON_MARKUP = re.compile(
     r'<svg class="icon" aria-hidden="true"><use href="icons\.svg#[a-z0-9-]+"></use></svg>'
 )
 REFUSAL = "rule 3: the inventory has no inventory row in docs/design/signoffs.md for its digest"
+SCREENS = design_prototype_check.SCREENS
+BANNED_TAGS = frozenset("script style link iframe frame object embed base portal meta".split())
+LOCAL_FILE = re.compile(r"^(?:[a-z0-9][a-z0-9-]*--[a-z0-9-]+\.html|icons\.svg)?(?:#[\w-]*)?$")
 
 
 # --- reading -------------------------------------------------------------------------------------
@@ -130,15 +150,79 @@ def screens(root: Path) -> list[dict]:
     return found
 
 
-def fixtures() -> dict[str, str]:
-    """{`<group>.<key>`: value} of the kit's fixture set."""
+def fixtures(root: Path | None = None) -> dict[str, str]:
+    """{`<group>.<key>`: value} of the kit's fixture set, extended by the project's invented
+    `docs/design/fixtures.json` when it passes the data guard (brief #2281 answer 2)."""
     data = json.loads((PROTOTYPE_KIT / "fixtures.json").read_text(encoding="utf-8"))
-    return {
+    found = {
         f"{group}.{key}": str(value)
         for group, values in data.items()
         if isinstance(values, dict)
         for key, value in values.items()
     }
+    if root is None or not (root / design_prototype_check.PROJECT_FIXTURES).is_file():
+        return found
+    problems = design_prototype_check.fixture_problems(root)
+    if problems:
+        raise CheckError(problems[0])
+    project = json.loads((root / design_prototype_check.PROJECT_FIXTURES).read_text("utf-8"))
+    for group, values in project.items():
+        if isinstance(values, dict):
+            found.update({f"{group}.{key}": str(value) for key, value in values.items()})
+    return found
+
+
+def languages(root: Path) -> tuple[str, ...]:
+    """The `languages` list of the project's fixture file (brief #2281 answer 4), or ()."""
+    path = root / design_prototype_check.PROJECT_FIXTURES
+    if not path.is_file():
+        return ()
+    listed = json.loads(path.read_text(encoding="utf-8")).get("languages", [])
+    return tuple(str(code) for code in listed if re.fullmatch(r"[a-z]{2,3}", str(code)))
+
+
+def allowed_classes() -> frozenset[str]:
+    """The standard's classes: those of the pattern library's markup and of the stylesheet."""
+    text = (TEMPLATES / "design-patterns.md").read_text(encoding="utf-8")
+    found = {
+        name
+        for block in re.findall(r"```html\n(.*?)```", text, re.S)
+        for value in re.findall(r'class="([^"]*)"', block)
+        for name in value.split()
+    }
+    css = (TEMPLATES / "design-standard.css").read_text(encoding="utf-8")
+    found |= set(re.findall(r"\.([a-z][\w-]*)", re.sub(r"/\*.*?\*/", "", css, flags=re.S)))
+    return frozenset(found)
+
+
+class Body(HTMLParser):
+    """Whether a composed body keeps to the library: the first thing outside it, or ''."""
+
+    def __init__(self, classes: frozenset[str]) -> None:
+        super().__init__(convert_charrefs=True)
+        self.classes = classes
+        self.problem = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.problem:
+            return
+        found = dict(attrs)
+        if tag in BANNED_TAGS:
+            self.problem = "a script, style, link or frame element"
+        elif "style" in found:
+            self.problem = "a style attribute"
+        elif any(name.startswith("on") for name in found):
+            self.problem = "an event attribute"
+        elif set(str(found.get("class") or "").split()) - self.classes:
+            self.problem = "a class outside the standard"
+        elif any(
+            name in ("href", "src", "srcset", "poster", "data", "action", "formaction")
+            and not LOCAL_FILE.match(SLOT.sub("", str(value or "")) or "")
+            for name, value in found.items()
+        ):
+            self.problem = "a reference outside the version folder"
+
+    handle_startendtag = handle_starttag
 
 
 def sections(text: str) -> list[tuple[str, list[str]]]:
@@ -298,9 +382,7 @@ def template_theme() -> str:
     return (TEMPLATES / "design-theme.md").read_text(encoding="utf-8")
 
 
-def theme_for(
-    root: Path, version: str, palette: str | None = None
-) -> tuple[str, str | None, str]:
+def theme_for(root: Path, version: str, palette: str | None = None) -> tuple[str, str | None, str]:
     """(the theme text the version uses, the text to write or None, what to print)."""
     path = root / THEME
     if not path.is_file():  # filled from the discovery brand answer (brief #1840)
@@ -396,9 +478,13 @@ def page(
     shell: str,
     panel: str | None = None,
     phone: bool = False,
+    body: str | None = None,
+    lang: str | None = None,
 ) -> str:
     blocks = library[screen["pattern"]]
-    block = fill(blocks.get(state, blocks["default"]), screen, by_id, data)
+    block = fill(
+        blocks.get(state, blocks["default"]) if body is None else body, screen, by_id, data
+    )
     bar = [
         link(
             page_name(screen["id"], s),
@@ -414,7 +500,7 @@ def page(
         parts.append(heading + block)
     else:
         parts.append(f'<main id="main" class="stack">\n{heading}{block}\n</main>')
-    linked = [by_id[n] for n in screen["links"] if n in by_id]
+    linked = [by_id[n] for n in screen["links"] if n in by_id] if body is None else []
     if linked:
         parts.append(
             nav_list("Links to other screens", [link(entry(s), s["title"]) for s in linked])
@@ -439,6 +525,8 @@ def page(
         body = '<div class="page stack">\n' + "\n".join(parts) + "\n</div>"
     else:
         body = framed(f"{title}", side + [panel], "\n".join(parts), phone)
+    if lang:  # a language state (brief #2281 answer 4)
+        shell = re.sub(r'(<html\b[^>]*?) lang="en"', rf'\1 lang="{lang}"', shell, count=1)
     return shell.replace("{{title}}", html.escape(title)).replace("{{content}}", body)
 
 
@@ -573,15 +661,17 @@ def agreed(root: Path) -> None:
 
 
 def build(
-    root: Path, version: str, palette: str | None = None
+    root: Path, version: str, palette: str | None = None, bodies: dict[str, str] | None = None
 ) -> tuple[dict[str, str], str | None, str]:
-    """({file name: text} of the version folder, the theme to write or None, what to print)."""
+    """({file name: text} of the version folder, the theme to write or None, what to print);
+    BODIES ({page name: composed body}) take the place of the pattern blocks (brief #2281)."""
     theme, theme_out, note = theme_for(root, version, palette)
     density, alignment, style = layout(theme)
     all_screens = screens(root)
     by_id = {s["id"]: s for s in all_screens}
     library = patterns()
-    data = fixtures()
+    data = fixtures(root)
+    spoken = languages(root)
     for screen in all_screens:
         if screen["pattern"] not in library:
             raise CheckError(f"rule 3: {screen['id']}: the pattern is not one of the standard's")
@@ -611,8 +701,19 @@ def build(
     panel = flow_panel(paths) if work in SCREEN_FORMS and paths else None
     for screen in all_screens:
         for state in screen["states"]:
-            out[page_name(screen["id"], state)] = page(
-                screen, state, by_id, library, data, steps, page_shell, panel, phone
+            name = page_name(screen["id"], state)
+            out[name] = page(
+                screen,
+                state,
+                by_id,
+                library,
+                data,
+                steps,
+                page_shell,
+                panel,
+                phone,
+                (bodies or {}).get(name),
+                state if state in spoken else None,
             )
     if panel is None:
         out["index.html"] = index(paths, shell("index.html"), version)
@@ -634,13 +735,21 @@ def build(
     return out, theme_out, note
 
 
-def write(root: Path, palette: str | None = None) -> int:
-    agreed(root)
-    version = next_version(root)
-    out, theme_out, note = build(root, version, palette)
+def write(root: Path, palette: str | None = None, compose: bool = False) -> int:
+    """Write the next version, or with COMPOSE the draft version from its bodies (brief #2281)."""
+    if compose:
+        version, bodies = composed(root)
+    else:
+        agreed(root)
+        version, bodies = next_version(root), None
+    out, theme_out, note = build(root, version, palette, bodies)
     folder = root / PROTOTYPE / version
+    for name in sorted(set(bodies or {}) - set(out)):
+        raise CheckError(
+            f"rule 4: {name[:-5]}: the body is for no screen and state of the inventory"
+        )
     try:
-        folder.mkdir(parents=True, exist_ok=False)  # never overwritten
+        folder.mkdir(parents=True, exist_ok=compose)  # never overwritten
     except (FileExistsError, NotADirectoryError):
         raise CheckError(
             f"rule 4: {PROTOTYPE}/{version}/ cannot be made; nothing is overwritten"
@@ -652,8 +761,50 @@ def write(root: Path, palette: str | None = None) -> int:
         copied[ICONS[0]] = ICONS[1]
     for name, source in copied.items():
         (folder / name).write_bytes(source.read_bytes())  # byte-equal to the kit's file
+    for name in sorted(n for n in out if "--" in n and bodies is not None and n not in bodies):
+        screen, state = name[:-5].split("--", 1)
+        print(f"not composed: {screen}/{state}")
     print(f"wrote {PROTOTYPE}/{version}/")
     if theme_out is not None:
         (root / THEME).write_text(theme_out, encoding="utf-8")
         print(note)
     return 0
+
+
+def draft(root: Path) -> str:
+    """The newest version folder that holds only `screens/`, the one to compose (rule 4)."""
+    folder = root / PROTOTYPE
+    found = sorted(
+        (int(m.group(1)), p.name)
+        for p in (folder.iterdir() if folder.is_dir() else [])
+        if p.is_dir() and (m := VERSION.match(p.name))
+    )
+    if not found:
+        raise CheckError(f"rule 4: no version folder of {PROTOTYPE}/ holds {SCREENS}/ to compose")
+    version = found[-1][1]
+    held = {p.name for p in (folder / version).iterdir()}
+    if held != {SCREENS} or design_signoff.signed_off(root, version):
+        raise CheckError(
+            f"rule 4: {PROTOTYPE}/{version}/ is written or signed off; it is never recomposed"
+        )
+    return version
+
+
+def composed(root: Path) -> tuple[str, dict[str, str]]:
+    """Brief #2281 answer 1: the draft version and its bodies, each kept to the library."""
+    work = playbook_format.declaration(root)[0]
+    if work not in SCREEN_FORMS:
+        raise CheckError("rule 4: composition is for [delivery] work_type mobile or web-app")
+    agreed(root)
+    version = draft(root)
+    classes = allowed_classes()
+    bodies: dict[str, str] = {}
+    for path in sorted((root / PROTOTYPE / version / SCREENS).glob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        check = Body(classes)
+        check.feed(text)
+        check.close()
+        if check.problem:
+            raise CheckError(f"rule 4: {path.stem}: the body holds {check.problem}")
+        bodies[path.name] = text.strip("\n")
+    return version, bodies
