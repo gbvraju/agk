@@ -6,7 +6,7 @@
 - Related: brief #2282, SPEC-0037 rules 7, 8 and 9, amendment 289, ADR-0944, ADR-0945, ADR-0905, ADR-0512, SPEC-0077, plan #661
 - Requirements: REQ-044
 
-Protected classes: `kit/`, `scripts/agk/`, `skills/`, `tests/kit/`, `tests/kit_dev/`
+Protected classes: `agk.toml`, `kit/`, `scripts/agk/`, `skills/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 
