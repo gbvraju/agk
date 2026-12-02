@@ -546,6 +546,7 @@ tests = [
   "tests/kit/test_conductor_start_wake.py",
   "tests/kit/test_light_reprove.py",
   "tests/kit/test_conductor_tells.py",
+  "tests/kit/test_conductor_merge_ask.py",
 ]
 [[testing.map]]
 code = "scripts/agk/config.py"
@@ -916,6 +917,7 @@ tests = [
   "tests/kit/test_kit_repo_local_mode.py",
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
+  "tests/kit/test_conductor_merge_ask.py",
 ]
 [[testing.map]]
 code = "scripts/agk/measures.py"
@@ -1400,6 +1402,7 @@ tests = [
   "tests/kit_dev/test_uninstall.py",
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
+  "tests/kit/test_conductor_merge_ask.py",
 ]
 [[testing.map]]
 code = "scripts/agk/session_plan.py"
@@ -1506,6 +1509,7 @@ tests = [
   "tests/kit/test_autopilot_supervisor.py", "tests/kit/test_kit_defect_report.py",
   "tests/kit/test_steward_fix_brief.py", "tests/kit/test_layers_draft.py", "tests/kit/test_domain_grill.py",
   "tests/kit/test_packs_mcp.py", "tests/kit/test_root_cause.py",
+  "tests/kit/test_conductor_merge_ask.py",
 ]
 [[testing.map]]
 code = "scripts/agk/steward_voice.py"

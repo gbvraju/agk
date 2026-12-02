@@ -1,0 +1,1 @@
+- Conductor: an `Owner needed:` that names a `merge_cleared.py` merge in any form but `--pr <n> --owner` (a `--sha` line, quoted or not) is refused before it is posted, so a merge ask is always handed over and never parks the cleared head; the conductor's role file and run text give the one merge-ask line (brief #2287, ADR-0949)

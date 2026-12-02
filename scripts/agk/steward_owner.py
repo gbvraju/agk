@@ -187,6 +187,10 @@ UNDO = re.compile(r"Undo: (one-way|two-way) (\w+): \S.*")
 KIT_WORD = re.compile(r"\bkit\b", re.IGNORECASE)
 PROJECTS = re.compile(r"\bprojects?\b", re.IGNORECASE)
 KIT_ITEM = "refused: a kit finding goes to the kit: steward_owner.py defect (setting: Affects:)"
+# Brief #2287 (ADR-0949): a merge line in an ask is the owner command alone, so the owner wait
+# hands it over (`session.owner_command`, ADR-0722) and never parks the cleared head it names.
+MERGE_LINE = re.compile(r"merge_cleared\.py\b.*?(--pr|--sha)\b")
+MERGE_ASK = "refused: a merge ask names the owner command (setting: Owner needed:)"
 STEWARDS_DOOR = (
     "refused: a two-way door of the decision policy: ask the steward as Question: for the "
     f"maintainers (setting: {DOORS})"
@@ -293,7 +297,16 @@ def packet_check(root: Path | None, text: str) -> str | None:
             root = repo_root()
         except CheckError:
             root = Path.cwd()
+    if merge_ask_problem(text):
+        return MERGE_ASK
     return packet_problem(text, brief_study.is_kit(root), decision_doors(root)[0])
+
+
+def merge_ask_problem(text: str) -> bool:
+    """True when a line of TEXT names a merge by `merge_cleared.py` other than its owner form
+    (`--pr <n> --owner`, no `--sha`), quoted or not (brief #2287 answers 1 and 5, Q-2287-1)."""
+    lines = [x for x in text.splitlines() if MERGE_LINE.search(x)]
+    return any("--sha" in x or "--owner" not in x for x in lines)
 
 
 def chat_form(sentence: str, packet: str) -> str:
