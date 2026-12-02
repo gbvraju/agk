@@ -139,10 +139,12 @@ tool shows as `waiting` with what to install, and step 5 installs it on the plan
    ```
 
    For each `waiting` step tell the person what its note says: the GitHub and Claude sign-ins are the normal sign-ins
-   in the browser, in the `AGK shell (WSL)` tab of Windows Terminal. When a step needs a restart of Windows or a new
-   window, or the last line starts `stop:`, say so and stop; the next `/agk:setup` resumes. The `scheduler` row waits
-   until the settings change of step 6 (the WSL launch adapter) is merged; then the next `/agk:setup` adds the one
-   scheduler task through the same script. For me only, there is no scheduler task.
+   in the browser, where the note says: the `AGK shell (WSL)` tab once it shows, else a new tab after `wsl -d <distro>`.
+   When `distro` offers the person's existing Ubuntu, ask which they want and pass `--answer distro=<name>`. When a
+   step needs a restart of Windows or of Windows Terminal, say that this window closes and the person then types
+   `claude --agent agk:steward` in the project folder, then hi; when the last line starts `stop:`, say so and stop;
+   the next `/agk:setup` resumes. The `scheduler` row waits until the settings change of step 6 (the WSL launch
+   adapter) is merged; then the next `/agk:setup` adds the one scheduler task through the same script. For me only, there is no scheduler task.
 
 8. For the steward or a script, the same table is `--json`: `steps` (`step`, `result`, `note`), `pending`, `roles` and
    `builders`.

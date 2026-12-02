@@ -63,6 +63,9 @@ $script:Engines = $null
 $WslTask = 'AGK conductor watchdog (WSL)'
 $WindowsTask = 'AGK conductor watchdog'
 $AutopilotTask = 'agk-autopilot (WSL)'
+$script:DistroNamed = $PSBoundParameters.ContainsKey('Distro')   # -Distro given: no offer of an existing Ubuntu
+# A step that needs Windows Terminal or Windows restarted says what closes (brief #2273 answer 5).
+$Reopen = 'this window closes; afterwards open your project folder and type  claude --agent agk:steward , then hi'
 
 function Say([string]$Text, [string]$Color = 'Gray') {
     if (-not $Json) { Write-Host $Text -ForegroundColor $Color }
@@ -238,13 +241,13 @@ function Test-WindowsEngine([bool]$WantRunning) {
 }
 function Stop-WindowsEngine {
     if ($Engine -eq 'podman') { & podman machine stop *> $null; return 'the Podman machine on Windows is stopped (not removed)' }
-    return 'quit Docker Desktop (it stays installed) so one engine holds the ports'
+    return 'quit Docker Desktop on Windows (it stays installed) so one engine holds the ports'
 }
 function Start-WindowsEngine {
     if ($Engine -eq 'podman') { & podman machine start *> $null; return 'the Podman machine on Windows started' }
     & wsl.exe -d $Distro -u root -- systemctl stop docker.service docker.socket *> $null
     Start-Process $desktopExe
-    return 'Docker Engine inside WSL stopped (still installed), then Docker Desktop started'
+    return 'Docker Engine inside WSL stopped (still installed), then Docker Desktop started on Windows'
 }
 
 if ($Back) {
@@ -253,10 +256,27 @@ if ($Back) {
     Finish
 }
 
-if (-not (Invoke-Step -Name 'wsl' -Done { & wsl.exe --status *> $null; $LASTEXITCODE -eq 0 } -Do { 'in an Administrator PowerShell run  wsl --install --no-distribution  then restart Windows' } -Otherwise 'waiting')) { Finish }
+if (-not (Invoke-Step -Name 'wsl' -Done { & wsl.exe --status *> $null; $LASTEXITCODE -eq 0 } -Do { "in an Administrator PowerShell run  wsl --install --no-distribution  then restart Windows: $Reopen" } -Otherwise 'waiting')) { Finish }
 
 function Get-Distros { (& wsl.exe -l -q) -replace "`0", '' | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
-if (-not (Invoke-Step -Name 'distro' -Done { (Get-Distros) -contains $Distro } -Do { Start-Process wsl.exe -ArgumentList "--install -d $Distro"; "a window installs $Distro and asks you for a new Linux user name: create it, close the window, then run /agk:wsl again" } -Otherwise 'waiting')) { Finish }
+# The person's own Ubuntu 22.04 or 24.04 is offered before any install (brief #2273 answer 3, Q-2273-1); a separate one
+# is installed only when the person names it with -Distro. A distribution named Ubuntu of another release is not offered.
+function Get-ExistingUbuntu {
+    $have = @(Get-Distros)
+    foreach ($name in @('Ubuntu', 'Ubuntu-24.04', 'Ubuntu-22.04')) {
+        if ($have -notcontains $name) { continue }
+        $v = [string]((& wsl.exe -d $name -- sh -c '. /etc/os-release && echo $VERSION_ID') | Select-Object -First 1); if ($v.Trim() -in @('22.04', '24.04')) { return $name }
+    }
+    return ''
+}
+$script:Offer = ''
+if (-not $script:DistroNamed -and (Get-Distros) -notcontains $Distro) { $script:Offer = Get-ExistingUbuntu }
+function Set-Distro {
+    if ($script:Offer) { return "use your existing Ubuntu (recommended) or a separate one for AGK: run /agk:wsl with -Distro $($script:Offer) for yours (on WSL 1 it is converted to WSL 2), or with -Distro $Distro for a separate one; nothing was installed" }
+    Start-Process wsl.exe -ArgumentList "--install -d $Distro"
+    return "a window installs $Distro and asks you for a new Linux user name: create it, close the window, then run /agk:wsl again"
+}
+if (-not (Invoke-Step -Name 'distro' -Done { (Get-Distros) -contains $Distro } -Do { Set-Distro } -Otherwise 'waiting')) { Finish }
 
 function Test-Wsl2 { ((& wsl.exe -l -v) -replace "`0", '') -match "^\*?\s*$([regex]::Escape($Distro))\s+\S+\s+2\s*$" }
 if (-not (Invoke-Step -Name 'wsl2' -Done { [bool](Test-Wsl2) } -Do { & wsl.exe --set-version $Distro 2 *> $null; "converted $Distro to WSL 2" })) { Finish }
@@ -276,6 +296,7 @@ $script:ProjectDir = "/home/$($script:LinuxUser)/work/$ProjectName"
 
 # --- .wslconfig ----------------------------------------------------------------------------------------------------
 $totalGB = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+if ($WslMemoryGB -lt 0 -or ($WslMemoryGB -gt 0 -and $WslMemoryGB -lt 6)) { Add-Result 'wslconfig' 'failed' 'refused: at least 6 GB is needed (setting: -WslMemoryGB)'; Finish }
 $script:MemoryGB = if ($WslMemoryGB -gt 0) { $WslMemoryGB } else { [math]::Max(6, $totalGB - 5) }
 $lines = @('[wsl2]', "memory=$($script:MemoryGB)GB", "swap=${WslSwapGB}GB")
 if ($build -ge 22621) { $lines += @('networkingMode=mirrored', 'autoProxy=true', 'dnsTunneling=true') }
@@ -287,7 +308,7 @@ function Set-WslConfig {
     if (Test-Path $cfg) { Copy-Item $cfg "$cfg.bak-$(Get-Date -Format yyyyMMddHHmmss)" }
     [IO.File]::WriteAllText($cfg, $wanted, (New-Object Text.UTF8Encoding $false))
     $script:Restart = $true
-    return "memory $($script:MemoryGB) of $totalGB GB (an earlier file is kept as a backup)"
+    return "memory $($script:MemoryGB) of $totalGB GB; this limit applies to every Linux on this computer, not only $Distro (an earlier file is kept as a backup)"
 }
 Invoke-Step -Name 'wslconfig' -Done { Test-WslConfig } -Do { Set-WslConfig } | Out-Null
 
@@ -388,10 +409,11 @@ set_nodejs() {
 
 has_podman() {
   [ "${AGK_PODMAN:-1}" = 0 ] || [ "${AGK_ENGINE:-podman}" != podman ] && return 0
-  command -v podman >/dev/null && grep -q "^$AGK_USER:" /etc/subuid && grep -q "^$AGK_USER:" /etc/subgid
+  command -v podman >/dev/null && command -v podman-compose >/dev/null && grep -q "^$AGK_USER:" /etc/subuid && grep -q "^$AGK_USER:" /etc/subgid
 }
 set_podman() {
-  command -v podman >/dev/null || apt-get install -y -qq podman >/dev/null
+  # podman-compose with the engine, as root in the same apt-get step: no second password (brief #2273 answer 2)
+  { command -v podman >/dev/null && command -v podman-compose >/dev/null; } || apt-get install -y -qq podman podman-compose >/dev/null
   grep -q "^$AGK_USER:" /etc/subuid || usermod --add-subuids 100000-165535 "$AGK_USER"
   grep -q "^$AGK_USER:" /etc/subgid || usermod --add-subgids 100000-165535 "$AGK_USER"
 }
@@ -434,7 +456,7 @@ step docker has_docker set_docker
 exit 0
 '@
 # Never two engines on one port: Docker Engine inside WSL waits until Docker Desktop's engine is stopped.
-if (-not (Invoke-Step -Name 'one_engine' -Done { $Engine -ne 'docker' -or -not (Test-DesktopRunning) } -Do { 'Docker Desktop is running: quit it (it stays installed) so one engine holds the ports, then run /agk:wsl again' } -Otherwise 'waiting')) { Finish }
+if (-not (Invoke-Step -Name 'one_engine' -Done { $Engine -ne 'docker' -or -not (Test-DesktopRunning) } -Do { 'Docker Desktop is running on Windows: quit it (it stays installed) so one engine holds the ports, then run /agk:wsl again' } -Otherwise 'waiting')) { Finish }
 $check = if ($Status) { '1' } else { '0' }
 $rootless = if ($DockerRootless) { '1' } else { '0' }
 $podmanFlag = if ($SkipPodman) { '0' } else { '1' }
@@ -453,10 +475,24 @@ Invoke-Step -Name 'restart' -Done { -not $script:Restart } -Do { & wsl.exe --shu
 # Docker Desktop's WSL integration, when chosen: Desktop is detected, never installed.
 function Test-DesktopWsl { & wsl.exe -d $Distro -u $script:LinuxUser -- docker version *> $null; $LASTEXITCODE -eq 0 }
 function Set-DesktopWsl {
-    if (-not $script:Engines.desktop) { return 'Docker Desktop is not installed here: run /agk:wsl with -Engine docker or podman' }
-    return "in Docker Desktop, Settings, Resources, WSL integration, turn on $Distro, then run /agk:wsl again"
+    if (-not $script:Engines.desktop) { return 'Docker Desktop is not installed on Windows: run /agk:wsl with -Engine docker or podman' }
+    return "in Docker Desktop on Windows, Settings, Resources, WSL integration, turn on $Distro, then run /agk:wsl again"
 }
 Invoke-Step -Name 'desktop_wsl' -Done { $Engine -ne 'docker-desktop' -or $SkipPodman -or (Test-DesktopWsl) } -Do { Set-DesktopWsl } -Otherwise 'waiting' | Out-Null
+
+# --- Windows Terminal's AGK tabs: named only once Windows Terminal lists them (brief #2273 answer 4, Q-2273-2) -------
+# (verify: Windows Terminal copies the profiles it loaded from a fragment into its settings.json profiles list)
+function Test-TerminalTabs {
+    $files = @('Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json',
+        'Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json',
+        'Microsoft\Windows Terminal\settings.json') | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ } | Where-Object { Test-Path $_ }
+    foreach ($f in $files) {
+        $names = @(try { ((Get-Content $f -Raw) | ConvertFrom-Json).profiles.list.name } catch { })
+        if (($names -contains 'AGK steward (WSL)') -and ($names -contains 'AGK conductor (WSL)') -and ($names -contains 'AGK shell (WSL)')) { return $true }
+    }
+    return $false
+}
+$script:Shell = if (Test-TerminalTabs) { 'the AGK shell (WSL) tab' } else { "a new terminal tab after you type  wsl -d $Distro" }
 
 # --- the GitHub sign-in: the normal browser sign-in ----------------------------------------------------------------
 function Test-GitHub { & wsl.exe -d $Distro -u $script:LinuxUser -- gh auth status *> $null; $LASTEXITCODE -eq 0 }
@@ -466,7 +502,7 @@ function Set-GitHub {
         & wsl.exe -d $Distro -u $script:LinuxUser -- gh auth login --hostname github.com --git-protocol https --web | Out-Host
         & wsl.exe -d $Distro -u $script:LinuxUser -- gh auth setup-git | Out-Null
     }
-    return 'open the AGK shell (WSL) tab, run  gh auth login --web  and approve in your browser'
+    return "in $($script:Shell), run  gh auth login --web  and approve in your browser"
 }
 Invoke-Step -Name 'github_signin' -Done { Test-GitHub } -Do { Set-GitHub } -Otherwise 'waiting' | Out-Null
 
@@ -479,6 +515,7 @@ export PATH="$HOME/.local/bin:$PATH"
 [ "${AGK_ROOTLESS:-0}" = 1 ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 [ -f /etc/profile.d/agk-ca.sh ] && . /etc/profile.d/agk-ca.sh
 BASE="$(dirname "$AGK_DIR")"
+AGK_SHELL="${AGK_SHELL:-a new terminal tab}"   # where the person types: the AGK tab only once it shows (brief #2273)
 
 # step ID CHECK DO [RESULT]: the check first; the action only when it fails; RESULT (failed) when it still fails.
 step() {
@@ -509,7 +546,7 @@ has_claude_code() { command -v claude >/dev/null; }
 set_claude_code() {
   curl -fsSL https://claude.ai/install.sh | bash >/dev/null 2>&1
   grep -q 'HOME/.local/bin' "$HOME/.bashrc" || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-  echo "Claude Code did not install: run  curl -fsSL https://claude.ai/install.sh | bash  in the AGK shell"
+  echo "Claude Code did not install: run  curl -fsSL https://claude.ai/install.sh | bash  in $AGK_SHELL"
 }
 
 has_clone() { [ -d "$AGK_DIR/.git" ]; }
@@ -589,7 +626,7 @@ set_playwright() {
 }
 
 has_podman_check() { [ "${AGK_PODMAN:-1}" = 0 ] || [ "${AGK_ENGINE:-podman}" != podman ] || podman info >/dev/null 2>&1; }
-set_podman_check() { podman system migrate >/dev/null 2>&1; echo "run  podman info  in the AGK shell to see the error"; }
+set_podman_check() { podman system migrate >/dev/null 2>&1; echo "run  podman info  in $AGK_SHELL to see the error"; }
 
 step git_config has_git_config set_git_config
 step claude_code has_claude_code set_claude_code
@@ -606,21 +643,30 @@ has_docker_rootless() {
 }
 set_docker_rootless() {
   dockerd-rootless-setuptool.sh install >/dev/null 2>&1 \
-    || { echo "run  dockerd-rootless-setuptool.sh install  in the AGK shell"; return 1; }
+    || { echo "run  dockerd-rootless-setuptool.sh install  in $AGK_SHELL"; return 1; }
   grep -q DOCKER_HOST "$HOME/.bashrc" || echo "export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock" >> "$HOME/.bashrc"
 }
-# One container and one compose service with the chosen engine (brief #1379 answer 5).
+# The check service's own exit, read from the engine (brief #2273): `Exited (0) ...` gives 0; no container, nothing.
+# (verify: podman-compose 1.0.6 sets the com.docker.compose.project label as Docker Compose does)
+service_exit() {
+  "$1" ps -a --filter label=com.docker.compose.project=agkcheck --format '{{.Status}}' 2>/dev/null \
+    | sed -n 's/^Exited (\([0-9]*\)).*/\1/p' | head -1
+}
+# One container and one compose service with the chosen engine (brief #1379 answer 5). The compose service passes on
+# the container's own exit 0, whatever the helper's exit (podman-compose 1.0.6 exits 255 after a good run, #2271).
 has_engine_check() {
   [ "${AGK_PODMAN:-1}" = 0 ] && return 0
-  local e f; e="$(engine_cmd)"; f="$HOME/.cache/agk/compose-check.yaml"
+  local e f code; e="$(engine_cmd)"; f="$HOME/.cache/agk/compose-check.yaml"
   mkdir -p "$HOME/.cache/agk"
   printf 'services:\n  check:\n    image: docker.io/library/hello-world\n' > "$f"
   "$e" run --rm docker.io/library/hello-world >/dev/null 2>&1 || return 1
-  "$e" compose -f "$f" up --abort-on-container-exit >/dev/null 2>&1 || return 1
-  "$e" compose -f "$f" down >/dev/null 2>&1
+  "$e" compose -f "$f" -p agkcheck up --abort-on-container-exit >/dev/null 2>&1; code=$?
+  [ "$code" = 0 ] || code="$(service_exit "$e")"
+  "$e" compose -f "$f" -p agkcheck down >/dev/null 2>&1
+  [ "$code" = 0 ]
 }
 set_engine_check() {
-  echo "run  $(engine_cmd) run --rm hello-world  and  $(engine_cmd) compose version  in the AGK shell; podman compose needs podman-compose"
+  echo "run  $(engine_cmd) run --rm hello-world  and  $(engine_cmd) compose version  in $AGK_SHELL; podman compose needs podman-compose"
 }
 
 step podman_check has_podman_check set_podman_check
@@ -639,11 +685,11 @@ exit 0
 '@
 Say 'Your Linux user...'
 $userLinux = Write-LinuxScript 'agk-wsl-user.sh' $userScript
-Invoke-Phase $script:LinuxUser $userLinux @("AGK_GIT_NAME=$GitName", "AGK_GIT_EMAIL=$GitEmail", "AGK_REPO=$ownerRepo", "AGK_DIR=$($script:ProjectDir)", "AGK_PODMAN=$podmanFlag", "AGK_ENGINE=$Engine", "AGK_ROOTLESS=$rootless", "AGK_PLAYWRIGHT=$playFlag", "AGK_WEBDIR=$WebDir", "AGK_CHECK_ONLY=$check")
+Invoke-Phase $script:LinuxUser $userLinux @("AGK_GIT_NAME=$GitName", "AGK_GIT_EMAIL=$GitEmail", "AGK_REPO=$ownerRepo", "AGK_DIR=$($script:ProjectDir)", "AGK_PODMAN=$podmanFlag", "AGK_ENGINE=$Engine", "AGK_ROOTLESS=$rootless", "AGK_PLAYWRIGHT=$playFlag", "AGK_WEBDIR=$WebDir", "AGK_SHELL=$($script:Shell)", "AGK_CHECK_ONLY=$check")
 
 # --- the Claude sign-in: the normal browser sign-in (verify: the runtime keeps it in ~/.claude/.credentials.json) ---
 function Test-Claude { & wsl.exe -d $Distro -u $script:LinuxUser -- test -s "/home/$($script:LinuxUser)/.claude/.credentials.json"; $LASTEXITCODE -eq 0 }
-Invoke-Step -Name 'claude_signin' -Done { Test-Claude } -Do { 'open the AGK shell (WSL) tab, run  claude  once and sign in in your browser' } -Otherwise 'waiting' | Out-Null
+Invoke-Step -Name 'claude_signin' -Done { Test-Claude } -Do { "in $($script:Shell), run  claude  once and sign in in your browser" } -Otherwise 'waiting' | Out-Null
 
 # Playwright's system libraries need root; they follow the project's own Playwright version.
 function Test-PlaywrightLibs {
@@ -666,11 +712,18 @@ $profiles = @(
     [ordered]@{ name = 'AGK shell (WSL)'; commandline = "wsl.exe -d $Distro --cd $($script:ProjectDir)" }
 )
 $fragment = (@{ profiles = $profiles } | ConvertTo-Json -Depth 4)
-function Test-Terminal { (Test-Path $fragFile) -and ((Get-Content $fragFile -Raw) -eq $fragment) }
+$script:FragmentRefused = $false
+function Test-Terminal { $script:FragmentRefused -or ((Test-Path $fragFile) -and ((Get-Content $fragFile -Raw) -eq $fragment)) }
 function Set-Terminal {
-    New-Item -ItemType Directory -Force -Path $fragDir | Out-Null
-    [IO.File]::WriteAllText($fragFile, $fragment, (New-Object Text.UTF8Encoding $false))
-    return 'AGK steward, AGK conductor and AGK shell (restart Windows Terminal to see them)'
+    try {
+        New-Item -ItemType Directory -Force -Path $fragDir -ErrorAction Stop | Out-Null
+        [IO.File]::WriteAllText($fragFile, $fragment, (New-Object Text.UTF8Encoding $false))
+    } catch {
+        $script:FragmentRefused = $true
+        return "the Windows Terminal fragment folder could not be written; open a new tab and type  wsl -d $Distro"
+    }
+    if (Test-TerminalTabs) { return 'the AGK steward, AGK conductor and AGK shell tabs are in the Windows Terminal menu' }
+    return "written for Windows Terminal; restart it to see the AGK tabs: $Reopen. Until they show, open a new tab and type  wsl -d $Distro"
 }
 Invoke-Step -Name 'terminal' -Done { Test-Terminal } -Do { Set-Terminal } | Out-Null
 

@@ -141,6 +141,7 @@ ANSWERS = {  # rule 4's five questions and their choices, in the order asked
     "autopilot": ("off", "assist", "on"), "engine": ("podman", "docker"),
     "windows": ("wsl", "native"),
 }  # fmt: skip
+DISTROS = ("Ubuntu", "Ubuntu-24.04", "Ubuntu-22.04")  # `--answer distro=`: the WSL offer (#2273)
 WHERE = {"hosted": "on GitHub's machines", "local": "on this machine", "personal": "for me only"}
 BRANCH = "agk/setup-settings"
 BACK_BRANCH = "agk/setup-back"
@@ -270,7 +271,7 @@ def read_machine(root: Path) -> dict:
         "tools": {n: tool_version(n) for n in MINIMUM}, "winget": winget_state(),
         "package_manager": next((k for k, v in LINUX_INSTALL.items() if shutil.which(v[0])),
                                 "absent"), "sudo": sudo_ready(),
-        "proxy": proxy_state(os.environ),
+        "proxy": proxy_state(os.environ), "distro": os.environ.get("WSL_DISTRO_NAME"),
         "remote": remote_name(capture(["git", "-C", str(root), "remote", "get-url", "origin"])),
     }  # fmt: skip
 
@@ -547,12 +548,13 @@ def plan_lines(machine: dict, repo: dict, builders: dict, rows: list[dict], role
     mb = download_mb(rows)  # the mobile part's downloads, said before the yes (brief #2185)
     missing += f"; mobile download about {mb / 1000:.1f} GB" if mb else ""
     one = "builder" if builders["figure"] == 1 else "builders"
+    side = wsl.side(m["os"], m.get("wsl"), m.get("distro"))  # where the tools were read (#2273)
     return [
         "Plan:",
         f"  This machine: {m['os']} {m['os_version']}, {memory}, {m.get('cores') or 'unknown'}"
         f" cores, {gb(m.get('disk_free_gb'))} free disk, administrator {admin}.",
         f"  Also: WSL {m.get('wsl')}, winget {m.get('winget')}, proxy {m.get('proxy')}.",
-        f"  Tools: {have or 'none'}; to install: {missing}.",
+        f"  Tools {side}: {have or 'none'}; to install: {missing}.",
         f"  Project: {m.get('remote') or 'not a GitHub clone'}; kit {kit}, execution "
         f"{repo['execution']}, review mode {repo['review_mode'] or 'unset'}.",
         f"  Team: {repo['verdict_authors']} verdict authors, {repo['members']} members; lease "
@@ -599,7 +601,9 @@ def questions(machine: dict, repo: dict, config: dict, builders: dict) -> list[d
         )  # fmt: skip
     if "autopilot" not in config:
         ask("autopilot", "Should the AI start its work by itself: off, assist (it asks you before "
-            "each new task) or on", "assist", "you keep the say before new work starts",
+            "each new task) or on", "assist", "you keep the say before new work starts. Your "
+            "approvals of the design and the plan stay with you whatever you pick; this only "
+            "decides whether building starts by itself after you approve the plan",
         )  # fmt: skip
     tools = machine.get("tools", {})
     if repo["engines"] and not (tools.get("podman") or tools.get("docker")):
@@ -1334,6 +1338,8 @@ def wsl_path(root: Path, machine: dict, config: dict, answers: dict, yes: bool) 
     with tempfile.TemporaryDirectory() as folder:
         state = Path(folder) / "wsl-state.json"
         flags = ["-Engine", engine]
+        if answers.get("distro"):  # the person's pick of the offered Ubuntu (brief #2273 answer 3)
+            flags += ["-Distro", answers["distro"]]
         checked = wsl_pass(root, ["-Status", *flags], state)
         if checked is None:
             no = "stop: wsl_setup.ps1 gave no table: install PowerShell 7, then run /agk:setup"
@@ -1816,7 +1822,7 @@ def main(argv: list[str] | None = None) -> int:
     answers = dict(a.split("=", 1) for a in args.answer if "=" in a)
     today = args.date or datetime.now(UTC).date().isoformat()
     bad = len(answers) != len(args.answer) or not wsl.DATE_RE.match(today)
-    if bad or any(v not in ANSWERS.get(k, ()) for k, v in answers.items()):
+    if bad or any(v not in {**ANSWERS, "distro": DISTROS}.get(k, ()) for k, v in answers.items()):
         print("usage: --answer ID=CHOICE with an ID and a choice of setup.py ask", file=sys.stderr)
         return 2
     root = Path(args.root or ".").resolve()
