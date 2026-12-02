@@ -915,6 +915,106 @@ def icon_problems(root: Path, version: str) -> list[str]:
     return out
 
 
+# --- the look of the latest phone version (brief #2282, ADR-0947) --------------------------------
+
+PLACEHOLDER_NAME = re.compile(
+    r"(?i)\b(?:john doe|jane doe|acme|your (?:app|brand|company|product) name|app name|"
+    r"company name|brand name|placeholder|sample text)\b"
+)
+CONTENT_TAGS = frozenset("a ul ol li div p span section nav h1 h2 h3 h4 h5 h6".split())
+
+
+class Look(HTMLParser):
+    """Of a page: whether its main content is only plain links, its tabs without an icon, its
+    visible text and whether it holds the phone frame."""
+
+    VOID = Frame.VOID
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, set[str]]] = []
+        self.links = 0
+        self.other = False  # main holds content beyond plain links and headings
+        self.bare_tabs = 0
+        self.framed = False
+        self.text: list[str] = []
+        self._tab: list[bool] = []  # per open tab: has it an icon
+
+    def _inside(self, mark: str) -> bool:
+        return any(mark in marks for _, marks in self.stack)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        classes = set(str(found.get("class") or "").split())
+        if "phone-frame" in classes:
+            self.framed = True
+        if self._inside("main"):
+            if tag == "a" and not classes:
+                self.links += 1
+            elif tag not in CONTENT_TAGS or (tag == "a" and classes):
+                self.other = True
+        if tag == "svg" and self._tab:
+            self._tab[-1] = True
+        if tag in self.VOID:
+            return
+        marks = classes | ({"main"} if tag == "main" else set())
+        if "tab" in classes and self._inside("tab-bar"):
+            marks.add("open-tab")
+            self._tab.append(False)
+        self.stack.append((tag, marks))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.VOID or not self.stack:
+            return
+        _, marks = self.stack.pop()
+        if "open-tab" in marks and self._tab and not self._tab.pop():
+            self.bare_tabs += 1
+
+    def handle_data(self, data: str) -> None:
+        if self.stack and self.stack[-1][0] in ("script", "style"):
+            return
+        self.text.append(data)
+        inside = [t for t, _ in self.stack]
+        if "main" in {m for _, ms in self.stack for m in ms} and data.strip():
+            if "a" not in inside and not any(re.fullmatch(r"h[1-6]", t) for t in inside):
+                self.other = True
+
+
+def look_problems(root: Path, version: str) -> list[str]:
+    """Brief #2282 (SPEC-0037 rule 7 by amendment 289): of the latest phone version of a mobile
+    project that is not signed off, a screen outside the phone frame (when the version is not a
+    framed one, which `frame_problems` checks), a screen whose main content is only plain links, a
+    bottom tab without an icon and a placeholder name, naming the screen. [] for any other."""
+    folder = root / PROTOTYPE / version
+    if (
+        not mobile_project(root)
+        or not phone_version(folder)
+        or not is_latest(root, version)
+        or design_signoff.signed_off(root, version)
+    ):
+        return []
+    framed = framed_version(root, version)
+    out: list[str] = []
+    for path in sorted(folder.glob("*.html")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # version_problems names it
+        page = Look()
+        page.feed(text)
+        page.close()
+        where = f"rule 7: {PROTOTYPE}/{version}/{path.stem}"
+        if not framed and not page.framed:
+            out.append(f"{where}: the screen is not inside the phone frame")
+        if page.links and not page.other:
+            out.append(f"{where}: the screen's main content is only plain links")
+        if page.bare_tabs:
+            out.append(f"{where}: a tab of the bottom tab bar has no icon")
+        if PLACEHOLDER_NAME.search(" ".join(page.text)):
+            out.append(f"{where}: the screen holds a placeholder name")
+    return out
+
+
 def version_problems(root: Path, version: str) -> list[str]:
     """The problems of `docs/design/prototype/<version>/`; an empty list when it passes."""
     folder = root / PROTOTYPE / version

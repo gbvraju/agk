@@ -91,11 +91,21 @@ KIT = Path(__file__).resolve().parents[2]
 TEMPLATES = KIT / "kit" / "templates"
 USAGE = (
     "usage: design.py prototype | screenshots --folder FOLDER | screenshots --version v<n>"
-    " | inventory | import <folder> | theme | palettes  [--root DIR] [--palette NAME]"
+    " | inventory | import <folder> | theme | palettes | review [--version v<n> --score N|not-run]"
+    "  [--root DIR] [--palette NAME]"
 )
-COMMANDS = ("prototype", "write", "screenshots", "inventory", "import", "theme", "palettes")
+COMMANDS = (
+    "prototype",
+    "write",
+    "screenshots",
+    "inventory",
+    "import",
+    "theme",
+    "palettes",
+    "review",
+)
 WRITE_REFUSAL = "rule 12: a new mockup folder is not written; use /agk:design prototype"
-FLAGS = ("--root", "--name", "--date", "--theme-file", "--folder", "--version", "--palette")
+FLAGS = ("--root", "--name", "--date", "--theme-file", "--folder", "--version", "--palette", "--score")
 FOLDER = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$")
 MOCKUPS = "docs/design/mockups"
 THEME = "docs/design/theme.md"
@@ -487,6 +497,18 @@ def scripted_one_page(root: Path, version: str) -> str | None:
     )
 
 
+def cmd_review(root: Path, opts: dict[str, str]) -> int:
+    """`design.py review`: write a version's `reviewed:` line, or print the next step (brief #2282)."""
+    import design_review
+
+    if "version" in opts or "score" in opts:
+        if "version" not in opts or "score" not in opts:
+            raise UsageError("review takes --version and --score together")
+        print(design_review.set_review(root, opts["version"], opts["score"]))
+    print(design_review.next_step(root))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] not in COMMANDS:
@@ -519,6 +541,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_theme(root, opts)
         if args[0] == "palettes":
             return cmd_palettes(root, opts)
+        if args[0] == "review":
+            return cmd_review(root, opts)
         if source is not None:
             return cmd_import(root, source, opts)
         return cmd_screenshots(root, opts)

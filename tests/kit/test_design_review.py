@@ -178,9 +178,9 @@ def test_req044_render_false_skips_the_screenshots_and_reads_not_run(tmp_path, m
     assert {e["result"] for e in review_record(tmp_path)["entries"]} == {"not run"}
 
 
-def test_req044_a_library_version_writes_no_review_shots(tmp_path, monkeypatch):
+def test_req044_an_api_service_version_writes_no_review_shots(tmp_path, monkeypatch):
     """REQ-044: brief #2282 answer 5 (other work types keep today's screenshots)."""
-    prototype(project(tmp_path, "library"))
+    prototype(project(tmp_path, "api-service"))
     monkeypatch.setattr(design_render, "find_browser", lambda: None)
     assert design_render.reflow(tmp_path, "v1") == 0
     assert review_record(tmp_path)["entries"] == []
@@ -248,7 +248,7 @@ def test_req044_the_skill_hands_over_only_with_a_review_line():
         "design-review.md",
         "reviewed: <score>/12",
         "reviewed: not run",
-        "design.py review",
+        "review --version <version> --score <score>",
         "three phone screenshots",
         "9 of 12",
         "advice",
