@@ -1362,7 +1362,9 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     and only while #b is an open issue (not a pull request) labelled `agk-brief`. The router posts
     one comment on it that names the pull request and the merge commit, unless one for this pull
     request is there already, then closes it as completed, and removes its label `agk:taken`
-    (brief #2309; a failed removal is one `note:` line). It touches no other issue."""
+    (brief #2309; a failed removal is one `note:` line). A brief GitHub's own `Closes #b` already
+    closed, still labelled `agk-brief` and `agk:taken`, gets that one DELETE and nothing else: no
+    comment, no close (brief #2315, ADR-0958). It touches no other issue."""
     pr = gh(f"repos/{repo}/pulls/{n}")
     if not isinstance(pr, dict):
         raise CheckError(f"rule 8: pull request #{n} cannot be read")
@@ -1375,9 +1377,17 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     if not isinstance(issue, dict):
         raise CheckError("rule 8: the brief a merged pull request finishes cannot be read")
     labels = {str((x or {}).get("name")) for x in issue.get("labels") or []}
-    if "pull_request" in issue or issue.get("state") != "open" or "agk-brief" not in labels:
+    if "pull_request" in issue or "agk-brief" not in labels:
         return None
     taken = "agk:taken" in labels  # brief #2309 (ADR-0955): the close takes the take's mark
+    if issue.get("state") != "open":  # brief #2315 (ADR-0958): GitHub's keyword closed it first
+        if not taken:
+            return None
+        if dry:
+            print(f"#{brief} would lose the label agk:taken")
+            return brief
+        untake(repo, brief)
+        return brief
     if dry:
         print(f"#{brief} would be closed (finished by #{n})")
         if taken:
@@ -1397,10 +1407,21 @@ def finish_brief(repo: str, n: int, dry: bool) -> int | None:
     print(f"#{brief} closed (finished by #{n})")
     if taken:
         try:
-            write(f"repos/{repo}/issues/{brief}/labels/agk%3Ataken", method="DELETE")
-        except (CheckError, ReadOnly):
+            untake(repo, brief)
+        except ReadOnly:
             print(f"note: the label agk:taken could not be removed from #{brief}; the close stands")
     return brief
+
+
+def untake(repo: str, brief: int) -> None:
+    """Remove the label `agk:taken` from a finished brief with one DELETE; a failure is one `note:`
+    line (brief #2309), and `ReadOnly` goes to the caller (brief #2315 answer 3)."""
+    try:
+        write(f"repos/{repo}/issues/{brief}/labels/agk%3Ataken", method="DELETE")
+    except CheckError:
+        print(f"note: the label agk:taken could not be removed from #{brief}; the close stands")
+        return
+    print(f"#{brief} lost the label agk:taken")
 
 
 def stale_running(repo: str, done: set[int]) -> list[int]:
