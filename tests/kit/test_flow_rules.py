@@ -121,15 +121,22 @@ def test_ac5_the_rules_give_the_hand_off_of_a_finished_builder():
         "session.py claim --session ID --brief N --build X",
         "refuses a build that a live take holds",
         "session.py after --session ID",
-        '`assign = "next"`',
         '`assign = "conductor"`',
-        "`Request: <id> finished #<brief>` or `Request: <id> new`",
-        "session.py watch --assign ID",
         "by a listed verdict author",
         "`Assign: <id> none` and `assign-timeout` end the session",
         "starts nothing on its own",
     ):
         assert phrase in text, phrase
+    # brief #2318 (ADR-0957): the default and the Request: forms moved to the guide's Taking work.
+    guide = (ROOT / "docs" / "guides" / "session-forms.md").read_text(encoding="utf-8")
+    taking = " ".join(guide.split("## Taking work", 1)[1].split("\n## ", 1)[0].split())
+    for phrase in (
+        '`assign = "next"`',
+        "`Request: <id> finished #<brief>` or `Request: <id> new`",
+        "session.py watch --assign ID",
+    ):
+        assert phrase in taking, phrase
+    assert "`docs/guides/session-forms.md`, Taking work" in text
 
 
 def test_ac5_the_conductor_answers_each_request_with_one_assign_line():

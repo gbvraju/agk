@@ -1,0 +1,1 @@
+- Session rules 10, 18 and 32 and the conductor's no-edit rule keep every must and point at one new installed guide, `docs/guides/session-forms.md`, for their command forms (brief #2318)

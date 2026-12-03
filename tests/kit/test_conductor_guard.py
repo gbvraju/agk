@@ -900,7 +900,11 @@ def test_the_agent_names_the_check_before_a_clearing_verdict_and_in_the_guard_li
     assert "python3 scripts/agk/evidence.py check --head <sha>" in local
     assert "before a clearing verdict" in local
     never = next(line for line in agent.splitlines() if line.startswith("- Edit a file"))
-    assert "`evidence.py check`" in never
+    # brief #2318 (ADR-0957): the guard's list moved to the guide's Conductor commands section.
+    assert "`docs/guides/session-forms.md`, Conductor commands" in never
+    guide = (REPO_ROOT / "docs" / "guides" / "session-forms.md").read_text(encoding="utf-8")
+    section = guide.split("## Conductor commands", 1)[1].split("\n## ", 1)[0]
+    assert "`evidence.py check`" in section
 
 
 EVIDENCE_MARK = "setting: execution"
