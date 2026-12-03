@@ -1,10 +1,11 @@
 """REQ-037: brief #2318 (ADR-0957), grounding batch 1.
 
-Session rules 10, 18 and 32 and the conductor's no-edit line keep every must and send their command
-forms and lists to one installed guide, `docs/guides/session-forms.md`. Each shortened rule ends with
-a pointer that names the guide and a section, the section exists, the guide is installed with the
-kit (verbatim and snapshot), the conductor's command list is in the guide word for word and each
-command on it is one the conductor guard names, and the rules held word for word stay unchanged.
+Session rules 10, 18 and 32 and the conductor's no-edit line keep every must and send their
+command forms and lists to one installed guide, `docs/guides/session-forms.md`. Each shortened
+rule ends with a pointer that names the guide and a section, the section exists, the guide is
+installed with the kit (verbatim and snapshot), the conductor's command list is in the guide word
+for word and each command on it is one the conductor guard names, and the rules held word for
+word stay unchanged.
 """
 
 from __future__ import annotations
@@ -17,23 +18,27 @@ ROOT = Path(__file__).resolve().parents[2]
 GUIDE = "docs/guides/session-forms.md"
 POINTER = re.compile(r"`docs/guides/session-forms\.md`, ([A-Z][a-z]+(?: [a-z]+)*)")
 
-# Rule 33 (a safety rule) and two sentences of rule 18 (ADR-0243's merged text, REQ-050) stay as they are.
+# Rule 33 (a safety rule) and two sentences of rule 18 (ADR-0243's merged text, REQ-050) stay
+# as they are.
 RULE_33_START = (
-    "33. A session runs `git fetch origin <default branch>` and then "
-    "`python3 scripts/agk/doctor.py --paused --ref origin/<default branch>` before anything else, and again on "
-    "every wake,"
+    "33. A session runs `git fetch origin <default branch>` and then `python3 "
+    "scripts/agk/doctor.py --paused --ref origin/<default branch>` before anything "
+    "else, and again on every wake,"
 )
 RULE_18_FIRST = (
-    "18. A session finds its next item with `python3 scripts/agk/session.py next --session ID`, which only shows "
-    "the brief it would take, posts nothing and prints the command that takes it; a builder takes a brief only "
-    "with `python3 scripts/agk/session.py claim --session ID --brief N`, which posts one comment and adds the "
-    "label `agk:taken`, and nothing else, or with `next --session ID --take`, which chooses and takes in one step."
+    "18. A session finds its next item with `python3 scripts/agk/session.py next "
+    "--session ID`, which only shows the brief it would take, posts nothing and prints "
+    "the command that takes it; a builder takes a brief only with `python3 "
+    "scripts/agk/session.py claim --session ID --brief N`, which posts one comment and "
+    "adds the label `agk:taken`, and nothing else, or with `next --session ID --take`, "
+    "which chooses and takes in one step."
 )
 RULE_18_BUILD = (
-    "When its pull request merges, a builder whose brief still has a build left, with that build's `Depends-on` "
-    "merged, runs `python3 scripts/agk/session.py claim --session ID --brief N --build X`, which posts "
-    "`taken: <id> <date> build (<x>)` and adds the label `agk:taken`, and refuses a build that a live take holds, "
-    "and starts it from a fresh default branch with `Brief: #n` in the new body."
+    "When its pull request merges, a builder whose brief still has a build left, with "
+    "that build's `Depends-on` merged, runs `python3 scripts/agk/session.py claim "
+    "--session ID --brief N --build X`, which posts `taken: <id> <date> build (<x>)` "
+    "and adds the label `agk:taken`, and refuses a build that a live take holds, and "
+    "starts it from a fresh default branch with `Brief: #n` in the new body."
 )
 
 # The conductor's command list as the no-edit line carried it before brief #2318, word for word.

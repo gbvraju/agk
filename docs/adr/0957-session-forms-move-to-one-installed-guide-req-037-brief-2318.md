@@ -28,7 +28,8 @@ pointed there would name a file the project lacks (`Q-2318-1`).
 3. **Left as they are.** Rule 33 (a safety rule held byte for byte), the first sentence of rule 18 (session rule 5 merged
    word for word, ADR-0243) and its build sentence (REQ-050) are unchanged (`Q-2318-2`).
 4. **The budget goes down.** `config/rule-budget.txt` reads `config/session-rules.md 3500 38` and
-   `.claude/agents/conductor.md 4607 37`.
+   `.claude/agents/conductor.md 4607 37`, and the ceiling of `tests/kit/test_rule_budget.py` falls from 14928 to
+   14795 words, 194 rule lines.
 5. **Tests.** `tests/kit/test_rule_guide_pointers.py` holds that each shortened rule points at a section that exists,
    that the guide is installed, that the Conductor commands section holds the list word for word and that each script
    command on it is one the conductor guard names, and that the held rules are unchanged. The two pins of
