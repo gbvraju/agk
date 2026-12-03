@@ -142,7 +142,7 @@ TAKEN_PATH = f"repos/{REPO}/issues/{BRIEF}/labels/agk%3Ataken"
 
 
 def test_a_brief_already_closed_only_loses_its_taken_mark(proj, stub, tmp_path):
-    """REQ-041 brief #2315 answer 1: GitHub's `Closes #n` closed it first; one DELETE, nothing else."""
+    """REQ-041 brief #2315 answer 1: GitHub closed it first; one DELETE, nothing else."""
     merged_pull(stub, 7, FINISHING)
     brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
     proc = run_router(proj, stub, tmp_path, "pull_request", closed())
