@@ -138,11 +138,88 @@ def test_the_merge_is_read_from_github_not_from_the_event(proj, stub, tmp_path):
     assert stub.writes() == []
 
 
-def test_a_brief_already_closed_is_left_alone(proj, stub, tmp_path):
+TAKEN_PATH = f"repos/{REPO}/issues/{BRIEF}/labels/agk%3Ataken"
+
+
+def test_a_brief_already_closed_only_loses_its_taken_mark(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 1: GitHub's `Closes #n` closed it first; one DELETE, nothing else."""
+    merged_pull(stub, 7, FINISHING)
+    brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
+    proc = run_router(proj, stub, tmp_path, "pull_request", closed())
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert [w[:2] for w in stub.writes()] == [["DELETE", TAKEN_PATH]]
+    assert f"#{BRIEF} lost the label agk:taken" in proc.stdout
+
+
+def test_a_brief_already_closed_without_the_mark_gets_no_write(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 2."""
     merged_pull(stub, 7, FINISHING)
     brief_issue(stub, state="closed")
     proc = run_router(proj, stub, tmp_path, "pull_request", closed())
     assert proc.returncode == 0 and stub.writes() == []
+
+
+def test_a_closed_brief_of_another_number_keeps_its_mark(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 2: only the brief this merged pull request finishes."""
+    merged_pull(stub, 7, body("Brief: #301", f"Finishes: #{BRIEF}"))
+    brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
+    brief_issue(stub, 301, state="closed", labels=("agk-brief", "agk:taken"))
+    proc = run_router(proj, stub, tmp_path, "pull_request", closed())
+    assert proc.returncode == 0 and stub.writes() == []
+
+
+def test_a_closed_brief_keeps_its_mark_when_the_pull_request_did_not_merge(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 2."""
+    merged_pull(stub, 7, FINISHING, merged=False)
+    brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
+    run_router(proj, stub, tmp_path, "pull_request", closed(merged=False))
+    assert stub.writes() == []
+
+
+def test_a_closed_issue_that_is_not_a_brief_keeps_its_labels(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 2."""
+    merged_pull(stub, 7, FINISHING)
+    brief_issue(stub, state="closed", labels=("bug", "agk:taken"))
+    run_router(proj, stub, tmp_path, "pull_request", closed())
+    assert stub.writes() == []
+
+
+def test_a_dry_run_names_the_closed_briefs_removal_and_writes_nothing(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 3."""
+    merged_pull(stub, 7, FINISHING)
+    brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
+    proc = run_router(proj, stub, tmp_path, "pull_request", closed(), "--dry-run")
+    assert stub.writes() == []
+    assert f"#{BRIEF} would lose the label agk:taken" in proc.stdout
+    assert "would be closed" not in proc.stdout
+
+
+def test_a_failed_removal_on_a_closed_brief_is_one_note_and_the_run_passes(monkeypatch, capsys):
+    """REQ-041 brief #2315 answer 3."""
+    issue = {"number": BRIEF, "state": "closed", "labels": [{"name": "agk-brief"}]}
+    issue["labels"].append({"name": "agk:taken"})
+    pr = {"number": 7, "merged": True, "body": FINISHING, "merge_commit_sha": MERGE}
+    done: list[str] = []
+
+    def write(endpoint: str, *extra: str, method: str, what: str = "") -> None:
+        done.append(method)
+        raise route.CheckError("rule 8: the label cannot be written")
+
+    monkeypatch.setattr(route, "gh", lambda e: pr if e.endswith("/pulls/7") else issue)
+    monkeypatch.setattr(route, "listing", lambda e: [])
+    monkeypatch.setattr(route, "write", write)
+    assert route.finish_brief(REPO, 7, dry=False) == BRIEF
+    notes = [x for x in capsys.readouterr().out.splitlines() if x.startswith("note:")]
+    assert done == ["DELETE"] and len(notes) == 1 and "agk:taken" in notes[0]
+
+
+def test_a_read_only_token_skips_the_closed_briefs_removal(proj, stub, tmp_path):
+    """REQ-041 brief #2315 answer 3."""
+    merged_pull(stub, 7, FINISHING)
+    brief_issue(stub, state="closed", labels=("agk-brief", "agk:taken"))
+    proc = run_router(proj, stub, tmp_path, "pull_request", closed(), GH_STUB_FORBID="1")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "skipped (read-only token)" in proc.stdout
 
 
 def test_an_issue_that_is_not_a_brief_is_never_closed(proj, stub, tmp_path):
