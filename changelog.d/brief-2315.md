@@ -1,0 +1,1 @@
+- A finished brief that GitHub's own `Closes #n` closed before the router ran now also loses its taken mark (brief #2315)
