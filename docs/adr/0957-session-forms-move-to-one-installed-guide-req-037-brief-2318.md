@@ -6,7 +6,7 @@
 - Related: brief #2318, brief #2254 (ADR-0931), brief #2099, brief #384 (ADR-0243), brief #1382, SPEC-0064 rule 4, SPEC-0050 rule 4, SPEC-0030 rule 1, plan #661
 - Requirements: REQ-037
 
-Protected classes: `config/`, `.claude/`, `kit/`, `tests/kit/`, `tests/kit_dev/`
+Protected classes: `config/`, `.claude/`, `kit/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
@@ -34,6 +34,8 @@ pointed there would name a file the project lacks (`Q-2318-1`).
    that the guide is installed, that the Conductor commands section holds the list word for word and that each script
    command on it is one the conductor guard names, and that the held rules are unchanged. The two pins of
    `tests/kit/test_flow_rules.py` and `tests/kit/test_conductor_guard.py` read the moved phrases from the guide.
+   The new test is in the `[[testing.map]]` entries of `scripts/agk/route.py` and `scripts/agk/session.py` in
+   `agk.toml`, because it names both scripts.
 6. **Settings.** None read or added: `[flow] assign`, `max_builders`, `claim_hours`, `execution`, `review_mode`,
    `pr_mode` and `paused` behave as before.
 
