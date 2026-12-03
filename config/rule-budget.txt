@@ -5,11 +5,11 @@
 CLAUDE.md 235 2
 constitution/principles.md 269 12
 config/core-rules.md 666 27
-config/session-rules.md 3605 38
+config/session-rules.md 3500 38
 .claude/agents/architect-review.md 763 13
 .claude/agents/architect.md 657 17
 .claude/agents/builder.md 417 5
-.claude/agents/conductor.md 4635 37
+.claude/agents/conductor.md 4607 37
 .claude/agents/drift-auditor.md 151 4
 .claude/agents/personal-reviewer.md 484 0
 .claude/agents/reviewer.md 579 12

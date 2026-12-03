@@ -59,6 +59,7 @@ docs/adr/TEMPLATE.md text eol=lf
 docs/briefs/TEMPLATE.md text eol=lf
 docs/guides/engineering-standard.md text eol=lf
 docs/guides/local-mode.md text eol=lf
+docs/guides/session-forms.md text eol=lf
 docs/guides/steward-first-run.md text eol=lf
 docs/guides/steward-voice.md text eol=lf
 docs/runbooks/actions-blocked.md text eol=lf

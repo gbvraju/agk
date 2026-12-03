@@ -63,6 +63,7 @@ SINGLES = {
     "docs/briefs/TEMPLATE.md",
     "docs/guides/engineering-standard.md",  # brief #1601 (ADR-0681)
     "docs/guides/local-mode.md",
+    "docs/guides/session-forms.md",  # brief #2318 (ADR-0957)
     "docs/guides/steward-first-run.md",
     "docs/guides/steward-voice.md",
     "docs/runbooks/actions-blocked.md",
