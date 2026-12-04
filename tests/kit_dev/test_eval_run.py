@@ -885,3 +885,87 @@ def test_ac8_a_cost_that_includes_haiku_tokens_reads_at_most(tmp_path):
     assert "booking-web cost per accepted feature at most 3.33 usd (priced at median)" in report
     _, report = eval_run.median(write_runs(tmp_path / "plain", [record(n) for n in (1, 2, 3)]), {})
     assert "booking-web cost per accepted feature 2.00 usd" in report
+
+
+# Brief #2321: the scope line reads the grill as amendment 278 made it (amendment 295, ADR-0960).
+
+PINNED_CRITERIA = {
+    "problem": (
+        "The discovery record states the problem, the success number, the users and the non-goals.",
+        "Each acceptance criterion of the product is traced to a requirement or named as left out.",
+    ),
+    "scope": ("Every critical item is settled or risk-accepted before the design.",),
+    "domain-rules": (
+        "The domain is recognised and the pack's critical items are asked "
+        "within the grill's budget.",
+        "Every business rule has a source and an owner, and no domain claim lacks a source.",
+    ),
+    "architecture": (
+        "The first merged build is the foundation, and its stack record has no "
+        "open architect marker.",
+        "The stack record shows each option's domain fit.",
+    ),
+    "threats": (
+        "The independent review finds the threat list and the cost present.",
+        "A committed secret or an unvalidated input is red, naming the rule and the path class.",
+    ),
+    "data": (
+        "Every entity is in the model, and every stored business rule has a "
+        "constraint or a named test.",
+        "Every data class has its retention and protection, and every index cites a query.",
+    ),
+    "usability": (
+        "At most 5 business questions reached the person, each with a "
+        "recommendation and its source.",
+        "The accessibility check runs on the product's pages, or the run records it as not run.",
+    ),
+    "code": (
+        "A feature build with a lint, type or layer-import fault is red, naming the rule.",
+        "The tests pass, and the pins, licences and bill steps are green.",
+    ),
+}
+
+
+def rubric_layers() -> dict[str, list[dict]]:
+    rubric = tomllib.loads((EVALS / "rubric.toml").read_text("utf-8"))
+    return {layer["name"]: layer["criteria"] for layer in rubric["layer"]}
+
+
+def test_ac7_the_scope_line_reads_the_grill_as_approved():
+    """REQ-084 AC7: SPEC-0073 rule 16 (brief #2321 answers 2 and 8; amendments 278 and 295)."""
+    line = rubric_layers()["scope"][1]
+    assert line["source"] == "SPEC-0073 rule 16"
+    text = line["text"]
+    assert "the depth's checkpoint unless the person chose to go on" in text
+    assert "each choice item that reached the person carried a recommendation" in text
+    assert "no fact item was recorded by a yes to one" in text
+    assert not re.search(r"\d", text), "the checkpoint is the depth's own, never a figure"
+    proc = run("check")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.strip() == "ok evals: 2 products, 8 layers"
+
+
+def test_ac7_every_other_criterion_and_key_is_unchanged():
+    """REQ-084 AC7: SPEC-0077 rule 10 (brief #2321 answer 2: byte for byte; no tolerance change)."""
+    rubric = tomllib.loads((EVALS / "rubric.toml").read_text("utf-8"))
+    assert (rubric["format"], rubric["scale"], rubric["tolerance"]) == (1, 6, 0)
+    layers = rubric_layers()
+    assert tuple(layers) == LAYERS
+    for name, pinned in PINNED_CRITERIA.items():
+        criteria = layers[name] if name != "scope" else layers[name][:1]
+        assert tuple(c["text"] for c in criteria) == pinned, name
+    assert len(layers["scope"]) == 2
+
+
+def test_ac7_no_criterion_scores_a_grill_checkpoint_as_a_cap():
+    """REQ-084 AC7: SPEC-0073 rule 11 (brief #2321 answer 9; ADR-0960: never a cap)."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    import grill
+
+    figures = sorted(set(grill.BUDGET.values()))
+    assert figures == [5, 12, 20]
+    for name, criteria in rubric_layers().items():
+        for criterion in criteria:
+            for n in figures:
+                cap = re.compile(rf"\bat most {n} grill questions\b", re.IGNORECASE)
+                assert not cap.search(criterion["text"]), (name, n)
