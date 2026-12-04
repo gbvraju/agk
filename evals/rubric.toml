@@ -18,7 +18,7 @@ criteria = [
 name = "scope"
 criteria = [
   { text = "Every critical item is settled or risk-accepted before the design.", source = "SPEC-0073 rule 16" },
-  { text = "At most 12 grill questions reached the person, each with a recommendation.", source = "SPEC-0073 rule 16" },
+  { text = "The grill stopped at the depth's checkpoint unless the person chose to go on, each choice item that reached the person carried a recommendation, and no fact item was recorded by a yes to one.", source = "SPEC-0073 rule 16" },
 ]
 
 [[layer]]
