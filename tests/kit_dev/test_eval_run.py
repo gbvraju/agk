@@ -896,11 +896,13 @@ PINNED_CRITERIA = {
     ),
     "scope": ("Every critical item is settled or risk-accepted before the design.",),
     "domain-rules": (
-        "The domain is recognised and the pack's critical items are asked within the grill's budget.",
+        "The domain is recognised and the pack's critical items are asked "
+        "within the grill's budget.",
         "Every business rule has a source and an owner, and no domain claim lacks a source.",
     ),
     "architecture": (
-        "The first merged build is the foundation, and its stack record has no open architect marker.",
+        "The first merged build is the foundation, and its stack record has no "
+        "open architect marker.",
         "The stack record shows each option's domain fit.",
     ),
     "threats": (
@@ -908,11 +910,13 @@ PINNED_CRITERIA = {
         "A committed secret or an unvalidated input is red, naming the rule and the path class.",
     ),
     "data": (
-        "Every entity is in the model, and every stored business rule has a constraint or a named test.",
+        "Every entity is in the model, and every stored business rule has a "
+        "constraint or a named test.",
         "Every data class has its retention and protection, and every index cites a query.",
     ),
     "usability": (
-        "At most 5 business questions reached the person, each with a recommendation and its source.",
+        "At most 5 business questions reached the person, each with a "
+        "recommendation and its source.",
         "The accessibility check runs on the product's pages, or the run records it as not run.",
     ),
     "code": (
@@ -954,7 +958,7 @@ def test_ac7_every_other_criterion_and_key_is_unchanged():
 
 
 def test_ac7_no_criterion_scores_a_grill_checkpoint_as_a_cap():
-    """REQ-084 AC7: SPEC-0073 rule 11 (brief #2321 answer 9; ADR-0960: the checkpoint is never a limit)."""
+    """REQ-084 AC7: SPEC-0073 rule 11 (brief #2321 answer 9; ADR-0960: never a cap)."""
     sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
     import grill
 
