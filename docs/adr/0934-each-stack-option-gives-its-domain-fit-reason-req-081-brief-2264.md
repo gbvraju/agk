@@ -1,6 +1,6 @@
 # ADR-0934: Each stack option gives its domain fit in words, with or without a pack (REQ-081)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01: "Yes, file the domain-fit brief")
 - Related: brief #2264, SPEC-0074, SPEC-0072, amendment 273, ADR-0811, brief #1955, brief #2042, plan #661

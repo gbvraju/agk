@@ -1,6 +1,6 @@
 # ADR-0949: A merge ask names only the owner command and never parks the cleared head it asks about (REQ-039)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word, the steward chat, 2026-12-02 10:15 IST: "File small kit fixes as well")
 - Related: brief #2287, SPEC-0032 rule 2, SPEC-0039 rule 5, ADR-0722, ADR-0747, ADR-0872, ADR-0885, plan #661

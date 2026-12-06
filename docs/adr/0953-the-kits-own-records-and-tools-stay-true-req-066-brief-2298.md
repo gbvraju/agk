@@ -1,6 +1,6 @@
 # ADR-0953: The kit's own records and tools stay true: setup lists every checked tool, planning changes are not builds, the memory has one writer (REQ-066)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02T08:48Z: "Yes, file the kit integrity brief with amendments 293 and 294")
 - Related: brief #2298, amendments 293 and 294, brief #1741 (ADR-0726), brief #1765, brief #854, brief #2144 (ADR-0888), brief #2249, amendment 150, plan #661

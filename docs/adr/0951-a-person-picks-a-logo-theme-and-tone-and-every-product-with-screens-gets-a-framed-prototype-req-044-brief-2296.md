@@ -1,6 +1,6 @@
 # ADR-0951: A person picks a logo, theme and tone, and every product with screens gets a framed prototype (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on brief #2296, 2026-12-02T08:39Z: "Yes, file the rich prototype brand brief with amendments 290 and 291")
 - Related: brief #2296, SPEC-0037 rules 1, 2, 4, 6 and 7, SPEC-0029 rule 6, amendments 290 and 291, ADR-0944, ADR-0945, ADR-0946, ADR-0947, SPEC-0048 rules 7 and 8, SPEC-0077 rule 9, plan #661

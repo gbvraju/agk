@@ -1,6 +1,6 @@
 # ADR-0942: In solo mode the steward sends each planning change and merges it on the person's chat yes once its checks are green (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01T20:59Z: "Yes, file the steward hands brief with amendments 280 and 281")
 - Related: brief #2276, brief #2269 (ADR-0937), brief #2186 (ADR-0908), brief #2229 (ADR-0920), brief #2250 (ADR-0930), SPEC-0039 rule 8, SPEC-0059 rules 2 and 11, SPEC-0062 rules 13 and 14, SPEC-0065, SPEC-0041 rule 1, amendments 280 and 281, plan #661

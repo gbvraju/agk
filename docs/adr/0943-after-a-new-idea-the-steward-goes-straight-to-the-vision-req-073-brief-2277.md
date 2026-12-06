@@ -1,6 +1,6 @@
 # ADR-0943: After a new idea the steward goes straight to the vision, and setup waits until it is needed (REQ-073)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on brief #2277, 2026-12-01T20:59Z: "Yes, file the idea first brief with amendments 284 and 285")
 - Related: brief #2277, SPEC-0066, SPEC-0065, amendment 284, amendment 285, ADR-0664, ADR-0624, ADR-0930, ADR-0938, plan #661

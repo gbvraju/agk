@@ -1,6 +1,6 @@
 # ADR-0941: Discovery grills until the product is clear, asks each fact open and keeps every stated answer (REQ-080)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's word on brief #2275, 2026-12-01T20:49Z: "Yes, file the clear discovery brief with amendments 278 and 279")
 - Related: brief #2275, SPEC-0073, SPEC-0038, amendment 278, amendment 279, ADR-0801, ADR-0802, ADR-0582, ADR-0664, plan #661

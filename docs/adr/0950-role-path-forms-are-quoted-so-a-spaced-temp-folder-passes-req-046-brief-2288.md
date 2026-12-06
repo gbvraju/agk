@@ -1,6 +1,6 @@
 # ADR-0950: A role's path forms are quoted, so the guarded merge's tests pass when the temp folder's path has a space (REQ-046)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02T05:08Z: "Yes")
 - Related: brief #2288, brief #1540, brief #1797, brief #2053 (ADR-0851), SPEC-0039 rule 6, plan #661

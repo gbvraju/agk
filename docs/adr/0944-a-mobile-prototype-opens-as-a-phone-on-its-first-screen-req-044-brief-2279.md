@@ -1,6 +1,6 @@
 # ADR-0944: A mobile prototype opens as a phone on its first screen, with the demo controls beside it (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's word on brief #2279, 2026-12-01T21:36Z: "Yes, file the rich prototype frame brief with amendment 286")
 - Related: brief #2279, SPEC-0037 rules 4, 5 and 7, amendment 286, ADR-0905, brief #2183, plan #661

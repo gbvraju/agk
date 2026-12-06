@@ -1,6 +1,6 @@
 # ADR-0948: A not-blocking question no longer labels its cleared pull request as an owner ask (REQ-039)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on 2026-11-20 02:17 IST: "Only park for my decisions when there is a conflict otherwise they should clear the all open items and queue")
 - Related: brief #2286, SPEC-0032 rule 2, SPEC-0039 rule 5, ADR-0747 (brief #1784), ADR-0483 (brief #1134), ADR-0788 (brief #1901), plan #661

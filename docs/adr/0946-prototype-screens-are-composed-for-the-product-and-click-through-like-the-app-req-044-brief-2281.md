@@ -1,6 +1,6 @@
 # ADR-0946: Prototype screens are composed for the product and click through like the app (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on brief #2281, 2026-12-01T21:36Z: "Yes, file the rich prototype screens brief with amendment 288"; "Maintainer answer: amendment 288 approved", 2026-12-01)
 - Related: brief #2281, SPEC-0037 rules 4, 5, 6, 7 and 9, amendment 288, ADR-0944, ADR-0945, ADR-0947, ADR-0905, plan #661

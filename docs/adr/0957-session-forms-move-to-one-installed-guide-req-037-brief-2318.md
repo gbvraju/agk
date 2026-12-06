@@ -1,6 +1,6 @@
 # ADR-0957: Three session rules and the conductor's no-edit rule send their forms to one installed guide (REQ-037)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-03
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-03T18:27Z: "Yes, file the grounding batch 1 brief")
 - Related: brief #2318, brief #2254 (ADR-0931), brief #2099, brief #384 (ADR-0243), brief #1382, SPEC-0064 rule 4, SPEC-0050 rule 4, SPEC-0030 rule 1, plan #661

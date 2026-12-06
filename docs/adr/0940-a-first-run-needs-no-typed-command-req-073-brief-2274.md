@@ -1,6 +1,6 @@
 # ADR-0940: A first run needs no typed command: the start line where plain claude misses, a private-email first push retried once, and the setup skills run on one yes (REQ-073)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01T20:31Z: "Yes, file the first-run start brief with amendment 277")
 - Related: brief #2274, SPEC-0066 rules 4, 8 and 10 (brief #1583, ADR-0663), brief #1584 (ADR-0664), brief #2250 (ADR-0930, amendment 271), brief #2229 (ADR-0920), SPEC-0062 rule 6, SPEC-0041 rule 1, SPEC-0059 rule 11 (amendment 277), plan #661

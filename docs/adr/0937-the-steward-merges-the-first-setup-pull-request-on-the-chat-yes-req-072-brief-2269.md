@@ -1,6 +1,6 @@
 # ADR-0937: In solo mode the steward merges the first setup pull request on the person's chat yes once its checks are green (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01T19:32Z: "Yes, file the setup merge brief with amendments 275 and 276")
 - Related: brief #2269, brief #2186 (ADR-0908), brief #2229 (ADR-0920), brief #2250 (ADR-0930), brief #1358 (ADR-0570), SPEC-0039 rule 8, SPEC-0059 rule 11, SPEC-0065, SPEC-0041 rule 1, amendments 275 and 276, plan #661
