@@ -1,1 +1,0 @@
-- WSL setup: the container check reads the container's own exit (podman-compose 1.0.6 no longer fails a working machine, #2271), podman-compose comes with Podman, an existing Ubuntu is offered before a second install, and tabs, restarts and tools are named only as checked, with the side each was read on (brief #2273)

@@ -1,1 +1,0 @@
-- A brief that a merged pull request finished no longer holds other briefs while GitHub's listing still shows it open, and its taken mark is removed when it closes (brief #2309)

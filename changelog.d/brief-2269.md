@@ -1,1 +1,0 @@
-- Setup: in solo mode a new project's install and the setup choices go as one pull request, and the steward merges it on the person's recorded yes in the chat once every check is green (`merge_cleared.py --setup`), so the person never merges on GitHub's website (brief #2269)

@@ -1,1 +1,0 @@
-- Grill: the question budget is a checkpoint the person answers, never an end; facts are asked open (`ask = "fact"`, a plain yes refused) and only choices get a recommendation; `ready` shows `settled <s>/<t>`; `vision-check` holds each day-zero answer's `Placed:` line in the charter (brief #2275)
