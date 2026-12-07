@@ -1,0 +1,1 @@
+- Sessions: a builder that hands over `blocked:` with no pull request no longer holds its brief's `Touches:` overlap, so `claim`, `next` and `plan` start the brief it waits on at once; its own brief stays taken, and a restart of the same session posts a new take that judges the overlap afresh (brief #2337)

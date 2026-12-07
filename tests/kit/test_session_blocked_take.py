@@ -187,4 +187,4 @@ def test_unit_reading_of_a_blocked_take():
     assert session.blocked_take(stopped, live)
     retaken = [*stopped, take(3, "x", "s-other", 1)]
     assert not session.blocked_take(retaken, session.live_takes(retaken, 5, [], 4))
-    assert session.stopped_takes(retaken) == {1}
+    assert set(session.stopped_takes(retaken)) == {1}

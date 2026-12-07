@@ -1360,6 +1360,7 @@ tests = [
 code = "scripts/agk/session.py"
 tests = [
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
+  "tests/kit/test_session_blocked_take.py",  # brief #2337 (ADR-0968)
   "tests/kit/test_session_record_only.py",  # brief #2330 (ADR-0964)
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_route_not_blocking.py",
