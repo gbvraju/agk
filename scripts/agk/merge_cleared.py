@@ -268,6 +268,7 @@ import session  # noqa: E402
 import session_plan  # noqa: E402
 from check_final_clearance import rows_unapproved  # noqa: E402
 from check_pr_body import unapplied_correction  # noqa: E402
+from check_protected_changes import COVERED_BY, COVERED_FORM  # noqa: E402
 from common import (  # noqa: E402
     CHECKOUT,
     DEFAULT_CONFIG,
@@ -1768,13 +1769,27 @@ def current_head(repo: str, number: int) -> str:
     return str(head.get("sha") if isinstance(head, dict) else "")
 
 
+def squash_message(message: list[str] | None, body: str | None) -> list[str]:
+    """MESSAGE (or the line `MERGED_BY` alone) with the body's one `Covered-by: ADR-nnnn` line,
+    unchanged, before its first `Merged-by:` line, so the offline drift audit can read principle 1's
+    line (brief #2336 answer 1, ADR-0967). A body without the line, or with a malformed one or two
+    of them, adds nothing."""
+    lines = list(message or [MERGED_BY])
+    found = [ln.strip() for ln in (body or "").splitlines() if ln.startswith(COVERED_BY)]
+    if len(found) != 1 or not COVERED_FORM.fullmatch(found[0]):
+        return lines
+    at = next((i for i, ln in enumerate(lines) if ln.startswith("Merged-by:")), len(lines))
+    return [*lines[:at], found[0], *lines[at:]]
+
+
 def merge_pull(
     repo: str, number: int, sha: str, message: list[str] | None = None, owner: bool = False
 ) -> str:
     """The one merge call, pinned to SHA with the squash method; the merge commit's sha. The
-    squash commit message is always this command's own: MESSAGE (the acceptance lines of rule 3a)
-    or the line `MERGED_BY` alone, never GitHub's default, which copies the commit bodies. With
-    OWNER (`--owner`, brief #1358) the call runs as the signed-in account, never the merger's."""
+    squash commit message is always this command's own: MESSAGE (the acceptance lines of rule 3a
+    and the body's `Covered-by:` line, from `squash_message`) or the line `MERGED_BY` alone, never
+    GitHub's default, which copies the commit bodies. With OWNER (`--owner`, brief #1358) the call
+    runs as the signed-in account, never the merger's."""
     args = ["--method", "PUT", f"repos/{repo}/pulls/{number}/merge"]
     args += ["-f", f"sha={sha}", "-f", f"merge_method={METHOD}"]
     args += ["-f", "commit_message=" + "\n".join(message or [MERGED_BY])]
@@ -3548,7 +3563,7 @@ def outcome(
         if queue:
             enqueue(node, sha)
             return "queued", "", EXIT_CLEARED
-        merged = merge_pull(repo, number, sha, accepted, owner)
+        merged = merge_pull(repo, number, sha, squash_message(accepted, text), owner)
         recorded, closed = after_merge(
             root,
             repo,
@@ -3742,7 +3757,9 @@ def setup_outcome(root: Path, number: int, sha: str) -> str:
     if would_be_merge(root, branch, number, sha)[0] is None:
         raise Held(f"{WOULD_BE}: fail")
     with merge_lock(root):
-        merged = merge_pull(repo, number, sha, [f"{MERGED_BY} (setup, the person's yes)"], True)
+        message = [f"{MERGED_BY} (setup, the person's yes)"]
+        message = squash_message(message, str(pull.get("body") or ""))
+        merged = merge_pull(repo, number, sha, message, True)
     line = f"Merged: #{number} {sha[:12]} as {merged[:12]} on the person's recorded yes (setup)"
     write_once([f"repos/{repo}/issues/{number}/comments", "-f", f"body={line}"])  # a POST
     return merged
@@ -3889,7 +3906,9 @@ def planning_outcome(root: Path, number: int, sha: str) -> str:
     if would_be_merge(root, branch, number, sha)[0] is None:
         raise Held(f"{WOULD_BE}: fail")
     with merge_lock(root):
-        merged = merge_pull(repo, number, sha, [f"{MERGED_BY} (planning, the person's yes)"], True)
+        message = [f"{MERGED_BY} (planning, the person's yes)"]
+        message = squash_message(message, str(pull.get("body") or ""))
+        merged = merge_pull(repo, number, sha, message, True)
     line = f"Merged: #{number} {sha[:12]} as {merged[:12]} on the person's recorded yes (planning)"
     write_once([f"repos/{repo}/issues/{number}/comments", "-f", f"body={line}"])  # a POST
     return merged

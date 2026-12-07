@@ -41,6 +41,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import proof
 import reviewers
+from check_protected_changes import (
+    RULE_ACCEPTED,
+    RULE_CLASS,
+    RULE_DELETED,
+    RULE_FILE,
+    RULE_FORM,
+    RULE_OWN,
+    RULE_REQUIREMENT,
+    covered_by_rule,
+)
 from common import (
     CHECKOUT,
     CheckError,
@@ -223,6 +233,57 @@ def covered(
     return False
 
 
+# The rule each failed re-check of a commit's `Covered-by:` line names in its D1 sentence
+# (brief #2336 answer 5): the rule, never the ADR or a requirement.
+LINE_RULES = {
+    RULE_FORM: "the line is not one line of the form Covered-by: ADR-nnnn",
+    RULE_OWN: "a path class a Covered-by: line never covers",
+    RULE_FILE: "the ADR is not one file of docs/adr/ on the parent",
+    RULE_DELETED: "the ADR is deleted or renamed in the commit",
+    RULE_ACCEPTED: "the ADR is not Accepted on the parent",
+    RULE_CLASS: "the ADR does not name the class",
+    RULE_REQUIREMENT: "no requirement of the ADR is in the commit's Advances: line",
+}
+EVERY_CLASS = "the ADR does not name every changed class"
+NO_ADR = "protected class `{}` changed without an ADR that names it"
+NOT_COVERED = "protected class `{}` changed; its Covered-by: line does not cover it ({})"
+
+
+def line_findings(
+    root: Path, sha: str, parent: str, changes: dict[str, str], classes: list[str]
+) -> list[str] | None:
+    """The D1 sentence of each class when the commit message holds a `Covered-by:` line that
+    fails principle 1 at PARENT; [] when it covers; None when the message holds no such line.
+    The rule is `check_protected_changes.covered_by_rule`, shared with the per-pull-request check
+    (brief #2336, ADR-0967); the requirement tie is checked only when the message holds an
+    `Advances:` line (Q-1205a-1)."""
+    message = git(root, "log", "-1", "--format=%B", sha)
+    accepted = accepted_by_final(root, parent)
+    problems = covered_by_rule(
+        root,
+        parent,
+        message,
+        changes,
+        classes,
+        lambda number: [] if number in accepted else ["not accepted"],
+        tie_required=False,
+    )
+    if problems is None:
+        return None
+    if not problems:
+        return []
+    general = [rule for rule, _, entry in problems if entry is None]
+    unnamed = {entry for rule, _, entry in problems if entry is not None}
+    sentences = []
+    for entry in classes:
+        if general:
+            rule = LINE_RULES[general[0]]
+        else:
+            rule = LINE_RULES[RULE_CLASS] if entry in unnamed else EVERY_CLASS
+        sentences.append(NOT_COVERED.format(entry, rule))
+    return sentences
+
+
 class Releases:
     """Judges the release part of a commit at its parent with the kit-only release check
     (amendment 121). The part is the commit's changes to the release files of SPEC-0028 rule 4:
@@ -337,13 +398,11 @@ def d1_commits(root: Path, ref: str, since: date, today: date, releases: Release
             if exempt:
                 rest = {p: s for p, s in changes.items() if p not in exempt}
                 classes = touched_classes(root, sha, parent, rest)
-        if classes and not covered(root, sha, parent, changes, classes):
-            found += [
-                Finding(
-                    "D1", sha[:12], f"protected class `{c}` changed without an ADR that names it"
-                )
-                for c in classes
-            ]
+        if not classes or covered(root, sha, parent, changes, classes):
+            continue
+        failed = None if parent is None else line_findings(root, sha, parent, changes, classes)
+        sentences = [NO_ADR.format(c) for c in classes] if failed is None else failed
+        found += [Finding("D1", sha[:12], sentence) for sentence in sentences]
     return found
 
 

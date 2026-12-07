@@ -319,6 +319,80 @@ def final_accept_problems(root, mb, number: str, comments_file: str | None) -> l
     return [] if number in verified else [NOT_ACCEPTED]
 
 
+# The rules of the offline `Covered-by:` check (brief #2336, ADR-0967): each problem carries one,
+# so the per-pull-request check keeps its messages and the drift audit names the rule.
+RULE_FORM, RULE_OWN, RULE_FILE, RULE_DELETED = "form", "own-adr", "file", "deleted"
+RULE_ACCEPTED, RULE_CLASS, RULE_REQUIREMENT = "accepted", "class", "requirement"
+
+
+def covered_by_rule(
+    root,
+    base,
+    text: str,
+    changed: dict[str, str],
+    classes: list[str],
+    accepted,
+    tie_required: bool = True,
+) -> list[tuple[str, str, str | None]] | None:
+    """Principle 1's `Covered-by:` line in TEXT (a pull request body or a commit message), judged
+    offline at BASE (brief #2336, ADR-0967): None when TEXT has no such line; [] when it covers
+    CLASSES; else (rule, message, class or None) for each problem. ACCEPTED(number) is the list of
+    problems when the ADR's own status is not Accepted. The requirement tie needs an `Advances:`
+    line of TEXT; without one it fails when TIE_REQUIRED, else it is not checked. Both
+    `covered_by_problems` and `drift_audit.py` call it, so the two never disagree."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.startswith(COVERED_BY)]
+    if not lines:
+        return None
+    if len(lines) != 1:
+        return [
+            (
+                RULE_FORM,
+                f"the body needs exactly one '{COVERED_BY}' line, it has {len(lines)}",
+                None,
+            )
+        ]
+    form = COVERED_FORM.fullmatch(lines[0])
+    if not form:
+        return [(RULE_FORM, f"the '{COVERED_BY}' line must be '{COVERED_BY} ADR-nnnn'", None)]
+    problems: list[tuple[str, str, str | None]] = [
+        (RULE_OWN, f"'{COVERED_BY}' never covers '{x}': it needs an ADR in the same PR", None)
+        for x in OWN_ADR
+        if any(matches(p, x) for p in changed)
+    ]
+    number = form.group(1)
+    names = [
+        n
+        for n in git(root, "ls-tree", "--name-only", base, "docs/adr/").splitlines()
+        if Path(n).name.startswith(f"{number}-") and n.endswith(".md")
+    ]
+    adr = show(root, base, names[0]) if len(names) == 1 else None
+    if adr is None:
+        message = f"the '{COVERED_BY}' ADR is not one file of docs/adr/ on the merge base"
+        return [*problems, (RULE_FILE, message, None)]
+    if changed.get(names[0]) == "D":
+        message = f"the '{COVERED_BY}' ADR is deleted or renamed in the change set"
+        problems.append((RULE_DELETED, message, None))
+    if own_status(adr) != "Accepted":
+        problems += [(RULE_ACCEPTED, m, None) for m in accepted(number)]
+    for entry in classes:
+        if f"`{entry}`" not in adr:
+            message = (
+                f"protected path class '{entry}' is not named in backticks "
+                f"by the '{COVERED_BY}' ADR"
+            )
+            problems.append((RULE_CLASS, message, entry))
+    advances = first_field(text, "Advances:")
+    if advances is None and not tie_required:
+        return problems
+    reqs = set(REQ_ID.findall(first_field(adr, "- Requirements:") or ""))
+    if not reqs & set(REQ_ID.findall(advances or "")):
+        message = (
+            f"no requirement of the '{COVERED_BY}' ADR's 'Requirements:' line is in 'Advances:'"
+        )
+        problems.append((RULE_REQUIREMENT, message, None))
+    return problems
+
+
 def covered_by_problems(
     root,
     mb,
@@ -330,46 +404,15 @@ def covered_by_problems(
     """None when the body has no `Covered-by:` line; [] when it covers; else what is missing."""
     if body is None:
         return None
-    lines = [ln.strip() for ln in body.splitlines() if ln.startswith(COVERED_BY)]
-    if not lines:
-        return None
-    if len(lines) != 1:
-        return [f"the body needs exactly one '{COVERED_BY}' line, it has {len(lines)}"]
-    form = COVERED_FORM.fullmatch(lines[0])
-    if not form:
-        return [f"the '{COVERED_BY}' line must be '{COVERED_BY} ADR-nnnn'"]
-    problems = [
-        f"'{COVERED_BY}' never covers '{x}': it needs an ADR in the same PR"
-        for x in OWN_ADR
-        if any(matches(p, x) for p in changed)
-    ]
-    number = form.group(1)
-    names = [
-        n
-        for n in git(root, "ls-tree", "--name-only", mb, "docs/adr/").splitlines()
-        if Path(n).name.startswith(f"{number}-") and n.endswith(".md")
-    ]
-    text = show(root, mb, names[0]) if len(names) == 1 else None
-    if text is None:
-        problems.append(f"the '{COVERED_BY}' ADR is not one file of docs/adr/ on the merge base")
-        return problems
-    if changed.get(names[0]) == "D":
-        problems.append(f"the '{COVERED_BY}' ADR is deleted or renamed in the change set")
-    if own_status(text) != "Accepted":
-        problems += final_accept_problems(root, mb, number, comments_file)
-    for entry in classes:
-        if f"`{entry}`" not in text:
-            problems.append(
-                f"protected path class '{entry}' is not named in backticks "
-                f"by the '{COVERED_BY}' ADR"
-            )
-    reqs = set(REQ_ID.findall(first_field(text, "- Requirements:") or ""))
-    advances = set(REQ_ID.findall(first_field(body, "Advances:") or ""))
-    if not reqs & advances:
-        problems.append(
-            f"no requirement of the '{COVERED_BY}' ADR's 'Requirements:' line is in 'Advances:'"
-        )
-    return problems
+    found = covered_by_rule(
+        root,
+        mb,
+        body,
+        changed,
+        classes,
+        lambda number: final_accept_problems(root, mb, number, comments_file),
+    )
+    return None if found is None else [message for _, message, _ in found]
 
 
 def comments_arg(argv: list[str] | None) -> str | None:
