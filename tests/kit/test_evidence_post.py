@@ -383,7 +383,8 @@ def test_the_builder_start_text_names_the_post_step_and_its_comment_id():
         "last fallback",
     ):
         assert words in body, words
-    for words in ("fenced `json` block", "byte for byte", "whether the note push passed or was refused"):
+    gone = ("fenced `json` block", "byte for byte", "whether the note push passed or was refused")
+    for words in gone:
         assert words not in body, words
 
 
