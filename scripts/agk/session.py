@@ -2659,8 +2659,12 @@ def take(
         return [t for t in found if build is None or t[5] in (None, build)]
 
     live = live_takes(comments, number, s.prs, s.hours)
-    # Brief #2337 answer 3: a blocked take is not the session's own, so a restart re-judges.
-    own = [] if blocked_take(comments, live) else [t for t in live if t[2] == me and t[5] == build]
+    # Brief #2337 answers 2 and 3: a blocked take keeps its brief from another session, posting
+    # nothing; for its own session it is not its own, so a restart re-judges through the gate.
+    stopped = blocked_take(comments, live)
+    if stopped and live[0][2] != me:
+        return f"taken by {live[0][2]}"
+    own = [] if stopped else [t for t in live if t[2] == me and t[5] == build]
     if twice(comments, live, me, build, run):
         return started
     marks = take_marks(comments)

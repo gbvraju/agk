@@ -94,14 +94,16 @@ def test_a_brief_waiting_on_a_blocked_take_is_claimed_at_once(proj, stub):
 
 
 def test_the_blocked_brief_stays_taken_for_another_session(proj, stub):
-    """REQ-057 answer 2 (Q-2337-3): the blocked brief is not offered and another session's claim
-    of it does not hold: the blocked take keeps the brief."""
+    """REQ-057 answer 2 (Q-2337-3): the blocked brief is not offered, and another session's claim
+    of it prints `taken by <holder>` and posts nothing: the blocked take keeps the brief."""
     on(stub, 5, take(1, "x", "s-other", 20), report(2, "x", 19))
     free(stub, 6)
     shown = look(proj, stub)
     assert "skip #5: taken by s-other" in shown.stdout
     out = claim(proj, stub, 5)
-    assert out.returncode == 1 and "s-other" in out.stdout, out.stdout + out.stderr
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert out.stdout.strip() == "skip #5: taken by s-other"
+    assert posts(stub) == []
 
 
 # --- answer 3: the restart re-judges ------------------------------------------------------------
