@@ -1291,8 +1291,9 @@ def record(
             "refused: a Setup entry is `<setting or matter>: <choice> because <reason>`"
             " (SPEC-0062 rule 9)"
         ]
-    if kind == "Owner question" and not ASKED_ID.search(text.strip().splitlines()[0] if text.strip()
-                                                         else ""):
+    if kind == "Owner question" and not ASKED_ID.search(
+        text.strip().splitlines()[0] if text.strip() else ""
+    ):
         return 2, ["refused: an Owner question names its Q id first, Q-<n>-<k> or Q-S<spec>-<k>"
                    " (SPEC-0059 rule 8)"]  # fmt: skip
     if kind == "Decision":  # brief #2298 answer 7: a Closes: line on no owner question is ignored

@@ -262,8 +262,14 @@ def script(branch: str, local: bool, labels: tuple[str, ...], issues: tuple[str,
 def lines(settings: dict, ruleset: str, name: str, origin: bool, gh: dict) -> list[str]:
     """Answer 6: the hand-over, in order, printed and never run; no ADR skeleton (`Q-UH-1`)."""
     branch, local = branch_or_unread(settings), settings.get("execution") == "local"
-    unread = [f"hand-over: {UNREAD_LINE.format('default_branch')}; put its name for "
-              "<default branch> below"] if UNREAD in settings else []
+    unread = (
+        [
+            f"hand-over: {UNREAD_LINE.format('default_branch')}; put its name for "
+            "<default branch> below"
+        ]
+        if UNREAD in settings
+        else []
+    )
     ruleset_line = (
         '3. ruleset: skip (execution = "local": no ruleset and no environment)'
         if local
@@ -276,7 +282,7 @@ def lines(settings: dict, ruleset: str, name: str, origin: bool, gh: dict) -> li
         "so no ADR skeleton",
         *unread,
         f"1. sessions: {gh['stop']}",
-        f"2. backup: git clone --mirror \"$(git remote get-url origin)\" "
+        f'2. backup: git clone --mirror "$(git remote get-url origin)" '
         f"'../{SAFE.sub('-', name)}-history.git' (outside the work tree)",
         ruleset_line,
         f"4. fresh commit: one commit on {branch}: git checkout --orphan agk-handover; "

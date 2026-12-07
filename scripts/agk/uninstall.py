@@ -935,9 +935,7 @@ def github_lines(kit_root: Path) -> list[str]:
     ]
 
 
-def report(
-    plan: Plan, kit_root: Path, write: bool, docs: bool, handing: bool = False
-) -> list[str]:
+def report(plan: Plan, kit_root: Path, write: bool, docs: bool, handing: bool = False) -> list[str]:
     """The plan's lines, then the groups of GROUPS in order, each with the lines that follow it."""
     body: dict[str, list[str]] = {name: [] for name in GROUPS}
     tail: dict[str, list[str]] = {name: [] for name in GROUPS}

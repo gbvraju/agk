@@ -170,7 +170,7 @@ def record_gate(root: Path, record: dict, runs: dict[str, list]) -> dict[str, st
     root = Path(root)
     tol = tolerance(root) or 0.0
     last = accepted(root)
-    base = last[1] if last else None
+    day, base = last if last else ("", {})
     hold = []
     for line in compare(record["medians"], base["medians"] if base else None, tol):
         product, layer = line.split()[:2]
@@ -187,10 +187,10 @@ def record_gate(root: Path, record: dict, runs: dict[str, list]) -> dict[str, st
             f"{product} {layer} {now:g} (was {was:g}) runs {shown} spread {_show(spread)} {how}"
         )
     review = []
-    if base is None:
+    if not base:
         review.append("first record")
     elif base["rubric"] != rubric_digest(root):
-        review.append(f"rubric changed since {last[0]}")
+        review.append(f"rubric changed since {day}")
     review += [f"incomplete: {p} at {s}" for p, s in record.get("incomplete", [])]
     if record["cost"] == "unknown":
         review.append("cost per accepted feature unknown")
@@ -224,7 +224,7 @@ def spread_lines(root: Path, folder: Path) -> list[str]:
                 )
     last = accepted(root)
     if last:
-        widest = {}
+        widest: dict[str, float] = {}
         for layers in last[1]["runs"].values():
             for layer, cells in layers.items():
                 if cells:
