@@ -1,0 +1,1 @@
+- In local mode a builder whose evidence note is refused (every cloud session) posts the record on its pull request with `evidence.py post --pr <n> --head <sha>`, and the conductor's `evidence.py check --head <sha> --pr <n>` reads it there, so no one copies a record by hand (brief #2329)

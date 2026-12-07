@@ -114,7 +114,14 @@ prepush prints one line when a FILE lands anywhere else (brief #1329, ADR-0564).
 `python3 scripts/agk/evidence.py push --branch <branch>`, which sends that ref with the branch (brief #1447, ADR-0605). When
 the conductor's folder has no record of the head, `evidence.py check --head <sha>` fetches that ref from `origin` and checks the
 note exactly as a record file: the note is evidence to re-check, never a pass. When another machine pushed notes meanwhile, `push`
-says to run it again. If a ruleset refuses the notes ref, `push` says so naming the setting and the fallback is the copy by hand: pass a FILE (`--record <record file>`), kept outside the
+says to run it again. If a ruleset refuses the notes ref (a cloud session may push only its own branch, so it is refused
+there every time), `push` says so naming the setting and the next step: `python3 scripts/agk/evidence.py post --pr <n> --head <sha>`
+posts the shared record of that head on the pull request as one comment, its first line `Evidence record: <head> <sha256>`
+and the record's bytes in one fenced `json` block (brief #2329, ADR-0963); the builder's `Report:` names that comment's id.
+The conductor's `evidence.py check --head <sha> --pr <n>` reads the newest such comment of the pull request's author (or an
+`agent_apps` app) for exactly that head whose digest holds, and checks it exactly as a record file: evidence to re-check,
+never a pass. `post` posts nothing outside `execution = "local"` or in personal mode. Only where neither the note nor a
+comment can be made, the last fallback is the copy by hand: pass a FILE (`--record <record file>`), kept outside the
 repository (a record inside it makes the tree dirty), and copy it into the conductor's scratch folder or the shared folder
 before the conductor runs `evidence.py check "<file>" --head <sha>`, the two places its guard reads. A path is always quoted: a temp folder with a space (a Windows user folder) splits an unquoted one, which the guard refuses (brief #2288). Run it on a clean
 tree: a record of a dirty tree is reported as such.
@@ -181,15 +188,16 @@ Step 1 of the conductor's protocol (CI first) has nothing to read in local mode,
    reported on that head: a red check still blocks a clearing verdict.
 2. Check the builder's record against the head with one command (brief #434):
 
-       python3 scripts/agk/evidence.py check --head <sha> --body <file>
+       python3 scripts/agk/evidence.py check --head <sha> --pr <n> --body <file>
 
    `<file>` holds the pull request body, read with one GET and saved in the conductor's scratch folder: governance then reads
    its `Covered-by:` line as the builder's prepush did, so a covered protected change agrees (brief #1566, ADR-0656). The
    last line ends `body <sha12>`, or `body not given` without the option; a body that cannot be read is a difference.
 
-   With no record file it reads the clone's shared record of that head, and when there is none it exits 3 with
-   `evidence: no record for this head in the shared evidence folder (option: --record)`: ask the builder to run
-   `prepush.py --record` on that head. For a record file from another machine, run `check <record file> --head <sha>`.
+   With no record file it reads the clone's shared record of that head, then the note of the head, then (with
+   `--pr <n>`) the builder's `Evidence record:` comment on pull request `<n>`, and when there is none it exits 3 with
+   `evidence: no record for this head in the shared evidence folder, the note or the pull request (option: --pr)`: ask
+   the builder to run `prepush.py --record` on that head and `evidence.py post`. For a record file from another machine, run `check <record file> --head <sha>`.
 
    It reports `stale` when the record names another head, `dirty` when the builder's tree was not clean and `failed` when a
    recorded step failed; otherwise it adds a detached worktree of the head in a temporary folder, runs governance there with

@@ -25,6 +25,9 @@ its own: the rules live there and in the builder's task text, and this file only
   the default branch, red check or answer as that text says.
 - **The hand-over line.** Whenever you stop before the pull request closes, your last comment's first line is exactly
   `Report: <head> handing over: <reason>`, as `kit/templates/runtime/builder.txt` defines it.
+- **A refused note.** In local mode, when `python3 scripts/agk/evidence.py push --branch <branch>` prints that the note
+  was refused, run `python3 scripts/agk/evidence.py post --pr <n> --head <sha> --session <session name>` and name the
+  comment id it prints in your `Report:` (brief #2329, ADR-0963).
 - **Who posted it.** Your `Report:`, `Progress:` and `Question:` comments end `Who: AGK builder` (brief #1289).
 - **Read the live state.** Before any claim about a pull request (merged, open, its head, its checks), read it from
   GitHub with `gh api repos/{owner}/{repo}/pulls/{n}` (a GET), never from memory (SPEC-0061 rule 7).

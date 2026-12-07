@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from test_conductor_guard import HEX, ev  # noqa: F401 - the fixture
 from test_evidence import LINE, outside, project, write  # noqa: F401 - the fixture
 from test_evidence_location import MISSING, shared
 from test_prepush import TOML
@@ -52,7 +53,7 @@ class FakeGh:
         endpoint = next(a for a in args if a.startswith("repos/"))
         if endpoint == f"repos/{SLUG}/pulls/7":
             return 0, json.dumps({"user": {"login": self.author}})
-        page = int(re.search(r"page=(\d+)", endpoint).group(1))
+        page = int(re.search(r"&page=(\d+)", endpoint).group(1))
         return 0, json.dumps(self.comments[(page - 1) * 100 : page * 100])
 
 
@@ -68,10 +69,10 @@ def setup_local(repo, monkeypatch, tables: str = "", settings: str = LOCAL) -> s
     return repo.git("rev-parse", "HEAD").strip()
 
 
-def shared_write(repo, head: str, **fields) -> bytes:
+def shared_write(repo, at: str, **fields) -> bytes:
     folder = shared(repo)
     folder.mkdir(parents=True, exist_ok=True)
-    return write(folder / f"{head}.json", repo, **fields).read_bytes()
+    return write(folder / f"{at}.json", repo, **fields).read_bytes()
 
 
 def posted_of(data: bytes, head: str, who: str = "cb0") -> str:
@@ -283,6 +284,28 @@ def test_check_pr_takes_only_a_positive_number(repo, outside, monkeypatch, capsy
     """REQ-039: brief #2329 answer 4 (a bad option is a usage error)."""
     head, _, _ = checked(repo, outside, monkeypatch, [])
     assert evidence.main(["check", "--head", head, "--pr", value]) == 2
+
+
+# --- the conductor's guard ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tail, allowed",
+    [
+        ("--pr 7", True),
+        ("--pr 2332 --body {body}", True),
+        ("--pr 0", False),
+        ("--pr x", False),
+        ("--pr 7 --pr 8", False),
+        ("--pr", False),
+    ],
+)
+def test_the_conductor_guard_allows_check_with_one_pr_number(ev, tail, allowed):
+    """REQ-039: brief #2329 answer 3 (the conductor runs `check --head <sha> --pr <n> --body`)."""
+    body = ev.scratch / "pr-body.md"
+    body.write_text("Advances: REQ-001\n", encoding="utf-8")
+    command = f"python3 scripts/agk/evidence.py check --head {HEX} " + tail.format(body=body)
+    assert (ev.decide(command) is None) is allowed, command
 
 
 # --- the class stays closed ----------------------------------------------------------------
