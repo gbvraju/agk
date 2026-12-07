@@ -95,11 +95,12 @@ def test_req041_the_2327_shape_takes_record_only_and_mine_accepts_that_head(proj
     hand_pushed(stub)
     out = record_only(proj, stub)
     assert (out.returncode, out.stdout) == (0, f"claimed #5 record-only #20 at {SHORT}\n")
-    wanted = [["POST", f"{ISSUES}/5/comments",
-               ["-f", f"body=taken: s-me {DAY} record-only #20 at {SHORT}"]]]  # fmt: skip
-    assert posts(stub) == wanted
-    assert not [c for c in stub.calls() if c[1].startswith(f"{ISSUES}?")]  # no overlap survey
-    stub.serve(f"{ISSUES}/5/comments", [comment(90, "me", wanted[0][2][1][7:])])
+    line = f"taken: s-me {DAY} record-only #20 at {SHORT}"
+    sent = posts(stub)
+    assert [(m, e) for m, e, _ in sent] == [("POST", f"{ISSUES}/5/comments")]
+    assert sent[0][2][1].startswith(f"body={line}\n")  # the take, then the `Who:` line
+    assert not [c for c in stub.calls() if c[1].startswith(ISSUES + "?")]  # no overlap survey
+    stub.serve(f"{ISSUES}/5/comments", [comment(90, "me", sent[0][2][1][5:])])
     out = mine(proj, stub, "s-me", "--pr", "20")
     assert (out.returncode, out.stdout) == (0, f"mine (record only at {SHORT})\n")
 
