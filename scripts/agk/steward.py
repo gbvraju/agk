@@ -770,8 +770,11 @@ def call(gh: Gh, method: str, endpoint: str, fields: dict | None = None):
     return found
 
 
+MEMORY_FIELDS = ("id", "body", "created_at", "updated_at")
+
+
 def comments_of(
-    gh: Gh, number: int, since: str | None, fields: tuple = ("id", "body", "created_at", "updated_at")
+    gh: Gh, number: int, since: str | None, fields: tuple = MEMORY_FIELDS
 ) -> list[dict]:
     out, page = [], 1
     while True:
@@ -1204,7 +1207,7 @@ def wait_start(root: Path, kind: str, head: str, comments: list) -> dict | None:
     """The comment a wait runs from: for `parked` the newest open `Parked-by: wait` (as
     `session.own_park` reads it); for `owner-merge` the newest `Verdict: cleared <sha>` by a listed
     verdict author whose sha the head starts with. A `Correction:` is not read (Q-1207a-2)."""
-    import session  # here, not at the top: session is large and only a waiting pull request needs it
+    import session  # here, not at the top: only a waiting pull request needs it
 
     if kind == "parked":
         found = session.own_park(comments)
@@ -1225,7 +1228,9 @@ def waiting_lines(root: Path, gh: Gh, now: datetime, pulls: list, cache: dict) -
     """Brief #2338 answers 1, 2 and 4: one line per open pull request labelled `agk:owner-merge` or
     `agk:parked`, every refresh, oldest wait first; a pull request's comments are read again only
     when its head or labels moved, so a quiet refresh stays at three calls."""
-    held, kept, rows = cache.get("waiting") or {}, {}, []
+    held: dict = cache.get("waiting") or {}
+    kept: dict = {}
+    rows: list[tuple] = []
     for pr in pulls:
         names = sorted(x["name"] for x in pr["labels"])
         kind = next((WAIT_LABELS[n] for n in WAIT_LABELS if n in names), None)
@@ -1236,8 +1241,7 @@ def waiting_lines(root: Path, gh: Gh, now: datetime, pulls: list, cache: dict) -
         entry = held.get(number)
         if entry is None or entry[:2] != line:
             try:
-                fields = ("id", "body", "created_at", "updated_at", "user")
-                comments = comments_of(gh, int(number), None, fields)
+                comments = comments_of(gh, int(number), None, (*MEMORY_FIELDS, "user"))
             except Unreadable:
                 if entry is not None:
                     kept[number] = entry  # brief #2338 answer 2: the old entry is kept
