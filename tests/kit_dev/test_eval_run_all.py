@@ -25,6 +25,7 @@ import eval_run  # noqa: E402
 
 LAYERS = eval_run.LAYERS
 DAY = datetime.now(UTC).date().isoformat()
+KIT_SHA = "c" * 40
 STUB = r"""
 import json, os, pathlib, subprocess, sys
 prompt = sys.stdin.read()
@@ -37,7 +38,8 @@ home.mkdir(parents=True, exist_ok=True)
 usage = {"input_tokens": 100, "output_tokens": 10, "cache_creation_input_tokens": 5,
          "cache_read_input_tokens": 20}
 entry = {"type": "assistant", "cwd": os.getcwd(), "sessionId": f"s{n}",
-         "message": {"id": f"m{n}", "model": "model-a", "usage": usage}}
+         "message": {"id": f"m{n}", "model": os.environ.get("STUB_MODEL", "model-a"),
+                     "usage": usage}}
 (home / f"s{n}.jsonl").write_text(json.dumps(entry) + "\n", encoding="utf-8")
 if os.environ["AGK_AGENT"] == "architect-review":
     low = int(os.environ.get("STUB_LOW", "3"))
@@ -68,7 +70,14 @@ def stub(tmp_path: Path, monkeypatch) -> dict:
     shutil.copy(KIT_ROOT / "evals" / "rubric.toml", records / "evals" / "rubric.toml")
     shutil.copy(KIT_ROOT / "agk.toml", records / "agk.toml")
     monkeypatch.setattr(eval_run, "RECORDS", records)
-    for name in ("CI", "GITHUB_ACTIONS", "GH_TOKEN", "GITHUB_TOKEN", "STUB_FAIL", "STUB_LOW"):
+    monkeypatch.setattr(eval_run, "kit_of", lambda: {"version": "0.68.0", "sha": KIT_SHA})
+    tools = tmp_path / "bin"  # an invented gitleaks for the preflight (brief #2346 answer 5)
+    tools.mkdir()
+    (tools / "gitleaks").write_text("#!/bin/sh\necho 8.30.1\n", "utf-8")
+    (tools / "gitleaks").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ.get('PATH', '')}")
+    names = ("CI", "GITHUB_ACTIONS", "GH_TOKEN", "GITHUB_TOKEN", "STUB_FAIL", "STUB_LOW")
+    for name in (*names, "STUB_MODEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
@@ -99,8 +108,16 @@ def calls(stub: dict) -> int:
     return len(log.read_text("utf-8").splitlines()) if log.is_file() else 0
 
 
-def accepted_record(stub: dict, day: str, score: int) -> None:
-    """An accepted record of DAY with every median at SCORE, for both products."""
+def accepted_record(
+    stub: dict,
+    day: str,
+    score: int,
+    rubric: str = "b" * 64,
+    status: str = "accepted",
+    sha: str = "a" * 40,
+    version: str = "0.65.1",
+) -> None:
+    """A record of DAY (accepted unless STATUS) with every median at SCORE, for both products."""
     rows = [
         f"| {p} | {x} | {score} | {score} | {score} | {score} |"
         for p in ("booking-web", "payments-api")
@@ -110,10 +127,14 @@ def accepted_record(stub: dict, day: str, score: int) -> None:
         [
             f"# Eval record {day}",
             "",
-            "- Status: accepted",
-            '- Accepted: the person said "yes" at 2026-11-29T12:44Z',
-            "- Kit: 0.65.1 at " + "a" * 40,
-            f"- Rubric: {'b' * 64}",
+            f"- Status: {status}",
+            *(
+                ['- Accepted: the person said "yes" at 2026-11-29T12:44Z']
+                if status == "accepted"
+                else []
+            ),
+            f"- Kit: {version} at {sha}",
+            f"- Rubric: {rubric}",
             "- Tolerance: 0",
             "- Cost per accepted feature: unknown",
             "- Compared with: none (first record)",
@@ -397,3 +418,153 @@ def test_ac8_an_unreadable_playbook_records_not_run_naming_the_setting(tmp_path)
     path = sidecar / "agk.toml"
     path.write_text(path.read_text("utf-8") + '\n[delivery]\nwork_type = "spaceship"\n', "utf-8")
     assert eval_run.gates_of(product, sidecar) == {"gates": "not-run (setting: work_type)"}
+
+
+# --- the gate, the unchanged-kit skip and the preflight (brief #2346, ADR-0970) ------------------
+
+
+def digest(stub: dict) -> str:
+    import eval_record
+
+    return eval_record.rubric_digest(stub["records"])
+
+
+def gate_line(out: str) -> str:
+    found = [x for x in out.splitlines() if x.startswith("Gate: ")]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def test_ac8_all_ends_with_a_ship_gate_then_the_accept_line(stub, capsys, monkeypatch):
+    """REQ-084 AC8: SPEC-0077 rules 10 and 15 (brief #2346 answer 6: SHIP)."""
+    accepted_record(stub, "2026-11-29", 3, rubric=digest(stub))
+    monkeypatch.setenv("STUB_MODEL", "claude-opus-5-5")  # a priced model: a known cost
+    assert run_all(stub) == 0
+    out = capsys.readouterr().out
+    lines = out.strip().splitlines()
+    assert lines[-3] == f"Gate: SHIP {DAY}" and lines[-1].startswith("accept: ")
+    assert "- Gate: SHIP" in record(stub).read_text("utf-8")
+
+
+def test_ac8_all_prints_a_hold_gate_and_the_rerun_line(stub, capsys, monkeypatch):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 6: HOLD, never accepted)."""
+    accepted_record(stub, "2026-11-29", 3, rubric=digest(stub))
+    monkeypatch.setenv("STUB_LOW", "2")
+    assert run_all(stub) == 1
+    out = capsys.readouterr().out
+    gate = gate_line(out)
+    assert gate.startswith(f"Gate: HOLD {DAY} (booking-web architecture 2 (was 3) runs 2/2/2")
+    assert "in all three runs" in gate and "accept:" not in out
+    assert out.strip().splitlines()[-1].startswith("re-run: ")
+
+
+def test_ac8_a_first_record_is_review_and_still_prints_the_accept_line(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 1: REVIEW on the owner's yes)."""
+    assert run_all(stub, "--products", "booking-web") == 0
+    out = capsys.readouterr().out
+    assert gate_line(out).startswith(f"Gate: REVIEW {DAY} (first record")
+    assert out.strip().splitlines()[-1].startswith("accept: ")
+
+
+def test_ac8_an_incomplete_product_prints_a_review_gate_and_writes_no_record(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 6)."""
+    os.environ["STUB_FAIL"] = "3"
+    try:
+        assert run_all(stub) == 1
+    finally:
+        del os.environ["STUB_FAIL"]
+    out = capsys.readouterr().out
+    assert out.strip().splitlines()[-1] == (
+        f"Gate: REVIEW {DAY} (incomplete: booking-web at start)"
+    )
+    assert not record(stub).exists()
+
+
+def test_ac8_if_changed_on_the_same_kit_starts_no_session_and_reads_no_yes(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 4: unchanged)."""
+    accepted_record(stub, "2026-11-29", 3, sha=KIT_SHA, version="0.68.0")
+    (stub["root"] / "said.txt").write_text("maybe later\n", "utf-8")
+    assert run_all(stub, "--if-changed") == 0
+    out = capsys.readouterr().out
+    assert out.strip() == "unchanged: the record of 2026-11-29 holds kit ccccccc; no run"
+    assert calls(stub) == 0
+
+
+def test_ac8_if_changed_replaces_a_proposed_record_of_today_on_another_kit(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 4: drop_proposed)."""
+    accepted_record(stub, DAY, 4, status="proposed", sha="d" * 40)
+    assert run_all(stub, "--products", "booking-web", "--if-changed") == 0
+    assert f"- Kit: 0.68.0 at {KIT_SHA}" in record(stub).read_text("utf-8")
+    assert calls(stub) == 6
+
+
+def test_ac8_if_changed_with_an_accepted_record_of_today_is_refused(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 4: never touched)."""
+    accepted_record(stub, DAY, 4, sha="d" * 40)
+    before = record(stub).read_text("utf-8")
+    assert run_all(stub, "--if-changed") == 1
+    assert "(path class: docs/runs/evals/)" in capsys.readouterr().err
+    assert calls(stub) == 0 and record(stub).read_text("utf-8") == before
+
+
+def test_ac8_if_changed_twice_is_refused_naming_the_option(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 7)."""
+    assert run_all(stub, "--if-changed", "--if-changed") == 2
+    assert "(option: --if-changed)" in capsys.readouterr().err and calls(stub) == 0
+
+
+def preflight(stub: dict, adapter: str | None = None, out: str | None = None) -> int:
+    adapter = adapter or f"{sys.executable} {stub['root'] / 'stub.py'}"
+    return eval_run.main(["preflight", "--adapter", adapter, "--out", out or str(stub["out"])])
+
+
+def test_ac8_preflight_is_ready_with_every_tool_and_warns_of_an_unpinned_tier(stub, capsys):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 5: files and PATH only)."""
+    assert preflight(stub) == 0
+    out = capsys.readouterr().out.strip().splitlines()
+    assert out[-1].startswith(f"ready: {len(eval_run.products())} products, adapter, gitleaks,")
+    assert any("(setting: models.names.strongest)" in x for x in out[:-1])
+    assert calls(stub) == 0
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        ("gitleaks", "(tool: gitleaks)"),
+        ("adapter", "(option: --adapter)"),
+        ("out", "(path class: the kit's work tree)"),
+        ("ci", "(setting: CI)"),
+    ],
+)
+def test_ac8_preflight_names_each_missing_need(stub, capsys, monkeypatch, change, named):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 5)."""
+    adapter = out = None
+    if change == "gitleaks":
+        (stub["root"] / "bin" / "gitleaks").unlink()
+        monkeypatch.setenv("PATH", str(stub["root"] / "bin"))
+    elif change == "adapter":
+        adapter = "no-such-adapter-example --flag"
+    elif change == "out":
+        out = str(KIT_ROOT / "evals-out")
+    else:
+        monkeypatch.setenv("CI", "true")
+    assert preflight(stub, adapter, out) in (1, 2)
+    captured = capsys.readouterr()
+    assert named in captured.out + captured.err and "ready:" not in captured.out
+
+
+@pytest.mark.parametrize("args", [["--adapter"], ["--out", "x"], ["--adapter", "a", "--who", "b"]])
+def test_ac8_preflight_refusals_name_the_option(stub, capsys, args):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 7)."""
+    assert eval_run.main(["preflight", *args]) == 2
+    assert "(option: --" in capsys.readouterr().err
+
+
+def test_ac8_all_stops_before_any_session_on_a_failing_check(stub, capsys, monkeypatch):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 10: tools checked first)."""
+    (stub["root"] / "bin" / "gitleaks").unlink()
+    monkeypatch.setenv("PATH", os.pathsep.join([str(stub["root"] / "bin"), "/usr/bin", "/bin"]))
+    assert eval_run.shutil.which("gitleaks") is None
+    assert run_all(stub) == 1
+    captured = capsys.readouterr()
+    assert "(tool: gitleaks)" in captured.out + captured.err and calls(stub) == 0

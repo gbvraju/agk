@@ -475,3 +475,141 @@ def test_ac8_write_prices_a_saved_two_model_run_at_most_as_the_median_does(kit):
     assert code == 0, said
     assert "- Cost per accepted feature: at most 2.33 usd (priced at median)" in lines_of(kit)
     assert {p: p.read_bytes() for p in folder.rglob("*.json")} == before
+
+
+# --- the gate, consistency and spread (brief #2346, ADR-0970) -----------------------------------
+
+
+def field(root: Path, name: str, day: str = DAY) -> str:
+    found = [x for x in lines_of(root, day) if x.startswith(f"- {name}: ")]
+    assert len(found) == 1, (name, found)
+    return found[0][len(f"- {name}: ") :]
+
+
+def scored(product: str, scores: tuple[int, int, int], **over) -> list[dict]:
+    return [record(n, product, s, **over) for n, s in zip((1, 2, 3), scores, strict=True)]
+
+
+def test_ac8_a_clean_tree_against_its_baseline_is_ship(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 1: SHIP)."""
+    accepted_record(kit, LAST, 4)
+    folder = runs(kit, three(score=4) + three("payments-api", 4))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Gate") == "SHIP"
+    assert field(kit, "Consistency") == (
+        "booking-web pass@3 3/3 pass^3 3/3 (was pass@3 3/3 pass^3 3/3);"
+        " payments-api pass@3 3/3 pass^3 3/3 (was pass@3 3/3 pass^3 3/3)"
+    )
+    text = lines_of(kit)
+    assert text.index("- Consistency: " + field(kit, "Consistency")) < text.index(
+        "- Regressions: none"
+    )
+
+
+def test_ac8_a_fall_in_every_run_is_hold_naming_product_layer_score_runs_and_spread(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 1: HOLD, in all three runs)."""
+    accepted_record(kit, LAST, 5)
+    folder = runs(kit, scored("booking-web", (3, 3, 3)) + three("payments-api", 5))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    gate = field(kit, "Gate")
+    assert gate.startswith("HOLD (booking-web problem 3 (was 5) runs 3/3/3 spread 0 in all three")
+    assert "- booking-web problem 3 (was 5, tolerance 0)" in lines_of(kit)
+
+
+def test_ac8_a_flaky_slice_is_hold_with_mixed_runs_and_rerun_fresh(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 9: 4/4/5 against 5)."""
+    accepted_record(kit, LAST, 5)
+    folder = runs(kit, scored("booking-web", (4, 4, 5)) + three("payments-api", 5))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    gate = field(kit, "Gate")
+    assert (
+        "booking-web usability 4 (was 5) runs 4/4/5 spread 1 mixed runs: re-run with --fresh"
+        in gate
+    )
+    assert gate.startswith("HOLD (")
+    rec = eval_record.parse("\n".join(lines_of(kit)))
+    assert rec["gate"] == gate and all(r.startswith("booking-web ") for r in rec["regressions"])
+    assert not any(r.startswith(("Gate", "Consistency")) for r in rec["regressions"])
+
+
+def test_ac8_the_first_record_is_review_never_ship(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 1: missing evidence is REVIEW)."""
+    folder = runs(kit, three(score=4) + three("payments-api", 4))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Gate") == "REVIEW (first record)"
+    assert field(kit, "Consistency") == (
+        "booking-web pass@3 3/3 pass^3 3/3; payments-api pass@3 3/3 pass^3 3/3"
+    )
+
+
+def test_ac8_a_baseline_on_another_rubric_is_review_naming_its_date(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 1: the 2026-12-04 gap)."""
+    accepted_record(kit, LAST, 4)
+    rubric = kit / "evals" / "rubric.toml"
+    rubric.write_text(rubric.read_text("utf-8") + "# an invented change\n", "utf-8")
+    folder = runs(kit, three(score=4) + three("payments-api", 4))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Gate") == f"REVIEW (rubric changed since {LAST})"
+
+
+def test_ac8_an_unknown_cost_or_objective_figure_is_review(kit):
+    """REQ-084 AC8: SPEC-0077 rule 15 (brief #2346 answer 1: never a silent SHIP)."""
+    accepted_record(kit, LAST, 4)
+    cost = {**record(1)["cost"], "usd": "unknown"}
+    objective = {"tests_passed": "unknown", "tests_failed": 0}
+    folder = runs(
+        kit,
+        scored("booking-web", (4, 4, 4), cost=cost, objective=objective) + three("payments-api", 4),
+    )
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Gate") == (
+        "REVIEW (cost per accepted feature unknown; objective booking-web tests_passed unknown)"
+    )
+
+
+def test_ac8_pass_at_3_and_pass_hat_3_count_the_products_acceptance_ids(kit):
+    """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 2: k = 3, never HOLD by itself)."""
+    accepted_record(kit, LAST, 4)
+    rows = "".join(f'[[acceptance]]\nid = "AC{n}"\n' for n in (1, 2, 3, 4))
+    put(kit, "evals/booking-web/product.toml", rows)
+    kinds = (["AC1", "AC2"], ["AC1", "AC3"], ["AC1"])
+    recs = [record(n, score=4, accepted=a) for n, a in zip((1, 2, 3), kinds, strict=True)]
+    folder = runs(kit, recs + three("payments-api", 4))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Consistency").startswith(
+        "booking-web pass@3 3/4 pass^3 1/4 (was pass@3 3/3 pass^3 3/3); payments-api"
+    )
+    assert not field(kit, "Gate").startswith("HOLD")
+
+
+def test_ac8_the_spread_lines_name_each_differing_slice_and_the_baselines_largest(kit):
+    """REQ-084 AC8: SPEC-0077 rule 15 (brief #2346 answer 3: evidence, tolerance unchanged)."""
+    accepted_record(kit, LAST, 4)
+    path = kit / eval_record.FOLDER / f"{LAST}.md"
+    text = path.read_text("utf-8").replace(
+        "| booking-web | data | 4 | 4 | 4 | 4 |", "| booking-web | data | 3 | 4 | 6 | 4 |"
+    )
+    path.write_text(text, "utf-8")
+    folder = runs(kit, scored("booking-web", (4, 5, 4)) + three("payments-api", 4))
+    lines = eval_record.spread_lines(kit, folder)
+    assert "spread: booking-web problem runs 4/5/4 spread 1" in lines
+    assert not any("payments-api" in x for x in lines)
+    assert lines[-1].startswith(
+        "spread: largest per layer over the last accepted record: problem 0"
+    )
+    assert "data 3" in lines[-1]
+    assert eval_record.tolerance(kit) == 0
+
+
+def test_ac8_a_record_written_before_the_gate_parses_and_is_accepted_as_today(kit):
+    """REQ-084 AC8: SPEC-0077 rule 10 (brief #2346 answer 9: an old record)."""
+    path = accepted_record(kit, LAST, 4)
+    lines = [x for x in path.read_text("utf-8").splitlines()]
+    old = [x for x in lines if not x.startswith(("- Gate:", "- Consistency:"))]
+    path.write_text("\n".join(old) + "\n", "utf-8")
+    rec = eval_record.accepted(kit)
+    assert rec[0] == LAST and rec[1]["gate"] is None and rec[1]["regressions"] == []
+    folder = runs(kit, three(score=4) + three("payments-api", 4))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    assert field(kit, "Gate") == "SHIP"  # no pass^3 baseline is never 0
+    assert "(was" not in field(kit, "Consistency")

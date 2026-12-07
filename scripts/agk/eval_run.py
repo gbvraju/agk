@@ -10,7 +10,8 @@ Kit-only: `kit/manifest.json` lists it nowhere, and it runs only in the kit's ow
     python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time>
         --out DIR [--by LOGIN] [--minutes N] [--resume]
     python3 scripts/agk/eval_run.py all --adapter COMMAND --said FILE --at <UTC time> --out DIR
-        [--by LOGIN] [--minutes N] [--products ID,...] [--fresh]
+        [--by LOGIN] [--minutes N] [--products ID,...] [--fresh] [--if-changed]
+    python3 scripts/agk/eval_run.py preflight --adapter COMMAND --out DIR
 
 `check` reads `evals/rubric.toml` and each `evals/<id>/product.toml` and prints one line per
 problem, `FAIL evals: <file class>: <rule>: <what> (setting: <key>)`, never a value, exit 1, else
@@ -25,6 +26,9 @@ own `--adapter` command on `strongest`, with a fresh review session on the bundl
 (brief #2164, ADR-0896) it keeps each complete run of the same kit and tier model and runs the rest.
 `all` (brief #2263, ADR-0933) runs every product so, prints the medians, writes the eval record
 with `eval_record.write` and prints the one accept command for the person; it never accepts.
+Brief #2346 (ADR-0970): `all` ends with `Gate: SHIP|REVIEW|HOLD <date> <reasons>`; with
+`--if-changed` it starts nothing when a record already holds this kit; `preflight` (files and
+`PATH` only) names each missing need, and `all` runs the same checks before any session.
 """
 
 from __future__ import annotations
@@ -911,8 +915,10 @@ CUT = 300
 
 def all_options(args: list[str]) -> tuple[dict, list[str]]:
     """`all`'s options, checked as `run`'s are, with `--products` and `--fresh` (answer 6)."""
-    fresh = args.count("--fresh")
-    args = [a for a in args if a != "--fresh"]
+    fresh, changed = args.count("--fresh"), args.count("--if-changed")
+    if changed > 1:
+        raise Usage("the option is refused (option: --if-changed)")
+    args = [a for a in args if a not in ("--fresh", "--if-changed")]
     listed = None
     if "--products" in args:
         at = args.index("--products")
@@ -936,7 +942,94 @@ def all_options(args: list[str]) -> tuple[dict, list[str]]:
     opts = options([*args, "--product", names[0], "--resume"])
     if fresh:
         opts["--fresh"] = "yes"
+    if changed:
+        opts["--if-changed"] = "yes"
     return opts, names
+
+
+def needs(adapter: str, out: str) -> tuple[list[str], list[str], str]:
+    """Brief #2346 answer 5: (missing needs, warnings, the ready line), from files and `PATH`
+    only: no model, no network, no yes."""
+    import metrics
+    from common import CheckError
+
+    import config
+
+    fails, warns = [], []
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        fails.append("missing: an evaluation never runs under CI (setting: CI)")
+    try:
+        first = shlex.split(adapter)[:1]
+    except ValueError:
+        first = []
+    if not first or shutil.which(first[0]) is None:
+        fails.append("missing: the adapter command is not on PATH (option: --adapter)")
+    if shutil.which("gitleaks") is None:
+        fails.append(
+            "missing: gitleaks, which the build's `personal.py gate --approve` needs"
+            " (tool: gitleaks)"
+        )
+    target = Path(out).resolve()
+    if target == KIT or KIT in target.parents:
+        fails.append("missing: a run folder outside the kit (path class: the kit's work tree)")
+    model, prices = None, {}
+    try:
+        model = config.model_names(KIT).get(TIER)
+        prices = metrics.cost_prices(KIT)
+    except CheckError as exc:
+        fails.append(f"missing: {exc}")
+    if model is None:
+        warns.append(
+            f"warning: [models.names] {TIER} is unset; the runs are unpinned"
+            f" (setting: models.names.{TIER})"
+        )
+    elif model not in prices:
+        warns.append(
+            "warning: no price row for the tier model; the cost is unknown and the gate REVIEW"
+            " (setting: cost.prices)"
+        )
+    tier = f"{TIER} {model}" if model else f"{TIER} unset"
+    money = "prices" if model and model in prices else "prices unknown"
+    return fails, warns, f"ready: {len(products())} products, adapter, gitleaks, {tier}, {money}"
+
+
+def preflight_command(args: list[str]) -> int:
+    """Brief #2346 answer 5: `preflight --adapter COMMAND --out DIR`, exit 1 on a missing need."""
+    found: dict[str, str] = {}
+    for at in range(0, len(args), 2):
+        key, value = args[at], (args[at + 1] if at + 1 < len(args) else None)
+        if key not in ("--adapter", "--out") or value is None or key in found:
+            raise Usage(f"the option is refused (option: {key})")
+        found[key] = value
+    for key in ("--adapter", "--out"):
+        if key not in found:
+            raise Usage(f"a required option is missing (option: {key})")
+    fails, warns, ready = needs(found["--adapter"], found["--out"])
+    print("\n".join(fails + warns + ([] if fails else [ready])))
+    return 1 if fails else 0
+
+
+def unchanged(day: str) -> int | None:
+    """Brief #2346 answer 4: 0 when a record names this kit (printed), 1 when an accepted record
+    of DAY is on another kit, None to run."""
+    import eval_record
+
+    kit = kit_of()
+    folder = RECORDS / eval_record.FOLDER
+    for path in sorted(folder.glob("*.md"), reverse=True) if folder.is_dir() else []:
+        rec = eval_record.of_day(RECORDS, path.stem) if eval_record.DAY.fullmatch(path.stem) else {}
+        if kit["sha"] != "unknown" and rec and rec["kit"] == f"{kit['version']} at {kit['sha']}":
+            print(f"unchanged: the record of {path.stem} holds kit {kit['sha'][:7]}; no run")
+            return 0
+    have = eval_record.of_day(RECORDS, day)
+    if have and have.get("status") == "accepted":
+        print(
+            f"eval_run: refused: today's record is accepted on another kit"
+            f" (path class: {eval_record.FOLDER}/)",
+            file=sys.stderr,
+        )
+        return 1
+    return None
 
 
 def reason_lines(out: Path, names: list[str]) -> list[str]:
@@ -981,6 +1074,13 @@ def all_command(args: list[str]) -> int:
     have = eval_record.of_day(RECORDS, day)
     if "--fresh" in opts and have and have.get("status") == "accepted":
         raise Usage(f"the record is already accepted (path class: {eval_record.FOLDER}/)")
+    if "--if-changed" in opts and (stop := unchanged(day)) is not None:
+        return stop
+    fails, warns, _ = needs(opts["--adapter"], opts["--out"])
+    if fails or warns:
+        print("\n".join(fails + warns))
+    if fails:
+        return 1
     code, model, prices = said_yes(opts)
     if code is not None:
         return code
@@ -1014,9 +1114,13 @@ def all_runs(opts: dict, names: list[str], model: str | None, prices: dict, day:
         fails += run_product({**opts, "--product": pid}, model, prices, kit)
     bad, report = median(out, prices)
     print("\n".join(bad + report))
-    if fails or bad or any(" incomplete (" in line for line in report):
+    short = [line.split()[0] for line in report if " incomplete (" in line]
+    if short:
+        where = ", ".join(f"{pid} at {stage_of(out / pid)}" for pid in short)
+        print(f"Gate: REVIEW {day} (incomplete: {where})")
+    if fails or bad or short:
         return 1
-    if "--fresh" in opts:
+    if "--fresh" in opts or "--if-changed" in opts:
         eval_record.drop_proposed(RECORDS, day)
     code, lines = eval_record.write(RECORDS, out, day)
     print("\n".join(lines))
@@ -1024,6 +1128,9 @@ def all_runs(opts: dict, names: list[str], model: str | None, prices: dict, day:
     if not rec:
         return code or 1
     print("\n".join(reason_lines(out, sorted(p.name for p in out.iterdir() if p.is_dir()))))
+    print("\n".join(eval_record.spread_lines(RECORDS, out)))
+    word, _, why = (rec.get("gate") or "REVIEW (a record written before the gate)").partition(" ")
+    print(f"Gate: {word} {day}" + (f" {why}" if why else ""))
     if rec["regressions"]:
         print("\n".join(f"regression: {r}" for r in rec["regressions"]))
         again = sorted({r.split()[0] for r in rec["regressions"]} & set(products()))
@@ -1033,12 +1140,22 @@ def all_runs(opts: dict, names: list[str], model: str | None, prices: dict, day:
         return 1
     if rec["status"] == "accepted":
         return code
-    print(
-        f"Summary: The eval record of {day} for {len(rec['medians'])} products, no regressions"
-    )
+    print(f"Summary: The eval record of {day} for {len(rec['medians'])} products, no regressions")
     by = f" --by {opts['--by']}" if opts.get("--by") else ""
     print(f"accept: python3 scripts/agk/eval_record.py accept {day} --said FILE --at <UTC>{by}")
     return 0
+
+
+def stage_of(folder: Path) -> str:
+    """The stage of a product's first incomplete run record, else `missing`."""
+    for n in range(1, RUNS + 1):
+        try:
+            rec = json.loads((folder / f"run-{n}.json").read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            return "missing"
+        if isinstance(rec, dict) and rec.get("status") != "complete":
+            return str(rec.get("stage", "unknown"))
+    return "unknown"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1067,8 +1184,13 @@ def main(argv: list[str] | None = None) -> int:
             return run_command(args[1:])
         elif args[:1] == ["all"]:
             return all_command(args[1:])
+        elif args[:1] == ["preflight"]:
+            return preflight_command(args[1:])
         else:
-            raise Usage("usage: eval_run.py check [--root DIR] | median DIR | run ... | all ...")
+            raise Usage(
+                "usage: eval_run.py check [--root DIR] | median DIR | run ... | all ..."
+                " | preflight ..."
+            )
     except Usage as exc:
         print(f"eval_run: {exc}", file=sys.stderr)
         return 2
