@@ -705,16 +705,17 @@ def save(root: Path, args: list[str]) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
     except OSError:
         raise Unreadable(NOT_SAVED) from None
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     try:
-        handle = path.open("xb")  # never over a file that appeared meanwhile (edge 6)
+        handle = os.open(path, flags, 0o644)  # never over a file that appeared meanwhile (edge 6)
     except FileExistsError:
         print(SAVE_HELD)
         return 0
     except OSError:
         raise Unreadable(NOT_SAVED) from None
     try:
-        with handle:
-            handle.write(data)
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
     except OSError:
         path.unlink(missing_ok=True)  # only the file this save made
         raise Unreadable(NOT_SAVED) from None
