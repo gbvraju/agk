@@ -1,0 +1,1 @@
+- The builder's start text tells a local-mode builder whose evidence note did not land to post the record with `evidence.py post --pr <n> --head <sha>` and name that comment in its `Report:`, instead of pasting the record (brief #2334)
