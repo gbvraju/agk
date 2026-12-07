@@ -966,7 +966,8 @@ def needs(adapter: str, out: str) -> tuple[list[str], list[str], str]:
         fails.append("missing: the adapter command is not on PATH (option: --adapter)")
     if shutil.which("gitleaks") is None:
         fails.append(
-            "missing: gitleaks, which the build's `personal.py gate --approve` needs (tool: gitleaks)"
+            "missing: gitleaks, which the build's `personal.py gate --approve` needs"
+            " (tool: gitleaks)"
         )
     target = Path(out).resolve()
     if target == KIT or KIT in target.parents:
@@ -1187,7 +1188,8 @@ def main(argv: list[str] | None = None) -> int:
             return preflight_command(args[1:])
         else:
             raise Usage(
-                "usage: eval_run.py check [--root DIR] | median DIR | run ... | all ... | preflight ..."
+                "usage: eval_run.py check [--root DIR] | median DIR | run ... | all ..."
+                " | preflight ..."
             )
     except Usage as exc:
         print(f"eval_run: {exc}", file=sys.stderr)

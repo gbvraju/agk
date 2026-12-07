@@ -15,8 +15,9 @@ accepted record's beyond `tolerance` of `evals/rubric.toml`; it never overwrites
 (`steward_owner.yes_of`, in team mode a `spec_approvers` login), recording one `Setup` entry; any
 other reply changes no file. `accepted` is the one reader that `check_release`, `check_packs` and
 `scorecard` use. Each record carries `- Gate: SHIP`, `REVIEW (<reasons>)` or `HOLD (<reasons>)` and
-`- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346, ADR-0970. Files and git only: no network, no model. Refusals name the path class or the
-setting, never a value.
+`- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346, ADR-0970.
+Files and git only: no network, no model. Refusals name the path class or the setting, never a
+value.
 """
 
 from __future__ import annotations
@@ -136,7 +137,7 @@ def _ids(root: Path, product: str, complete: list[dict]) -> list[str]:
 
 
 def consistency(root: Path, runs: dict[str, list]) -> dict[str, str]:
-    """Answer 2: per product, `pass@3 <a>/<n> pass^3 <b>/<n>` over its complete runs' accepted ids."""
+    """Answer 2: per product, `pass@3 <a>/<n> pass^3 <b>/<n>` of its complete runs' accepted ids."""
     out = {}
     for product, recs in runs.items():
         complete = _complete(recs)
