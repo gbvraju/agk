@@ -1,4 +1,4 @@
-"""The share of a builder's tokens carried by large whole-file reads (brief #2326 build (a), ADR-0962).
+"""The tokens a builder carries from large whole-file reads (brief #2326 build (a), ADR-0962).
 
 REQ-052: `usage.py --reads` prints `Reads: <n> large of <m>; carried <t> tokens (<p>% of usage)`
 from the same transcripts `usage.py` reads. A large read is a `Read` with no `offset` and no
@@ -92,9 +92,8 @@ def test_req052_a_whole_read_of_a_400_line_file_counts_and_its_carried_tokens(tm
     got = reads(tmp_path, one_read("Read", {"file_path": "/w/big.py"}, text))
     carried = len(text) // 4 * 3  # tokens times the three later turns
     share = Decimal(carried * 100) / Decimal(4000)  # four turns of 1000 cache reads
-    assert got == (
-        f"Reads: 1 large of 1; carried {carried} tokens ({share.quantize(Decimal('0.1'))}% of usage)"
-    )
+    share = share.quantize(Decimal("0.1"))
+    assert got == f"Reads: 1 large of 1; carried {carried} tokens ({share}% of usage)"
 
 
 def test_req052_a_300_line_file_read_whole_is_not_large(tmp_path):
@@ -174,12 +173,21 @@ def test_req052_a_file_read_whole_twice_counts_twice(tmp_path):
 
 
 def test_req052_a_bad_line_or_an_image_result_is_skipped(tmp_path):
-    image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA=="}}
+    image = {
+        "type": "image",
+        "source": {"type": "base64", "media_type": "image/png", "data": "AA=="},
+    }
     entries = [
         "not json at all",
         turn("m1", at(1), [("t1", "Read", {"file_path": "/w/shot.png"})]),
-        {"type": "user", "timestamp": at(2), "message": {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": "t1", "content": [image]}]}},
+        {
+            "type": "user",
+            "timestamp": at(2),
+            "message": {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "t1", "content": [image]}],
+            },
+        },
         turn("m2", at(3)),
     ]
     assert reads(tmp_path, entries).startswith("Reads: 0 large of 0; carried 0 tokens")
@@ -187,7 +195,7 @@ def test_req052_a_bad_line_or_an_image_result_is_skipped(tmp_path):
 
 def test_req052_since_keeps_only_reads_at_or_after_it(tmp_path):
     entries = one_read("Read", {"file_path": "/w/a"}, lines(400), after=1)
-    assert reads(tmp_path, entries, "--since", at(5)).startswith("Reads: 0 large of 0;")
+    assert reads(tmp_path, entries, "--since", at(3)).startswith("Reads: 0 large of 0;")
     assert reads(tmp_path, entries, "--since", at(1)).startswith("Reads: 1 large of 1;")
 
 
@@ -216,7 +224,10 @@ def test_req052_no_transcript_is_not_shown_never_0(tmp_path):
 
 def test_req052_the_running_sessions_transcript_is_found_as_usage_finds_it(tmp_path):
     home = tmp_path / "home"
-    write(home / "projects" / "p" / f"{SESSION}.jsonl", one_read("Read", {"file_path": "/a"}, lines(400)))
+    write(
+        home / "projects" / "p" / f"{SESSION}.jsonl",
+        one_read("Read", {"file_path": "/a"}, lines(400)),
+    )
     env = {"CLAUDE_CODE_SESSION_ID": SESSION, "CLAUDE_CONFIG_DIR": str(home)}
     assert usage("--reads", env=env, cwd=tmp_path).startswith("Reads: 1 large of 1;")
 
@@ -230,7 +241,10 @@ def test_req052_without_reads_the_usage_line_is_unchanged(tmp_path):
 
 # --- the Report: comment and the weekly sums (metrics.py) ----------------------------------------
 
-FIRST = "Report: abc1234 ready for review; CI pending. Usage: 1200 tokens (input 2, cache write 3, cache read 1100, output 95)"
+FIRST = (
+    "Report: abc1234 ready for review; CI pending. "
+    "Usage: 1200 tokens (input 2, cache write 3, cache read 1100, output 95)"
+)
 
 
 def comment(body: str, login: str = "builder") -> dict:
@@ -278,5 +292,15 @@ def test_req052_usage_by_kind_prints_the_reads_line_per_kind(tmp_path):
 
     pull = {"number": 3, "state": "merged", "brief": 12, "usage": 2400}  # facts keep no author
     pull |= {"created_at": at(1), "merged_at": at(2), "verdicts": []}
-    text = metrics.usage_by_kind(Src(), tmp_path, {"pull_requests": [pull]}, [("all", None, None)])
-    assert "reads: build 1 reports, median 20.0%, top 20.0% (1 not-reported)" in text.splitlines()
+    doc, window = {"pull_requests": [pull]}, [("all", None, None)]
+    assert "reads:" not in metrics.usage_by_kind(Src(), tmp_path, doc, window)  # asked only
+    text = metrics.usage_by_kind(Src(), tmp_path, doc, window, reads=True)
+    assert "reads: build 1 reports, median 20.0%, top 20.0% (1 not-reported)" in [
+        x.strip() for x in text.splitlines()
+    ]
+
+
+def test_req052_metrics_reads_goes_with_usage_by_kind_only():
+    assert metrics.parse_args(["--usage-by-kind", "facts.json", "--reads"])["reads"] is True
+    assert metrics.parse_args(["--reads"]) is None
+    assert metrics.parse_args(["--signals", "--reads"]) is None

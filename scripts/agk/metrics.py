@@ -65,7 +65,7 @@ USAGE = (
     "       metrics.py --save-checklist [--to FILE] [--days N] [--repo OWNER/REPO] "
     "[--api-dir DIR]\n"
     "       metrics.py --usage-by-kind FACTS [--before YYYY-MM-DD] [--after YYYY-MM-DD] "
-    "[--repo OWNER/REPO] [--api-dir DIR]\n"
+    "[--reads] [--repo OWNER/REPO] [--api-dir DIR]\n"
     "       metrics.py --cost [--day YYYY-MM-DD] [--days N] [--records DIR] [--save]\n"
     "       metrics.py --report-sums FACTS [--after YYYY-MM-DD] [--model ID] [--repo OWNER/REPO] "
     "[--api-dir DIR]\n"
@@ -542,6 +542,65 @@ def usage_of(comments: Any, login: str) -> int | str:
     return sum(found) if found else "not-reported"
 
 
+# brief #2326 answer 2 (ADR-0962): the second line of a builder's `Report:`
+REPORT_READS = re.compile(r"Reads: \d+ large of \d+; carried \d+ tokens \((\d+\.\d)% of usage\)\s*")
+
+
+def reads_of(comments: Any, login: str) -> list | str:
+    """The `Reads:` share of each of the author's `Report:` comments that carry a `Usage:` figure,
+    in order, as a Decimal percent, or None for a report without the line (`not-reported`, never
+    0); `unknown` when the comments cannot be read. An empty login reads every author's (a
+    `Report:` is a builder's line, session rule 17; the facts keep no author)."""
+    if not isinstance(comments, list):
+        return UNKNOWN
+    me = (login or "").lower()
+    found: list = []
+    for c in comments:
+        body = c.get("body") if isinstance(c, dict) else None
+        rows = body.strip().splitlines() if isinstance(body, str) else []
+        if not rows or not rows[0].startswith("Report:") or "Usage:" not in rows[0]:
+            continue
+        if me and author_of(c) != me:
+            continue
+        match = REPORT_READS.fullmatch(rows[1].strip()) if len(rows) > 1 else None
+        found.append(Decimal(match.group(1)) if match else None)
+    return found
+
+
+def reads_line(kind: str, values: list | str) -> str:
+    """`reads: <kind> <n> reports, median <p>%, top <p>% (<k> not-reported)`."""
+    if not isinstance(values, list):
+        return f"reads: {kind} unknown"
+    shares = sorted(v for v in values if v is not None)
+    missing = len(values) - len(shares)
+    if not shares:
+        return f"reads: {kind} 0 reports ({missing} not-reported)"
+    mid = len(shares) // 2
+    median = shares[mid] if len(shares) % 2 else (shares[mid - 1] + shares[mid]) / 2
+    median = median.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return (
+        f"reads: {kind} {len(shares)} reports, median {median}%, top {shares[-1]}% "
+        f"({missing} not-reported)"
+    )
+
+
+def reads_by_kind(src: Any, records: list[dict]) -> list | str:
+    """The `Reads:` shares of a kind's merged pull requests, one GET of comments each."""
+    values: list = []
+    for record in records:
+        number = record.get("number")
+        comments = (
+            src.get(f"comments-{number}", f"repos/{{repo}}/issues/{number}/comments")
+            if isinstance(number, int) and not isinstance(number, bool)
+            else None
+        )
+        got = reads_of(comments, "")
+        if not isinstance(got, list):
+            return UNKNOWN
+        values += got
+    return values
+
+
 # --- the sums by kind (SPEC-0045 rules 8 and 9, brief #710, ADR-0289) --------------------------
 
 BRIEF_KINDS = ("design", "build", "small", "none")  # rule 4's kinds; `none` has no `Brief:` line
@@ -593,7 +652,9 @@ def kind_line(records: list[dict]) -> str:
     return f"{len(records)} merged; {tokens}; lead time {lead}; fix-list verdicts {rework}"
 
 
-def usage_by_kind(src: Any, root: Path, document: Any, windows: list[tuple]) -> str:
+def usage_by_kind(
+    src: Any, root: Path, document: Any, windows: list[tuple], reads: bool = False
+) -> str:
     """The text of `--usage-by-kind`: per window, one line per kind. It reads, prints and blocks
     nothing (SPEC-0045 rule 9)."""
     pulls = document.get("pull_requests") if isinstance(document, dict) else None
@@ -625,6 +686,8 @@ def usage_by_kind(src: Any, root: Path, document: Any, windows: list[tuple]) -> 
             if kind != "none" or chosen[kind]:
                 out.append(f"{kind}: {kind_line(chosen[kind])}")
                 out += [f"  #{r.get('number')} {tokens_of(r)}" for r in chosen[kind]]
+                if reads and chosen[kind]:  # brief #2326 answer 2, asked with `--reads`
+                    out.append(f"  {reads_line(kind, reads_by_kind(src, chosen[kind]))}")
                 if prices and chosen[kind]:
                     tier = tiers.get(kind, {}).get("tier", "strongest")
                     out.append(f"  {cost_line(src, chosen[kind], tier, prices)}")
@@ -685,7 +748,8 @@ def usage_main(options: dict) -> int:
     if options["after"]:
         windows.append(("after", options["after"], options["after"] + WEEK))
     src = ApiDir(Path(options["api"])) if options["api"] else Gh(options["repo"] or origin_repo())
-    text = usage_by_kind(src, repo_root(), document, windows or [("all", None, None)])
+    windows = windows or [("all", None, None)]
+    text = usage_by_kind(src, repo_root(), document, windows, options.get("reads", False))
     sys.stdout.write(text)
     return 0
 
@@ -2616,12 +2680,16 @@ def parse_args(args: list[str]) -> dict | None:
     options |= {"usage": None, "before": None, "after": None, "sums": None, "model": None}
     options |= {"save": False, "to": None, "days": 7}
     options |= {"cost": False, "day": None, "records": None, "save_cost": False, "days_set": False}
-    options |= {"signals": False, "saved": None}
+    options |= {"signals": False, "saved": None, "reads": False}
     i = 0
     while i < len(args):
         arg = args[i]
         if arg in ("--cost", "--save"):
             options["cost" if arg == "--cost" else "save_cost"] = True
+            i += 1
+            continue
+        if arg == "--reads":
+            options["reads"] = True
             i += 1
             continue
         if arg in ("--day", "--records") and i + 1 < len(args):
@@ -2691,6 +2759,8 @@ def parse_args(args: list[str]) -> dict | None:
             i += 1
         else:
             return None
+    if options["reads"] and not options["usage"]:  # `--reads` goes with `--usage-by-kind` alone
+        return None
     if options["signals"] or options["saved"]:
         return signals_options(options)
     if options["sums"] or options["model"]:
