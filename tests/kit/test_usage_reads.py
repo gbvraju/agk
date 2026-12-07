@@ -122,6 +122,9 @@ def test_req052_a_ranged_read_does_not_count(tmp_path, ranged):
         ("Bash", "cat src/widget.py"),
         ("Bash", "cd /w && cat big.py"),
         ("Bash", "head big.py"),
+        ("Bash", "cat -n big.py"),
+        ("Bash", "cat -A big.py"),
+        ("PowerShell", "gc big.py -Encoding utf8"),
         ("PowerShell", "Get-Content src\\widget.py"),
         ("PowerShell", "type big.py"),
     ],
@@ -141,6 +144,7 @@ def test_req052_a_whole_file_print_counts(tmp_path, tool, command):
         ("Bash", "cat <<'EOF'\nx\nEOF"),
         ("Bash", "pytest -q tests/"),
         ("PowerShell", "Get-Content big.py -TotalCount 20"),
+        ("PowerShell", "gc big.py -Tail 5"),
         ("PowerShell", "Get-Content big.py | Select-String def"),
     ],
 )
@@ -304,3 +308,9 @@ def test_req052_metrics_reads_goes_with_usage_by_kind_only():
     assert metrics.parse_args(["--usage-by-kind", "facts.json", "--reads"])["reads"] is True
     assert metrics.parse_args(["--reads"]) is None
     assert metrics.parse_args(["--signals", "--reads"]) is None
+
+
+def test_req052_cat_n_of_a_400_line_file_is_a_large_read(tmp_path):
+    """Fix list on #2341 item 1: a count flag belongs to `head` and `tail` only."""
+    got = reads(tmp_path, one_read("Bash", {"command": "cat -n src/widget.py"}, lines(400)))
+    assert got.startswith("Reads: 1 large of 1;")

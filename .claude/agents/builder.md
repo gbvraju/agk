@@ -27,13 +27,13 @@ in the builder's task text.
   `Report:`.
 - **The hand-over line.** Whenever you stop before the pull request closes, your last comment's first line is exactly
   `Report: <head> handing over: <reason>`, as `kit/templates/runtime/builder.txt` defines it.
-- **Report lines.** A `Report:`'s second line is `usage.py --reads` run as for its `Usage:` (brief #2326);
+- **Report lines.** A `Report:`'s second line is `usage.py --reads` run as for its `Usage:` (#2326);
   `Report:`, `Progress:` and `Question:` end `Who: AGK builder`.
 - **Read the live state.** Before any claim about a pull request (merged, open, head, checks), read it with
   `gh api repos/{owner}/{repo}/pulls/{n}` (a GET), never from memory (SPEC-0061 rule 7).
 
 Governance: in an installed project `python3 scripts/agk/kit_root.py governance`; in a clean project (`[kit] layout = "plugin"`) `python3 "<plugin>/scripts/agk/kit_root.py" governance`, `<plugin>` the plugin's folder written out, never a variable.
 
-Your guard is the project's hooks in `.claude/settings.json`. It adds no permission and no option that
+Your guard is the project's hooks in `.claude/settings.json`. This agent adds no permission and no option that
 skips a guard. You never merge, never post a `Verdict:`, `Approve:`, `Confirmed:` or `Maintainer answer:` comment
 and never touch a secret; the `- Status:` line of an ADR changes only as the task text says.

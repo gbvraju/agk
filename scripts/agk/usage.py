@@ -53,9 +53,13 @@ NOT_SHOWN = "Usage: not shown"
 READS_NOT_SHOWN = "Reads: not shown"
 LARGE_LINES = 350  # a fixed measure, so figures from every project compare (brief #2326 answer 6)
 PRINTERS = {"cat", "type", "get-content", "gc", "head", "tail"}
-COUNTED = re.compile(
-    r"-\d+|-[nc]\S*|--(?:lines|bytes)\S*|-(?:totalcount|head|tail|first|last)\b", re.I
-)
+# the options that print part of a file, each only for its own printers (fix list on #2341)
+PART_OPTIONS = {
+    "head": re.compile(r"-\d+|-[nc]\S*|--(?:lines|bytes)\S*"),
+    "tail": re.compile(r"-\d+|-[nc]\S*|--(?:lines|bytes)\S*"),
+    "get-content": re.compile(r"-(?:totalcount|head|tail|first|last)\b\S*", re.I),
+    "gc": re.compile(r"-(?:totalcount|head|tail|first|last)\b\S*", re.I),
+}
 NAMES = ("input", "cache write", "cache read", "output")
 COUNTS = (
     "input_tokens",
@@ -178,8 +182,10 @@ def whole_print(command: object) -> bool:
         return False
     for part in re.split(r"&&|\|\||;|\n", command):
         words = part.split()
-        if len(words) >= 2 and words[0].lower() in PRINTERS:
-            if not any(COUNTED.fullmatch(w) for w in words[1:]):
+        printer = words[0].lower() if words else ""
+        if len(words) >= 2 and printer in PRINTERS:
+            counted = PART_OPTIONS.get(printer)
+            if counted is None or not any(counted.fullmatch(w) for w in words[1:]):
                 return True
     return False
 
