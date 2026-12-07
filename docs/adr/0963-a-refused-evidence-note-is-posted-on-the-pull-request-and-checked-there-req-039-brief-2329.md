@@ -31,8 +31,8 @@ match "note was refused" on 2026-12-07).
    request (comment <id>)` and checks those bytes exactly as a record file: evidence to re-check, never a pass. With none
    left it exits 3 naming `--pr`. Without `--pr` nothing changes.
 3. The conductor's local-mode step and its guard take `--pr <n>` once (`.claude/hooks/conductor_guard.py`); the line
-   `push` prints on a refused note names the `post` step, and the local-mode guide names both. The builder role file
-   gains no line: the rule budget only goes down (ADR-0874), and the printed line is where a builder meets the step. `merge_cleared.py` is
+   `push` prints on a refused note names the `post` step; the builder role file names it inside its existing evidence
+   bullet, with words cut so it stays at its rule budget (ADR-0874); the local-mode guide names both. `merge_cleared.py` is
    unchanged: it reads the verdict's lines.
 4. The class stays closed: `tests/kit/test_evidence_post.py` fails when a role file or the local-mode guide tells anyone to
    copy a record by hand outside the named last fallback.
