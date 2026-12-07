@@ -29,9 +29,10 @@ ADR-0908), but no line form held an eval acceptance and the steward role named n
    agent app. Then `accept` runs as with `--said`: plain yes, no regression, today's rubric, one `Setup` entry,
    `- Status: accepted`, the `- Accepted:` line ending `(comment <id>)`. Any refusal changes no file and names `--comment`, the
    setting or the rule; `[personal]` is refused before any read. `--said` is unchanged; the two never go together.
-3. **The steward's step.** `.claude/agents/steward.md`: on a SHIP record pull request, ask at once with the `Accept:` line and
-   `approve` on the yes; REVIEW and HOLD go to the owner's list with their reasons; the steward never runs `accept`, never merges
-   and never fires a task.
+3. **The steward's step.** `.claude/agents/steward.md` names the eval record's `Accept:` line as one more approval on the one
+   path and forbids `eval_record.py accept`, in the same word count (the rule budget only goes down, ADR-0874); the step itself
+   is in the reference guide: on a SHIP record pull request ask at once and `approve` on the yes; REVIEW and HOLD go to the
+   owner's list with their reasons; the newest record only; never `accept`, merge or fire a task.
 4. **The guide.** `docs/guides/reference.md` documents `--comment` and gives the text of the owner's own scheduled task, which
    the owner creates; the kit creates none and changes no workflow.
 

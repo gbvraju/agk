@@ -1051,13 +1051,9 @@ def line_form(root: Path, qid: str, text: str, head: str | None) -> str | None:
 
 def kit_evals(root: Path) -> bool:
     """Brief #2347 answer 6 (ADR-0971): an `Accept: eval-record` line is written only in the kit,
-    whose tree holds `evals/rubric.toml` (`eval_record.applies`); `eval_record.py` is kit-only, so
-    in a project using AGK it is absent and the line is refused."""
-    try:
-        import eval_record
-    except ImportError:
-        return False
-    return eval_record.applies(root)
+    whose tree holds `evals/rubric.toml`, as `eval_record.applies` reads it (that script is
+    kit-only, so this installed one reads the file itself); a project using AGK refuses it."""
+    return (Path(root) / "evals" / "rubric.toml").is_file()
 
 
 def pull_state(root: Path, number: int) -> tuple[str, str, str]:

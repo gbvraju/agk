@@ -1572,8 +1572,14 @@ The steward asks for the record (brief #2347, ADR-0971): on an open pull request
 `- Gate: SHIP` it runs `steward_owner.py ask --target pr:<n>` at once with one plain sentence and the line
 `Accept: eval-record <date> <the 40-character head>`, and on the owner's plain yes `approve` posts it (solo, the chat chosen),
 prints it to paste (`[steward] approvals = "github"`, an `agent_apps` session) or refuses it in team mode, where a
-`spec_approvers` login pastes it from their own account. `line_form` refuses the line on a tree without `evals/rubric.toml`, so a
-project using AGK is unaffected. The steward never runs `accept`, never merges and never fires a task.
+`spec_approvers` login pastes it from their own account. The sentence is plain: "The <day> evaluation shows no score fell on
+either product; accept it so the release can go? I recommend yes." On `- Gate: REVIEW` the owner list names each reason and asks
+the owner to accept with the exception or re-run; on `- Gate: HOLD` it names each regression's product, layer, score and runs and
+the gate's `re-run` step (`--fresh` for mixed runs). Only the newest record pull request is asked; an older one is named for the
+owner to close, and a newer ask closes an older one. When a release waits on `eval_gate` and no record pull request is open, the
+list asks the owner to start their evaluation task now; an accepted record not yet merged names the merge as the owner's step.
+`line_form` refuses the line on a tree without `evals/rubric.toml`, so a project using AGK is unaffected. The steward never runs
+`accept`, never merges and never fires a task.
 
 The owner's own scheduled task runs the evaluation and the acceptance. The owner creates it, sets its time and its words file; the
 kit creates no scheduled task and changes no workflow, and the task never runs in CI. Fire it nightly and on the owner's "run now",
