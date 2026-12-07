@@ -119,10 +119,10 @@ def test_req052_a_ranged_read_does_not_count(tmp_path, ranged):
 @pytest.mark.parametrize(
     "tool, command",
     [
-        ("Bash", "cat scripts/agk/session.py"),
+        ("Bash", "cat src/widget.py"),
         ("Bash", "cd /w && cat big.py"),
         ("Bash", "head big.py"),
-        ("PowerShell", "Get-Content scripts\\agk\\session.py"),
+        ("PowerShell", "Get-Content src\\widget.py"),
         ("PowerShell", "type big.py"),
     ],
 )
