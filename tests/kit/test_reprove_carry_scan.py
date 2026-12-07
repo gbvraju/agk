@@ -520,7 +520,8 @@ def test_a_save_whose_digest_differs_from_its_check_is_removed(tmp_path, monkeyp
         (1, "Evidence check: differs, head x, record y\n", "evidence differs"),
         (
             3,
-            "evidence: the record cannot be saved in the shared evidence folder (option: --record)\n",
+            "evidence: the record cannot be saved in the shared evidence folder"
+            " (option: --record)\n",
             "--record",
         ),
         (
@@ -545,7 +546,7 @@ def test_a_save_that_fails_returns_none_naming_the_option(
 
 
 def test_an_existing_folder_record_is_never_overwritten(tmp_path, monkeypatch):
-    """REQ-057: brief #2335 answers 1 and 8 (a folder record means no save runs and its bytes stay)."""
+    """REQ-057: brief #2335 answers 1 and 8 (a folder record: no save runs, its bytes stay)."""
     clone, origin, head, new = local_world(tmp_path)
     old_record(clone, head)
     path = clone / ".git" / "agk-evidence" / f"{head}.json"
