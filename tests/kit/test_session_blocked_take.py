@@ -134,7 +134,10 @@ def test_the_restart_is_refused_while_the_brief_it_waits_on_is_taken(proj, stub)
 # --- answers 4 and 7: every other shape holds as today ------------------------------------------
 
 HOLDS = {
-    "six hours": [take(1, "x", "s-other", 20), report(2, "x", 19, "Report: none handing over: six hours")],
+    "six hours": [
+        take(1, "x", "s-other", 20),
+        report(2, "x", 19, "Report: none handing over: six hours"),
+    ],
     "done": [take(1, "x", "s-other", 20), report(2, "x", 19, "Report: none handing over: done")],
     "to a session": [
         take(1, "x", "s-other", 20),
@@ -146,7 +149,11 @@ HOLDS = {
     ],
     "an older Report": [report(1, "x", 30), take(2, "x", "s-other", 20)],
     "another account": [take(1, "x", "s-other", 20), report(2, "y", 19)],
-    "two live takes": [take(1, "x", "s-other", 20), take(2, "y", "s-third", 19), report(3, "x", 18)],
+    "two live takes": [
+        take(1, "x", "s-other", 20),
+        take(2, "y", "s-third", 19),
+        report(3, "x", 18),
+    ],
     "a take after a released one": [
         take(1, "x", "s-other", 30),
         report(2, "x", 29),
