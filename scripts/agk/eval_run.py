@@ -1019,7 +1019,7 @@ def unchanged(day: str) -> int | None:
     for path in sorted(folder.glob("*.md"), reverse=True) if folder.is_dir() else []:
         rec = eval_record.of_day(RECORDS, path.stem) if eval_record.DAY.fullmatch(path.stem) else {}
         if kit["sha"] != "unknown" and rec and rec["kit"] == f"{kit['version']} at {kit['sha']}":
-            print(f"unchanged: the record of {path.stem} holds kit {kit['sha'][:8]}; no run")
+            print(f"unchanged: the record of {path.stem} holds kit {kit['sha'][:7]}; no run")
             return 0
     have = eval_record.of_day(RECORDS, day)
     if have and have.get("status") == "accepted":

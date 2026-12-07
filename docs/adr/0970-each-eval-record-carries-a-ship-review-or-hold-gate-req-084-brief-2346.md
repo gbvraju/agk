@@ -30,7 +30,7 @@ compares with the last accepted record after the rubric changed (the 2026-12-04 
    field. A pass^3 change never makes HOLD by itself (Q-1208a-2).
 3. **Spread.** `all` prints each slice whose runs differ with `spread <max-min>`, and the largest spread per layer over
    the last accepted record's run cells. `tolerance` is unchanged; the line is the maintainers' evidence (Q-S0077-13).
-4. **`--if-changed`.** `all ... --if-changed` prints `unchanged: the record of <date> holds kit <sha8>; no run` and
+4. **`--if-changed`.** `all ... --if-changed` prints `unchanged: the record of <date> holds kit <sha7>; no run` and
    exits 0, before the yes is read, when a record names the same `- Kit: <version> at <sha>` as `kit_of()`; an accepted
    record of today on another kit is refused naming the path class `docs/runs/evals/` (exit 1); a proposed one is
    replaced. Without the flag `all` is unchanged.

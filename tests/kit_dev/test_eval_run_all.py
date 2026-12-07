@@ -486,7 +486,7 @@ def test_ac8_if_changed_on_the_same_kit_starts_no_session_and_reads_no_yes(stub,
     (stub["root"] / "said.txt").write_text("maybe later\n", "utf-8")
     assert run_all(stub, "--if-changed") == 0
     out = capsys.readouterr().out
-    assert out.strip() == "unchanged: the record of 2026-11-29 holds kit cccccccc; no run"
+    assert out.strip() == "unchanged: the record of 2026-11-29 holds kit ccccccc; no run"
     assert calls(stub) == 0
 
 

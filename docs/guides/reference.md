@@ -1529,7 +1529,7 @@ record, and `all` prints the three reasons, cut to 300 characters, of each layer
 missing need (setting `CI`, option `--adapter` when its first word is not on `PATH`, tool `gitleaks`, path class the kit's work
 tree), exit 1, else `warning:` lines (setting `models.names.strongest` unset, setting `cost.prices` with no row for that model) and
 `ready: <n> products, adapter, gitleaks, strongest <model>, prices`; `all` runs the same checks first and stops before the yes and any
-session. `all --if-changed` prints `unchanged: the record of <date> holds kit <sha8>; no run` and exits 0 when a record already names
+session. `all --if-changed` prints `unchanged: the record of <date> holds kit <sha7>; no run` and exits 0 when a record already names
 this kit's version and sha; a proposed record of today on another kit is replaced and an accepted one refused (path class
 `docs/runs/evals/`). After the medians `all` prints the spread of each slice whose runs differ, the largest spread per layer of the
 last accepted record and one `Gate: <SHIP|REVIEW|HOLD> <date> <reasons>` line; `accept:` follows on SHIP and REVIEW, `re-run:` on
