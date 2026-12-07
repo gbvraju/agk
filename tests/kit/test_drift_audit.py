@@ -620,3 +620,47 @@ def test_ac1_d1_the_audit_has_no_covered_by_rule_of_its_own():
     ]
     assert not [t for t in texts if "ADR-(" in t or "OWN_ADR" in t]
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "OWN_ADR"]
+
+
+FLOW_TOML = 'default_branch = "main"\ntest_dirs = ["tests"]\npr_mode = "flow"\n'
+
+
+def flow_repo(repo) -> None:
+    """`pr_mode = "flow"` (where the release exemption runs first), outside the window."""
+    repo.write("agk.toml", FLOW_TOML)
+    repo.commit(40, "flow mode")
+
+
+def test_ac1_d1_in_flow_mode_a_valid_line_covers_a_plain_commit(repo):
+    """REQ-011 AC1: brief #2336 answer 6 (`pr_mode = "flow"`: the line is read as in strict)."""
+    flow_repo(repo)
+    cover_adr(repo)
+    covered_change(repo, "Covered-by: ADR-0095", MERGED_BY)
+    assert d1(repo) == []
+
+
+def test_ac1_d1_in_flow_mode_a_release_passes_through_its_line_without_comments(repo):
+    """REQ-011 AC1: brief #2336 answers 4 and 6 (in flow mode the exemption fails closed without
+    `--comments`, and the release's `Covered-by:` line still covers it)."""
+    flow_repo(repo)
+    repo.edit("config/protected-paths.txt", ".claude/\n", ".claude/\nagk.toml\nkit/\n")
+    repo.write("kit/hashes.json", "{}\n")
+    repo.write("agk.toml", FLOW_TOML + 'version = "0.1.0"\n')
+    repo.commit(30, "protect the release files")
+    cover_adr(repo, classes=("agk.toml", "kit/"))
+    repo.write("agk.toml", FLOW_TOML + 'version = "0.2.0"\n')
+    repo.write("kit/hashes.json", '{"v": 2}\n')
+    repo.commit(2, f"Release 0.2.0 (#901)\n\nCovered-by: ADR-0095\n{MERGED_BY}")
+    assert d1(repo) == []
+
+
+def test_ac1_d1_in_flow_mode_a_failing_line_is_still_found(repo):
+    """REQ-011 AC1: brief #2336 answers 5 and 6 (flow mode: a failing line keeps its D1)."""
+    flow_repo(repo)
+    cover_adr(repo, status="Proposed")
+    sha = covered_change(repo, "Covered-by: ADR-0095", MERGED_BY)
+    rule = "the ADR is not Accepted on the parent"
+    expected = (
+        f"protected class `.claude/` changed; its Covered-by: line does not cover it ({rule})"
+    )
+    assert d1(repo) == [("D1", sha[:12], "principle 1", expected)]
