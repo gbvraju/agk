@@ -1,1 +1,0 @@
-- The evaluation rubric's scope line scores the grill at the depth's checkpoint and a recommendation on each choice item, as amendment 278 made it; amendment 295 proposes SPEC-0073 rule 16's matching text (brief #2321)

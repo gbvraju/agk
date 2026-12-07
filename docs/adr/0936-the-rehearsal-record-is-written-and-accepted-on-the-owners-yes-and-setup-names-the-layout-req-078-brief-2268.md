@@ -1,6 +1,6 @@
 # ADR-0936: The rehearsal record is written and accepted on the owner's yes, and setup names the layout (REQ-078)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01T19:32Z: "Yes, file the clean layout brief")
 - Related: brief #2268, brief #1459 (ADR-0617), brief #1603 (ADR-0683), brief #1456 (ADR-0614), brief #2243, brief #2043 (ADR-0847), plan #661

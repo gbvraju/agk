@@ -1,6 +1,6 @@
 # ADR-0939: The Windows and WSL first run passes on a working machine and names only what it checked (REQ-072)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02 IST: "You can fold it into first-run fixes")
 - Related: brief #2273, kit defect #2271, ADR-0577 (the WSL setup), brief #1379 (the engine check), SPEC-0065 rules 7, 10, 11 and 12, SPEC-0066 rule 10, SPEC-0041 rule 1, plan #661

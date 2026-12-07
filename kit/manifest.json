@@ -1,5 +1,5 @@
 {
-  "kit_version": "0.67.0",
+  "kit_version": "0.68.0",
   "kit_tests": "tests/kit",
   "verbatim": [
     ".claude/agents/architect-review.md",

@@ -1,6 +1,6 @@
 # ADR-0954: An owner ask keeps open only the Q ids it asks, never one it cites (REQ-039)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02T12:27Z: "Yes, file the F-st-agk-day-1202c brief")
 - Related: brief #2303, brief #1968 (ADR-0815), brief #1616 (ADR-0685), brief #2137 (ADR-0885), brief #1784 (ADR-0747), plan #661

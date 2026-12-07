@@ -1,6 +1,6 @@
 # ADR-0947: A prototype is reviewed at phone size before the person sees it (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's word on brief #2282, 2026-12-01T21:36Z: "Yes, file the rich prototype review brief with amendment 289")
 - Related: brief #2282, SPEC-0037 rules 7, 8 and 9, amendment 289, ADR-0944, ADR-0945, ADR-0905, ADR-0512, SPEC-0077, plan #661

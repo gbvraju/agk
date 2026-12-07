@@ -1,6 +1,6 @@
 # ADR-0938: A restart keeps a first run's state: the answers ride in the setup change and every start reads what is waiting (REQ-073)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-01T20:31Z: "Yes, file the first-run state brief")
 - Related: brief #2272, brief #1584 (ADR-0664), SPEC-0065 (ADR-0624), brief #2229 (ADR-0920), brief #2269 (ADR-0937), SPEC-0066 rule 8, SPEC-0065 rules 5, 7 and 13, SPEC-0062 rule 13, SPEC-0041 rule 1, plan #661

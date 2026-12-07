@@ -1,6 +1,6 @@
 # ADR-0955: A brief a merged pull request finished holds no other brief, and the close removes its taken mark (REQ-041)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02T18:49Z: "Yes, file the finished brief holds nothing brief")
 - Related: brief #2309, brief #2238 (ADR-0924), brief #302 (ADR-0178), SPEC-0034 rule 5, plan #661

@@ -1,6 +1,6 @@
 # ADR-0952: In a project the steward keeps a business user's chat plain and steady (REQ-073)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-02T08:48Z: "Yes, file the business chat brief with amendment 292"; amendment 292 approved on the brief)
 - Related: brief #2297, brief #1583 (ADR-0663), brief #1584 (ADR-0664), ADR-0582, brief #548 (ADR-0272), brief #1411 (ADR-0594), brief #2272 (ADR-0938), SPEC-0066 rule 3 (amendment 292), SPEC-0059 rules 2 and 6, SPEC-0062 rule 5, SPEC-0065 rule 13, SPEC-0041 rule 1, plan #661

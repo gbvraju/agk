@@ -1,6 +1,6 @@
 # ADR-0945: A prototype wears a real theme: icons, a chosen palette and a style preset (REQ-044)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's word on brief #2280, 2026-12-01T21:36Z: "Yes, file the rich prototype theme brief with amendment 287")
 - Related: brief #2280, SPEC-0037 rules 1, 2 and 7, amendment 287, ADR-0944, ADR-0905, ADR-0904, brief #1840, plan #661

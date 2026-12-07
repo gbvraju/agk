@@ -1,6 +1,6 @@
 # ADR-0960: The eval rubric's scope line reads the grill as amendment 278 made it (REQ-084)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 - Deciders: maintainers (the owner's word on brief #2321, 2026-12-04T11:19Z: "Yes, file the eval rubric scope brief with amendment 295")
 - Related: brief #2321, SPEC-0073, SPEC-0077, amendment 278, amendment 295, ADR-0941, ADR-0846, ADR-0847, ADR-0933, brief #2319, plan #661

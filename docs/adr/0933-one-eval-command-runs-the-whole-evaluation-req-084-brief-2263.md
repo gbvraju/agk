@@ -1,6 +1,6 @@
 # ADR-0933: One eval command runs the whole evaluation and keeps the reviewer's reasons
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: maintainers (the owner's yes on brief #2263, 2026-12-01T12:33Z)
 - Related: ADR-0846, ADR-0847, ADR-0896, SPEC-0077, SPEC-0072, REQ-084, brief #2263, plan #661

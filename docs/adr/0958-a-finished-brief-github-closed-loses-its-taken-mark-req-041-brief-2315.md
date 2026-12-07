@@ -1,6 +1,6 @@
 # ADR-0958: A finished brief GitHub already closed still loses its taken mark (REQ-041)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-03
 - Deciders: maintainers (the owner's direction in the steward chat, 2026-12-03T04:23Z: "Yes, file the taken mark brief")
 - Related: brief #2315, brief #2309 (ADR-0955), brief #2298, brief #302 (ADR-0178), SPEC-0050 rule 4, SPEC-0034 rule 5, plan #661
