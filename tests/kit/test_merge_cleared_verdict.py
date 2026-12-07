@@ -1181,3 +1181,86 @@ def test_a_strangers_verdict_holds_the_same_under_every_mode(tmp_path, main):
     proc, made = merge_cleared_run(tmp_path, main, [cleared(login=STRANGER)])
     assert one_line(proc).endswith(": held: no verdict (rule 3)") and proc.returncode == 3
     assert not any(c[c.index("--method") + 1] != "GET" for c in made if "--method" in c)
+
+
+# --- brief #2336: the merger keeps the body's `Covered-by:` line (ADR-0967) -----------------------
+
+COVERED_BODY = "Brief: #500\nAdvances: REQ-046\nCovered-by: ADR-0271\n"
+
+
+def test_the_squash_message_holds_the_bodys_covered_by_line_before_merged_by(tmp_path):
+    """REQ-046: brief #2336 answer 1 (the normal merge keeps the line, unchanged)."""
+    pull = {**world()["pull"], "body": COVERED_BODY}
+    proc, made = merge_cleared_run(tmp_path, toml(ON), [cleared()], pull=pull)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    message = "Covered-by: ADR-0271\nMerged-by: merge_cleared.py"
+    assert [c for c in made if "PUT" in c] == [merge_call(message=message)]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Brief: #500\nAdvances: REQ-046\n",
+        "Brief: #500\nCovered-by: ADR-0271\nCovered-by: ADR-0271\n",
+        "Brief: #500\nCovered-by: ADR-271\n",
+        "Brief: #500\nCovered-by: ADR-0271 and more\n",
+    ],
+    ids=["none", "two-lines", "short-number", "trailing-text"],
+)
+def test_a_body_without_one_well_formed_line_adds_nothing(tmp_path, body):
+    """REQ-046: brief #2336 answer 1 (no line, or a malformed one, adds nothing)."""
+    pull = {**world()["pull"], "body": body}
+    proc, made = merge_cleared_run(tmp_path, toml(ON), [cleared()], pull=pull)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert [c for c in made if "PUT" in c] == [merge_call()]
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (None, ["Covered-by: ADR-0271", "Merged-by: merge_cleared.py"]),
+        (
+            ["ADR-0001 Accepted (Final 5)", "Merged-by: merge_cleared.py"],
+            ["ADR-0001 Accepted (Final 5)", "Covered-by: ADR-0271", "Merged-by: merge_cleared.py"],
+        ),
+        (
+            ["Merged-by: merge_cleared.py (setup, the person's yes)"],
+            ["Covered-by: ADR-0271", "Merged-by: merge_cleared.py (setup, the person's yes)"],
+        ),
+        (
+            ["Merged-by: merge_cleared.py (planning, the person's yes)"],
+            ["Covered-by: ADR-0271", "Merged-by: merge_cleared.py (planning, the person's yes)"],
+        ),
+    ],
+    ids=["normal", "acceptance-lines", "setup", "planning"],
+)
+def test_the_squash_message_keeps_the_line_on_every_merge_path(message, expected):
+    """REQ-046: brief #2336 answer 1 (the normal merge, `--owner`, `--setup` and `--planning`)."""
+    assert merge_cleared.squash_message(message, COVERED_BODY) == expected
+
+
+def test_every_merge_call_passes_the_pull_request_body():
+    """REQ-046: brief #2336 answer 1 (no merge path drops the body's line)."""
+    import ast  # noqa: PLC0415 - this test alone reads the script's syntax
+
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    built = {
+        t.id
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and isinstance(n.value, ast.Call)
+        and isinstance(n.value.func, ast.Name)
+        and n.value.func.id == "squash_message"
+        for t in n.targets
+        if isinstance(t, ast.Name)
+    }
+    sites = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "merge_pull"
+    ]
+    assert len(sites) == 3
+    for call in sites:
+        arg = call.args[3]
+        direct = isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "squash_message"
+        assert direct or (isinstance(arg, ast.Name) and arg.id in built), ast.unparse(call)
