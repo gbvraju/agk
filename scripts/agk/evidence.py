@@ -7,6 +7,7 @@
     python3 scripts/agk/evidence.py check RECORD [--head SHA] [--sample N] [--body FILE] [--json]
     python3 scripts/agk/evidence.py check --head SHA [--sample N] [--body FILE] [--json]
     python3 scripts/agk/evidence.py push --branch BRANCH [--remote REMOTE]
+    python3 scripts/agk/evidence.py post --pr N --head SHA [--session ID]
 
 RECORD is the file that `prepush.py --record` wrote (schema 1, brief #374, ADR-0208). A record of
 another schema, or one whose fields are not those of schema 1, is refused (exit 2, naming the field,
@@ -95,6 +96,22 @@ function, one `gh api` GET each) into a file of the temporary folder that `AGK_R
 names, removed with the folder; the caller's own variable never reaches governance. Comments that
 cannot be read fail governance with prepush's line naming the option, so the check differs.
 
+Brief #2329 (ADR-0963): a cloud session may push only its branch, so its notes ref is refused every
+time. `post --pr N --head SHA [--session ID]`, run after a `push` that printed the refused-note
+line, reads the shared record of SHA (exit 3 naming `--record` when there is none), refuses a record
+that is not schema 1, whose `head` is not SHA, of more than 60000 bytes (`--record`) or with a field
+the secret guard flags (each exit 2, naming the field or option, never a value), and posts one
+comment on pull request N: the first line `Evidence record: <40-hex head> <sha256 of the record
+bytes>`, the record's bytes unchanged in one fenced `json` block, then `Who: <session>`
+(`--session`, else `AGK_SESSION`). Outside `execution = "local"` it prints one line naming that
+setting, and in personal mode one naming `personal.forge`, and posts nothing (exit 0). `check --head
+SHA --pr N` reads, when the shared folder and the note have no record of the head, the pull
+request's comments (GET pages of 100) and takes the newest whose first line is `Evidence record:
+<head> <sha>` for exactly this head, whose author is the pull request's author or posted through an
+`agent_apps` app, whose block's sha256 is `<sha>` and which holds one schema 1 record; it prints
+`evidence: record read from the pull request (comment <id>)` and checks those bytes exactly as a
+record file. With none left it exits 3 naming `--pr`. Without `--pr` nothing changes.
+
 Exit 0 when the record agrees, 1 when it differs, 2 on a usage error or a bad record, 3 on an I/O
 error (a record that cannot be read, a worktree that cannot be made, make not installed). It posts
 nothing, needs no network but the notes fetch and the record comments above and changes nothing
@@ -121,7 +138,11 @@ import kit_root
 import lock as heavy_lock
 from common import (
     CHECKOUT,
+    PERSONAL_TABLE,
     CheckError,
+    agent_apps,
+    config_source,
+    execution,
     long_temp_dir,
     option_pairs,
     proof_areas,
@@ -129,12 +150,14 @@ from common import (
     temp_env,
     utf8_output,
 )
+from guard import scan_text
 from impact import impact, quick_selection
 from prepush import (
     LOCK,
     NO_RECORD_COMMENTS,
     NOTE_NOT_PUSHED,
     NOTES_REF,
+    ORIGIN,
     RECORD_COMMENTS,
     carried_of,
     carries,
@@ -166,8 +189,9 @@ QUICK_SELECTION_NOTE = (  # brief #2200 answer 2, in place of QUICK_NOTE
 )
 USAGE = (
     "usage: evidence.py check RECORD [--head SHA] [--sample N] [--body FILE] [--json]"
-    " | check --head SHA ..."
+    " | check --head SHA [--pr N] ..."
     " | push --branch BRANCH [--remote REMOTE]"
+    " | post --pr N --head SHA [--session ID]"
 )
 NO_SHARED = "evidence: no record for this head in the shared evidence folder (option: --record)"
 FETCHED_REF = NOTES_REF + "-origin"  # the remote's notes, kept apart from the clone's own
@@ -182,6 +206,22 @@ NOTE_RACE = (
     f"evidence: the branch is pushed but another machine pushed notes meanwhile (setting:"
     f" {NOTES_REF}); run the same command again"
 )
+POST_USAGE = "usage: evidence.py post --pr N --head SHA [--session ID]"
+NOT_LOCAL = "evidence: not local mode (setting: execution)"
+PERSONAL_POST = "evidence: personal mode posts nothing (setting: personal.forge)"
+NO_PR_RECORD = (
+    "evidence: no record for this head in the shared evidence folder, the note or the pull request"
+    " (option: --pr)"
+)
+NO_PR_READ = "evidence: the pull request or its comments cannot be read (option: --pr)"
+NO_ORIGIN = "evidence: origin is not a GitHub repository (setting: remote.origin.url)"
+NOT_POSTED = "evidence: the comment cannot be posted (option: --pr)"
+TOO_LARGE = "evidence: the record is too large to post on a pull request (option: --record)"
+POST_LIMIT = 60000  # bytes: the comment stays under GitHub's 65536 characters (brief #2329)
+RECORD_FIRST = re.compile(r"Evidence record: ([0-9a-f]{40}) ([0-9a-f]{64})")
+BLOCK_OPEN = "```json\n"
+BLOCK_CLOSE = "\n```"
+MAX_PAGES = 50
 SCHEMA = 1
 DEFAULT_SAMPLE = 1
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -213,13 +253,18 @@ def parse_args(args: list[str]) -> dict:
         "sample": DEFAULT_SAMPLE,
         "json": False,
         "body": None,
+        "pr": None,
     }
     i = 1
     while i < len(args):
         arg = args[i]
-        if arg in ("--head", "--sample", "--body") and i + 1 < len(args):
+        if arg in ("--head", "--sample", "--body", "--pr") and i + 1 < len(args):
             value = args[i + 1]
-            if arg == "--body":
+            if arg == "--pr":
+                if options["pr"] is not None or not value.isdigit() or int(value) < 1:
+                    raise Usage(USAGE)
+                options["pr"] = int(value)
+            elif arg == "--body":
                 if options["body"] is not None:
                     raise Usage(USAGE)
                 options["body"] = value
@@ -361,17 +406,205 @@ def parse(data: bytes) -> tuple[dict, str]:
     return record, hashlib.sha256(data).hexdigest()
 
 
-def load_shared(root: Path, head: str, as_json: bool = False) -> tuple[dict, str]:
+def load_shared(
+    root: Path, head: str, as_json: bool = False, pr: int | None = None
+) -> tuple[dict, str]:
     """The record of HEAD in the clone's shared evidence folder (brief #1269), as `load` reads it;
-    Unreadable naming the option when it is missing."""
+    Unreadable naming the option when it is missing. With PR, the pull request's comment is the
+    third source (brief #2329 answer 2)."""
     path = shared_record(root, head)
     if path is not None and path.is_file():
         return load(path)
     data = fetched_note(root, head)  # brief #1447: the folder first, then the pushed note
-    if data is None:
+    if data is not None:
+        print(NOTE_READ, file=sys.stderr if as_json else sys.stdout)
+        return parse(data)
+    if pr is None:
         raise Unreadable(NO_SHARED)
-    print(NOTE_READ, file=sys.stderr if as_json else sys.stdout)
-    return parse(data)
+    return parse(pr_record(root, head, pr, as_json))
+
+
+def gh(root: Path, args: list[str]) -> tuple[int, str]:
+    """`gh api ARGS`: its exit code and standard output; 127 when gh cannot start."""
+    if shutil.which("gh") is None:
+        return 127, ""
+    try:
+        proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["gh", "api", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError:
+        return 127, ""
+    return proc.returncode, proc.stdout
+
+
+def repo_slug(root: Path) -> str | None:
+    """`owner/name` of origin on GitHub, or None."""
+    proc = git(root, "remote", "get-url", "origin")
+    match = ORIGIN.search(proc.stdout.strip()) if proc.returncode == 0 else None
+    return match.group(1) if match else None
+
+
+def gh_json(root: Path, args: list[str]):
+    code, out = gh(root, args)
+    try:
+        return json.loads(out) if code == 0 else None
+    except ValueError:
+        return None
+
+
+def comment_body(data: bytes, head: str, sha: str, who: str) -> str:
+    """The `Evidence record:` comment (brief #2329 answer 1): the first line, the record's bytes
+    unchanged in one fenced `json` block, then `Who:`."""
+    text = data.decode("utf-8")
+    end = "" if text.endswith("\n") else "\n"
+    return f"Evidence record: {head} {sha}\n\n{BLOCK_OPEN}{text}{end}```\n\nWho: {who}\n"
+
+
+def block_of(body: str, sha: str) -> bytes | None:
+    """The bytes of the comment's one `json` block whose sha256 is SHA, or None."""
+    start, stop = body.find(BLOCK_OPEN), body.rfind(BLOCK_CLOSE)
+    if start < 0 or stop + 1 < start + len(BLOCK_OPEN):
+        return None
+    inner = body[start + len(BLOCK_OPEN) : stop + 1]
+    for candidate in (inner, inner[:-1]):  # a record that ended without a line end got one
+        data = candidate.encode("utf-8")
+        if hashlib.sha256(data).hexdigest() == sha:
+            return data
+    return None
+
+
+def trusted(item: dict, author: str, apps: set[str]) -> bool:
+    """The comment's author is the pull request's, or it was posted through an `agent_apps` app
+    (GitHub sets `performed_via_github_app`; brief #2329 Q-1)."""
+    user = item.get("user")
+    login = user.get("login") if isinstance(user, dict) else None
+    if isinstance(login, str) and login.lower() == author:
+        return True
+    app = item.get("performed_via_github_app")
+    slug = app.get("slug") if isinstance(app, dict) else None
+    return isinstance(slug, str) and slug.lower() in apps
+
+
+def pr_record(root: Path, head: str, pr: int, as_json: bool = False) -> bytes:
+    """The bytes of the newest trusted `Evidence record:` comment of HEAD on pull request PR whose
+    block holds one schema 1 record with the digest of its first line (brief #2329 answer 2)."""
+    slug = repo_slug(root)
+    if slug is None:
+        raise Unreadable(NO_ORIGIN)
+    try:
+        apps = set(agent_apps(root))
+    except CheckError as exc:
+        raise Usage(f"evidence: {exc}") from None
+    pull = gh_json(root, ["--method", "GET", f"repos/{slug}/pulls/{pr}"])
+    user = pull.get("user") if isinstance(pull, dict) else None
+    author = user.get("login") if isinstance(user, dict) else None
+    if not isinstance(author, str):
+        raise Unreadable(NO_PR_READ)
+    comments: list = []
+    for page in range(1, MAX_PAGES + 1):
+        endpoint = f"repos/{slug}/issues/{pr}/comments?per_page=100&page={page}"
+        items = gh_json(root, ["--method", "GET", endpoint])
+        if not isinstance(items, list):
+            raise Unreadable(NO_PR_READ)
+        comments.extend(items)
+        if len(items) < 100:
+            break
+    for item in reversed(comments):  # newest first
+        body = item.get("body") if isinstance(item, dict) else None
+        if not isinstance(body, str):
+            continue
+        first = RECORD_FIRST.fullmatch(body.split("\n", 1)[0])
+        if first is None or first.group(1) != head or not trusted(item, author.lower(), apps):
+            continue
+        data = block_of(body, first.group(2))
+        if data is None:
+            continue
+        try:
+            parse(data)
+        except Usage:
+            continue
+        line = f"evidence: record read from the pull request (comment {item.get('id')})"
+        print(line, file=sys.stderr if as_json else sys.stdout)
+        return data
+    raise Unreadable(NO_PR_RECORD)
+
+
+def post_options(args: list[str]) -> dict[str, str]:
+    """`--pr N --head SHA [--session ID]`; any other, repeated or missing option is a usage error
+    naming it."""
+    options: dict[str, str] = {}
+    i = 0
+    while i < len(args):
+        name = args[i]
+        if name not in ("--pr", "--head", "--session") or name in options or i + 1 >= len(args):
+            raise Usage(f"{POST_USAGE} (option: {name})")
+        options[name] = args[i + 1]
+        i += 2
+    pr = options.get("--pr", "")
+    if not pr.isdigit() or int(pr) < 1:
+        raise Usage(f"{POST_USAGE} (option: --pr)")
+    if "--head" not in options:
+        raise Usage(f"{POST_USAGE} (option: --head)")
+    return options
+
+
+def post(root: Path, args: list[str]) -> int:
+    """`post --pr N --head SHA [--session ID]` (brief #2329 answers 1, 4 and 6)."""
+    options = post_options(args)
+    try:
+        if isinstance(config_source(root).get(PERSONAL_TABLE), dict):
+            print(PERSONAL_POST)
+            return 0
+        if execution(root) != "local":
+            print(NOT_LOCAL)
+            return 0
+    except (CheckError, OSError, ValueError):
+        raise Usage("evidence: the settings cannot be read (setting: execution)") from None
+    head = resolve(root, options["--head"], True)
+    path = shared_record(root, head)
+    if path is None or not path.is_file():
+        raise Unreadable(NO_SHARED)
+    record, sha = load(path)
+    data = path.read_bytes()
+    if record["head"] != head:
+        raise bad("head")
+    if len(data) > POST_LIMIT:
+        raise Usage(TOO_LARGE)
+    for field in sorted(record):
+        if scan_text(json.dumps(record[field])):
+            raise Usage(
+                "evidence: the secret guard flags the record; nothing was posted"
+                f" (field: {field})"
+            )
+    slug = repo_slug(root)
+    if slug is None:
+        raise Unreadable(NO_ORIGIN)
+    who = options.get("--session") or os.environ.get("AGK_SESSION") or "a builder"
+    folder = Path(tempfile.mkdtemp(prefix="agk-evidence-post-"))
+    try:
+        body = folder / "comment.md"
+        body.write_bytes(comment_body(data, head, sha, who).encode("utf-8"))
+        made = gh_json(
+            root,
+            [
+                "--method",
+                "POST",
+                f"repos/{slug}/issues/{options['--pr']}/comments",
+                "-F",
+                f"body=@{body}",
+            ],
+        )
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if not isinstance(made, dict) or "id" not in made:
+        raise Unreadable(NOT_POSTED)
+    print(f"evidence: record posted on the pull request (comment {made['id']})")
+    return 0
 
 
 def quiet_git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -1033,18 +1266,21 @@ def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
     try:
-        options = parse_args(args) if args[:1] != ["push"] else {}
+        command = args[0] if args[:1] in (["push"], ["post"]) else "check"
+        options = parse_args(args) if command == "check" else {}
         top = git(Path.cwd(), "rev-parse", "--show-toplevel")
         if top.returncode != 0:
             raise Usage("evidence: not inside a git work tree (path class: root)")
         root = Path(top.stdout.strip())
-        if not options:
+        if command == "push":
             return push(root, args[1:])
+        if command == "post":
+            return post(root, args[1:])
         head = resolve(root, options["head"], options["head"] is not None)
         if options["record"] is not None:
             record, sha = load(Path(options["record"]))
         else:
-            record, sha = load_shared(root, head, options["json"])
+            record, sha = load_shared(root, head, options["json"], options["pr"])
         found = problems(record, head)
         body = body_sha = None
         if options["body"] is not None:

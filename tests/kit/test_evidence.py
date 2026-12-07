@@ -633,10 +633,14 @@ def test_a_record_that_cannot_be_read_exits_3(repo, outside):
 
 
 def test_it_posts_nothing_and_needs_no_network():
-    """REQ-039: brief #434 answer 4 (it posts nothing)."""
+    """REQ-039: brief #434 answer 4 (it posts nothing); brief #2329 (ADR-0963): `gh` is called in
+    one function only, and the one POST is the `post` subcommand's comment."""
     source = (SCRIPTS / "evidence.py").read_text(encoding="utf-8")
-    for word in ("urllib", "http.client", "requests", '"gh"', "socket.create_connection"):
+    for word in ("urllib", "http.client", "requests", "socket.create_connection"):
         assert word not in source
+    functions = source.split("\ndef ")
+    assert [f.split("(", 1)[0] for f in functions if '"gh"' in f] == ["gh"]
+    assert [f.split("(", 1)[0] for f in functions if '"POST"' in f] == ["post"]
 
 
 def test_the_local_mode_guide_uses_the_record_in_both_roles():
@@ -893,7 +897,7 @@ def test_the_conductor_passes_the_body():
     """REQ-046: brief #1566 answer 2 (the local-mode step names the form with `--body`)."""
     agent = (SCRIPTS.parents[1] / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     local = next(p for p in agent.split("\n\n") if p.startswith("Local mode."))
-    assert 'python3 scripts/agk/evidence.py check --head <sha> --body "<file>"' in local
+    assert 'python3 scripts/agk/evidence.py check --head <sha> --pr <n> --body "<file>"' in local
 
 
 # --- brief #1650: governance gets the records' Final comments, as prepush gives them -------------

@@ -142,6 +142,8 @@ local mode, judged as for `route.py` above; in CI mode it is refused with a mess
 setting. Brief #1566 (ADR-0656): the check may also take `--body <FILE>` once, the pull request
 body the conductor read with one GET and saved with Write: an existing regular file of a scratch
 directory, named by its absolute path with no link, never the shared evidence folder or elsewhere.
+Brief #2329 (ADR-0963): it may also take `--pr <n>` once, the pull request whose `Evidence record:`
+comment it reads when the folder and the note have none (a GET only).
 Another subcommand or option, a second RECORD, a record elsewhere and another copy of the
 script stay denied.
 In a clean project (`[kit] layout = "plugin"`) each `python3 scripts/agk/<script>` above is also
@@ -249,7 +251,11 @@ FAILURES_SCRIPT = os.path.join("scripts", "agk", "failures.py")  # brief #2247 (
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
-EVIDENCE_VALUES = {"--head": SHA, "--sample": re.compile(r"[1-9][0-9]{0,5}")}
+EVIDENCE_VALUES = {  # `--pr`: brief #2329 (ADR-0963), the pull request of the record comment
+    "--head": SHA,
+    "--sample": re.compile(r"[1-9][0-9]{0,5}"),
+    "--pr": re.compile(r"[1-9][0-9]{0,6}"),
+}
 ROUTE_RULE = (  # brief #1263 (ADR-0534): the setting, never a value
     "conductor guard rule 6: the router runs from its workflow unless the project is in local"
     " mode (setting: execution, or the one local-mode record issue)"
@@ -753,9 +759,9 @@ def evidence_body_ok(path: str) -> bool:
 
 
 def evidence_form(args: list[str]) -> bool:
-    """`check [RECORD] --head <7 to 40 hex> [--sample <n>] [--body <scratch file>] [--json]`, each
-    option at most once and in any order, RECORD at most one (brief #1281 answer 1, brief #1566);
-    both forms only read."""
+    """`check [RECORD] --head <7 to 40 hex> [--sample <n>] [--pr <n>] [--body <scratch file>]
+    [--json]`, each option at most once and in any order, RECORD at most one (brief #1281 answer 1,
+    brief #1566, brief #2329); both forms only read."""
     if not args or args[0] != "check":
         return False
     seen: set[str] = set()

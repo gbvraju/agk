@@ -259,7 +259,8 @@ NOTE_REFUSED = (
 NOTE_FAILED = f"prepush: the record was not written as a note (setting: {NOTES_REF})"
 NOTE_NOT_PUSHED = (
     f"evidence: the branch is pushed but the note was refused (setting: {NOTES_REF});"
-    " copy the record to the conductor by hand as before (option: --record FILE)"
+    " run: evidence.py post --pr <n> --head <sha> (brief #2329; the last fallback: copy the"
+    " record to the conductor by hand, option: --record FILE)"
 )
 OUTSIDE_LINE = (
     "prepush: record written outside the shared evidence folder; a conductor on this machine reads"
