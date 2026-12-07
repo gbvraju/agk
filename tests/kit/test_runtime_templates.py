@@ -248,9 +248,8 @@ def test_1713_a_the_local_paragraph_names_the_record_and_the_evidence_lines():
         "evidence.py push --branch <branch>",
         "`Evidence:`",
         "`Local evidence: <head> ...`",
-        "fenced `json` block",
-        "byte for byte",
-        "whether the note push passed or was refused",
+        "evidence.py post --pr <n> --head <sha>",
+        "`record comment <id>`",
         "--name heavy --session <session name>",
         *LOCAL_REPORTS,
     ):
