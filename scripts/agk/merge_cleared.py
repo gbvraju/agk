@@ -1167,16 +1167,20 @@ def whole_is_all(root: Path, data: dict) -> bool:
 
 
 CARRIED_NOTE = "(secret scan carried)"  # the conductor's line for a carried scan (brief #2201)
+CARRIED_END = re.compile(  # brief #2335 answer 2: an old record saved from its channel may follow
+    re.escape(CARRIED_NOTE) + r"(?: \(old record saved from .+\))?\Z"
+)
 
 
 def carried_head(root: Path, sha: str, comments: list[dict]) -> bool:
     """Whether SHA's record carries its secret scan (brief #2201 answer 4): its record in the
     clone's shared evidence folder has the `secret-scan` argv `["carried", ...]`, or a comment's
-    `Local evidence:` line naming SHA ends `(secret scan carried)`."""
+    `Local evidence:` line naming SHA ends `(secret scan carried)`, or that and the old record's
+    `(old record saved from <channel>)` (brief #2335)."""
     for item in comments:
         for x in str(item.get("body") or "").splitlines():
             m = LOCAL_EVIDENCE.match(x.strip())
-            if m and sha.startswith(m.group(1)) and x.strip().endswith(CARRIED_NOTE):
+            if m and sha.startswith(m.group(1)) and CARRIED_END.search(x.strip()):
                 return True
     code, folder = git_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if code != 0 or not folder:

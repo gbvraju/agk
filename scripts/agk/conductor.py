@@ -2415,9 +2415,13 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     FACTS: (the pull request's number, the head, its body, the note of its `Local evidence:`, the
     old head whose scan the record carries or None, brief #2201)."""
     number, new, body, note, carry = facts
-    if carry is not None and not (shared / "agk-evidence" / f"{carry}.json").is_file():
-        return none_line(NO_GITLEAKS)  # brief #2201 edge 6: no old record, today's handover
     scratch.parent.mkdir(parents=True, exist_ok=True)
+    saved = ""
+    if carry is not None and not (shared / "agk-evidence" / f"{carry}.json").is_file():
+        text.write_text(body, encoding="utf-8")  # brief #2335 answer 2: save it first, checked
+        saved, why = save_old(root, shared, (number, carry, text))
+        if why is not None:
+            return none_line(why)
     git_code(root, "worktree", "remove", "--force", str(scratch))
     fetch = ["fetch", "-q", "origin", f"refs/pull/{number}/head"]
     made = [*common.CHECKOUT, "worktree", "add", "-q", "--detach", str(scratch), new]
@@ -2443,9 +2447,54 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     agrees = [x.strip() for x in out.splitlines() if x.startswith(lead)]
     if code != 0 or not agrees or digest(evidence[-1]) != digest(agrees[-1]):
         return none_line("evidence differs")
-    line = f"{new} {agrees[-1]} {note}" + (f" {CARRIED_NOTE}" if carry else "")
+    line = f"{new} {agrees[-1]} {note}" + (f" {CARRIED_NOTE}" if carry else "") + saved
     data = record.read_text(encoding="utf-8").rstrip("\n")
     return f"{evidence[-1]}\nLocal evidence: {line}\n\n```json\n{data}\n```", line
+
+
+SAVED_LINE = re.compile(r"evidence: record saved from (.+), record ([0-9a-f]{12})")
+
+
+def save_old(root, shared: Path, facts: tuple) -> tuple[str, str | None]:
+    """Brief #2335 answers 2 and 3 (ADR-0966): the conductor's own `evidence.py save --head OLD
+    --pr N --body FILE`, from the checkout of the default branch, when the shared folder lacks the
+    old head's record. FACTS: (the pull request's number, OLD, the body file). Returns (the note
+    the `Local evidence:` line gains, None) when the folder now holds the record, else ("", the
+    reason of the `none` line). A saved digest that is not the save's own `Evidence check:` line's,
+    or not the saved file's, removes the file it saved: `evidence differs`."""
+    import evidence  # read only here: the save's fixed lines (brief #2335)
+
+    number, old, text = facts
+    own = kit_root.kit_dir(Path(root))
+    run = [sys.executable, str(own / "evidence.py"), "save", "--head", old, "--pr", str(number)]
+    code, out = reprove_run([*run, "--body", str(text)], Path(root))
+    lines = [x.strip() for x in out.splitlines()]
+    path = shared / "agk-evidence" / f"{old}.json"
+    if code == 0 and evidence.SAVE_HELD in lines and path.is_file():
+        return "", None  # edge 6: a file appeared meanwhile; the carry reads the folder's file
+    said = [m for x in lines if (m := SAVED_LINE.fullmatch(x))]
+    if code == 3 and (evidence.NO_PR_RECORD in lines or evidence.NO_SHARED in lines):
+        return "", NO_GITLEAKS  # answer 8: no record anywhere, today's handover
+    if code != 0 or not said:
+        why = "evidence differs" if code == 1 else save_named(out)
+        return "", f"the old head's record cannot be saved: {why}"
+    lead = f"Evidence check: agrees, head {old[:12]}"
+    agrees = [x for x in lines if x.startswith(lead)]
+    try:
+        held = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    except OSError:
+        held = None
+    if not agrees or digest(agrees[-1]) != said[-1].group(2) or held != said[-1].group(2):
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)  # the save made it: the folder lacked it before
+        return "", "evidence differs"
+    return f" (old record saved from {said[-1].group(1)})", None
+
+
+def save_named(out: str) -> str:
+    """The option or setting a failed save names, never a value."""
+    found = re.findall(r"\((?:option|setting): ([^)\s]+)", out)
+    return found[-1] if found else "evidence.py save"
 
 
 def digest(line: str) -> str | None:
