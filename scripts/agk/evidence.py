@@ -143,6 +143,7 @@ import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tempfile
 import threading
+import tomllib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -652,8 +653,13 @@ def save_options(args: list[str]) -> dict[str, str]:
 
 
 def personal_files(root: Path) -> bool:
-    """`forge = "files"` at the top level or in `[personal]` (SPEC-0041): no forge is read."""
-    data = config_source(root)
+    """`forge = "files"` at the top level or in `[personal]` of agk.toml (SPEC-0041), read as
+    `conductor.personal_forge` reads it: no forge is read. An agk.toml that cannot be read is not
+    personal mode here; `execution` refuses it next, naming the setting."""
+    try:
+        data = tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
     table = data.get(PERSONAL_TABLE)
     return data.get("forge") == "files" or (
         isinstance(table, dict) and table.get("forge") == "files"
