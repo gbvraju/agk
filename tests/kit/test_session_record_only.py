@@ -1,9 +1,9 @@
 """A record-only take of one head (brief #2330, ADR-0964, amendment 297; REQ-041).
 
-A pull request pushed by hand onto a finished brief (#2327's shape) gets a builder at once: `claim
---record-only --pr P` posts one `taken: <id> <day> record-only #P at <sha12>` on the brief, skips the
-overlap judgement and the reservation, and `mine --pr P` accepts it for that head only. A `gh` stub
-serves saved GitHub responses; git's https transport is switched off, so no test reaches a network.
+A pull request pushed by hand onto a finished brief (#2327's shape) gets a builder at once:
+`claim --record-only --pr P` posts one `taken: <id> <day> record-only #P at <sha12>` on the brief,
+skips the overlap judgement and the reservation, and `mine --pr P` accepts it for that head only.
+A `gh` stub serves saved responses; git's https transport is off, so no test uses a network.
 """
 
 from __future__ import annotations
@@ -149,7 +149,9 @@ def test_req041_a_live_full_take_of_the_brief_is_refused(proj, stub):
 
 def test_req041_an_older_record_only_take_of_the_head_wins(proj, stub):
     """REQ-041: answer 7: two sessions on one head, the oldest live take wins."""
-    first = comment(2, "b", f"taken: s-other {DAY} record-only #20 at {SHORT}", iso(-timedelta(minutes=5)))
+    first = comment(
+        2, "b", f"taken: s-other {DAY} record-only #20 at {SHORT}", iso(-timedelta(minutes=5))
+    )
     hand_pushed(stub, before=[first])
     out = record_only(proj, stub)
     assert (out.returncode, out.stdout) == (1, "skip #5: belongs to s-other\n")
@@ -172,7 +174,9 @@ def test_req041_a_lapsed_or_released_record_only_take_is_not_mine(proj, stub):
     """REQ-041: answer 3: it lapses as any take (`[flow] claim_hours`)."""
     stub.serve(f"{PULLS}/20", pr())
     stub.serve(PULLS, [pr()])
-    old = comment(90, "me", f"taken: s-me {DAY} record-only #20 at {SHORT}", iso(-timedelta(hours=5)))
+    old = comment(
+        90, "me", f"taken: s-me {DAY} record-only #20 at {SHORT}", iso(-timedelta(hours=5))
+    )
     stub.serve(f"{ISSUES}/5/comments", [old])
     assert mine(proj, stub, "s-me", "--pr", "20").stdout == "not mine: #5 has no live take\n"
     take = comment(91, "me", f"taken: s-me {DAY} record-only #20 at {SHORT}")
@@ -186,7 +190,9 @@ def test_req041_push_check_refuses_a_new_commit_under_a_record_only_take(proj, s
     assert record_only(proj, stub).returncode == 0
     out = session(proj, stub, "push-check")
     assert out.returncode == 1
-    assert out.stdout == "refused: a record-only take pushes no new commit (option: --record-only)\n"
+    assert (
+        out.stdout == "refused: a record-only take pushes no new commit (option: --record-only)\n"
+    )
 
 
 @pytest.mark.parametrize(

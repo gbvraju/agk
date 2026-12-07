@@ -21,7 +21,7 @@ another brief's take to lapse (Q-2043-1), because the closed brief's `Touches:` 
 
 Follows: rule 2, overlap is about files two pieces of work change; a take that changes no file cannot overlap.
 Lasting because: the take is bound to one head of one pull request, so it cannot grow into a build.
-Rejected: letting an `Assign:` override the overlap refusal (session rule 18 keeps it binding for every build).
+Rejected: an `Assign:` that overrides the overlap refusal (session rule 18 keeps the refusal binding for every build)
 
 ## Items
 
