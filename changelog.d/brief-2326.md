@@ -1,0 +1,1 @@
+- Usage: `usage.py --reads` prints `Reads: <n> large of <m>; carried <t> tokens (<p>% of usage)`, the share of a session's cache reads carried by files read whole over 350 lines, as the second line of a builder's `Report:`; `metrics.py --usage-by-kind FACTS --reads` adds the weekly median and top share per kind (brief #2326 build (a), ADR-0962)

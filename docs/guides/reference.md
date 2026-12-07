@@ -147,8 +147,8 @@ unknown key or a wrong value is refused, naming the setting. See ADR-0374.
 
 ## The token figure of a session
 
-    python3 scripts/agk/usage.py [--transcript FILE ...] [--since YYYY-MM-DDTHH:MM:SSZ] [--helpers]
-    python3 scripts/agk/metrics.py --usage-by-kind FACTS [--before YYYY-MM-DD] [--after YYYY-MM-DD]
+    python3 scripts/agk/usage.py [--transcript FILE ...] [--since YYYY-MM-DDTHH:MM:SSZ] [--helpers] [--reads]
+    python3 scripts/agk/metrics.py --usage-by-kind FACTS [--before YYYY-MM-DD] [--after YYYY-MM-DD] [--reads]
 
 The first prints `Usage: <n> tokens (input <a>, cache write <b>, cache read <c>, output <d>)` from the running session's
 own transcript (with `--helpers`, which only a top-level session passes, also its own sub-agents' transcripts beside
@@ -158,6 +158,13 @@ text of the transcript. A builder passes `--since` with the time of its previous
 `Progress:` lines with the line it prints. The second prints, per kind, the merged pull requests with their tokens, one
 line per pull request and, with an optional `[models.prices]` table in `agk.toml` (a tier to a price per million tokens),
 one cost line. See SPEC-0045 rules 8 and 9 and ADR-0419.
+
+With `--reads` the first prints instead `Reads: <n> large of <m>; carried <t> tokens (<p>% of usage)`: of the file reads
+of the same span (a `Read`, or a command that prints a file whole), the `<n>` read whole whose result is over 350 lines,
+their tokens (characters / 4) times the turns after each, and that figure's share of the cache reads; or
+`Reads: not shown (<class>)`, never 0. It is the second line of a builder's `Report:`, so the first line stays as the
+readers expect. With `--reads` the second also prints, per kind, `reads: <kind> <n> reports, median <p>%, top <p>%
+(<k> not-reported)` from the merged pull requests' `Report:` comments. See brief #2326 and ADR-0962.
 
 ## The day's model spend
 
