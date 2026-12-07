@@ -21,7 +21,16 @@ read <c>, output <d>[, other <e>])`, `<n>` the sum, or `Usage: not shown (<class
 of `no-session-id`, `no-transcript`, `unreadable` or `no-usage-record`, never a path, an id, 0 or an
 estimate. `--since <UTC time>` (`YYYY-MM-DDTHH:MM:SSZ`) keeps only the messages first written at or
 after that time (Q-798-7). Read-only: it writes no file, posts nothing and makes no network call.
-Usage: python3 scripts/agk/usage.py [--transcript FILE ...] [--since TIME] [--helpers]
+`--reads` (brief #2326 build (a), ADR-0962) prints instead one line, `Reads: <n> large of <m>;
+carried <t> tokens (<p>% of usage)`: `<m>` the file reads of the same span (a `Read` call, or a
+Bash or PowerShell command that prints a file whole: `cat`, `type`, `Get-Content`, `gc`, `head` or
+`tail` with no count, no pipe and no redirect), `<n>` those with no `offset` and no `limit` whose
+result is over `LARGE_LINES` lines, `<t>` each large read's result tokens (characters / 4) times
+the assistant turns after it in its own transcript (a helper's reads in the helper's file), `<p>`
+`<t>` over the cache reads of the same span; or `Reads: not shown (<class>)` as above, never 0.
+Of a tool call it reads only its name, its id, its `offset`, `limit` and `command` inputs and the
+size of its result, and prints no text of either.
+Usage: python3 scripts/agk/usage.py [--transcript FILE ...] [--since TIME] [--helpers] [--reads]
 """
 
 from __future__ import annotations
@@ -37,8 +46,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 from common import utf8_output
 
-USAGE = "usage: usage.py [--transcript FILE ...] [--since YYYY-MM-DDTHH:MM:SSZ] [--helpers]"
+USAGE = (
+    "usage: usage.py [--transcript FILE ...] [--since YYYY-MM-DDTHH:MM:SSZ] [--helpers] [--reads]"
+)
 NOT_SHOWN = "Usage: not shown"
+READS_NOT_SHOWN = "Reads: not shown"
+LARGE_LINES = 350  # a fixed measure, so figures from every project compare (brief #2326 answer 6)
+PRINTERS = {"cat", "type", "get-content", "gc", "head", "tail"}
+# the options that print part of a file, each only for its own printers (fix list on #2341)
+PART_OPTIONS = {
+    "head": re.compile(r"-\d+|-[nc]\S*|--(?:lines|bytes)\S*"),
+    "tail": re.compile(r"-\d+|-[nc]\S*|--(?:lines|bytes)\S*"),
+    "get-content": re.compile(r"-(?:totalcount|head|tail|first|last)\b\S*", re.I),
+    "gc": re.compile(r"-(?:totalcount|head|tail|first|last)\b\S*", re.I),
+}
 NAMES = ("input", "cache write", "cache read", "output")
 COUNTS = (
     "input_tokens",
@@ -154,13 +175,118 @@ def total(path: Path, since: datetime | None) -> int | None:
     return None if sums is None else sum(sums)
 
 
+def whole_print(command: object) -> bool:
+    """A command that prints a file whole: a printer with a file and no count, with no pipe, no
+    redirect and no here-document anywhere in the command (brief #2326 answer 1)."""
+    if not isinstance(command, str) or any(c in command for c in "|<>`"):
+        return False
+    for part in re.split(r"&&|\|\||;|\n", command):
+        words = part.split()
+        printer = words[0].lower() if words else ""
+        if len(words) >= 2 and printer in PRINTERS:
+            counted = PART_OPTIONS.get(printer)
+            if counted is None or not any(counted.fullmatch(w) for w in words[1:]):
+                return True
+    return False
+
+
+def is_file_read(name: object, args: object) -> tuple[bool, bool]:
+    """(a file read, a whole one) of one tool call."""
+    args = args if isinstance(args, dict) else {}
+    if name == "Read":
+        return True, "offset" not in args and "limit" not in args
+    if name in ("Bash", "PowerShell") and whole_print(args.get("command")):
+        return True, True
+    return False, False
+
+
+def result_text(content: object) -> str | None:
+    """The text of a tool result; None for one with no text (an image)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        blocks = [b for b in content if isinstance(b, dict) and b.get("type") == "text"]
+        texts: list[str] = [b["text"] for b in blocks if isinstance(b.get("text"), str)]
+        return "\n".join(texts) if texts else None
+    return None
+
+
+def blocks_of(line: str) -> tuple[dict, list] | None:
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    message = entry.get("message") if isinstance(entry, dict) else None
+    if not isinstance(message, dict):
+        return None
+    content = message.get("content")
+    return entry, [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+
+
+def file_reads(text: str, since: datetime | None) -> tuple[int, int, int]:
+    """(file reads, large ones, carried tokens) of one transcript: each large read's tokens times
+    the distinct assistant turns after its result in this file."""
+    calls: dict[str, bool] = {}
+    turns: set[str] = set()
+    held: list[tuple[int, int]] = []  # (tokens, turns seen at its result)
+    total = large = 0
+    for line in text.splitlines():
+        found = blocks_of(line)
+        if found is None:
+            continue
+        entry, blocks = found
+        when = stamp(entry.get("timestamp"))
+        if since is not None and (when is None or when < since):
+            continue
+        message = entry["message"]
+        if message.get("role") == "assistant" or entry.get("type") == "assistant":
+            if isinstance(message.get("id"), str) and message["id"]:
+                turns.add(message["id"])
+        for block in blocks:
+            if block.get("type") == "tool_use" and isinstance(block.get("id"), str):
+                read, whole = is_file_read(block.get("name"), block.get("input"))
+                if read:
+                    calls[block["id"]] = whole
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
+                whole = calls.pop(block["tool_use_id"])
+                body = result_text(block.get("content"))
+                if body is None:
+                    continue
+                total += 1
+                if whole and len(body.splitlines()) > LARGE_LINES:
+                    large += 1
+                    held.append((len(body) // 4, len(turns)))
+    carried = sum(tokens * (len(turns) - seen) for tokens, seen in held)
+    return total, large, carried
+
+
+def reads_line(files: list[Path], since: datetime | None) -> str:
+    """The `Reads:` line of brief #2326 answer 1 over the files, each its own span."""
+    sums, reason = figures(files, since)
+    if sums is None:
+        return f"{READS_NOT_SHOWN} ({reason})"
+    total = large = carried = 0
+    for path in files:
+        try:
+            got = file_reads(path.read_text(encoding="utf-8"), since)
+        except (OSError, UnicodeDecodeError):
+            return f"{READS_NOT_SHOWN} (unreadable)"
+        total, large, carried = total + got[0], large + got[1], carried + got[2]
+    if not sums[2]:
+        share = "no cache reads"
+    else:
+        tenths = (carried * 1000 + sums[2] // 2) // sums[2]
+        share = f"{tenths // 10}.{tenths % 10}% of usage"
+    return f"Reads: {large} large of {total}; carried {carried} tokens ({share})"
+
+
 def parse(argv: list[str]) -> dict | None:
-    options: dict = {"transcript": [], "since": None, "helpers": False}
+    options: dict = {"transcript": [], "since": None, "helpers": False, "reads": False}
     i = 0
     while i < len(argv):
         arg = argv[i]
-        if arg == "--helpers":
-            options["helpers"] = True
+        if arg in ("--helpers", "--reads"):
+            options[arg[2:]] = True
             i += 1
             continue
         if arg not in ("--transcript", "--since") or i + 1 >= len(argv):
@@ -177,7 +303,11 @@ def parse(argv: list[str]) -> dict | None:
 
 
 def session_line(
-    env: dict, transcripts: list[Path], since: datetime | None, helpers: bool = False
+    env: dict,
+    transcripts: list[Path],
+    since: datetime | None,
+    helpers: bool = False,
+    reads: bool = False,
 ) -> str:
     """The line for the named files, else for the running session's own; with `helpers`, each
     file's own sub-agents too. A sub-agent sees its parent's session id (measured, ADR-0835), so
@@ -185,10 +315,10 @@ def session_line(
     if not transcripts:
         path, reason = session_transcript(env)
         if path is None:
-            return line_of(None, reason)
+            return f"{READS_NOT_SHOWN} ({reason})" if reads else line_of(None, reason)
         transcripts = [path]
     files = [p for t in transcripts for p in (with_helpers(t) if helpers else [t])]
-    return line_of(*figures(files, since))
+    return reads_line(files, since) if reads else line_of(*figures(files, since))
 
 
 def tokens_figure(env: dict) -> str:
@@ -205,7 +335,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{USAGE}\n(refused: an option of usage.py is missing or malformed)")
         return 2
     print(
-        session_line(dict(os.environ), options["transcript"], options["since"], options["helpers"])
+        session_line(
+            dict(os.environ),
+            options["transcript"],
+            options["since"],
+            options["helpers"],
+            options["reads"],
+        )
     )
     return 0
 
