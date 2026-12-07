@@ -14,8 +14,10 @@ accepted record's beyond `tolerance` of `evals/rubric.toml`; it never overwrites
 `- Status: accepted` and one `- Accepted:` line only on the person's plain yes
 (`steward_owner.yes_of`, in team mode a `spec_approvers` login), recording one `Setup` entry; any
 other reply changes no file. `accepted` is the one reader that `check_release`, `check_packs` and
-`scorecard` use. Files and git only: no network, no model. Refusals name the path class or the
-setting, never a value.
+`scorecard` use. Each record carries `- Gate: SHIP`, `REVIEW (<reasons>)` or `HOLD (<reasons>)` and
+`- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346, ADR-0970.
+Files and git only: no network, no model. Refusals name the path class or the setting, never a
+value.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z")
 FIELD = re.compile(
     r"- (Status|Accepted|Kit|Rubric|Tolerance|Cost per accepted feature|Compared with"
-    r"|Regressions):(?: (.*))?$"
+    r"|Gate|Consistency|Regressions):(?: (.*))?$"
 )
 HEADER = "| product | layer | run 1 | run 2 | run 3 | median |"
 TOLERANCE = "refused: evals/rubric.toml (setting: tolerance)"
@@ -117,6 +119,118 @@ def compare(new: dict, last: dict | None, tol: float) -> list[str]:
                 out.append(f"{product} {layer} missing")
             elif now is not None and was is not None and now < was - tol:
                 out.append(f"{product} {layer} {now:g} (was {was:g}, tolerance {tol:g})")
+    return out
+
+
+def _complete(recs: list) -> list[dict]:
+    return [r for r in recs if r and r.get("status") == "complete"]
+
+
+def _ids(root: Path, product: str, complete: list[dict]) -> list[str]:
+    """The product's acceptance ids from `evals/<product>/product.toml`, else those accepted."""
+    try:
+        rows = tomllib.loads((Path(root) / "evals" / product / "product.toml").read_text("utf-8"))
+        ids = [str(r["id"]) for r in rows.get("acceptance", [])]
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError):
+        ids = []
+    return ids or sorted({a for r in complete for a in r.get("accepted", [])})
+
+
+def consistency(root: Path, runs: dict[str, list]) -> dict[str, str]:
+    """Answer 2: per product, `pass@3 <a>/<n> pass^3 <b>/<n>` of its complete runs' accepted ids."""
+    out = {}
+    for product, recs in runs.items():
+        complete = _complete(recs)
+        ids = _ids(root, product, complete)
+        sets = [set(r.get("accepted", [])) & set(ids) for r in complete]
+        some = len(set().union(*sets)) if sets else 0
+        every = len(set.intersection(*sets)) if sets else 0
+        out[product] = f"pass@{RUNS} {some}/{len(ids)} pass^{RUNS} {every}/{len(ids)}"
+    return out
+
+
+def _was(text: str | None) -> dict[str, str]:
+    """A record's `- Consistency:` field by product; empty for none (an older record)."""
+    out = {}
+    for part in (text or "").split("; "):
+        found = re.fullmatch(r"(\S+) (pass@\d+ \d+/\d+ pass\^\d+ \d+/\d+)(?: \(was .*\))?", part)
+        if found:
+            out[found[1]] = found[2]
+    return out
+
+
+def _scores(recs: list, layer: str) -> list:
+    return [r["review"].get(layer) for r in _complete(recs)]
+
+
+def record_gate(root: Path, record: dict, runs: dict[str, list]) -> dict[str, str]:
+    """Answer 1: `gate` (SHIP, REVIEW (<reasons>) or HOLD (<reasons>)) and `consistency` of a
+    record (`medians`, `cost`) and its runs, against the last accepted record. HOLD: a regression
+    of `compare`; REVIEW: evidence missing or invalid; SHIP: neither."""
+    root = Path(root)
+    tol = tolerance(root) or 0.0
+    last = accepted(root)
+    day, base = last if last else ("", {})
+    hold = []
+    for line in compare(record["medians"], base["medians"] if base else None, tol):
+        product, layer = line.split()[:2]
+        if line.endswith(" missing"):
+            hold.append(line)
+            continue
+        was, now = base["medians"][product][layer], record["medians"][product][layer]
+        scores = _scores(runs.get(product, []), layer)
+        every = all(_num(x) and x < was - tol for x in scores)
+        spread = max(scores) - min(scores) if scores and all(map(_num, scores)) else "unknown"
+        how = "in all three runs" if every else "mixed runs: re-run with --fresh"
+        shown = "/".join(_show(x) for x in scores)
+        hold.append(
+            f"{product} {layer} {now:g} (was {was:g}) runs {shown} spread {_show(spread)} {how}"
+        )
+    review = []
+    if not base:
+        review.append("first record")
+    elif base["rubric"] != rubric_digest(root):
+        review.append(f"rubric changed since {day}")
+    review += [f"incomplete: {p} at {s}" for p, s in record.get("incomplete", [])]
+    if record["cost"] == "unknown":
+        review.append("cost per accepted feature unknown")
+    for product, recs in runs.items():
+        for key in dict.fromkeys(k for r in _complete(recs) for k in r.get("objective", {})):
+            if any(r["objective"].get(key) == "unknown" for r in _complete(recs)):
+                review.append(f"objective {product} {key} unknown")
+    reasons = "; ".join(hold + review)
+    gate = "HOLD" if hold else "REVIEW" if review else "SHIP"
+    was = _was(base.get("consistency") if base else None)
+    now = consistency(root, runs)
+    return {
+        "gate": gate + (f" ({reasons})" if reasons else ""),
+        "consistency": "; ".join(
+            f"{p} {c}" + (f" (was {was[p]})" if p in was else "") for p, c in now.items()
+        ),
+    }
+
+
+def spread_lines(root: Path, folder: Path) -> list[str]:
+    """Answer 3: the runs of each slice whose runs differ, then the largest spread per layer over
+    the last accepted record's run cells; `tolerance` is never changed here."""
+    out = []
+    for product, recs in _runs(Path(folder)).items():
+        for layer in LAYERS:
+            scores = _scores(recs, layer)
+            if all(map(_num, scores)) and len(set(scores)) > 1:
+                shown = "/".join(_show(x) for x in scores)
+                out.append(
+                    f"spread: {product} {layer} runs {shown} spread {max(scores) - min(scores):g}"
+                )
+    last = accepted(root)
+    if last:
+        widest: dict[str, float] = {}
+        for layers in last[1]["runs"].values():
+            for layer, cells in layers.items():
+                if cells:
+                    widest[layer] = max(widest.get(layer, 0), max(cells) - min(cells))
+        listed = ", ".join(f"{x} {widest[x]:g}" for x in LAYERS if x in widest)
+        out.append(f"spread: largest per layer over the last accepted record: {listed}")
     return out
 
 
@@ -191,9 +305,10 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
     kits = {(r["kit"]["version"], r["kit"]["sha"]) for recs in products.values() for r in recs if r}
     if len(kits) != 1:
         return 1, [ONE_KIT]
-    table, medians, regressions, costs = (
+    table, medians, regressions, costs, shorts = (
         [HEADER, "| --- | --- | --- | --- | --- | --- |"],
         {},
+        [],
         [],
         [],
     )
@@ -201,10 +316,12 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
         rows, medians[name], short, complete = _product(name, recs)
         table += rows
         regressions += [short] if short else []
+        shorts += [(name, short.split()[-1])] if short else []
         costs += complete
     cost = eval_run.feature_costs(costs, prices)  # the median's pricing (brief #2172 answer 5)
     last = accepted(root)
     regressions += compare(medians, last[1]["medians"] if last else None, tol)
+    gate = record_gate(root, {"medians": medians, "cost": cost, "incomplete": shorts}, products)
     ((version, sha),) = kits
     lines = [
         f"# Eval record {day}",
@@ -215,6 +332,8 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
         f"- Tolerance: {tol:g}",
         f"- Cost per accepted feature: {cost}",
         f"- Compared with: {last[0] if last else 'none (first record)'}",
+        f"- Gate: {gate['gate']}",
+        f"- Consistency: {gate['consistency']}",
         "- Regressions:" + ("" if regressions else " none"),
         *(f"- {r}" for r in regressions),
         "",
@@ -233,6 +352,7 @@ def parse(text: str) -> dict | None:
     fields: dict[str, str] = {}
     regressions: list[str] = []
     medians: dict[str, dict] = {}
+    cells_of: dict[str, dict] = {}
     lines = text.splitlines()
     for n, line in enumerate(lines):
         found = FIELD.match(line)
@@ -255,6 +375,8 @@ def parse(text: str) -> dict | None:
                 if not 0 <= value <= 6:
                     return None
             medians.setdefault(cells[0], {})[cells[1]] = None if cells[5] == "-" else value
+            scores = [float(c) for c in cells[2:5] if re.fullmatch(r"\d+(\.\d+)?", c)]
+            cells_of.setdefault(cells[0], {})[cells[1]] = scores
     need = ("Status", "Kit", "Rubric", "Tolerance", "Cost per accepted feature", "Compared with")
     if any(k not in fields for k in (*need, "Regressions")) or not medians:
         return None
@@ -273,6 +395,10 @@ def parse(text: str) -> dict | None:
         "cost": fields["Cost per accepted feature"],
         "regressions": regressions,
         "medians": medians,
+        "kit": fields["Kit"],
+        "gate": fields.get("Gate") or None,
+        "consistency": fields.get("Consistency") or None,
+        "runs": cells_of,
     }
 
 
