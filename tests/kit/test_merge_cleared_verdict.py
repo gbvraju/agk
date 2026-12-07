@@ -1234,21 +1234,33 @@ def test_a_body_without_one_well_formed_line_adds_nothing(tmp_path, body):
     ],
     ids=["normal", "acceptance-lines", "setup", "planning"],
 )
-def test_merge_pull_writes_the_line_on_every_merge_path(monkeypatch, message, expected):
+def test_the_squash_message_keeps_the_line_on_every_merge_path(message, expected):
     """REQ-046: brief #2336 answer 1 (the normal merge, `--owner`, `--setup` and `--planning`)."""
-    seen: list[list[str]] = []
-
-    def write(args, env=None):
-        seen.append(args)
-        return 0, json.dumps({"merged": True, "sha": "a" * 40}), ""
-
-    monkeypatch.setattr(merge_cleared, "write_once", write)
-    merge_cleared.merge_pull(REPO, 7, HEAD, message, True, body=COVERED_BODY)
-    assert seen[0][-1] == "commit_message=" + "\n".join(expected)
+    assert merge_cleared.squash_message(message, COVERED_BODY) == expected
 
 
 def test_every_merge_call_passes_the_pull_request_body():
-    """REQ-046: brief #2336 answer 1 (no merge path drops the body)."""
-    text = SCRIPT.read_text(encoding="utf-8")
-    sites = [ln for ln in text.splitlines() if "= merge_pull(" in ln]
-    assert len(sites) == 3 and all("body=" in c for c in sites), sites
+    """REQ-046: brief #2336 answer 1 (no merge path drops the body's line)."""
+    import ast  # noqa: PLC0415 - this test alone reads the script's syntax
+
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    built = {
+        t.id
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and isinstance(n.value, ast.Call)
+        and isinstance(n.value.func, ast.Name)
+        and n.value.func.id == "squash_message"
+        for t in n.targets
+        if isinstance(t, ast.Name)
+    }
+    sites = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "merge_pull"
+    ]
+    assert len(sites) == 3
+    for call in sites:
+        arg = call.args[3]
+        direct = isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "squash_message"
+        assert direct or (isinstance(arg, ast.Name) and arg.id in built), ast.unparse(call)

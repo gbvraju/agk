@@ -10,6 +10,7 @@ from pathlib import Path
 
 import drift_fixtures as fx
 import pytest
+from common import MERGED_BY
 from drift_audit import choose_action
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -465,7 +466,7 @@ def d1(repo) -> list[tuple[str, str, str, str]]:
 def test_ac1_d1_a_valid_covered_by_line_in_the_message_covers(repo):
     """REQ-011 AC1: brief #2336 answer 2 (principle 1: the line names an Accepted ADR)."""
     cover_adr(repo)
-    covered_change(repo, "Covered-by: ADR-0095", "Merged-by: merge_cleared.py")
+    covered_change(repo, "Covered-by: ADR-0095", MERGED_BY)
     assert d1(repo) == []
 
 
@@ -479,8 +480,10 @@ def test_ac1_d1_the_line_counts_whoever_wrote_the_commit(repo):
 def test_ac1_d1_a_commit_without_the_line_keeps_todays_sentence(repo):
     """REQ-011 AC1: brief #2336 answer 5 (no line: today's sentence)."""
     cover_adr(repo)
-    covered_change(repo, "Merged-by: merge_cleared.py")
-    assert [f[3] for f in d1(repo)] == ["protected class `.claude/` changed without an ADR that names it"]
+    covered_change(repo, MERGED_BY)
+    assert [f[3] for f in d1(repo)] == [
+        "protected class `.claude/` changed without an ADR that names it"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -511,7 +514,9 @@ def test_ac1_d1_a_line_that_fails_a_rule_is_found_naming_the_rule(repo, setup, l
     """REQ-011 AC1: brief #2336 answers 2, 3 and 5 (one finding per class, naming the rule)."""
     cover_adr(repo, **setup)
     sha = covered_change(repo, *lines)
-    expected = f"protected class `.claude/` changed; its Covered-by: line does not cover it ({rule})"
+    expected = (
+        f"protected class `.claude/` changed; its Covered-by: line does not cover it ({rule})"
+    )
     assert d1(repo) == [("D1", sha[:12], "principle 1", expected)]
 
 
@@ -519,8 +524,8 @@ def test_ac1_d1_the_sentence_never_names_the_adr_or_the_requirement(repo):
     """REQ-011 AC1: brief #2336 answer 5 (principle 8: the rule, never a value)."""
     cover_adr(repo, status="Proposed")
     covered_change(repo, "Covered-by: ADR-0095", "Advances: REQ-002")
-    out = audit(repo.root).stdout
-    assert "D1" in codes(repo.root) and "0095" not in out and "REQ-002" not in out
+    found = d1(repo)
+    assert found and not [f for f in found if "0095" in f[3] or "REQ-002" in f[3]]
 
 
 def test_ac1_d1_an_advances_line_that_the_adr_lists_covers(repo):
@@ -539,7 +544,12 @@ def test_ac1_d1_the_line_never_covers_an_own_adr_class(repo):
     sha = covered_change(repo, "Covered-by: ADR-0095")
     rule = "a path class a Covered-by: line never covers"
     assert sorted(d1(repo)) == [
-        ("D1", sha[:12], "principle 1", f"protected class `{c}` changed; its Covered-by: line does not cover it ({rule})")
+        (
+            "D1",
+            sha[:12],
+            "principle 1",
+            f"protected class `{c}` changed; its Covered-by: line does not cover it ({rule})",
+        )
         for c in (".claude/", "constitution/")
     ]
 
@@ -557,7 +567,7 @@ def test_ac1_d1_a_proposed_adr_accepted_by_a_record_on_the_parent_covers(repo):
     """REQ-011 AC1: brief #2336 answer 2 (`common.accepted_by_final` on the parent)."""
     cover_adr(repo, status="Proposed")
     repo.write("docs/notes.md", "a merged note\n")
-    repo.commit(10, "A merged note (#800)\n\nADR-0095 Accepted (Final 4242)\nMerged-by: merge_cleared.py")
+    repo.commit(10, f"A merged note (#800)\n\nADR-0095 Accepted (Final 4242)\n{MERGED_BY}")
     covered_change(repo, "Covered-by: ADR-0095")
     assert d1(repo) == []
 
@@ -566,7 +576,10 @@ def test_ac1_d1_a_record_in_the_same_commit_does_not_accept_the_adr(repo):
     """REQ-011 AC1: brief #2336 edge case 9 (the parent is read: fail closed)."""
     cover_adr(repo, status="Proposed")
     covered_change(
-        repo, "ADR-0095 Accepted (Final 4242)", "Covered-by: ADR-0095", "Merged-by: merge_cleared.py"
+        repo,
+        "ADR-0095 Accepted (Final 4242)",
+        "Covered-by: ADR-0095",
+        MERGED_BY,
     )
     assert "not Accepted on the parent" in d1(repo)[0][3]
 
@@ -588,7 +601,7 @@ def test_ac1_d1_a_release_commit_passes_through_its_line_without_comments(repo):
     cover_adr(repo, classes=("agk.toml", "kit/"))
     repo.write("agk.toml", 'default_branch = "main"\ntest_dirs = ["tests"]\nversion = "0.2.0"\n')
     repo.write("kit/hashes.json", '{"v": 2}\n')
-    repo.commit(2, "Release 0.2.0 (#901)\n\nCovered-by: ADR-0095\nMerged-by: merge_cleared.py")
+    repo.commit(2, f"Release 0.2.0 (#901)\n\nCovered-by: ADR-0095\n{MERGED_BY}")
     assert d1(repo) == []
 
 
@@ -602,6 +615,8 @@ def test_ac1_d1_the_audit_has_no_covered_by_rule_of_its_own():
         for a in node.names
     }
     assert "covered_by_rule" in imported
-    texts = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    texts = [
+        n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    ]
     assert not [t for t in texts if "ADR-(" in t or "OWN_ADR" in t]
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "OWN_ADR"]

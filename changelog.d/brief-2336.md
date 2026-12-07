@@ -1,0 +1,1 @@
+- The weekly drift audit reads a merge's `Covered-by:` line and re-checks it with the per-pull-request rule, and `merge_cleared.py` keeps the body's line in its squash message, so a covered change or a release is no longer reported as D1 (brief #2336)
