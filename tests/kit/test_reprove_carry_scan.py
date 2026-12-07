@@ -47,6 +47,7 @@ import merge_cleared  # noqa: E402
 import prepush  # noqa: E402
 
 CARRIED = "(secret scan carried)"
+SAVED = "(old record saved from {})"  # brief #2335 answer 2
 TODAY = "Local evidence: none (gitleaks is not installed (tool: gitleaks))"
 
 
@@ -298,12 +299,14 @@ def test_a_local_light_merge_without_gitleaks_posts_an_agreeing_record(
 
 
 def test_without_an_old_record_the_light_merge_goes_back_to_a_builder(tmp_path, monkeypatch):
+    """REQ-057: brief #2335 answer 8: a head with no record anywhere (the save's exit 3 naming
+    `--pr`) is still today's line and the record-only builder; no prepush runs."""
     clone, origin, head, new = local_world(tmp_path)
-    stub, runs = LocalStub(origin, head, new), Runs(clone, new)
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new, save=3)
     local_stubbed(monkeypatch, stub, runs, gitleaks=False)
     assert conductor.main(["reprove", "--pr", "7", "--apply"], clone) == 3
     [body] = posted(stub)
-    assert TODAY in body and runs.argv == []
+    assert TODAY in body and runs.saves == 1 and not runs.prepushed()
 
 
 def test_a_deferred_body_still_goes_back_to_a_builder(tmp_path, monkeypatch):
@@ -414,3 +417,194 @@ def test_the_new_tests_are_mapped():
     maps = {m["code"]: m["tests"] for m in data["testing"]["map"]}
     for code in ("prepush", "conductor", "evidence", "merge_cleared"):
         assert "tests/kit/test_reprove_carry_scan.py" in maps[f"scripts/agk/{code}.py"], code
+
+
+# --- brief #2335 (ADR-0966): the old record saved from the note or the comment ----------------
+
+COMMENT = "the pull request (comment 7339158878)"
+NOTE = "the note of the head"
+
+
+class SaveRuns(Runs):
+    """Runs, and the conductor's own `evidence.py save --head OLD --pr 7 --body FILE`: with SAVE 0
+    it writes the old record to the clone's shared folder and prints the check's line and the saved
+    line (DIGEST overrides the saved line's digest); another SAVE prints LINE on stderr."""
+
+    def __init__(self, clone, old, new, save=0, channel=COMMENT, digest=None, line="", **kw):
+        super().__init__(clone, new, **kw)
+        self.old, self.save, self.channel, self.override = old, save, channel, digest
+        self.line, self.saves = line, 0
+
+    def prepushed(self) -> list:
+        return [a for a in self.argv if "prepush.py" in " ".join(a)]
+
+    def __call__(self, argv, cwd):
+        if "save" not in argv:
+            return super().__call__(argv, cwd)
+        self.argv.append(argv)
+        self.saves += 1
+        assert Path(cwd) == self.clone
+        assert Path(argv[1]) == self.clone / "scripts" / "agk" / "evidence.py"
+        assert argv[2:8] == ["save", "--head", self.old, "--pr", "7", "--body"]
+        assert Path(argv[8]).read_text(encoding="utf-8").startswith("Brief: #70")
+        if self.save != 0:
+            return self.save, self.line or evidence.NO_PR_RECORD + "\n"
+        path = self.clone / ".git" / "agk-evidence" / f"{self.old}.json"
+        assert not path.exists()
+        old_record(self.clone, self.old)
+        sha12 = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+        check = f"Evidence check: agrees, head {self.old[:12]}, record {sha12}, governance ok"
+        said = f"evidence: record saved from {self.channel}, record {self.override or sha12}"
+        return 0, f"evidence: record read from {self.channel}\n{check}\n{said}\n"
+
+
+def saved_reprove(tmp_path, monkeypatch, **kw):
+    clone, origin, head, new = local_world(tmp_path)
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new, **kw)
+    local_stubbed(monkeypatch, stub, runs, gitleaks=False)
+    code = conductor.main(["reprove", "--pr", "7", "--apply"], clone)
+    return code, stub, runs, (clone, head, new)
+
+
+@pytest.mark.parametrize("channel", ["folder", NOTE, COMMENT])
+def test_the_light_re_prove_carries_the_scan_from_every_channel(tmp_path, monkeypatch, channel):
+    """REQ-057: brief #2335 answers 2 and 7: the old record in the folder, the note or a comment
+    each lets the light re-prove carry the scan; no reader on the carry path reads fewer channels
+    than `check --pr`."""
+    clone, origin, head, new = local_world(tmp_path)
+    if channel == "folder":
+        old_record(clone, head)
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new, channel=channel)
+    local_stubbed(monkeypatch, stub, runs, gitleaks=False)
+    assert conductor.main(["reprove", "--pr", "7", "--apply"], clone) == 0
+    [body] = posted(stub)
+    [local] = [x for x in body.splitlines() if x.startswith(f"Local evidence: {new} ")]
+    assert "Evidence check: agrees" in local
+    if channel == "folder":
+        assert runs.saves == 0 and local.endswith(f"record) {CARRIED}")
+    else:
+        assert runs.saves == 1 and local.endswith(f"{CARRIED} {SAVED.format(channel)}")
+    [prepush_argv] = runs.prepushed()
+    assert prepush_argv[-2:] == ["--carry-scan", head]
+    assert (clone / ".git" / "agk-evidence" / f"{head}.json").is_file()
+    no_worktree(clone)
+
+
+def test_a_light_merge_whose_record_is_only_in_a_comment_posts_an_agreeing_record(
+    tmp_path, monkeypatch, capsys
+):
+    """REQ-057: brief #2335 answer 8 and Measured (#2292): the line ends with the saved note."""
+    code, stub, _, (_, _, new) = saved_reprove(tmp_path, monkeypatch)
+    assert code == 0
+    [body] = posted(stub)
+    end = f"(the conductor's light re-prove record) {CARRIED} {SAVED.format(COMMENT)}"
+    assert any(
+        x.startswith(f"Local evidence: {new} ") and x.endswith(end) for x in body.splitlines()
+    )
+    assert SAVED.format(COMMENT) in capsys.readouterr().out
+
+
+def test_a_save_whose_digest_differs_from_its_check_is_removed(tmp_path, monkeypatch):
+    """REQ-057: brief #2335 answer 3 (the saved digest must be the check line's, else the save
+    is removed and the line is `none (evidence differs)`)."""
+    code, stub, runs, (clone, head, _) = saved_reprove(tmp_path, monkeypatch, digest="0" * 12)
+    assert code == 3
+    [body] = posted(stub)
+    assert "Local evidence: none (evidence differs)" in body and not runs.prepushed()
+    assert not (clone / ".git" / "agk-evidence" / f"{head}.json").exists()
+
+
+@pytest.mark.parametrize(
+    "save, line, reason",
+    [
+        (1, "Evidence check: differs, head x, record y\n", "evidence differs"),
+        (
+            3,
+            "evidence: the record cannot be saved in the shared evidence folder (option: --record)\n",
+            "--record",
+        ),
+        (
+            2,
+            "evidence: agent_apps must be a list (setting: agent_apps in agk.toml)\n",
+            "agent_apps",
+        ),
+        (3, evidence.NO_PR_READ + "\n", "--pr"),
+    ],
+)
+def test_a_save_that_fails_returns_none_naming_the_option(
+    tmp_path, monkeypatch, save, line, reason
+):
+    """REQ-057: brief #2335 answers 2 and 6 (any other exit: `none (the old head's record cannot be
+    saved: <option or setting>)`, and the record-only builder follows; nothing is saved)."""
+    code, stub, runs, (clone, head, _) = saved_reprove(tmp_path, monkeypatch, save=save, line=line)
+    assert code == 3
+    [body] = posted(stub)
+    assert f"Local evidence: none (the old head's record cannot be saved: {reason})" in body
+    assert not runs.prepushed()
+    assert not (clone / ".git" / "agk-evidence" / f"{head}.json").exists()
+
+
+def test_an_existing_folder_record_is_never_overwritten(tmp_path, monkeypatch):
+    """REQ-057: brief #2335 answers 1 and 8 (a folder record means no save runs and its bytes stay)."""
+    clone, origin, head, new = local_world(tmp_path)
+    old_record(clone, head)
+    path = clone / ".git" / "agk-evidence" / f"{head}.json"
+    before = path.read_bytes()
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new)
+    local_stubbed(monkeypatch, stub, runs, gitleaks=False)
+    assert conductor.main(["reprove", "--pr", "7", "--apply"], clone) == 0
+    assert runs.saves == 0 and path.read_bytes() == before
+
+
+def test_a_record_that_appears_during_the_save_is_carried_without_the_saved_note(
+    tmp_path, monkeypatch
+):
+    """REQ-057: brief #2335 edge 6 (the save refuses to overwrite; the carry reads the folder's
+    file and the line names no channel)."""
+    clone, origin, head, new = local_world(tmp_path)
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new)
+
+    def raced(argv, cwd):
+        if "save" not in argv:
+            return runs(argv, cwd)
+        runs.argv.append(argv)
+        old_record(clone, head)
+        return 0, evidence.SAVE_HELD + "\n"
+
+    local_stubbed(monkeypatch, stub, raced, gitleaks=False)
+    assert conductor.main(["reprove", "--pr", "7", "--apply"], clone) == 0
+    [body] = posted(stub)
+    assert any(x.endswith(f"record) {CARRIED}") for x in body.splitlines()), body
+
+
+@pytest.mark.parametrize("gitleaks, execution", [(True, "local"), (False, "hosted")])
+def test_gitleaks_or_another_execution_saves_nothing(tmp_path, monkeypatch, gitleaks, execution):
+    """REQ-057: brief #2335 answers 3 and 4 (with gitleaks, or outside local mode, no save runs)."""
+    clone, origin, head, new = local_world(tmp_path, execution)
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new)
+    local_stubbed(monkeypatch, stub, runs, gitleaks=gitleaks)
+    conductor.main(["reprove", "--pr", "7", "--apply"], clone)
+    assert runs.saves == 0
+    assert not (clone / ".git" / "agk-evidence" / f"{head}.json").exists()
+
+
+def test_personal_mode_reads_no_comment(tmp_path, monkeypatch, capsys):
+    """REQ-057: brief #2335 answers 4 and 5 (personal mode: the conductor has no pull request, so
+    nothing is saved and no comment is read)."""
+    clone, origin, head, new = local_world(tmp_path, toml='\n[personal]\nforge = "files"\n')
+    stub, runs = LocalStub(origin, head, new), SaveRuns(clone, head, new)
+    local_stubbed(monkeypatch, stub, runs, gitleaks=False)
+    assert conductor.main(["reprove", "--pr", "7", "--apply"], clone) != 0
+    assert "(setting: forge)" in capsys.readouterr().err
+    assert runs.argv == [] and stub.calls == []
+
+
+def test_the_merger_still_holds_a_carried_head_whose_old_record_was_saved(tmp_path, monkeypatch):
+    """REQ-057: brief #2335 answer 2 (the saved note after the carried note keeps the merger's
+    carried-head hold: every required check green on GitHub)."""
+    root, _, new = carry_world(tmp_path)
+    line = f"Local evidence: {new} x {CARRIED} {SAVED.format(COMMENT)}"
+    said = {"body": f"Report: {new} {REPORT}\n\n{line}\n"}
+    monkeypatch.setattr(merge_cleared, "read_pages", lambda *args, **kw: [])
+    with pytest.raises(merge_cleared.Held, match="a required check is missing"):
+        merge_cleared.carried_checks(root, "example/agk", new, [said], ["governance"])
