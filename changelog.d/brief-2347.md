@@ -1,0 +1,1 @@
+- Evals: on a SHIP eval record pull request the steward asks the owner one plain yes and posts `Accept: eval-record <date> <head>`; `eval_record.py accept <date> --comment <id>` accepts the record from that posted line, so the owner's own scheduled task can accept it (brief #2347)

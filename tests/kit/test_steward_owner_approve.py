@@ -605,9 +605,7 @@ def test_req084_the_eval_accept_line_is_printed_under_github_approvals(root):
     assert len(gh.bodies) == 1  # the question only
 
 
-def test_req084_the_eval_accept_line_is_refused_in_team_mode_and_on_a_moved_head(
-    root, monkeypatch
-):
+def test_req084_the_eval_accept_line_is_refused_in_team_mode_and_on_a_moved_head(root, monkeypatch):
     """REQ-084 AC8: brief #2347 answers 1 and 7, the steward posts no eval acceptance in team
     mode (Q-1691-1), and a head that moved after the ask is refused; nothing is posted."""
     base, _, gh = root

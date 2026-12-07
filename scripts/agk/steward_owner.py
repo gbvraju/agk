@@ -612,15 +612,18 @@ def yes_of(
     root: Path, words_file: Path, by: str | None, team: bool = True
 ) -> tuple[int, str | None, str]:
     """(refusal code, refusal line, the words): rule 8's explicit yes, by whom it counts."""
+    words = words_file.read_text(encoding="utf-8").strip()
+    return (*yes_refusal(root, by, team), words)
+
+
+def yes_refusal(root: Path, by: str | None, team: bool = True) -> tuple[int, str | None]:
+    """`yes_of` without a words file: who may give the yes (brief #2347: the posted words too)."""
     import reviewers
 
-    words = words_file.read_text(encoding="utf-8").strip()
     if os.environ.get("AGK_STEWARD_START") == "conductor":
-        return (
-            2,
+        return 2, (
             "refused: a steward the supervisor started confirms nothing"
-            " (setting: AGK_STEWARD_START)",
-            words,
+            " (setting: AGK_STEWARD_START)"
         )
     if (
         team
@@ -630,9 +633,8 @@ def yes_of(
         return (
             2,
             "refused: in team mode only a spec approver's yes counts (setting: spec_approvers)",
-            words,
         )
-    return 0, None, words
+    return 0, None
 
 
 def confirm(root: Path, words_file: Path, at: str, by: str | None, gh) -> tuple[int, list[str]]:
@@ -988,9 +990,11 @@ PRINTED = (  # the approvals: posted in solo mode with one person, a chat yes (A
     ("spec", re.compile(r"Approve: ([0-9a-f]{40}) SPEC-\d{4}")),
     ("signoff", re.compile(r"Approve: (?:design|inventory|plan|scope) .*\b([0-9a-f]{40})")),
     ("lift", re.compile(r"Owner lift: #\d+ ([0-9a-f]{40})")),  # brief #2186 answer 3
+    ("eval", re.compile(r"Accept: eval-record \d{4}-\d{2}-\d{2} ([0-9a-f]{40})")),  # brief #2347
 )
 LIFT = re.compile(r"Owner lift: #(\d+) ")
-APPROVALS = ("spec", "signoff", "confirmed", "lift")  # the forms whose `Asked` line names the head
+# the forms whose `Asked` line names the head
+APPROVALS = ("spec", "signoff", "confirmed", "lift", "eval")
 AUTO_MERGE_OFF = (
     "auto_merge is off: the held merge still waits for the owner's own merge command"
     " (setting: [flow] auto_merge)"
@@ -1037,10 +1041,23 @@ def line_form(root: Path, qid: str, text: str, head: str | None) -> str | None:
         if found := pattern.fullmatch(lines[0]):
             if form == "answer" and found[1] != qid:
                 return None
-            if form in ("accept", "spec", "signoff", "lift") and head and found[1] != head:
+            if form in ("accept", "spec", "signoff", "lift", "eval") and head and found[1] != head:
+                return None
+            if form == "eval" and not kit_evals(root):
                 return None
             return form
     return None
+
+
+def kit_evals(root: Path) -> bool:
+    """Brief #2347 answer 6 (ADR-0971): an `Accept: eval-record` line is written only in the kit,
+    whose tree holds `evals/rubric.toml` (`eval_record.applies`); `eval_record.py` is kit-only, so
+    in a project using AGK it is absent and the line is refused."""
+    try:
+        import eval_record
+    except ImportError:
+        return False
+    return eval_record.applies(root)
 
 
 def pull_state(root: Path, number: int) -> tuple[str, str, str]:

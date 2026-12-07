@@ -7,15 +7,17 @@ ADR-0847). Kit-only: `kit/manifest.json` lists it nowhere.
 
     python3 scripts/agk/eval_record.py write --runs DIR [--date YYYY-MM-DD]
     python3 scripts/agk/eval_record.py accept <date> --said FILE --at <UTC time> [--by LOGIN]
+    python3 scripts/agk/eval_record.py accept <date> --comment ID [--by LOGIN]
 
 `write` reads build (g)'s run records `DIR/<product>/run-<n>.json` and writes
 `docs/runs/evals/<date>.md` (`- Status: proposed`), with each median compared with the last
 accepted record's beyond `tolerance` of `evals/rubric.toml`; it never overwrites. `accept` sets
 `- Status: accepted` and one `- Accepted:` line only on the person's plain yes
 (`steward_owner.yes_of`, in team mode a `spec_approvers` login), recording one `Setup` entry; any
-other reply changes no file. `accepted` is the one reader that `check_release`, `check_packs` and
-`scorecard` use. Each record carries `- Gate: SHIP`, `REVIEW (<reasons>)` or `HOLD (<reasons>)` and
-`- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346, ADR-0970.
+other reply changes no file; `--comment` reads the owner's posted `Accept: eval-record` line
+instead (brief #2347, ADR-0971). `accepted` is the one reader that `check_release`, `check_packs`
+and `scorecard` use. Each record carries `- Gate: SHIP`, `REVIEW (<reasons>)` or `HOLD (<reasons>)`
+and `- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346, ADR-0970.
 Files and git only: no network, no model. Refusals name the path class or the setting, never a
 value.
 """
@@ -456,43 +458,129 @@ def accepted(
     return None
 
 
-def accept(root: Path, day: str, said: Path, at: str, by: str | None, gh) -> tuple[int, list[str]]:
-    """Answer 3: the record of DAY accepted only on the person's plain yes."""
-    import steward
-    import steward_owner
-    import steward_voice
-
-    root = Path(root)
+def _proposed(root: Path, day: str) -> tuple[str, str | None]:
+    """The text of DAY's record, or the refusal: none, accepted, regressed or another rubric."""
     path = root / FOLDER / f"{day}.md"
     text = path.read_text("utf-8") if DAY.fullmatch(day) and path.is_file() else ""
     rec = parse(text)
     if rec is None:
-        return 1, [NO_RECORD]
+        return text, NO_RECORD
     if rec["status"] == "accepted":
-        return 1, [ALREADY]
+        return text, ALREADY
     if rec["regressions"]:
-        return 1, [REGRESSED]
+        return text, REGRESSED
     if rec["rubric"] != rubric_digest(root):
-        return 1, [OTHER_RUBRIC]
-    code, refusal, words = steward_owner.yes_of(root, Path(said), by)
-    if refusal:
-        return code, [refusal]
+        return text, OTHER_RUBRIC
+    return text, None
+
+
+def _accepted(
+    root: Path, day: str, text: str, words: str, at: str, by: str | None, gh, where: str = ""
+) -> tuple[int, list[str]]:
+    """The plain yes recorded: one `Setup` entry, then `- Status: accepted` and `- Accepted:`."""
+    import steward
+    import steward_voice
+
     if not words or not steward_voice.is_yes(words):
         return 1, [f"eval-record {day}: not accepted"]
     who = f" (by {by})" if by and review_mode(root) == "team" else ""
-    line = f'the person said "{" ".join(words.split())}" at {at}{who}'
+    line = f'the person said "{" ".join(words.split())}" at {at}{who}{where}'
     code, out = steward.record(root, "Setup", f"eval-record {day}: accepted because {line}", gh)
     if code:
         return code, out
-    path.write_text(
+    (root / FOLDER / f"{day}.md").write_text(
         text.replace("- Status: proposed", f"- Status: accepted\n- Accepted: {line}", 1), "utf-8"
     )
     return 0, [*out, f"accepted {FOLDER}/{day}.md"]
 
 
+def accept(root: Path, day: str, said: Path, at: str, by: str | None, gh) -> tuple[int, list[str]]:
+    """Answer 3: the record of DAY accepted only on the person's plain yes."""
+    import steward_owner
+
+    root = Path(root)
+    text, refusal = _proposed(root, day)
+    if refusal:
+        return 1, [refusal]
+    code, refusal, words = steward_owner.yes_of(root, Path(said), by)
+    if refusal:
+        return code, [refusal]
+    return _accepted(root, day, text, words, at, by, gh)
+
+
+ACCEPT_LINE = re.compile(r"Accept: eval-record (\d{4}-\d{2}-\d{2}) ([0-9a-f]{40})")
+OWNER_SAID = re.compile(r'Owner said \((\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)\): "(.+)"')
+PERSONAL = (
+    "refused: a posted line is not read in personal mode; accept with --said (setting: [personal])"
+)
+UNREAD = "refused: the comment cannot be read (option: --comment)"
+NOT_THE_LINE = (
+    "refused: the comment's first line is not `Accept: eval-record <date> <head>` for this date and"
+    " the checkout's head (option: --comment)"
+)
+NOT_COUNTED = (
+    "refused: the comment is not the person's posted yes for this head (SPEC-0077 rule 10)"
+)
+NOT_OWN = (
+    "refused: in team mode only a spec approver's own comment counts (setting: spec_approvers)"
+)
+
+
+def accept_posted(
+    root: Path, day: str, comment: str, by: str | None, gh, fetch=None, repo: str | None = None
+) -> tuple[int, list[str]]:
+    """Brief #2347 answer 2 (ADR-0971): DAY's record accepted from the owner's posted line, read
+    with one GET of COMMENT: its first line `Accept: eval-record <DAY> <the checkout's HEAD>`, its
+    words and time those of its `Owner said` line. In solo mode it counts only as
+    `reviewers.chat_yes` reads it; in team mode only when posted by the `spec_approvers` login BY
+    from their own account (no agent app). `[personal]` reads no comment: `--said` stays."""
+    import reviewers
+    import session
+    import steward_owner
+
+    root = Path(root)
+    if steward_owner.personal_table(root) is not None:
+        return 2, [PERSONAL]
+    text, refusal = _proposed(root, day)
+    if refusal:
+        return 1, [refusal]
+    if not comment.isdigit():
+        return 2, [UNREAD]
+    item = (fetch or session.gh)(
+        f"repos/{repo or session.repo_name(root)}/issues/comments/{comment}"
+    )
+    if not isinstance(item, dict) or not isinstance(item.get("body"), str):
+        return 2, [UNREAD]
+    lines = [x.strip() for x in item["body"].replace("\r\n", "\n").strip().splitlines()]
+    named = ACCEPT_LINE.fullmatch(lines[0]) if lines else None
+    head = (_git(root, "rev-parse", "HEAD") or "").strip()
+    if named is None or named[1] != day or named[2] != head:
+        return 2, [NOT_THE_LINE]
+    if review_mode(root) == "team":
+        code, refusal = steward_owner.yes_refusal(root, by)
+        if refusal:
+            return code, [refusal]
+        apps = steward_owner.agent_apps(root)
+        if reviewers.login_of(item) != (by or "").lower() or reviewers.via_agent(item, apps):
+            return 2, [NOT_OWN]
+    else:
+        code, refusal = steward_owner.yes_refusal(root, None)
+        if refusal:
+            return code, [refusal]
+        person = reviewers.solo_person(root)
+        chat = steward_owner.chat_chosen(root)
+        if person is None or not reviewers.chat_yes(item, True, [person], chat):
+            return 2, [NOT_COUNTED]
+    said = [m for x in lines if (m := OWNER_SAID.fullmatch(x))]
+    if len(said) != 1:
+        return 2, [NOT_THE_LINE]
+    return _accepted(root, day, text, said[0][2], said[0][1], by, gh, f" (comment {comment})")
+
+
 USAGE = (
     "usage: eval_record.py write --runs DIR [--date YYYY-MM-DD]"
     " | accept <date> --said FILE --at <UTC time> [--by LOGIN]"
+    " | accept <date> --comment ID [--by LOGIN]"
 )
 
 
@@ -526,7 +614,17 @@ def main(argv: list[str] | None = None) -> int:
         elif args[:1] == ["accept"] and len(args) >= 2:
             import steward
 
-            opts = _options(args[2:], ("--said", "--at", "--by"))
+            opts = _options(args[2:], ("--said", "--at", "--by", "--comment"))
+            if "--comment" in opts:  # brief #2347 answer 2: the owner's posted line
+                if "--said" in opts or "--at" in opts:
+                    raise ValueError(USAGE)
+                if not opts["--comment"].isdigit():
+                    raise ValueError("the comment is a number (option: --comment)")
+                code, lines = accept_posted(
+                    KIT, args[1], opts["--comment"], opts.get("--by"), steward.gh_api
+                )
+                print("\n".join(lines), file=sys.stderr if code else sys.stdout)
+                return code
             if "--said" not in opts or not AT.fullmatch(opts.get("--at", "")):
                 raise ValueError(f"{USAGE} (option: --said or --at)")
             if not Path(opts["--said"]).is_file():

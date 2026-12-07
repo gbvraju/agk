@@ -626,10 +626,14 @@ KEPT: list = []  # the `Setup` entries `steward.record` was given
 def posted(tmp_path: Path, monkeypatch) -> Path:
     """A kit checkout in solo mode with one person (no `[personal]`), the proposed record of DAY
     committed at HEAD; `steward.record` kept, never posted."""
-    root = tmp_path / "kit"
+    root = tmp_path / "posted"
     put(root, "evals/rubric.toml", (KIT_ROOT / "evals" / "rubric.toml").read_text("utf-8"))
     put(root, "agk.toml", 'version = "0.66.0"\nreview_mode = "solo"\n')
-    put(root, "config/reviewers.yaml", "version: 1\nverdict_authors: [boss]\nspec_approvers: [boss]\n")
+    put(
+        root,
+        "config/reviewers.yaml",
+        "version: 1\nverdict_authors: [boss]\nspec_approvers: [boss]\n",
+    )
     for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid")):
         git(root, *args)
     git(root, "config", "user.name", "t")
@@ -650,7 +654,7 @@ def head_of(root: Path) -> str:
     ).stdout.strip()
 
 
-def comment(root: Path, words: str = "Yes, accept it.", day: str = DAY, head: str | None = None,
+def comment(root: Path, words: str = "Yes, go ahead.", day: str = DAY, head: str | None = None,
             login: str = "boss", app: str | None = "claude", who: bool = True) -> dict:  # fmt: skip
     """The saved GET of the posted line: as `steward_owner.approve` writes it."""
     head = head or head_of(root)
@@ -690,7 +694,7 @@ def test_ac8_accept_comment_takes_the_solo_chat_yes_for_the_head(posted):
     assert fetch.calls == [("GET", "repos/acme/kit/issues/comments/42")]
     text = lines_of(posted)
     assert "- Status: accepted" in text
-    line = f'the person said "Yes, accept it." at {SAID} (comment 42)'
+    line = f'the person said "Yes, go ahead." at {SAID} (comment 42)'
     assert f"- Accepted: {line}" in text
     assert KEPT == [("Setup", f"eval-record {DAY}: accepted because {line}")]
     assert eval_record.accepted(posted)[0] == DAY
@@ -729,14 +733,16 @@ def test_ac8_accept_comment_refuses_a_non_yes_and_an_unreadable_comment(posted):
 def test_ac8_accept_comment_under_github_approvals_counts_no_app_post(posted):
     """REQ-084 AC8: brief #2347 answers 2 and 5, `[steward] approvals = "github"`: the steward's
     app-marked post is not a chat yes (`reviewers.chat_yes`), so it accepts nothing."""
-    put(posted, "agk.toml", 'version = "0.66.0"\nreview_mode = "solo"\n\n[steward]\napprovals = "github"\n')
+    put(
+        posted,
+        "agk.toml",
+        'version = "0.66.0"\nreview_mode = "solo"\n\n[steward]\napprovals = "github"\n',
+    )
     code, out, _ = accept_posted(posted, comment(posted))
     assert code == 2 and "(SPEC-0077 rule 10)" in out[0] and KEPT == []
 
 
-def test_ac8_accept_comment_in_team_mode_counts_only_a_spec_approvers_own_post(
-    posted, monkeypatch
-):
+def test_ac8_accept_comment_in_team_mode_counts_only_a_spec_approvers_own_post(posted, monkeypatch):
     """REQ-084 AC8: brief #2347 answers 2 and 5, team mode: the post's author must be the
     `spec_approvers` login `--by` names, posted from their own account."""
     put(posted, "agk.toml", 'version = "0.66.0"\nreview_mode = "team"\n')
@@ -744,7 +750,9 @@ def test_ac8_accept_comment_in_team_mode_counts_only_a_spec_approvers_own_post(
     own = comment(posted, login="approver-a", app=None, who=False)
     code, out, _ = accept_posted(posted, own, by="someone-else")
     assert code == 2 and "(setting: spec_approvers)" in out[0]
-    code, out, _ = accept_posted(posted, comment(posted, login="approver-a", who=False), "approver-a")
+    code, out, _ = accept_posted(
+        posted, comment(posted, login="approver-a", who=False), "approver-a"
+    )
     assert code == 2 and "(setting: spec_approvers)" in out[0]  # posted through an agent app
     code, out, _ = accept_posted(posted, own, by="approver-a")
     assert code == 0, out
@@ -756,7 +764,9 @@ def test_ac8_accept_comment_refuses_a_regression_and_personal_mode_before_any_re
     (`forge = "files"`) are refused before the GET, naming the rule and the setting."""
     path = posted / eval_record.FOLDER / f"{DAY}.md"
     path.write_text(
-        path.read_text("utf-8").replace("- Regressions: none", "- Regressions:\n- booking-web problem 2 (was 4)"),
+        path.read_text("utf-8").replace(
+            "- Regressions: none", "- Regressions:\n- booking-web problem 2 (was 4)"
+        ),
         "utf-8",
     )
     code, out, fetch = accept_posted(posted, comment(posted))
