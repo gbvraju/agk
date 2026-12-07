@@ -1,0 +1,1 @@
+- Evals: each eval record carries `- Gate: SHIP`, `REVIEW (<reasons>)` or `HOLD (<reasons>)` with pass@3 and pass^3 per product and the run spread; `eval_run.py all --if-changed` starts nothing on an unchanged kit, and `eval_run.py preflight` checks the tools first (brief #2346)

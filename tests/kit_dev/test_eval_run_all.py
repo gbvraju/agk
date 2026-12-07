@@ -115,6 +115,7 @@ def accepted_record(
     rubric: str = "b" * 64,
     status: str = "accepted",
     sha: str = "a" * 40,
+    version: str = "0.65.1",
 ) -> None:
     """A record of DAY (accepted unless STATUS) with every median at SCORE, for both products."""
     rows = [
@@ -132,7 +133,7 @@ def accepted_record(
                 if status == "accepted"
                 else []
             ),
-            f"- Kit: 0.65.1 at {sha}",
+            f"- Kit: {version} at {sha}",
             f"- Rubric: {rubric}",
             "- Tolerance: 0",
             "- Cost per accepted feature: unknown",
@@ -481,7 +482,7 @@ def test_ac8_an_incomplete_product_prints_a_review_gate_and_writes_no_record(stu
 
 def test_ac8_if_changed_on_the_same_kit_starts_no_session_and_reads_no_yes(stub, capsys):
     """REQ-084 AC8: SPEC-0077 rule 9 (brief #2346 answer 4: unchanged)."""
-    accepted_record(stub, "2026-11-29", 3, sha=KIT_SHA)
+    accepted_record(stub, "2026-11-29", 3, sha=KIT_SHA, version="0.68.0")
     (stub["root"] / "said.txt").write_text("maybe later\n", "utf-8")
     assert run_all(stub, "--if-changed") == 0
     out = capsys.readouterr().out

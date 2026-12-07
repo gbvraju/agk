@@ -1497,7 +1497,8 @@ another value is refused naming `design.brand_step`.
     python3 scripts/agk/eval_run.py check [--root DIR]
     python3 scripts/agk/eval_run.py median DIR
     python3 scripts/agk/eval_run.py run --product ID --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--resume]
-    python3 scripts/agk/eval_run.py all --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--products ID,...] [--fresh]
+    python3 scripts/agk/eval_run.py all --adapter COMMAND --said FILE --at <UTC time> --out DIR [--by LOGIN] [--minutes N] [--products ID,...] [--fresh] [--if-changed]
+    python3 scripts/agk/eval_run.py preflight --adapter COMMAND --out DIR
 
 Three kit-only commands of SPEC-0077 rule 9 (brief #2042, ADR-0846), never run by CI, a check or a governance step, and refused
 outside the kit's own repository (path class `evals/`). `check` reads `evals/rubric.toml` and the two invented reference products,
@@ -1524,6 +1525,15 @@ record is refused (path class `docs/runs/evals/`). A second `all` on one `--out`
 Each run stands in for the architect with the product file's `stack_choice` and runs the gate and the merge per brief; the gates
 read the sidecar's settings, `not-run (setting: ...)` when no playbook or gate is read; each layer's `reasons` are kept in the run
 record, and `all` prints the three reasons, cut to 300 characters, of each layer whose median fell or is a product's lowest.
+`preflight` (brief #2346, ADR-0970) reads files and `PATH` only, needs no yes and starts nothing: it prints one `missing:` line per
+missing need (setting `CI`, option `--adapter` when its first word is not on `PATH`, tool `gitleaks`, path class the kit's work
+tree), exit 1, else `warning:` lines (setting `models.names.strongest` unset, setting `cost.prices` with no row for that model) and
+`ready: <n> products, adapter, gitleaks, strongest <model>, prices`; `all` runs the same checks first and stops before the yes and any
+session. `all --if-changed` prints `unchanged: the record of <date> holds kit <sha8>; no run` and exits 0 when a record already names
+this kit's version and sha; a proposed record of today on another kit is replaced and an accepted one refused (path class
+`docs/runs/evals/`). After the medians `all` prints the spread of each slice whose runs differ, the largest spread per layer of the
+last accepted record and one `Gate: <SHIP|REVIEW|HOLD> <date> <reasons>` line; `accept:` follows on SHIP and REVIEW, `re-run:` on
+HOLD; an incomplete product prints `Gate: REVIEW <date> (incomplete: <product> at <stage>)`.
 
     python3 scripts/agk/eval_record.py write --runs DIR [--date YYYY-MM-DD]
     python3 scripts/agk/eval_record.py accept <date> --said FILE --at <UTC time> [--by LOGIN]
@@ -1532,7 +1542,10 @@ Two kit-only commands of SPEC-0077 rule 10 (brief #2043, ADR-0847), never run by
 `DIR` into `docs/runs/evals/<date>.md` (`- Status: proposed`): the kit and the rubric's hash, `tolerance`, one table row per product and
 layer with the three runs and the median (an incomplete run shown with its stage, never 0), the cost per accepted feature priced as
 `median` prices it, and
-`- Regressions:` naming each median below the last accepted record's by more than `tolerance`; it never overwrites. `accept` sets
+`- Regressions:` naming each median below the last accepted record's by more than `tolerance`; it never overwrites. Before them it
+writes `- Gate:` (HOLD on a regression, naming its three runs, spread and `in all three runs` or `mixed runs: re-run with --fresh`;
+REVIEW on missing evidence: the first record, a baseline on another rubric, an incomplete product, an `unknown` cost or objective
+figure; else SHIP) and `- Consistency:` (pass@3 and pass^3 of each product's acceptance ids), brief #2346. `accept` sets
 `- Status: accepted` only on the person's plain yes in `--said` (in team mode a `spec_approvers` login as `--by`) and records one
 `Setup` entry; any other reply changes no file, and a record with a regression is never accepted. Where `evals/rubric.toml` is on the
 base, a release pull request needs an accepted record dated on or after the last release, and a `curated` pack an accepted record
