@@ -730,3 +730,175 @@ def test_req066_brief_1765_more_than_three_open_questions_are_counted():
         "Owner question: Q-9-3 Ask 3?",
         "Owner question: 2 more open",
     ]
+
+
+# --- the owner's waits in minutes from the API times (brief #2338, ADR-0969) ---------------------
+
+REVIEWERS = "version: 1\nverdict_authors: [boss]\nspec_approvers: [boss]\n"
+CLEARED_AT = "2026-12-06T18:01:03Z"  # the #2328 case: the verdict's created_at
+LISTED_AT = datetime(2026, 12, 6, 20, 6, 18, tzinfo=UTC)  # the morning list's created_at
+HEAD = "c" * 40
+
+
+def waiting(root, labels=("agk:owner-merge",), head=HEAD, number=28):
+    """A started steward and one open pull request carrying LABELS; its comments live in the
+    double's issue store under the same number, as GitHub serves them."""
+    (root / "config").mkdir(exist_ok=True)
+    (root / "config" / "reviewers.yaml").write_text(REVIEWERS, encoding="utf-8")
+    gh = Forge()
+    gh.add_issue()
+    started(root, gh)
+    gh.pull(number, minutes=10, labels=labels, head=head)
+    gh.issues[number] = {"number": number, "labels": [], "state": "open", "c": [], "body": None}
+    return gh
+
+
+def said(gh, number, body, at, login="boss"):
+    gh.next_id += 1
+    item = {"id": gh.next_id, "body": body, "created_at": at, "updated_at": at}
+    gh.issues[number]["c"].append(item | {"user": {"login": login}})
+    return gh.next_id
+
+
+def waits(lines):
+    return [line for line in lines if line.startswith("waiting")]
+
+
+def pr_reads(gh, number=28):
+    return [e for m, e in gh.calls if m == "GET" and f"/issues/{number}/comments" in e]
+
+
+def test_req066_brief_2338_owner_merge_wait_is_the_minutes_since_the_cleared_verdict(root):
+    """REQ-066 AC1: brief #2338 Measured, the #2328 case: a cleared verdict at 18:01:03Z and a list
+    at 20:06:18Z is a 125-minute wait, not 7 hours; one comments read, then a quiet refresh makes
+    three calls and still prints the line."""
+    gh = waiting(root)
+    said(gh, 28, "Verdict: fix list " + "d" * 40, "2026-12-06T12:00:00Z")
+    cid = said(gh, 28, f"Verdict: cleared {HEAD[:12]} (conductor fallback)", CLEARED_AT)
+    code, lines = steward.refresh(root, "s1", gh, LISTED_AT)
+    assert code == 0 and gets(gh) == 4 and len(pr_reads(gh)) == 1
+    line = f"waiting #28 owner-merge 125 min since {CLEARED_AT} (verdict comment {cid})"
+    assert waits(lines) == [line + " (past owner wait)"]
+    assert not any("420" in w for w in waits(lines))
+    gh.calls.clear()
+    code, lines = steward.refresh(root, "s1", gh, LISTED_AT + timedelta(minutes=1))
+    assert code == 0 and gets(gh) == 3 and pr_reads(gh) == []
+    assert lines[0].startswith("refresh: nothing new since ")
+    assert waits(lines) == [line.replace("125 min", "126 min") + " (past owner wait)"]
+
+
+def test_req066_brief_2338_a_parked_wait_runs_from_the_newest_open_park(root):
+    """REQ-066 AC1: brief #2338 answers 1 and 6, park, unpark, park: the newest open
+    `Parked-by: wait`; a pull request with both labels prints `parked`."""
+    gh = waiting(root, labels=("agk:owner-merge", "agk:parked"))
+    said(gh, 28, f"Verdict: cleared {HEAD}", stamp(200))
+    said(gh, 28, "Parked-by: wait Q-9-1", stamp(150))
+    said(gh, 28, "Unparked-by: answer Q-9-1", stamp(120))
+    cid = said(gh, 28, "Parked-by: wait Q-9-2", stamp(20))
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0
+    assert waits(lines) == [f"waiting #28 parked 20 min since {stamp(20)} (park comment {cid})"]
+
+
+def test_req066_brief_2338_no_start_comment_prints_unknown_never_a_guess(root):
+    """REQ-066 AC1: brief #2338 answers 1 and 6, a person's own park, a verdict for an older head,
+    a verdict by an unlisted author and a fix list are no start: `unknown`, never 0."""
+    gh = waiting(root, labels=("agk:parked",))
+    gh.pull(29, minutes=10, labels=("agk:owner-merge",), head=HEAD)
+    gh.issues[29] = {"number": 29, "labels": [], "state": "open", "c": [], "body": None}
+    said(gh, 29, "Verdict: cleared " + "d" * 40, stamp(90))
+    said(gh, 29, f"Verdict: cleared {HEAD}", stamp(80), login="someone")
+    said(gh, 29, f"Verdict: fix list {HEAD}", stamp(70))
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0
+    assert waits(lines) == [
+        "waiting #28 parked unknown (no park comment)",
+        "waiting #29 owner-merge unknown (no verdict comment)",
+    ]
+
+
+def test_req066_brief_2338_a_moved_head_rereads_one_comments_page(root):
+    """REQ-066 AC1: brief #2338 answer 2, a push moves the pulls line: one comments read; the
+    cleared verdict of the old head no longer starts the wait."""
+    gh = waiting(root)
+    said(gh, 28, f"Verdict: cleared {HEAD}", stamp(40))
+    assert steward.refresh(root, "s1", gh, NOW)[0] == 0
+    gh.calls.clear()
+    gh.pulls[-1]["head"] = {"sha": "e" * 40}
+    code, lines = steward.refresh(root, "s1", gh, NOW + timedelta(minutes=1))
+    assert code == 0 and gets(gh) == 4 and len(pr_reads(gh)) == 1
+    assert waits(lines) == ["waiting #28 owner-merge unknown (no verdict comment)"]
+
+
+def test_req066_brief_2338_owner_wait_minutes_marks_the_line_or_refuses_by_name(root):
+    """REQ-066 AC1: brief #2338 answer 4, 30 marks a 31-minute wait and not a 29-minute one; 0
+    marks every wait; a value outside its form prints one not-shown line naming the setting,
+    never the value, and the other lines still print, exit 0."""
+    gh = waiting(root)
+    gh.pull(29, minutes=10, labels=("agk:owner-merge",), head=HEAD)
+    gh.issues[29] = {"number": 29, "labels": [], "state": "open", "c": []}
+    old = said(gh, 28, f"Verdict: cleared {HEAD}", stamp(31))
+    new = said(gh, 29, f"Verdict: cleared {HEAD}", stamp(29))
+    toml = root / "agk.toml"
+    toml.write_text('default_branch = "main"\n[flow]\nowner_wait_minutes = 30\n', encoding="utf-8")
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0 and waits(lines) == [
+        f"waiting #28 owner-merge 31 min since {stamp(31)} (verdict comment {old})"
+        " (past owner wait)",
+        f"waiting #29 owner-merge 29 min since {stamp(29)} (verdict comment {new})",
+    ]
+    toml.write_text('default_branch = "main"\n[flow]\nowner_wait_minutes = 0\n', encoding="utf-8")
+    lines = steward.refresh(root, "s1", gh, NOW)[1]
+    assert all(w.endswith(" (past owner wait)") for w in waits(lines)) and len(waits(lines)) == 2
+    toml.write_text('default_branch = "main"\n[flow]\nowner_wait_minutes = "x"\n', encoding="utf-8")
+    gh.pull(30, minutes=1, labels=("agk:ci-red",), head="f" * 40)
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0 and waits(lines) == ["waiting: not shown (setting: flow.owner_wait_minutes)"]
+    assert "#30 " + "f" * 12 + " agk:ci-red" in lines
+    assert not any('"x"' in line for line in lines)
+
+
+def test_req066_brief_2338_an_unreadable_read_a_future_time_and_a_cleared_label(root):
+    """REQ-066 AC1: brief #2338 answers 2 and 6, a failed comments read prints `unknown
+    (unreadable)`, exit 0, and is read again; a future time is 0 min, marked; a pull request that
+    leaves both labels loses its line and its cache entry."""
+    gh = waiting(root)
+    cid = said(gh, 28, f"Verdict: cleared {HEAD}", "2026-11-15T10:35:00Z")  # 5 minutes after NOW
+
+    def broken(method, endpoint, fields=None):
+        return None if "/issues/28/comments" in endpoint else gh(method, endpoint, fields)
+
+    code, lines = steward.refresh(root, "s1", broken, NOW)
+    assert code == 0 and waits(lines) == ["waiting #28 owner-merge unknown (unreadable)"]
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0 and waits(lines) == [
+        f"waiting #28 owner-merge 0 min since 2026-11-15T10:35:00Z (verdict comment {cid})"
+        " (future time)"
+    ]
+    gh.pulls[-1]["labels"] = []
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0 and waits(lines) == []
+    assert steward.load_cache(root).get("waiting", {}) == {}
+
+
+def test_req066_brief_2338_personal_mode_prints_no_waiting_line(root):
+    """REQ-066 AC1: brief #2338 answer 5, personal mode reads no pull request: no waiting line."""
+    (root / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
+    gh = Forge()
+    assert steward.start(root, "s1", gh, NOW - timedelta(minutes=10))[0] == 0
+    code, lines = steward.refresh(root, "s1", gh, NOW)
+    assert code == 0 and gh.calls == [] and waits(lines) == []
+    assert lines[-1] == steward.PERSONAL_PULLS
+
+
+def test_req066_brief_2338_the_steward_quotes_the_waiting_line_never_reckons_a_wait():
+    """REQ-066 AC1: brief #2338 answer 3, the class stays closed: the role file names the
+    `waiting` line of refresh, and neither it nor the ground skill tells the steward to work a
+    wait out by hand."""
+    base = Path(__file__).resolve().parents[2]
+    role = (base / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
+    ground = (base / "skills" / "ground" / "SKILL.md").read_text(encoding="utf-8")
+    assert "the `waiting` line of `steward.py refresh`" in role
+    assert "never reckoned by hand" in role
+    by_hand = re.compile(r"(?i)\b(reckon|work out|count|estimate|compute)\w*\b[^.]{0,40}\bwait")
+    assert not by_hand.search(role) and not by_hand.search(ground)
