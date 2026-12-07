@@ -613,3 +613,171 @@ def test_ac8_a_record_written_before_the_gate_parses_and_is_accepted_as_today(ki
     assert eval_record.write(kit, folder, DAY)[0] == 0
     assert field(kit, "Gate") == "SHIP"  # no pass^3 baseline is never 0
     assert "(was" not in field(kit, "Consistency")
+
+
+# --- brief #2347 (ADR-0971): accept from the owner's posted `Accept: eval-record` line --------
+
+PR_LINK = "https://example.com/acme/kit/pull/8"
+SAID = "2026-11-27T19:30Z"
+KEPT: list = []  # the `Setup` entries `steward.record` was given
+
+
+@pytest.fixture
+def posted(tmp_path: Path, monkeypatch) -> Path:
+    """A kit checkout in solo mode with one person (no `[personal]`), the proposed record of DAY
+    committed at HEAD; `steward.record` kept, never posted."""
+    root = tmp_path / "kit"
+    put(root, "evals/rubric.toml", (KIT_ROOT / "evals" / "rubric.toml").read_text("utf-8"))
+    put(root, "agk.toml", 'version = "0.66.0"\nreview_mode = "solo"\n')
+    put(root, "config/reviewers.yaml", "version: 1\nverdict_authors: [boss]\nspec_approvers: [boss]\n")
+    for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid")):
+        git(root, *args)
+    git(root, "config", "user.name", "t")
+    git(root, "config", "commit.gpgsign", "false")
+    assert eval_record.write(root, runs(tmp_path, three()), DAY)[0] == 0
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "record")
+    KEPT.clear()
+    monkeypatch.setattr(
+        "steward.record", lambda r, kind, text, gh: KEPT.append((kind, text)) or (0, ["recorded"])
+    )
+    return root
+
+
+def head_of(root: Path) -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def comment(root: Path, words: str = "Yes, accept it.", day: str = DAY, head: str | None = None,
+            login: str = "boss", app: str | None = "claude", who: bool = True) -> dict:  # fmt: skip
+    """The saved GET of the posted line: as `steward_owner.approve` writes it."""
+    head = head or head_of(root)
+    lines = [
+        f"Accept: eval-record {day} {head}",
+        f'Owner said ({SAID}): "{words}"',
+        f'Asked (2026-11-27T19:20Z): "Accept the evaluation?" {PR_LINK}#issuecomment-41 {head}',
+        *(["Who: ProductOwner"] if who else []),
+    ]
+    mark = {"performed_via_github_app": {"slug": app}} if app else {}
+    return {"id": 42, "body": "\n".join(lines) + "\n", "user": {"login": login}, **mark}
+
+
+class Fetch:
+    """`session.gh` for the one GET of comment 42; every call kept."""
+
+    def __init__(self, item) -> None:
+        self.item, self.calls = item, []
+
+    def __call__(self, endpoint: str, *extra: str, method: str = "GET"):
+        self.calls.append((method, endpoint))
+        assert method == "GET" and endpoint == "repos/acme/kit/issues/comments/42"
+        return self.item
+
+
+def accept_posted(root: Path, item, by: str | None = None) -> tuple[int, list[str], Fetch]:
+    fetch = Fetch(item)
+    code, out = eval_record.accept_posted(root, DAY, "42", by, gh_never, fetch, "acme/kit")
+    return code, out, fetch
+
+
+def test_ac8_accept_comment_takes_the_solo_chat_yes_for_the_head(posted):
+    """REQ-084 AC8: brief #2347 answer 2, one GET; the words and time of its `Owner said` line;
+    the `Setup` entry and `- Status: accepted`, as `accept --said` writes them."""
+    code, out, fetch = accept_posted(posted, comment(posted))
+    assert code == 0, out
+    assert fetch.calls == [("GET", "repos/acme/kit/issues/comments/42")]
+    text = lines_of(posted)
+    assert "- Status: accepted" in text
+    line = f'the person said "Yes, accept it." at {SAID} (comment 42)'
+    assert f"- Accepted: {line}" in text
+    assert KEPT == [("Setup", f"eval-record {DAY}: accepted because {line}")]
+    assert eval_record.accepted(posted)[0] == DAY
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"head": "b" * 40},
+        {"day": LAST},
+        {"login": "someone-else"},
+        {"who": False},
+    ],
+)
+def test_ac8_accept_comment_refuses_another_head_date_author_or_form(posted, over):
+    """REQ-084 AC8: brief #2347 answers 2 and 7, a line naming another head or date, a post by
+    anyone but the solo person, or one without its closing lines changes no file."""
+    before = lines_of(posted)
+    code, out, _ = accept_posted(posted, comment(posted, **over))
+    assert code in (1, 2) and out[0].startswith("refused:"), out
+    assert "(option: --comment)" in out[0] or "(SPEC-0077 rule 10)" in out[0]
+    assert lines_of(posted) == before and KEPT == []
+
+
+def test_ac8_accept_comment_refuses_a_non_yes_and_an_unreadable_comment(posted):
+    """REQ-084 AC8: brief #2347 answer 2, a reply that is not a plain yes, or a comment that
+    cannot be read, changes no file."""
+    before = lines_of(posted)
+    code, out, _ = accept_posted(posted, comment(posted, words="maybe later"))
+    assert code == 1 and out == [f"eval-record {DAY}: not accepted"]
+    code, out, _ = accept_posted(posted, None)
+    assert code == 2 and "(option: --comment)" in out[0]
+    assert lines_of(posted) == before and KEPT == []
+
+
+def test_ac8_accept_comment_under_github_approvals_counts_no_app_post(posted):
+    """REQ-084 AC8: brief #2347 answers 2 and 5, `[steward] approvals = "github"`: the steward's
+    app-marked post is not a chat yes (`reviewers.chat_yes`), so it accepts nothing."""
+    put(posted, "agk.toml", 'version = "0.66.0"\nreview_mode = "solo"\n\n[steward]\napprovals = "github"\n')
+    code, out, _ = accept_posted(posted, comment(posted))
+    assert code == 2 and "(SPEC-0077 rule 10)" in out[0] and KEPT == []
+
+
+def test_ac8_accept_comment_in_team_mode_counts_only_a_spec_approvers_own_post(
+    posted, monkeypatch
+):
+    """REQ-084 AC8: brief #2347 answers 2 and 5, team mode: the post's author must be the
+    `spec_approvers` login `--by` names, posted from their own account."""
+    put(posted, "agk.toml", 'version = "0.66.0"\nreview_mode = "team"\n')
+    monkeypatch.setattr("reviewers.spec_approvers", lambda root: ["approver-a"])
+    own = comment(posted, login="approver-a", app=None, who=False)
+    code, out, _ = accept_posted(posted, own, by="someone-else")
+    assert code == 2 and "(setting: spec_approvers)" in out[0]
+    code, out, _ = accept_posted(posted, comment(posted, login="approver-a", who=False), "approver-a")
+    assert code == 2 and "(setting: spec_approvers)" in out[0]  # posted through an agent app
+    code, out, _ = accept_posted(posted, own, by="approver-a")
+    assert code == 0, out
+    assert any(x.endswith("(by approver-a) (comment 42)") for x in lines_of(posted))
+
+
+def test_ac8_accept_comment_refuses_a_regression_and_personal_mode_before_any_read(posted, kit):
+    """REQ-084 AC8: brief #2347 answers 2 and 5, a record with a regression and `[personal]`
+    (`forge = "files"`) are refused before the GET, naming the rule and the setting."""
+    path = posted / eval_record.FOLDER / f"{DAY}.md"
+    path.write_text(
+        path.read_text("utf-8").replace("- Regressions: none", "- Regressions:\n- booking-web problem 2 (was 4)"),
+        "utf-8",
+    )
+    code, out, fetch = accept_posted(posted, comment(posted))
+    assert code == 1 and out == [eval_record.REGRESSED] and fetch.calls == []
+    assert eval_record.write(kit, runs(kit, three()), DAY)[0] == 0
+    fetch = Fetch(None)
+    code, out = eval_record.accept_posted(kit, DAY, "42", None, gh_never, fetch, "acme/kit")
+    assert code == 2 and "(setting: [personal])" in out[0] and fetch.calls == []
+
+
+def test_ac8_the_cli_takes_comment_or_said_never_both(posted, monkeypatch, capsys):
+    """REQ-084 AC8: brief #2347 answer 2, `accept <date> --comment <id> [--by LOGIN]` reads the
+    comment; `--said` stays; both together are refused as usage."""
+    put(posted, "kit/manifest.json", "{}\n")
+    monkeypatch.setattr(eval_record, "KIT", posted)
+    fetch = Fetch(comment(posted))
+    monkeypatch.setattr("session.gh", fetch)
+    monkeypatch.setattr("session.repo_name", lambda root: "acme/kit")
+    said = put(posted, "said.txt", "Yes\n")
+    both = ["accept", DAY, "--comment", "42", "--said", str(said), "--at", SAID_AT]
+    assert eval_record.main(both) == 2 and "usage:" in capsys.readouterr().err
+    assert eval_record.main(["accept", DAY, "--comment", "x"]) == 2
+    assert eval_record.main(["accept", DAY, "--comment", "42"]) == 0
+    assert "- Status: accepted" in lines_of(posted)

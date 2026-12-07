@@ -559,3 +559,82 @@ def test_req069_a_stored_ask_edited_to_another_form_is_refused_in_solo(root):
     steward_owner.asks_file(base).write_text(json.dumps(state), encoding="utf-8")
     code, lines = approve(base)
     assert code == 2 and "setting: --line" in lines[0] and len(gh.bodies) == 1
+
+
+# --- brief #2347 (ADR-0971): the eval record's `Accept: eval-record` line ---------------------
+
+EVAL = f"Accept: eval-record 2026-11-22 {HEAD}"
+
+
+def kit_tree(base: Path) -> None:
+    """The kit's own tree: it holds `evals/rubric.toml` (`eval_record.applies`)."""
+    (base / "evals").mkdir(exist_ok=True)
+    (base / "evals" / "rubric.toml").write_text("tolerance = 0.5\n", encoding="utf-8")
+
+
+def test_req084_the_eval_accept_line_is_pinned_posted_on_a_yes_and_counts(root):
+    """REQ-084 AC8: brief #2347 answer 1, the ask pins the record pull request's head; in solo
+    mode with the chat chosen, the yes posts the line with `Owner said`, an `Asked` line naming
+    the ask's comment and the head, and `Who: ProductOwner`; an app-marked post counts as a chat
+    yes when read back (`reviewers.chat_yes`)."""
+    base, records, gh = root
+    kit_tree(base)
+    one_person(base, gh, app="claude")
+    code, lines = ask(base, EVAL)
+    assert code == 0 and lines[0] == f"ask the person: {ASK}"
+    assert records[0][0] == "Owner question" and HEAD in records[0][1]
+    code, lines = approve(base)
+    assert code == 0, lines
+    assert lines[0] == f"posted on #7: {EVAL}"
+    body = gh.bodies[-1].splitlines()
+    assert body[0] == EVAL and body[1] == f'Owner said ({AT}): "Yes, go ahead."'
+    assert body[2].endswith(f"{LINK}#issuecomment-9 {HEAD}") and body[-1] == "Who: ProductOwner"
+    assert gh.calls[-1][:2] == ("GET", f"repos/{REPO}/issues/comments/9")
+
+
+def test_req084_the_eval_accept_line_is_printed_under_github_approvals(root):
+    """REQ-084 AC8: brief #2347 answer 5, `[steward] approvals = "github"`: printed to paste from
+    the person's own account, never posted."""
+    base, _, gh = root
+    kit_tree(base)
+    one_person(base, gh)
+    (base / "agk.toml").write_text(SOLO + '\n[steward]\napprovals = "github"\n', encoding="utf-8")
+    ask(base, EVAL)
+    code, lines = approve(base)
+    assert code == 0 and lines[0].startswith("paste on #7") and EVAL in lines
+    assert len(gh.bodies) == 1  # the question only
+
+
+def test_req084_the_eval_accept_line_is_refused_in_team_mode_and_on_a_moved_head(
+    root, monkeypatch
+):
+    """REQ-084 AC8: brief #2347 answers 1 and 7, the steward posts no eval acceptance in team
+    mode (Q-1691-1), and a head that moved after the ask is refused; nothing is posted."""
+    base, _, gh = root
+    kit_tree(base)
+    one_person(base, gh)
+    ask(base, EVAL)
+    gh.head = MOVED
+    code, lines = approve(base)
+    assert code == 2 and "the head moved" in lines[0] and len(gh.bodies) == 1
+    gh.head = HEAD
+    (base / "agk.toml").write_text('review_mode = "team"\n', encoding="utf-8")
+    monkeypatch.setattr("reviewers.spec_approvers", lambda r: ["lead"])
+    ask(base, EVAL, qid="Q-7-2")
+    code, lines = approve(base, qid="Q-7-2", by="lead")
+    assert code == 2 and "setting: review_mode" in lines[0] and len(gh.bodies) == 2
+
+
+def test_req084_the_eval_accept_line_is_refused_without_the_kit_or_for_another_head(root):
+    """REQ-084 AC8: brief #2347 answers 1 and 6, `line_form` refuses the line on a tree without
+    `evals/rubric.toml` (a project using AGK) and a line naming another head, naming `--line`."""
+    base, records, gh = root
+    one_person(base, gh)
+    code, lines = ask(base, EVAL)
+    assert code == 2 and "setting: --line" in lines[0]
+    kit_tree(base)
+    code, lines = ask(base, f"Accept: eval-record 2026-11-22 {MOVED}")
+    assert code == 2 and "setting: --line" in lines[0]
+    code, lines = ask(base, f"Accept: eval-record 22-11-2026 {HEAD}")
+    assert code == 2 and "setting: --line" in lines[0]
+    assert records == [] and gh.bodies == []
