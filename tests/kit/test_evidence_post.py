@@ -321,16 +321,78 @@ def test_the_conductor_guard_allows_check_with_one_pr_number(ev, tail, allowed):
 # --- the class stays closed ----------------------------------------------------------------
 
 
-def test_no_role_file_or_the_guide_tells_anyone_to_copy_a_record_by_hand():
-    """REQ-039: brief #2329 answer 7: `by hand` beside `record` only as the named last fallback."""
-    files = sorted((ROOT / ".claude" / "agents").glob("*.md")) + [
-        ROOT / "docs" / "guides" / "local-mode.md"
-    ]
+def pasted(sentence: str) -> bool:
+    """A sentence that asks for a record copied by hand, or pasted byte for byte in a `Report:`,
+    outside the named last fallback (brief #2329 answer 7, brief #2334 answer 2)."""
+    low = sentence.lower()
+    if "record" not in low or "last fallback" in low:
+        return False
+    copied = "copy" in low or "copied" in low or "paste" in low
+    return ("by hand" in low and copied) or ("byte for byte" in low and "report:" in low)
+
+
+def test_no_role_file_start_text_or_the_guide_tells_anyone_to_copy_a_record_by_hand():
+    """REQ-039: brief #2329 answer 7, brief #2334 answer 2: the role files, the runtime start texts
+    and the guide ask for no record copied or pasted by hand outside the named last fallback."""
+    files = (
+        sorted((ROOT / ".claude" / "agents").glob("*.md"))
+        + sorted((ROOT / "kit" / "templates" / "runtime").glob("*.txt"))
+        + [ROOT / "docs" / "guides" / "local-mode.md"]
+    )
     hits = []
     for path in files:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            low = line.lower()
-            copied = "copy" in low or "copied" in low or "paste" in low
-            if "by hand" in low and "record" in low and copied and "last fallback" not in low:
+            if any(pasted(sentence) for sentence in re.split(r"(?<=\.)\s+", line)):
                 hits.append(f"{path.relative_to(ROOT)}:{n}")
     assert hits == []
+
+
+@pytest.mark.parametrize(
+    "sentence, hit",
+    [
+        ("Post the record byte for byte in one fenced `json` block of the same `Report:`.", True),
+        ("Paste the record by hand into the conductor's folder.", True),
+        ("The copy of the record by hand is the last fallback.", False),
+        ("Name the record comment id in the `Report:`.", False),
+    ],
+)
+def test_the_closed_class_reads_a_paste_in_either_form(sentence, hit):
+    """REQ-039: brief #2334 answer 2 (the test of the class, on invented sentences)."""
+    assert pasted(sentence) is hit
+
+
+def builder_local_mode() -> str:
+    text = (ROOT / "kit" / "templates" / "runtime" / "builder.txt").read_text(encoding="utf-8")
+    found = [p for p in text.split("\n\n") if p.startswith("LOCAL MODE")]
+    assert len(found) == 1, len(found)
+    return found[0]
+
+
+def test_the_builder_start_text_names_the_post_step_and_its_comment_id():
+    """REQ-039: brief #2334 answers 1 and 5: after `evidence.py push`, a note that did not land is
+    posted with `evidence.py post` and its comment id named in the `Report:`; no pasted block."""
+    body = builder_local_mode()
+    for words in (
+        "evidence.py push --branch <branch>",
+        "`NOTE_NOT_PUSHED`",
+        "push the branch alone first",
+        "python3 <kit>/evidence.py post --pr <n> --head <sha>",
+        "`record comment <id>`",
+        "`Local evidence:` line",
+        "When the note landed, the `Report:` names the record id only",
+        "last fallback",
+    ):
+        assert words in body, words
+    for words in ("fenced `json` block", "byte for byte", "whether the note push passed or was refused"):
+        assert words not in body, words
+
+
+def test_the_builder_start_text_names_the_settings_post_reads():
+    """REQ-039: brief #2334 answer 3: `post` prints its not-local and personal lines, named by
+    setting in one sentence; the lines are the script's own."""
+    body = builder_local_mode()
+    sentence = next(s for s in re.split(r"(?<=\.)\s+", body) if "personal.forge" in s)
+    assert "(setting: execution)" in sentence and '[personal] forge = "files"' in sentence
+    assert "posts nothing" in sentence
+    assert evidence.NOT_LOCAL.endswith("(setting: execution)")
+    assert evidence.PERSONAL_POST.endswith("(setting: personal.forge)")
