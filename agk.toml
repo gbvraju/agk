@@ -932,6 +932,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/metrics.py"
 tests = [
+  "tests/kit/test_usage_reads.py",
   "tests/kit/test_ground_skill.py",
   "tests/kit/test_parts_weekly.py",
   "tests/kit/test_metrics_signals.py",
@@ -1580,7 +1581,10 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/usage.py"
-tests = ["tests/kit/test_usage_split.py", "tests/kit/test_usage_transcript.py", "tests/kit_dev/test_kit_manifest.py"]
+tests = [
+  "tests/kit/test_usage_split.py", "tests/kit/test_usage_transcript.py", "tests/kit_dev/test_kit_manifest.py",
+  "tests/kit/test_usage_reads.py",
+]
 [[testing.map]]
 code = "scripts/agk/workflow_apply.py"
 tests = [
