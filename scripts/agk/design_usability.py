@@ -127,7 +127,9 @@ def _screen_lines(where: str, lines: list[str], out: list[str]) -> None:
             continue
         seen.add(name)
         if not VALUE.match(match.group(2).strip()):
-            out.append(f"{where}: {name} is not pass, finding: <text> or not applicable: <reason>")
+            out.append(
+                f"{where}: {name} is not pass, finding: <text> or not applicable: <reason>"
+            )
     for name in HEURISTICS:
         if name not in seen:
             out.append(f"{where}: the heuristic {name} is missing")

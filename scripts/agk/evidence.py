@@ -578,7 +578,8 @@ def post(root: Path, args: list[str]) -> int:
     for field in sorted(record):
         if scan_text(json.dumps(record[field])):
             raise Usage(
-                f"evidence: the secret guard flags the record; nothing was posted (field: {field})"
+                "evidence: the secret guard flags the record; nothing was posted"
+                f" (field: {field})"
             )
     slug = repo_slug(root)
     if slug is None:

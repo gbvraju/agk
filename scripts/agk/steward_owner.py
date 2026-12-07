@@ -1734,6 +1734,7 @@ def file_brief(
                   *counted, *warned]  # fmt: skip
 
 
+
 def filing_refusal(root: Path, body: str) -> str | None:
     """Brief #2298 (ADR-0953): answer 3, nothing is filed that cannot be recorded (another
     steward's start is live); answer 4, a `Reserved:` REQ, SPEC or ADR number taken since the draft
@@ -1840,7 +1841,6 @@ def promote(
                                *[x for x in rest if x.startswith("Text: ")]]  # fmt: skip
     return code, [f"promoted: #{number} ({session.LABEL}, {FOUND_BUG} kept)", *lines,
                   *approval_lines, *warned]  # fmt: skip
-
 
 # --- brief #1757 (ADR-0735, amendment 218): the work type named in discovery, on the owner's yes
 
@@ -2182,7 +2182,9 @@ def main(argv: list[str] | None = None) -> int:
                 name=opts.name,
             )
         elif opts.command == "promote":
-            code, lines = promote(root, opts.issue, opts.said, opts.at, opts.by, datetime.now(UTC))
+            code, lines = promote(
+                root, opts.issue, opts.said, opts.at, opts.by, datetime.now(UTC)
+            )
         elif opts.command == "work-type" and opts.propose != opts.yes:
             if opts.propose:
                 code, lines = work_type_propose(root, datetime.now(UTC))
