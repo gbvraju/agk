@@ -85,7 +85,11 @@ from common import (  # noqa: E402
 )  # noqa: E402
 from usage import tokens_figure  # noqa: E402  (brief #2020 answer 5)
 
-from config import steward_settings  # noqa: E402  (brief #2277)
+from config import (  # noqa: E402
+    OwnerWaitSettingError,
+    owner_wait_settings,  # brief #2338 answer 4: reused as is
+    steward_settings,  # brief #2277
+)
 
 KINDS = (
     "Decision",
@@ -766,12 +770,17 @@ def call(gh: Gh, method: str, endpoint: str, fields: dict | None = None):
     return found
 
 
-def comments_of(gh: Gh, number: int, since: str | None) -> list[dict]:
+MEMORY_FIELDS = ("id", "body", "created_at", "updated_at")
+
+
+def comments_of(
+    gh: Gh, number: int, since: str | None, fields: tuple = MEMORY_FIELDS
+) -> list[dict]:
     out, page = [], 1
     while True:
         query = f"per_page={PAGE}" + (f"&since={since}" if since else "") + f"&page={page}"
         items = call(gh, "GET", f"{ISSUES}/{number}/comments?{query}")
-        out += [{k: c.get(k) for k in ("id", "body", "created_at", "updated_at")} for c in items]
+        out += [{k: c.get(k) for k in fields} for c in items]
         if len(items) < PAGE:
             return out
         page += 1
@@ -1166,7 +1175,8 @@ def refresh(
     cache["comments"] = sorted(known.values(), key=lambda c: (c.get("created_at") or "", c["id"]))
     lines.sort(key=lambda line: not urgent(line))
     pulls, shown = {}, cache.get("pulls")
-    for pr in call(gh, "GET", f"{PULLS}?state=open&per_page={PAGE}"):
+    open_pulls = call(gh, "GET", f"{PULLS}?state=open&per_page={PAGE}")
+    for pr in open_pulls:
         now_is = [pr["head"]["sha"][:12], ",".join(sorted(x["name"] for x in pr["labels"])) or "-"]
         pulls[str(pr["number"])] = now_is
         moved = (shown or {}).get(str(pr["number"])) != now_is
@@ -1180,10 +1190,94 @@ def refresh(
     if len(closed) >= PAGE and closed[-1].get("updated_at", "") > after:
         lines.append(f"more closed since {after}: not listed")
     cache["pulls"] = pulls
+    told = waiting_lines(root, gh, now, open_pulls, cache)
     beat(root, gh, now, cache)
     checkpoint(cache, now)
     save_cache(root, cache)
-    return 0, lines or [f"refresh: nothing new since {after}"]
+    return 0, [*(lines or [f"refresh: nothing new since {after}"]), *told]
+
+
+# --- the owner's waits, in minutes from the API times (brief #2338, ADR-0969) --------------------
+
+WAIT_LABELS = {"agk:parked": "parked", "agk:owner-merge": "owner-merge"}  # parked wins
+SETTING = re.compile(r"\(setting: [^)]+\)")
+
+
+def wait_start(root: Path, kind: str, head: str, comments: list) -> dict | None:
+    """The comment a wait runs from: for `parked` the newest open `Parked-by: wait` (as
+    `session.own_park` reads it); for `owner-merge` the newest `Verdict: cleared <sha>` by a listed
+    verdict author whose sha the head starts with. A `Correction:` is not read (Q-1207a-2)."""
+    import session  # here, not at the top: only a waiting pull request needs it
+
+    if kind == "parked":
+        found = session.own_park(comments)
+        return found[1] if found else None
+    listed = session.owner_people(root, {})[0]
+    cleared = [
+        c
+        for c in session.in_order(comments)
+        if session.author_of(c) in listed
+        and (m := session.VERDICT.match(session.first_line(c)))
+        and m.group(1) == "cleared"
+        and head.startswith(m.group(2))
+    ]
+    return cleared[-1] if cleared else None
+
+
+def waiting_lines(root: Path, gh: Gh, now: datetime, pulls: list, cache: dict) -> list[str]:
+    """Brief #2338 answers 1, 2 and 4: one line per open pull request labelled `agk:owner-merge` or
+    `agk:parked`, every refresh, oldest wait first; a pull request's comments are read again only
+    when its head or labels moved, so a quiet refresh stays at three calls."""
+    held: dict = cache.get("waiting") or {}
+    kept: dict = {}
+    rows: list[tuple] = []
+    for pr in pulls:
+        names = sorted(x["name"] for x in pr["labels"])
+        kind = next((WAIT_LABELS[n] for n in WAIT_LABELS if n in names), None)
+        if kind is None:
+            continue
+        number, head = str(pr["number"]), pr["head"]["sha"]
+        line = [head[:12], ",".join(names)]
+        entry = held.get(number)
+        if entry is None or entry[:2] != line:
+            try:
+                comments = comments_of(gh, int(number), None, (*MEMORY_FIELDS, "user"))
+            except Unreadable:
+                if entry is not None:
+                    kept[number] = entry  # brief #2338 answer 2: the old entry is kept
+                rows.append(("~", int(number), f"waiting #{number} {kind} unknown (unreadable)"))
+                continue
+            start = wait_start(root, kind, head, comments)
+            entry = [*line, start and start.get("created_at"), start and start.get("id")]
+        kept[number] = entry
+        rows.append(wait_row(int(number), kind, entry, now))
+    cache["waiting"] = kept
+    if not rows:
+        return []
+    try:
+        limit = owner_wait_settings(root)["minutes"]
+    except OwnerWaitSettingError as exc:
+        found = SETTING.search(str(exc))
+        return [f"waiting: not shown {found[0] if found else '(setting: flow.owner_wait_minutes)'}"]
+    out = []
+    for _, _, text, *minutes in sorted(rows, key=lambda r: (r[0], r[1])):
+        out.append(text + (" (past owner wait)" if minutes and minutes[0] >= limit else ""))
+    return out
+
+
+def wait_row(number: int, kind: str, entry: list, now: datetime) -> tuple:
+    """(sort key, number, line[, minutes]); `~` sorts the unknown waits after every UTC time."""
+    at, cid = entry[2], entry[3]
+    noun = "park" if kind == "parked" else "verdict"
+    try:
+        began = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return ("~", number, f"waiting #{number} {kind} unknown (no {noun} comment)")
+    seconds_waited = (now - began).total_seconds()
+    minutes = max(0, int(seconds_waited // 60))
+    future = " (future time)" if seconds_waited < 0 else ""
+    text = f"waiting #{number} {kind} {minutes} min since {at} ({noun} comment {cid}){future}"
+    return (began.astimezone(UTC).isoformat(), number, text, minutes)
 
 
 def end(
