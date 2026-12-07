@@ -2416,10 +2416,10 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     old head whose scan the record carries or None, brief #2201)."""
     number, new, body, note, carry = facts
     scratch.parent.mkdir(parents=True, exist_ok=True)
-    saved = ""
-    if carry is not None and not (shared / "agk-evidence" / f"{carry}.json").is_file():
+    saved, old = "", shared / "agk-evidence" / f"{carry}.json"
+    if carry is not None and not old.is_file():
         text.write_text(body, encoding="utf-8")  # brief #2335 answer 2: save it first, checked
-        saved, why = save_old(root, shared, (number, carry, text))
+        saved, why = save_old(root, old, (number, carry, text))
         if why is not None:
             return none_line(why)
     git_code(root, "worktree", "remove", "--force", str(scratch))
@@ -2455,13 +2455,13 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
 SAVED_LINE = re.compile(r"evidence: record saved from (.+), record ([0-9a-f]{12})")
 
 
-def save_old(root, shared: Path, facts: tuple) -> tuple[str, str | None]:
+def save_old(root, path: Path, facts: tuple) -> tuple[str, str | None]:
     """Brief #2335 answers 2 and 3 (ADR-0966): the conductor's own `evidence.py save --head OLD
     --pr N --body FILE`, from the checkout of the default branch, when the shared folder lacks the
-    old head's record. FACTS: (the pull request's number, OLD, the body file). Returns (the note
-    the `Local evidence:` line gains, None) when the folder now holds the record, else ("", the
-    reason of the `none` line). A saved digest that is not the save's own `Evidence check:` line's,
-    or not the saved file's, removes the file it saved: `evidence differs`."""
+    old head's record at PATH. FACTS: (the pull request's number, OLD, the body file). Returns
+    (the note the `Local evidence:` line gains, None) when PATH now holds the record, else ("",
+    the reason of the `none` line). A saved digest that is not the save's own `Evidence check:`
+    line's, or not the saved file's, removes the file it saved: `evidence differs`."""
     import evidence  # read only here: the save's fixed lines (brief #2335)
 
     number, old, text = facts
@@ -2469,7 +2469,6 @@ def save_old(root, shared: Path, facts: tuple) -> tuple[str, str | None]:
     run = [sys.executable, str(own / "evidence.py"), "save", "--head", old, "--pr", str(number)]
     code, out = reprove_run([*run, "--body", str(text)], Path(root))
     lines = [x.strip() for x in out.splitlines()]
-    path = shared / "agk-evidence" / f"{old}.json"
     if code == 0 and evidence.SAVE_HELD in lines and path.is_file():
         return "", None  # edge 6: a file appeared meanwhile; the carry reads the folder's file
     said = [m for x in lines if (m := SAVED_LINE.fullmatch(x))]
