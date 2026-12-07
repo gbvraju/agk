@@ -97,20 +97,20 @@ names, removed with the folder; the caller's own variable never reaches governan
 cannot be read fail governance with prepush's line naming the option, so the check differs.
 
 Brief #2329 (ADR-0963): a cloud session may push only its branch, so its notes ref is refused every
-time. `post --pr N --head SHA [--session ID]`, run after a `push` that printed the refused-note line,
-reads the shared record of SHA (exit 3 naming `--record` when there is none), refuses a record that
-is not schema 1, whose `head` is not SHA, of more than 60000 bytes (`--record`) or with a field the
-secret guard flags (each exit 2, naming the field or option, never a value), and posts one comment
-on pull request N: the first line `Evidence record: <40-hex head> <sha256 of the record bytes>`, the
-record's bytes unchanged in one fenced `json` block, then `Who: <session>` (`--session`, else
-`AGK_SESSION`). Outside `execution = "local"` it prints one line naming that setting, and in
-personal mode one naming `personal.forge`, and posts nothing (exit 0). `check --head SHA --pr N`
-reads, when the shared folder and the note have no record of the head, the pull request's comments
-(GET pages of 100) and takes the newest whose first line is `Evidence record: <head> <sha>` for
-exactly this head, whose author is the pull request's author or posted through an `agent_apps` app,
-whose block's sha256 is `<sha>` and which holds one schema 1 record; it prints `evidence: record
-read from the pull request (comment <id>)` and checks those bytes exactly as a record file. With none
-left it exits 3 naming `--pr`. Without `--pr` nothing changes.
+time. `post --pr N --head SHA [--session ID]`, run after a `push` that printed the refused-note
+line, reads the shared record of SHA (exit 3 naming `--record` when there is none), refuses a record
+that is not schema 1, whose `head` is not SHA, of more than 60000 bytes (`--record`) or with a field
+the secret guard flags (each exit 2, naming the field or option, never a value), and posts one
+comment on pull request N: the first line `Evidence record: <40-hex head> <sha256 of the record
+bytes>`, the record's bytes unchanged in one fenced `json` block, then `Who: <session>`
+(`--session`, else `AGK_SESSION`). Outside `execution = "local"` it prints one line naming that
+setting, and in personal mode one naming `personal.forge`, and posts nothing (exit 0). `check --head
+SHA --pr N` reads, when the shared folder and the note have no record of the head, the pull
+request's comments (GET pages of 100) and takes the newest whose first line is `Evidence record:
+<head> <sha>` for exactly this head, whose author is the pull request's author or posted through an
+`agent_apps` app, whose block's sha256 is `<sha>` and which holds one schema 1 record; it prints
+`evidence: record read from the pull request (comment <id>)` and checks those bytes exactly as a
+record file. With none left it exits 3 naming `--pr`. Without `--pr` nothing changes.
 
 Exit 0 when the record agrees, 1 when it differs, 2 on a usage error or a bad record, 3 on an I/O
 error (a record that cannot be read, a worktree that cannot be made, make not installed). It posts
@@ -516,7 +516,9 @@ def pr_record(root: Path, head: str, pr: int, as_json: bool = False) -> bytes:
             break
     for item in reversed(comments):  # newest first
         body = item.get("body") if isinstance(item, dict) else None
-        first = RECORD_FIRST.fullmatch(body.split("\n", 1)[0]) if isinstance(body, str) else None
+        if not isinstance(body, str):
+            continue
+        first = RECORD_FIRST.fullmatch(body.split("\n", 1)[0])
         if first is None or first.group(1) != head or not trusted(item, author.lower(), apps):
             continue
         data = block_of(body, first.group(2))

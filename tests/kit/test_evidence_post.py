@@ -17,8 +17,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_conductor_guard import HEX, ev  # noqa: F401 - the fixture
-from test_evidence import LINE, outside, project, write  # noqa: F401 - the fixture
+from test_conductor_guard import HEX, Evidence
+from test_evidence import LINE, project, write
 from test_evidence_location import MISSING, shared
 from test_prepush import TOML
 
@@ -33,6 +33,16 @@ SLUG = "example-org/example-app"
 AUTHOR = "member-example-1"
 LOCAL = 'execution = "local"\n'
 FIRST = re.compile(r"\AEvidence record: ([0-9a-f]{40}) ([0-9a-f]{64})\n")
+
+
+@pytest.fixture
+def outside(tmp_path_factory) -> Path:
+    return tmp_path_factory.mktemp("outside")
+
+
+@pytest.fixture
+def ev(tmp_path: Path) -> Evidence:
+    return Evidence(tmp_path)
 
 
 class FakeGh:

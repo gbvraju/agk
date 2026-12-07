@@ -251,7 +251,7 @@ FAILURES_SCRIPT = os.path.join("scripts", "agk", "failures.py")  # brief #2247 (
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
-EVIDENCE_VALUES = {  # `--pr`: brief #2329 (ADR-0963), the pull request whose record comment it reads
+EVIDENCE_VALUES = {  # `--pr`: brief #2329 (ADR-0963), the pull request of the record comment
     "--head": SHA,
     "--sample": re.compile(r"[1-9][0-9]{0,5}"),
     "--pr": re.compile(r"[1-9][0-9]{0,6}"),
