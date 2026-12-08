@@ -19,9 +19,11 @@ never a value; a step with no module is one such line naming the gate id. Ends w
 gates under their own name where they apply (two or more layers; the record exists), so the kit's
 own output is unchanged. A step module may hold
 `skipped(root)`: a reason it prints as `not run <gate id>: <reason>`, never `ok`, and names in the
-last line (`; not run: <ids>`; brief #1588, ADR-0668). Files only: no network,
-no hosted scanner, nothing written. From `check_playbooks.py` it prints nothing when no gate is a
-check, so that check's output is unchanged there (the kit's own repository's case).
+last line (`; not run: <ids>`; brief #1588, ADR-0668), and `BY_GATE = True`: its `check` and
+`counts` then take the gate id as `gate=` (one step serving several gates; brief #2363). Files
+only: no network, no hosted scanner, nothing written. From `check_playbooks.py` it prints
+nothing when no gate is a check, so that check's output is unchanged there (the kit's own
+repository's case).
 `required_checks` is unchanged: it runs inside `governance`.
 
 The product steps (`PRODUCT_STEPS`): `pins` (SPEC-0072 rule 4; brief #1776, ADR-0742) where a
@@ -265,7 +267,10 @@ def results(root: Path, write: bool = False) -> list[Row]:
         if why:  # brief #1588 (ADR-0668): a step that cannot read the project is never `ok`
             out.append((None, f"{gate['id']}: {why}"))
             continue
-        failed = [x if isinstance(x, tuple) else (module.RULE, x) for x in module.check(root, data)]
+        by = {"gate": gate["id"]} if getattr(module, "BY_GATE", False) else {}  # brief #2363
+        failed = [
+            x if isinstance(x, tuple) else (module.RULE, x) for x in module.check(root, data, **by)
+        ]
         rows: list[Row] = [(False, f"{gate['id']}: {r} {where(c)}") for r, c in failed]
         if getattr(module, "unheld", None) and module.unheld(root):
             out += rows  # brief #1842: a failure that counts no file; no baseline holds it
@@ -273,7 +278,7 @@ def results(root: Path, write: bool = False) -> list[Row]:
         if hasattr(module, "counts"):
             classes = ", ".join(dict.fromkeys(c for _, c in failed))
             held = f"path class: {classes}" if getattr(module, "HELD", 0) else ""
-            rows = ratchet(root, gate["id"], module.counts(root, data), rows, write, held)
+            rows = ratchet(root, gate["id"], module.counts(root, data, **by), rows, write, held)
         noted = module.notes(root, data) if hasattr(module, "notes") else []
         kept = [r for r in rows if r[0] is not True]  # brief #2074: a baseline's pass keeps them
         if noted and all(r[0] == NOTE for r in kept):  # brief #2071 (ADR-0867): never `ok`

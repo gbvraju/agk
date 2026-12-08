@@ -79,16 +79,16 @@ allow = []
 
 [[gates]]
 id = "evaluation-set"
-kind = "judgement"
-text = "A versioned evaluation set: the set's file has a version line and invented data only."
-reason = "No path is named for the evaluation set yet, so no offline step can read it; a reviewer does (ADR-0666)."
+kind = "check"
+text = "A versioned evaluation set: each feature of docs/ai/features.md names its set, whose file has a version line; the set holds invented data only."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]
 id = "quality-bars"
-kind = "judgement"
-text = "Quality bars: a bar for retrieval and a bar for answers are declared as numbers."
-reason = "No path is named for the quality bars yet, so no offline step can read it; a reviewer does (ADR-0666)."
+kind = "check"
+text = "Quality bars: a bar for retrieval and a bar for answers are declared as numbers in docs/ai/features.md."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]
@@ -99,9 +99,9 @@ owner_only = false
 
 [[gates]]
 id = "version-pinning"
-kind = "judgement"
-text = "Prompt and model version pinning: the pin file names exact versions and no floating alias."
-reason = "No path is named for the pin file yet, so no offline step can read it; a reviewer does (ADR-0666)."
+kind = "check"
+text = "Prompt and model version pinning: docs/ai/features.md names exact versions and no floating alias."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]
