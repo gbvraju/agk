@@ -85,6 +85,7 @@ NO_SKELETON = (
     "multi-agent",
     "voice-agent",
     "pilot",
+    "ai-feature",  # brief #2359: a capability module, its product's work type writes the skeleton
 )
 # Brief #2179 (ADR-0903): the test levels each work type's foundation writes into `agk.toml`, so
 # every work type with a device gate has a device level (answer 7).

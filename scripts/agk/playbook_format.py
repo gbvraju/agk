@@ -121,6 +121,7 @@ WORK_TYPES = (
     "pilot",
     "data-pipeline",  # amendment 130, SPEC-0048 rule 18 build (g)
     "api-service",  # ADR-0682, brief #1602
+    "ai-feature",  # ADR-0974, brief #2359: a capability, mainly taken as a module (rule 23)
 )
 BASE = "default"  # SPEC-0048 rule 21: a playbook every kind of work carries, never declared
 FOLDER = "config/playbooks"

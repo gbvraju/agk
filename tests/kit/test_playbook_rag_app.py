@@ -43,7 +43,7 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-I", str(SCRIPTS / "check_playbooks.py"), "--root", str(KIT_ROOT)],
         capture_output=True,
@@ -54,7 +54,7 @@ def test_check_playbooks_passes_with_eleven_playbooks() -> None:
     assert WEB_APP.is_file(), "the web-app playbook of build (c) is on the default branch"
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_phases_corpus_evaluation_set_retrieval_answers_joins() -> None:
