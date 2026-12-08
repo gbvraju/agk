@@ -1,0 +1,1 @@
+- Playbooks: rag-app's evaluation set, quality bars and version pinning, and voice-agent's latency budget and speech evaluation set, are now checks read from `docs/ai/features.md` by the one `ai-feature` step, so every gen AI feature is held to the same reader (brief #2363)

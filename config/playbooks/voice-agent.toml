@@ -30,9 +30,9 @@ map = []
 
 [[gates]]
 id = "latency-budget"
-kind = "judgement"
-text = "Latency budget: the latency budget is declared."
-reason = "No path is named for the latency budget yet, so no offline step can read it; a reviewer does (ADR-0666)."
+kind = "check"
+text = "Latency budget: the latency budget is declared as a number in docs/ai/features.md."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]
@@ -43,9 +43,9 @@ owner_only = false
 
 [[gates]]
 id = "asr-tts-evaluation-set"
-kind = "judgement"
-text = "ASR/TTS evaluation set: the set exists with a version line."
-reason = "No path is named for the ASR/TTS evaluation set yet, so no offline step can read it; a reviewer does (ADR-0666)."
+kind = "check"
+text = "ASR/TTS evaluation set: the set exists with a version line and holds speech-recognition and speech-output items."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]
