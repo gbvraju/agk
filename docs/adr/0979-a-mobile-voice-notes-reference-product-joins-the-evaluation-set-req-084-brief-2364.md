@@ -28,8 +28,12 @@ measured a mobile build or a gen AI feature (SPEC-0077 rule 9), and `eval_run.PR
 3. **The run's settings.** `eval_run.declare_delivery` appends `[delivery] work_type` and `modules` (`[]` when the
    product names none) to the run's sidecar `agk.toml` right after the sidecar is made, and commits it, so each session
    builds to the product's composed playbooks (ADR-0975).
-4. **Unchanged.** `evals/rubric.toml` `scale` and `tolerance`; the first record with this product compares it with
-   nothing; no project setting; `evals/` is never installed; no CI, check or gate runs it.
+4. **Compared with none, and said.** `eval_record.write` keeps its one `- Compared with:` line (the last accepted record,
+   or `none (first record)`) and adds one `- Compared with: none for <product id>` line for each product of the record
+   that the last accepted record does not hold, so the first record with this product states
+   `Compared with: none for voice-notes-mobile` and never compares it silently; `parse` reads the first line as before.
+5. **Unchanged.** `evals/rubric.toml` `scale` and `tolerance`; no project setting; `evals/` is never installed; no CI,
+   check or gate runs it.
 
 ## Consequences
 

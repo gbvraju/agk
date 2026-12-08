@@ -323,6 +323,7 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
     cost = eval_run.feature_costs(costs, prices)  # the median's pricing (brief #2172 answer 5)
     last = accepted(root)
     regressions += compare(medians, last[1]["medians"] if last else None, tol)
+    held = set(last[1]["medians"]) if last else set()  # brief #2364 answer 5 (ADR-0979)
     gate = record_gate(root, {"medians": medians, "cost": cost, "incomplete": shorts}, products)
     ((version, sha),) = kits
     lines = [
@@ -334,6 +335,7 @@ def write(root: Path, runs: Path, day: str) -> tuple[int, list[str]]:
         f"- Tolerance: {tol:g}",
         f"- Cost per accepted feature: {cost}",
         f"- Compared with: {last[0] if last else 'none (first record)'}",
+        *(f"- Compared with: none for {name}" for name in sorted(set(medians) - held)),
         f"- Gate: {gate['gate']}",
         f"- Consistency: {gate['consistency']}",
         "- Regressions:" + ("" if regressions else " none"),
