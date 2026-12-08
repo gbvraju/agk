@@ -1271,7 +1271,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
         }
     ),
     "design": frozenset({"pixel_tolerance", "render", "ui_paths"}),
-    "delivery": frozenset({"work_type"}),
+    "delivery": frozenset({"work_type", "modules"}),  # amendment 301 (ADR-0975)
     "steward": frozenset(STEWARD_DEFAULTS),
     "quality": frozenset(QUALITY_DEFAULTS),  # brief #1933 (ADR-0801)
     "domain": frozenset(DOMAIN_DEFAULTS),  # brief #1935 (ADR-0804)

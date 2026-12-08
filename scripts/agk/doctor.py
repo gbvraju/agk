@@ -3214,6 +3214,14 @@ def work_type_line(root: Path) -> tuple[str, bool]:
     return f"work type: {value} (playbook {playbook_format.FOLDER}/{value}.toml)", False
 
 
+def modules_lines(root: Path) -> list[str]:
+    """Amendment 301 (brief #2360, ADR-0975): one `modules: <names>` line under the work type line
+    when `[delivery] modules` names any; nothing when it is empty or refused (the work type line
+    fails then, naming the setting)."""
+    names = playbook_format.declared_modules(root)
+    return [f"modules: {', '.join(names)}"] if names else []
+
+
 def work_type_discovery_lines(root: Path) -> list[str]:
     """Brief #1757 (ADR-0735): one warning when discovery names a work type and `agk.toml`
     declares none, or one note when the declared one differs; never a value, no exit code."""
@@ -3606,7 +3614,8 @@ def main(argv: list[str] | None = None) -> int:
         deprecation = deprecation_lines(root.resolve())
         scan = secret_scan_line(local=read_config(root.resolve()).get("execution") == "local")
         work, work_failed = work_type_line(root.resolve())
-        skills = skill_lines(root.resolve(), Path(options["kit"]) if options["kit"] else None)
+        skills = modules_lines(root.resolve())  # amendment 301: under the work type line
+        skills += skill_lines(root.resolve(), Path(options["kit"]) if options["kit"] else None)
         skills += work_type_discovery_lines(root.resolve())
         skills += standards_lines(root.resolve())
         skills += held_secret_lines(root.resolve())

@@ -110,16 +110,28 @@ def _weakened(new: dict[str, Any], held: dict[str, Any]) -> list[str]:
 
 
 def _layers(path: Path, root: Path) -> tuple[list[dict[str, Any]], list[str]]:
-    """`default`, then each module, then the playbook; and the problem of a module with modules."""
+    """`default`, then each module, then each declared module not taken, then the playbook; and
+    the problem of a module with modules."""
     base = playbook_format.default_playbook(root)  # brief #1666: the project's, else the plugin's
     layers = [_load(base)] if path.stem != playbook_format.BASE and base is not None else []
-    named = [_load(playbook_format.path(root, n)) for n in playbook_format.modules(path, root)]
+    names = playbook_format.modules(path, root)
+    names += [n for n in _declared_modules(path, root) if n not in names]
+    named = [_load(playbook_format.path(root, n)) for n in names]
     problems = []
     if any(module.get("modules") for module in named):
         rel = f"{playbook_format.FOLDER}/{path.name}"
         problems.append(f"rule 23: {rel}: a playbook in `modules` names modules (key: modules)")
     beneath = [_load(p) for _, p in _beneath(path, root)]
     return [*layers, *named, *beneath, _load(path)], problems
+
+
+def _declared_modules(path: Path, root: Path) -> list[str]:
+    """Amendment 301 (brief #2360, `Q-1208d-1`): the `[delivery] modules` names, for the declared
+    playbook only, so every other playbook checked composes as before."""
+    selected = playbook_format.selected(root)
+    if selected is None or Path(selected).resolve() != Path(path).resolve():
+        return []
+    return playbook_format.declared_modules(root)
 
 
 def _beneath(path: Path, root: Path) -> list[tuple[str, Path]]:

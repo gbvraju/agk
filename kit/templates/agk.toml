@@ -164,6 +164,8 @@ brief_study_fails_from = "{{date}}"
 # type and never writes, changes or removes the line. A change needs an ADR in the same pull request (agk.toml is a protected path).
 # [delivery]
 # work_type = "web-app"
+# Shipped playbooks whose gates, evidence and grill items compose after the work type's (amendment 301), e.g. ["voice-agent"].
+# modules = []
 # The design settings (SPEC-0037 rules 10 and 11, REQ-044), off when absent. A change needs an ADR (agk.toml is a protected path).
 # [design]
 # Globs of the project's UI files; a brief whose Touches: meets one needs a Screens: line (check_brief.py --root). Empty: no UI briefs.
