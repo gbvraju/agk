@@ -23,7 +23,9 @@ refuses to overwrite a record without `--replace` and refuses a project with no 
 line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value: a missing record while
 the foundation is pending (a declared work type, a planned `Kind: foundation` brief file and no
 `docs/architecture.md` yet); a missing section;
-a `Grill:` file that cannot be read; a critical answer with no row; a part that is not shipped,
+a missing `Critical:` line or an id on it that is not a critical grill item; a critical answer with
+no row (the ids of `Critical:`, which `draft` writes, and of a committed `Grill:` file inside the
+project; a file outside the checkout is never read); a part that is not shipped,
 installed or declared; a gap with fewer than two options or no `<URL> (accessed YYYY-MM-DD)`
 source. `screen` gives the standard screen's lines (SPEC-0072 rule 8): two plain lines in solo mode,
 the record's rows in team mode. Reads files only: no network, no model. Exit 0 ok, 1 a problem or
@@ -66,7 +68,8 @@ def _line(what: str, section: str) -> str:
 
 
 MISSING = _line("the solution record is missing", "Shape")
-NO_GRILL = _line("the grill answers file cannot be read", "Grill")
+NO_CRITICAL = _line("the line of critical answers is missing", "Critical")
+NOT_CRITICAL = _line("an id is not a critical grill item of the composed playbook", "Critical")
 UNKNOWN_PART = _line("a part is not shipped, installed or declared", "Needs")
 FEW_OPTIONS = _line("a gap has fewer than two options", "Needs")
 NO_SOURCE = _line("a gap has no source line with an access date", "Needs")
@@ -193,6 +196,7 @@ def draft(
         "shape": f"- Work type: {work_type}\n- Chosen by: {chosen}",
         "capabilities": "\n".join(capabilities) or "- none",
         "domain": "\n".join(f"- {d}" for d in _domains(root)) or "- none",
+        "critical": ", ".join(critical) or "none",
         "stack": _stack(root),
         "needs": "\n".join(needs) or "- none",
     }
@@ -205,12 +209,13 @@ def draft(
 
 
 def sections(text: str) -> dict[str, list[str]]:
-    """The record's `## ` sections and their lines; `Grill` holds the `Grill:` line's value."""
+    """The record's `## ` sections and lines; `Grill` and `Critical` hold their lines' value."""
     out: dict[str, list[str]] = {}
     current = None
     for line in text.splitlines():
-        if line.startswith("Grill: "):
-            out["Grill"] = [line[len("Grill: ") :].strip()]
+        head = next((k for k in ("Grill", "Critical") if line.startswith(f"{k}: ")), None)
+        if head and current is None:
+            out[head] = [line[len(head) + 2 :].strip()]
         elif line.startswith("## "):
             current = line[3:].strip()
             out[current] = []
@@ -263,6 +268,39 @@ def foundation_pending(root: Path) -> bool:
     )
 
 
+def _in_tree(root: Path, given: str) -> Path | None:
+    """The `Grill:` file when it is a relative path inside the project and present, else None: a
+    path outside the checkout is never read (fix list on 6f1dd09f item 1)."""
+    if not given or Path(given).is_absolute():
+        return None
+    path = (Path(root) / given).resolve()
+    inside = path.is_relative_to(Path(root).resolve())
+    return path if inside and path.is_file() else None
+
+
+def carried(root: Path, found: dict[str, list[str]], out: list[str]) -> list[str]:
+    """The critical answers the record must cover: its own `Critical:` line, checked against the
+    composed playbook's critical items, and those of a committed `Grill:` file inside the project;
+    the grill writes its answers file outside the repository, so it is never required."""
+    if "Critical" not in found:
+        out.append(NO_CRITICAL)
+        return []
+    value = found["Critical"][0]
+    ids = [] if value == "none" else [i.strip() for i in value.split(",") if i.strip()]
+    try:
+        items = grill.composed(root, None)
+    except CheckError:
+        items = []
+    if items and any(i not in {x[0] for x in items if x[3]} for i in ids):
+        out.append(NOT_CRITICAL)
+    path = _in_tree(root, found.get("Grill", [""])[0])
+    try:
+        more = critical_answers(root, path) if path else []
+    except CheckError:
+        more = []  # an unreadable committed file adds nothing; the record's own line holds
+    return list(dict.fromkeys([*ids, *more]))
+
+
 def findings(root: Path) -> list[str]:
     """Answer 3: the record's problems, each naming the rule and the section, never a value."""
     root = Path(root)
@@ -271,17 +309,10 @@ def findings(root: Path) -> list[str]:
         return [MISSING] if foundation_pending(root) else []
     out = [_line("the section is missing", s) for s in SECTIONS if s not in found]
     rows = needs(found.get("Needs", []))
-    try:
-        given = found.get("Grill", [""])[0]
-        critical = critical_answers(root, _answers_path(root, given)) if given else None
-    except CheckError:
-        critical = None
-    if critical is None:
-        out.append(NO_GRILL)
-    else:
-        left = [i for i in critical if i not in rows]
-        if left:
-            out.append(_line(f"{len(left)} critical grill answers have no row", "Needs"))
+    critical = carried(root, found, out)
+    left = [i for i in critical if i not in rows]
+    if left:
+        out.append(_line(f"{len(left)} critical grill answers have no row", "Needs"))
     for parts, lines in rows.values():
         if parts == [GAP]:
             options = [

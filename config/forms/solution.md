@@ -14,6 +14,7 @@ covers is `gap`: two or more options, their trade-offs, a source `<URL> (accesse
 `solution.py check` holds it. The architecture record keeps its own `## Quality scenarios`.
 
 Grill: {grill}
+Critical: {critical}
 
 ## Shape
 

@@ -202,4 +202,48 @@ def test_the_form_ships_with_every_section_and_placeholder():
     assert solution.FORM_REL == "config/forms/solution.md"
     for section in solution.SECTIONS:
         assert f"## {section}\n\n{{{section.lower()}}}" in text
-    assert "Grill: {grill}" in text
+    assert "Grill: {grill}" in text and "Critical: {critical}" in text
+
+
+def test_the_check_needs_no_answers_file_in_the_checkout(tmp_path):
+    """Fix list on 6f1dd09f item 1: the grill keeps its answers outside the repository, so the
+    record carries its critical ids; a CI checkout without the file passes, and a row removed there
+    still fails."""
+    root = project(tmp_path / "p")
+    outside = tmp_path / "grill-answers.json"
+    shutil.move(root / "docs/grill.json", outside)
+    code, lines = solution.draft(root, str(outside), [])
+    assert code == 0, lines
+    text = (root / solution.RECORD).read_text(encoding="utf-8")
+    assert "Critical: problem, ai-offline, ai-data-leaves, offline-work" in text
+    outside.unlink()  # the fresh checkout: no answers file anywhere
+    assert solution.findings(root) == []
+    rewrite(root, "- offline-work: domain field-service\n", "")
+    assert solution.findings(root) == [
+        "rule 8: docs/solution.md: 1 critical grill answers have no row (section: Needs)"
+    ]
+
+
+def test_a_grill_path_outside_the_project_is_never_read(tmp_path):
+    """Fix list on 6f1dd09f item 1 (lens: security): an absolute `Grill:` path adds nothing."""
+    root = project(tmp_path / "p")
+    drafted(root)
+    outside = tmp_path / "other.json"
+    outside.write_text(json.dumps({"grill": [{"id": "who-hurts", "status": "stated"}]}))
+    rewrite(root, "Grill: docs/grill.json", f"Grill: {outside}")
+    assert solution.findings(root) == []
+
+
+def test_the_critical_line_is_required_and_checked_against_the_playbook(tmp_path):
+    """Fix list on 6f1dd09f item 1: the line is the record's own; an id that is not a critical
+    grill item of the composed playbook fails, naming the section, never the id."""
+    root = project(tmp_path)
+    drafted(root)
+    rewrite(root, "Critical: problem,", "Critical: not-an-item, problem,")
+    found = solution.findings(root)
+    assert solution.NOT_CRITICAL in found and not any("not-an-item" in x for x in found)
+    rewrite(root, "Critical: not-an-item, problem,", "Critical: problem,")
+    text = (root / solution.RECORD).read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if x.startswith("Critical: "))
+    rewrite(root, line + "\n", "")
+    assert solution.findings(root) == [solution.NO_CRITICAL]

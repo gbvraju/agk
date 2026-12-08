@@ -19,6 +19,8 @@ parts and domain forms, and no form joins them into one solution view.
 
 1. **The record.** `docs/solution.md`, from the form `config/forms/solution.md`, is written by `python3
    scripts/agk/solution.py draft --answers FILE` from the grill's answers and `agk.toml`: `Grill:` the answers file,
+   `Critical:` the answered critical grill ids (the record carries them, since the grill keeps its answers file outside
+   the repository),
    `## Shape` (`[delivery] work_type` and the first answer of its own grill items), `## Capabilities` (each of
    `[delivery] modules` and its answered items), `## Domain` (each of `[domain] packs`), `## Stack` (the Accepted stack
    record's ADR, else `not chosen yet`) and `## Needs`: one row per answered critical grill item naming every part whose
@@ -31,8 +33,9 @@ parts and domain forms, and no form joins them into one solution view.
 3. **The check.** `solution.py check`, files only, and `check_playbooks.findings` beside the domain check (the
    `playbooks` step of governance and prepush, no workflow change), fail a missing record while the foundation is
    pending (a declared work type, a planned brief file `Kind: foundation` under `docs/plan/briefs/` and no
-   `docs/architecture.md` yet), a missing section, an unreadable `Grill:` file, a critical
-   answer with no row, a part not shipped, installed or declared, and a gap with fewer than two options or no dated
+   `docs/architecture.md` yet), a missing section, a missing `Critical:` line or an id on it
+   that is not a critical grill item of the composed playbook, a critical answer with no row (the ids of `Critical:`
+   and of a committed `Grill:` file inside the project; a path outside the checkout is never read), a part not shipped, installed or declared, and a gap with fewer than two options or no dated
    source; each line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value.
 4. **Shown and confirmed.** `steward_owner.standard_screen` adds, in solo mode, at most two plain lines of 100
    characters or fewer (the product in words, and how many needs have no ready part) and, in team mode, the record's
