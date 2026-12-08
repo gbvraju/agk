@@ -12,13 +12,18 @@ it, paths by forward slash), resolves its `import` and `from` lines, relative on
 fails on one that lands in another layer with no `allow` entry from the first to the second. Each
 failure names the rule, both layers and the layer's glob, never a file, a module or a value
 (principle 8). `default.toml`'s one `src` layer constrains nothing. With an Accepted stack record
-whose runtime is not Python the step is not run (`no reader for <stack>`), never a pass (brief
-#1588 `Q-1`). `--write-record` writes `docs/architecture.md` from `config/forms/architecture.md`
-once, and never over a record. Brief #1842 (ADR-0767): with `mode = "adopt"` a set of two or more
-layers that holds no source file fails (`no source file is in any layer`), held by no baseline, and
+whose runtime is `node` it reads each TypeScript and JavaScript file of a layer instead (brief
+#2362, ADR-0977): the literal specifier of `import ... from`, `import "x"`, `export ... from`,
+`require("x")` and `import("x")`, comments and template strings dropped, resolved relative to the
+file or through a `compilerOptions.paths` alias of the root `tsconfig.json`; a package is in no
+layer; a non-literal `require()` or `import()`, or an alias that names no file, is an unread
+import, never a pass. Any other runtime is not run (`no reader for <stack>`, brief #1588 `Q-1`).
+`--write-record` writes `docs/architecture.md` from `config/forms/architecture.md` once, and
+never over a record. Brief #1842 (ADR-0767): with `mode = "adopt"` a set of two or more layers
+that holds no source file fails (`no source file is in any layer`), held by no baseline, and
 `--write-record` refuses it; with any other mode it is `not run`. `--draft` prints the layers of
-an adopted tree, its import directions and a `[testing] map`, for the person's yes; it writes
-nothing. Files only: no network. Installed; it imports only installed
+an adopted tree, its import directions (Python or Node) and a `[testing] map`, for the person's
+yes; it writes nothing. Files only: no network. Installed; it imports only installed
 modules. The runner's interface (`RULE`, `check`, `skipped`, `applies`) is that of
 `scripts/agk/gates/`; `run_gates.py` runs it after the gates, as a step of `[architecture]`.
 """
@@ -27,6 +32,8 @@ from __future__ import annotations
 
 import ast
 import os
+import posixpath
+import re
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -52,6 +59,20 @@ KEY = "key: architecture.layers"
 NO_FILE = "no source file in any layer yet"
 DRAFT = "draft layers"
 LEFT_OUT = ("docs", "config")  # with the `test_dirs` and the kit's `lint_paths`
+READERS = ("python", "node")
+UNREAD_IMPORT = (
+    "SPEC-0072 rule 5: an unread import: its path is not one literal string or names no file"
+)
+# brief #2362 (ADR-0977): strings kept, template strings and comments dropped before the patterns
+SCRUB = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')"""  # a string, kept
+    r"""|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/""",  # a template string or a comment
+    re.S,
+)
+LEAD = r"(?:^|(?<=[;}]))[ \t]*"
+FROM = re.compile(LEAD + r"""(?:import|export)\b[^;'"()=`]*?\bfrom\s*(["'])([^"'\n]+)\1""", re.M)
+BARE = re.compile(LEAD + r"""import\s*(["'])([^"'\n]+)\1""", re.M)
+CALL = re.compile(r"""(?<![\w$.])(?:require|import)\s*\(\s*(?:(["'])([^"'\n]*)\1\s*[,)])?""")
 
 
 def architecture(root: Path) -> tuple[list[tuple[str, list[str]]], set[tuple[str, str]]]:
@@ -106,13 +127,103 @@ def module_layer(module: str, layers: list[tuple[str, list[str]]]) -> tuple[str,
     return None
 
 
+def suffixes(runtime: str) -> tuple[set[str], set[str]]:
+    """The file suffixes the runtime's reader reads and the folders it skips."""
+    if runtime != "node":
+        return {".py"}, SKIP_DIRS
+    from gates import node_pack  # noqa: PLC0415 - only a Node tree needs its suffixes
+
+    return set(node_pack.SUFFIXES), SKIP_DIRS | node_pack.SKIP
+
+
 def sources(root: Path) -> list[str]:
+    kinds, skip = suffixes(runtime_of(root))
     out = []
     for folder, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in skip)
         rel = Path(folder).relative_to(root).as_posix()
-        out += [f if rel == "." else f"{rel}/{f}" for f in sorted(files) if f.endswith(".py")]
+        out += [f if rel == "." else f"{rel}/{f}" for f in sorted(files) if Path(f).suffix in kinds]
     return out
+
+
+def specifiers(text: str) -> tuple[list[str], bool]:
+    """Answer 1: the literal specifiers a TypeScript or JavaScript text imports, and whether a
+    `require()` or `import()` takes a path that is not one literal string."""
+    text = SCRUB.sub(lambda m: m.group(1) or ("0" if m.group(0)[0] == "`" else " "), text)
+    out = [m.group(2) for pattern in (FROM, BARE) for m in pattern.finditer(text)]
+    calls = list(CALL.finditer(text))
+    return out + [m.group(2) for m in calls if m.group(2)], any(not m.group(2) for m in calls)
+
+
+Alias = tuple[str, list[tuple[str, str | None, list[str]]]]
+
+
+def aliases(root: Path) -> Alias:
+    """The root `tsconfig.json`'s `baseUrl` and its `paths` as (head, tail, targets), the
+    longest head first (Q-1208g-1: the root config only)."""
+    from gates import node_pack  # noqa: PLC0415 - the one reader of `tsconfig.json`
+
+    opts = node_pack.options(root, root / node_pack.TSCONFIG) or {}
+    base = opts.get("baseUrl")
+    paths = opts.get("paths")
+    out: list[tuple[str, str | None, list[str]]] = []
+    for pattern, targets in (paths if isinstance(paths, dict) else {}).items():
+        head, star, tail = str(pattern).partition("*")
+        names = [t for t in targets if isinstance(t, str)] if isinstance(targets, list) else []
+        out.append((head, tail if star else None, names))
+    out.sort(key=lambda x: -len(x[0]))
+    return posixpath.normpath(base if isinstance(base, str) else "."), out
+
+
+def candidates(path: str) -> list[str]:
+    kinds = sorted(suffixes("node")[0])
+    return [path, *(path + k for k in kinds), *(f"{path}/index{k}" for k in kinds)]
+
+
+def resolve(root: Path, rel: str, spec: str, alias: Alias) -> str | None | bool:
+    """Answer 2: the root-relative path a specifier names; None for a package or a path outside
+    the product; False for an alias whose targets name no file."""
+    if spec in (".", "..") or spec.startswith(("./", "../")):
+        joined = posixpath.normpath(posixpath.join(posixpath.dirname(rel), spec))
+        return None if joined == ".." or joined.startswith("../") else joined
+    base, table = alias
+    for head, tail, targets in table:
+        if tail is None and spec != head:
+            continue
+        if tail is not None and not (
+            spec.startswith(head) and spec.endswith(tail) and len(spec) >= len(head) + len(tail)
+        ):
+            continue
+        middle = spec[len(head) : len(spec) - len(tail)] if tail is not None else ""
+        for target in targets:
+            path = posixpath.normpath(posixpath.join(base, target.replace("*", middle, 1)))
+            if not path.startswith("../") and any((root / c).is_file() for c in candidates(path)):
+                return path
+        return False
+    return None
+
+
+def edges(root: Path, rel: str, layers: list, runtime: str, alias: Alias | None) -> tuple:
+    """([(layer, glob)] each import of REL lands in, the unread rule or None)."""
+    if runtime == "python":
+        try:
+            tree = ast.parse((root / rel).read_bytes())
+        except (OSError, SyntaxError, ValueError):
+            return [], UNREAD
+        return [x for m in targets(rel, tree) if (x := module_layer(m, layers))], None
+    try:
+        specs, unread = specifiers((root / rel).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return [], UNREAD
+    out = []
+    for spec in specs:
+        path = resolve(root, rel, spec, alias or ("", []))
+        unread = unread or path is False
+        hits = (
+            (layer_of(c, layers) for c in candidates(path)) if isinstance(path, str) else iter(())
+        )
+        out += [x for x in [next((h for h in hits if h), None)] if x]
+    return out, UNREAD_IMPORT if unread else None
 
 
 def findings(root: Path) -> list[tuple[str, str, str]]:
@@ -121,18 +232,17 @@ def findings(root: Path) -> list[tuple[str, str, str]]:
     if len(layers) < 2:
         return []  # one layer constrains nothing (`default.toml`'s `src`)
     found: list[tuple[str, str, str]] = []
+    runtime = runtime_of(root)
+    alias = aliases(root) if runtime == "node" else None
     for rel in sources(root):
         own = layer_of(rel, layers)
         if own is None:
             continue
-        try:
-            tree = ast.parse((root / rel).read_bytes())
-        except (OSError, SyntaxError, ValueError):
-            found.append((rel, UNREAD, own[1]))
-            continue
-        for module in targets(rel, tree):
-            other = module_layer(module, layers)
-            if other and other[0] != own[0] and (own[0], other[0]) not in allow:
+        others, unread = edges(root, rel, layers, runtime, alias)
+        if unread:
+            found.append((rel, unread, own[1]))
+        for other in others:
+            if other[0] != own[0] and (own[0], other[0]) not in allow:
                 found.append((rel, RULE, f"{own[1]}; layers: {own[0]} to {other[0]}"))
     return found
 
@@ -175,7 +285,7 @@ def skipped(root: Path) -> str | None:
     """Brief #1588 `Q-1`: the reason the step is not run, or None when it reads the project;
     brief #1842: outside adopt, a layer set that holds no file is not run, never `ok`."""
     runtime = runtime_of(root)
-    if runtime != "python":
+    if runtime not in READERS:
         return f"no reader for {runtime}"
     return NO_FILE if empty(root) and not adopted(root) else None
 
@@ -338,19 +448,16 @@ def split(files: list[str], root: Path) -> tuple[str, list[tuple[str, list[str]]
 
 
 def directions(root: Path, files: list[str], drafted: list[tuple[str, list[str]]]) -> list:
-    """Each (from, to) a Python import takes today between two drafted layers."""
+    """Each (from, to) a Python or Node import takes today between two drafted layers."""
+    runtime = runtime_of(root)
+    alias = aliases(root) if runtime == "node" else None
     ends = set()
     for rel in files:
         own = layer_of(rel, drafted)
         if own is None:
             continue
-        try:
-            tree = ast.parse((root / rel).read_bytes())
-        except (OSError, SyntaxError, ValueError):
-            continue
-        for module in targets(rel, tree):
-            other = module_layer(module, drafted)
-            if other and other[0] != own[0]:
+        for other in edges(root, rel, drafted, runtime, alias)[0]:
+            if other[0] != own[0]:
                 ends.add((own[0], other[0]))
     return sorted(ends)
 
@@ -377,21 +484,16 @@ def draft(root: Path) -> tuple[list[str], tuple[list, list, str] | None]:
     if load_config(root).get("mode") == "init":
         return [f"{DRAFT}: a new project takes the playbook's layers"], None
     runtime = runtime_of(root)
-    suffixes = {".py"}
-    if runtime == "node":
-        from gates import node_pack  # noqa: PLC0415 - only a Node tree needs its suffixes
-
-        suffixes = set(node_pack.SUFFIXES)
-    files = product_files(root, suffixes)
+    files = product_files(root, suffixes(runtime)[0])
     found = split(files, root)
     if found is None:
         return [f"{DRAFT}: one part only; the playbook's layers are kept"], None
     drafted = found[1]
-    allow = directions(root, files, drafted) if runtime == "python" else []
+    allow = directions(root, files, drafted) if runtime in READERS else []
     dirs = [str(d).replace("\\", "/").strip("/") for d in load_config(root)["test_dirs"]]
     tests = f"{dirs[0]}/**" if dirs and isinstance(dirs[0], str) and dirs[0] else "tests/**"
     head = [f"{DRAFT}: proposal only; a person confirms it"]
-    if runtime != "python":
+    if runtime not in READERS:
         head.append(f"{DRAFT}: no reader for {runtime}")
     return [*head, *toml_text(drafted, allow, tests)], (drafted, allow, tests)
 

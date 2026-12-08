@@ -228,16 +228,17 @@ def test_req079_lint_paths_are_left_out(tmp_path, capsys) -> None:
     assert [x["name"] for x in data["architecture"]["layers"]] == ["one", "two"]
 
 
-def test_req079_a_node_stack_drafts_folders_and_no_direction(tmp_path, capsys) -> None:
+def test_req079_a_node_stack_drafts_folders_and_its_directions(tmp_path, capsys) -> None:
+    """Brief #2362 (ADR-0977): the Node reader drafts the directions used today."""
     tree = {"web/a.ts": "import { b } from '../lib/b';\n", "lib/b.js": "", "one/c.py": ""}
     root = project(tmp_path, tree=tree)
     (root / "docs/adr").mkdir(parents=True)
     (root / "docs/adr/0003-stack-options.md").write_text(NODE_RECORD, encoding="utf-8")
     code, out = drafted(root, capsys)
-    assert code == 0 and "draft layers: no reader for node\n" in out
+    assert code == 0 and "no reader for node" not in out
     data = tables(out)
     assert [x["name"] for x in data["architecture"]["layers"]] == ["lib", "web"]
-    assert data["architecture"]["allow"] == []
+    assert data["architecture"]["allow"] == [{"from": "web", "to": "lib"}]
 
 
 def test_req079_the_usage_is_refused_for_an_unknown_word(tmp_path, capsys) -> None:
