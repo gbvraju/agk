@@ -30,6 +30,7 @@ IMPLEMENTED = {"cut-over-order", "rollback-order", "committed-secrets", "environ
 IMPLEMENTED |= {"contract-tests", "mock-parity"}  # brief #1597
 IMPLEMENTED.add("tests-floor")  # brief #1590 (ADR-0670)
 IMPLEMENTED.add("injection-set")  # brief #1712 (ADR-0717)
+IMPLEMENTED.add("permission-states")  # brief #2361 (ADR-0976)
 IMPLEMENTED |= {"device-matrix", "design"}  # brief #2178 (ADR-0902)
 IMPLEMENTED.add("device-results")  # brief #2179 (ADR-0903)
 # a sample with no architecture record has no merged foundation (brief #1590, Q-1590-3)
