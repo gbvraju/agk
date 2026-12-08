@@ -106,6 +106,8 @@ def project(tmp_path: Path, files: dict[str, str], roles: str | None = None) -> 
         (folder / f"{name}.toml").write_text(body, encoding="utf-8")
     if roles is not None:
         (tmp_path / "config" / "playbook-roles.toml").write_text(roles, encoding="utf-8")
+        (tmp_path / "kit").mkdir()
+        (tmp_path / "kit" / "manifest.json").write_text("{}\n", encoding="utf-8")  # the kit
     (tmp_path / "config" / "check-gates.txt").write_text("mock-parity\n", encoding="utf-8")
     return tmp_path
 
@@ -166,11 +168,11 @@ def test_a_check_item_shipped_as_judgement_fails_naming_the_id(tmp_path: Path) -
 
 
 def test_a_step_not_in_the_registry_form_is_a_missing_step(tmp_path: Path) -> None:
-    """REQ-079: brief #2365 answer 7 (the file `ai_feature.py` is there; `ai_feature` is no step)."""
+    """REQ-079: brief #2365 answer 7 (`ai_feature.py` is there; `ai_feature` is no step)."""
     body = CAPABILITY.format(name="voice-agent").replace('"ai-feature"', '"ai_feature"')
     root = project(tmp_path, {"voice-agent": body})
     found = floor_of(root, "voice-agent", "capability")
-    assert len(found) == 1 and "the gate ai-record names no step" in found[0], found
+    assert len(found) == 1 and "the gate ai-record names no registry step" in found[0], found
 
 
 def test_a_capability_without_a_step_or_discovery_fails(tmp_path: Path) -> None:
@@ -221,6 +223,15 @@ def test_with_no_table_only_a_playbook_naming_its_role_is_checked(tmp_path: Path
     assert problems and all("web-app.toml" in line for line in problems)
 
 
+def test_a_project_copy_of_a_shipped_playbook_is_the_kits(tmp_path: Path) -> None:
+    """REQ-079: brief #2365 answer 6 (a project with the installed table, no `kit/manifest.json`:
+    its verbatim copy of a shipped playbook is held by the kit's governance, not the project's)."""
+    thin = 'format = 1\nwork_type = "mobile"\n'
+    root = project(tmp_path, {"mobile": thin}, roles='mobile = "shape"\n')
+    (root / "kit" / "manifest.json").unlink()
+    assert check_playbooks.floor_findings(root) == ({}, [])
+
+
 def test_the_baseline_holds_a_count_and_fails_a_rise(tmp_path: Path) -> None:
     """REQ-079: brief #2365 answer 4 (held at its count; a rise fails; no padding needed)."""
     thin = SHAPE.format(name="mcp-server").split("[architecture]")[0]
@@ -230,7 +241,8 @@ def test_the_baseline_holds_a_count_and_fails_a_rise(tmp_path: Path) -> None:
     assert len(problems) == 2 and all("(key: architecture." in line for line in problems)
     base = root / "config" / "agk-baseline"
     base.mkdir()
-    (base / "playbook-floor.txt").write_text("config/playbooks/mcp-server.toml 2\n", encoding="utf-8")
+    line = "config/playbooks/mcp-server.toml 2\n"
+    (base / "playbook-floor.txt").write_text(line, encoding="utf-8")
     assert check_playbooks.floor_findings(root)[1] == []
     path = root / "config" / "playbooks" / "mcp-server.toml"
     path.write_text(thin.replace('["foundation", "build"', '["build"'), encoding="utf-8")

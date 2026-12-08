@@ -406,13 +406,15 @@ def floor(path: Path, root: Path, role: str) -> list[str]:
             out.append("`brief_order` does not start with `foundation` (key: split.brief_order)")
         if len(_tables(data.get("phases"))) < MIN_PHASES:
             out.append("fewer than three phases (key: phases)")
-        arch = data.get("architecture") if isinstance(data.get("architecture"), dict) else {}
+        arch = data.get("architecture")
+        arch = arch if isinstance(arch, dict) else {}
         layers = _tables(arch.get("layers"))
         if len(layers) < MIN_LAYERS:
             out.append("fewer than two layers (key: architecture.layers)")
         if not _tables(arch.get("allow")):
             out.append("no allowed direction between layers (key: architecture.allow)")
-        testing = data.get("testing") if isinstance(data.get("testing"), dict) else {}
+        testing = data.get("testing")
+        testing = testing if isinstance(testing, dict) else {}
         codes = {m.get("code") for m in _tables(testing.get("map"))}
         paths = [p for layer in layers for p in layer.get("paths") or []]
         if any(p not in codes for p in paths):
@@ -420,7 +422,7 @@ def floor(path: Path, root: Path, role: str) -> list[str]:
     check_ids = _check_ids(root) if role == "shape" else set()
     for gate in _gates(data):
         if gate.get("kind") == CHECK and not _has_step(gate.get("step")):
-            out.append(f"the gate {gate['id']} names no step in scripts/agk/gates/ (key: gates.step)")
+            out.append(f"the gate {gate['id']} names no registry step (key: gates.step)")
         elif gate.get("kind") == JUDGEMENT and gate["id"] in check_ids:
             out.append(
                 f"the gate {gate['id']} is a check item shipped as a judgement (key: gates.kind)"
@@ -445,15 +447,19 @@ def _roles(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
 
 
 def _assigned(root: Path, files: list[Path]) -> tuple[list[tuple[Path, str]], list[str]]:
-    """Each playbook with a sound role, and the problems of the roles (brief #2365 answers 1, 5)."""
+    """Each playbook with a sound role, and the problems of the roles (brief #2365 answers 1, 5, 6).
+    The table gives the role in the kit (it has `kit/manifest.json`) and of a pack's playbook; a
+    project's verbatim copy of a shipped playbook is the kit's, held by the kit's own governance."""
     table, problems = _roles(root)
+    kit = (Path(root) / "kit" / "manifest.json").is_file()
     out = []
     for path in files:
         rel = f"{playbook_format.FOLDER}/{path.name}"
         own = _load(path).get("role")
-        role = own if own is not None else (table or {}).get(path.stem)
+        by_table = kit or playbook_format._pack_layer(path, root) is not None
+        role = own if own is not None else (table or {}).get(path.stem) if by_table else None
         shipped = path.stem in playbook_format.WORK_TYPES or path.stem == playbook_format.BASE
-        if role is None and table is not None and shipped:
+        if role is None and table is not None and by_table and shipped:
             problems.append(f"rule 1: {rel}: a shipped playbook has no role (key: role)")
         elif own is not None and own not in playbook_format.ROLES:
             problems.append(f"rule 1: {rel}: the role is refused (key: role)")
@@ -466,7 +472,8 @@ def floor_findings(root: Path, files: list[Path] | None = None) -> tuple[dict[st
     """Amendment 303: the count of each playbook below its floor, and the problems: the roles' and
     the floor lines of each playbook whose count rose above its baseline line (SPEC-0072 rule 7)."""
     root = Path(root)
-    assigned, problems = _assigned(root, playbook_format.playbooks(root) if files is None else files)
+    files = playbook_format.playbooks(root) if files is None else files
+    assigned, problems = _assigned(root, files)
     rows: dict[str, int] = {}
     lines: dict[str, list[str]] = {}
     for path, role in assigned:

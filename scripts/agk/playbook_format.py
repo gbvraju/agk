@@ -214,7 +214,7 @@ OPTIONAL_TOP: dict[str, str] = {
     "modules": STRS,
     "architecture": "table",  # SPEC-0072 rule 2
     "standards": TABLES,
-    "role": STR,  # SPEC-0072 rule 2 by amendment 303 (brief #2365, ADR-0980): the depth floor's role
+    "role": STR,  # SPEC-0072 rule 2 by amendment 303 (brief #2365, ADR-0980): the floor's role
 }
 ROLES = ("shape", "capability", "base")  # amendment 303: the roles of the depth floor
 # section -> (required keys, optional keys), each key with its type
