@@ -196,8 +196,16 @@ always_full = [
   ".github/workflows/**", "scripts/agk/common.py", "scripts/agk/impact.py",
 ]
 [[testing.map]]
+code = "scripts/agk/solution.py"
+tests = [
+  "tests/kit/test_solution_record.py", "tests/kit/test_installed_imports.py", "tests/kit/test_check_playbooks.py",
+]
+[[testing.map]]
 code = "scripts/agk/grill.py"
-tests = ["tests/kit/test_grill.py", "tests/kit/test_installed_imports.py", "tests/kit/test_domain_grill.py", "tests/kit/test_delivery_modules.py"]
+tests = [
+  "tests/kit/test_solution_record.py",
+  "tests/kit/test_grill.py", "tests/kit/test_installed_imports.py", "tests/kit/test_domain_grill.py", "tests/kit/test_delivery_modules.py",
+]
 [[testing.map]]
 code = "scripts/agk/domain_ask.py"
 tests = ["tests/kit/test_domain_grill.py", "tests/kit/test_installed_imports.py", "tests/kit_dev/test_kit_manifest.py"]
@@ -376,6 +384,9 @@ tests = ["tests/kit/test_domain_model.py"]
 code = "config/forms/glossary.md"
 tests = ["tests/kit/test_glossary_step.py"]
 [[testing.map]]
+code = "config/forms/solution.md"
+tests = ["tests/kit/test_solution_record.py"]
+[[testing.map]]
 code = "config/forms/parts.md"
 tests = ["tests/kit/test_parts_record.py"]
 [[testing.map]]
@@ -435,6 +446,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/check_playbooks.py"
 tests = [
+  "tests/kit/test_solution_record.py",
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_check_playbooks.py", "tests/kit/test_delivery_declaration.py", "tests/kit/test_check_domains.py",
   "tests/kit/test_domain_compose.py", "tests/kit/test_standards_stack.py", "tests/kit/test_check_packs.py",
@@ -1061,6 +1073,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/playbook_format.py"
 tests = [
+  "tests/kit/test_solution_record.py",
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_check_playbooks.py", "tests/kit/test_delivery_declaration.py",
   "tests/kit/test_playbook_split.py", "tests/kit/test_node_pack.py", "tests/kit/test_playbook_standard.py",
@@ -1542,6 +1555,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_solution_record.py",
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_found_bug_promote.py",
   "tests/kit/test_steward_owner_chat_only.py",

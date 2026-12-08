@@ -532,6 +532,9 @@ def findings(root: Path, files: list[Path] | None = None, domains: bool | None =
         import check_domains  # here: a named playbook alone (a derive, a gate run) reads no pack
 
         found += check_domains.findings(root)
+        import solution  # amendment 304 (brief #2366): the solution record, beside the domain check
+
+        found += solution.findings(root)
         import check_packs  # SPEC-0077 rule 3 (brief #2031, ADR-0838): one more line of the step
 
         found += check_packs.findings(root)
