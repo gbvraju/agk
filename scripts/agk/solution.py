@@ -108,9 +108,10 @@ def holders(root: Path) -> list[tuple[str, set[str]]]:
         if path.is_file():
             out.append((f"shipped {name}", {i[0] for i in playbook_format.grill_items(path)}))
     for name in _domains(root):
-        path = check_domains.pack_path(root, name)
-        rows = (check_domains.load(path) or {}).get("discovery", []) if path else []
-        out.append((f"domain {name}", {r.get("id") for r in rows if isinstance(r, dict)}))
+        pack = check_domains.pack_path(root, name)
+        rows = (check_domains.load(pack) or {}).get("discovery", []) if pack else []
+        ids = {str(r["id"]) for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)}
+        out.append((f"domain {name}", ids))
     return out
 
 

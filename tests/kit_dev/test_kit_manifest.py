@@ -82,6 +82,7 @@ SINGLES = {
     "config/forms/architecture.md",  # brief #2142 (ADR-0886)
     "config/forms/deploy.md",
     "config/forms/glossary.md",
+    "config/forms/solution.md",  # brief #2366 (ADR-0981)
     "config/forms/project-readme.md",
     "config/forms/project-settings-example.txt",
     "config/forms/skeleton/python/common/logs.py",
