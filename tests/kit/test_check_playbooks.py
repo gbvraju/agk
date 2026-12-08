@@ -513,7 +513,7 @@ def load_module():
 
 
 def test_ac1_the_format_module_holds_the_work_types_and_the_format():
-    """REQ-045 AC1: SPEC-0038 rules 1 and 2 (one constant of the eleven work types, `FORMAT = 1`)."""
+    """REQ-045 AC1: SPEC-0038 rules 1 and 2 (one constant of eleven work types, `FORMAT = 1`)."""
     module = load_module()
     assert tuple(module.WORK_TYPES) == ELEVEN
     assert module.FORMAT == 1
