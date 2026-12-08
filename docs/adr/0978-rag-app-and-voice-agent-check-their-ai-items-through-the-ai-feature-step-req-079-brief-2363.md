@@ -6,7 +6,7 @@
 - Related: ADR-0666, ADR-0974, SPEC-0038, SPEC-0048, SPEC-0072, REQ-079, brief #2359, brief #2363, plan #661
 - Requirements: REQ-079
 
-Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `docs/`
+Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `agk.toml`, `docs/`
 
 ## Context
 
@@ -32,7 +32,7 @@ marks them `check`: rag-app's `evaluation-set`, `quality-bars` and `version-pinn
    `Quality bar <part>` or `Evaluation set <kind>`. Each names the rule, the path class and the key, never a value.
    `not run` before `docs/architecture.md`, and the adopt baseline and ratchet per gate id, are as ADR-0974.
 
-No new `agk.toml` key, no workflow change; `agk.toml` is not changed.
+No new `agk.toml` key and no workflow change; the kit's own `agk.toml` gains the new test in three `[testing] map` entries.
 
 ## Consequences
 
