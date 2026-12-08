@@ -20,7 +20,7 @@ passes the inventory check.
 
 Follows: SPEC-0072 rules 2 and 5, the parts web-app already carries, plus the mobile-only permission states.
 Lasting because: the layers are paths and the stack record still chooses the stack, so no stack is fixed here.
-Rejected: a Dart, Swift or Kotlin standards pack in the core (Q-1208f-1: packs come by SPEC-0077).
+Rejected: a Dart, Swift or Kotlin standards pack in the core (Q-1208f-1: packs come by SPEC-0077)
 
 ## Items
 

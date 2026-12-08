@@ -75,7 +75,9 @@ def inventory(extra: str) -> str:
 COMPLETE = "\n- Permission microphone: to record the note you speak\n- State denied: yes"
 
 
-def project(root: Path, extra: str = COMPLETE, work_type: str = "mobile", mode: str = "init") -> Path:
+def project(
+    root: Path, extra: str = COMPLETE, work_type: str = "mobile", mode: str = "init"
+) -> Path:
     shutil.copytree(PLAYBOOKS, root / "config" / "playbooks")
     text = f'mode = "{mode}"\n\n[delivery]\nwork_type = "{work_type}"\n'
     (root / "agk.toml").write_text(text, encoding="utf-8")
