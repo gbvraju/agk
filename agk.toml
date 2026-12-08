@@ -1286,6 +1286,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/reviewers.py"
 tests = [
+  "tests/kit/test_relay_guard.py",
   "tests/kit/test_steward_owner_chat_only.py",
   "tests/kit/test_verdict_form_cleared.py",
   "tests/kit/test_injection_set.py",
@@ -1506,6 +1507,9 @@ tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = ".claude/hooks/plugin_hooks.py"
 tests = ["tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = ".claude/hooks/relay_guard.py"
+tests = ["tests/kit/test_relay_guard.py", "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = ".claude-plugin/plugin.json"
 tests = ["tests/kit/test_plugin_hooks.py"]
