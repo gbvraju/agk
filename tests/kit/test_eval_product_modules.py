@@ -34,7 +34,7 @@ def test_the_mobile_product_passes_the_product_check():
 
 
 def test_an_unknown_module_is_refused_naming_modules():
-    """REQ-084: answer 4: a value outside the kit's playbooks is refused naming the setting, never the value."""
+    """REQ-084: answer 4: a name outside the kit's playbooks is refused naming `modules`."""
     data = {**product(), "modules": ["ai-feature", "hologram"]}
     found = eval_run.product_problems(data, "voice-notes-mobile")
     assert ("rule 9", "a value outside its list", "modules") in found
@@ -50,7 +50,7 @@ def test_modules_stay_optional():
 
 
 def test_a_dry_run_writes_work_type_and_modules_into_the_session_settings(tmp_path: Path):
-    """REQ-084: answers 4 and 5: the run's sidecar `agk.toml` carries `[delivery] work_type` and `modules`."""
+    """REQ-084: answers 4 and 5: the run's sidecar `agk.toml` carries the `[delivery]` table."""
     sidecar = tmp_path / "sidecar"
     personal_state.make_sidecar(sidecar, "eval-person")
     eval_run.declare_delivery(sidecar, product())
@@ -66,7 +66,9 @@ def test_a_product_without_modules_writes_an_empty_list(tmp_path: Path):
     """REQ-084: answer 5: the web and API products declare their work type and no modules."""
     sidecar = tmp_path / "sidecar"
     personal_state.make_sidecar(sidecar, "eval-person")
-    booking = tomllib.loads((KIT_ROOT / "evals" / "booking-web" / "product.toml").read_text("utf-8"))
+    booking = tomllib.loads(
+        (KIT_ROOT / "evals" / "booking-web" / "product.toml").read_text("utf-8")
+    )
     eval_run.declare_delivery(sidecar, booking)
     data = tomllib.loads((sidecar / "agk.toml").read_text("utf-8"))
     assert data["delivery"] == {"work_type": "web-app", "modules": []}

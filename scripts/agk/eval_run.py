@@ -192,8 +192,8 @@ def product_problems(data: dict, folder: str) -> list:
 
 
 def declare_delivery(sidecar: Path, data: dict) -> None:
-    """Brief #2364 answer 4: the product's `[delivery] work_type` and `modules` (ADR-0975) at the end of
-    the run's sidecar `agk.toml`, committed, so the session builds to the product's playbooks."""
+    """Brief #2364 answer 4: the product's `[delivery] work_type` and `modules` (ADR-0975) at the
+    end of the run's sidecar `agk.toml`, committed, so the session builds to its playbooks."""
     work, mods = str(data["work_type"]), [str(m) for m in data.get("modules", [])]
     table = f"\n[delivery]\nwork_type = {json.dumps(work)}\nmodules = {json.dumps(mods)}\n"
     with (sidecar / "agk.toml").open("a", encoding="utf-8") as handle:
