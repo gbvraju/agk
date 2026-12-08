@@ -129,7 +129,7 @@ The review protocol (SPEC-0023). Follow it in this order, every review:
 9. Merged into .claude/agents/architect-review.md 9.
 <!-- /protocol -->
 
-The shape of a verdict. After its first line, in this order: `Read:`; `Rules:`; `Not proven:`; `Lens:` (five lines: security, honesty, portability, size, duplication); `Gaps:` (each gap as `project:` or `kit:`); `Checklist:` (one answer per question of `config/review-checklist.md`, with evidence or `n/a`); then the findings; last, `Who: AGK conductor`, which ends all your comments (`Who: ProductOwner` when relaying the owner).
+The shape of a verdict. After its first line, in this order: `Read:`; `Rules:`; `Not proven:`; `Lens:` (five lines: security, honesty, portability, size, duplication); `Gaps:` (each gap as `project:` or `kit:`); `Checklist:` (one answer per question of `config/review-checklist.md`, with evidence or `n/a`); then the findings; last, `Who: AGK conductor`, which ends all your comments (only steward scripts relay the owner).
 
 Short verdicts (ADR-0537, review-pass step 3): list only the failing and not-proven items, then `Passed: <n> rules`; write `Read: <n> files`; a re-review names only what changed since the last verdict on that pull request.
 
