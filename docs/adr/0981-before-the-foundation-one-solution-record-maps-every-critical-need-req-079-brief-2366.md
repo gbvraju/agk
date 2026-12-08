@@ -40,7 +40,9 @@ parts and domain forms, and no form joins them into one solution view.
 4. **Shown and confirmed.** `steward_owner.standard_screen` adds, in solo mode, at most two plain lines of 100
    characters or fewer (the product in words, and how many needs have no ready part) and, in team mode, the record's
    rows; the one yes of rule 8 confirms the record with the standard, and in team mode only a spec approver's yes
-   counts, as today.
+   counts, as today. The yes's `Setup: standard: confirmed` entry ends ` (solution <digest>)`, the first 16 hex digits
+   of the record's SHA-256; `confirmed` holds only while one such entry names the record's current digest, so a record
+   edited after the yes asks the yes again, as the inventory sign-off names its head, and the check still passes.
 5. **Installed.** `solution.py` and the form are installed verbatim (`kit/manifest.json`); the `stack` skill drafts the
    record before the options.
 
@@ -58,5 +60,4 @@ has its architecture record, or has planned no foundation brief yet, needs no ne
 - Q-2366-1: "once `[delivery] work_type` is set and before the foundation brief merges" is read from files as a
   declared work type, a planned `Kind: foundation` brief file and no `docs/architecture.md`; a project with that
   record (an adopted one, answer 5's baseline) or with no planned foundation brief is not held to a record.
-- Q-2366-2: answer 7's re-ask of the yes after an edit needs a digest of the standard that the memory does not hold
-  today; this build does not add one.
+- Q-2366-2: answered by the conductor's verdict on e6ca6a6 (answer 7 is part of the approved brief): decision 4's digest.

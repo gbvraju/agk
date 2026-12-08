@@ -18,7 +18,9 @@ from pathlib import Path
 import check_playbooks
 import pytest
 import solution
+import steward
 import steward_owner
+from test_steward_memory import GitHub
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 BASE_TOML = 'mode = "init"\nversion = "9.9.9"\ninstalled = "2020-01-02"\ndefault_branch = "main"\n'
@@ -247,3 +249,28 @@ def test_the_critical_line_is_required_and_checked_against_the_playbook(tmp_path
     line = next(x for x in text.splitlines() if x.startswith("Critical: "))
     rewrite(root, line + "\n", "")
     assert solution.findings(root) == [solution.NO_CRITICAL]
+
+
+def test_a_record_edited_after_the_yes_asks_the_yes_again(tmp_path):
+    """Answer 7: the yes carries the record's digest; unchanged, it holds; edited, the screen asks
+    again (`confirmed` is false) and the check still passes."""
+    root = project(tmp_path / "p", review="solo")
+    with (root / "agk.toml").open("a", encoding="utf-8") as fh:
+        fh.write('\n[personal]\nlevel = "light"\nforge = "files"\n')
+    drafted(root)
+    words = tmp_path / "said.txt"
+    words.write_text("Yes", encoding="utf-8")
+    code, lines = steward_owner.confirm(root, words, "2026-12-08T10:00Z", None, GitHub())
+    assert code == 0, lines
+    bodies = [e["body"] for e in steward.personal_entries(root)]
+    assert any(b.endswith(f"(solution {solution.digest(root)})") for b in bodies)
+    assert steward_owner.confirmed(root)
+    rewrite(
+        root, "- ai-offline: shipped ai-feature", "- ai-offline: shipped ai-feature, shipped mobile"
+    )
+    assert solution.findings(root) == []
+    assert not steward_owner.confirmed(root)
+    rewrite(
+        root, "- ai-offline: shipped ai-feature, shipped mobile", "- ai-offline: shipped ai-feature"
+    )
+    assert steward_owner.confirmed(root)  # the record the person said yes to

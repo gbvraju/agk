@@ -1283,7 +1283,7 @@ domain check, fails a missing record while the foundation is pending (a declared
 no `docs/architecture.md`), a critical
 answer with no row, a part not shipped, installed or declared, and a gap with no options or source, each as `rule 8:
 docs/solution.md: <what> (section: <section>)`, never a value. The standard screen shows it: two plain lines in solo mode,
-the rows in team mode. Reads files only. Exit 0 ok, 1 a problem or a refusal, 2 usage.
+the rows in team mode; the standard's yes names the record's digest, so an edit after the yes asks the yes again. Reads files only. Exit 0 ok, 1 a problem or a refusal, 2 usage.
 
 ## Reading a log
 

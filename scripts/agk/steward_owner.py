@@ -648,18 +648,19 @@ def confirm(root: Path, words_file: Path, at: str, by: str | None, gh) -> tuple[
     if not words or not steward_voice.is_yes(words):
         return 1, [NOT_CONFIRMED]
     who = f" (by {by})" if by and review_mode(root) == "team" else ""
-    return steward.record(
-        root, "Setup", f'standard: confirmed because the person said "{words}" at {at}{who}', gh
-    )
+    said = f'standard: confirmed because the person said "{words}" at {at}{who}'
+    return steward.record(root, "Setup", said + solution.seal(root), gh)  # answer 7 (#2366)
 
 
 def confirmed(root: Path) -> bool:
-    """A `Setup: standard: confirmed` entry in the memory as `steward.py start` last read it."""
+    """A `Setup: standard: confirmed` entry in the memory as `steward.py start` last read it; with a
+    solution record, one that names the record's current digest (brief #2366 answer 7)."""
     if personal_table(root) is not None:
         items = steward.personal_entries(root)
     else:
         items = steward.load_cache(root).get("comments", [])
-    return any(str(i.get("body", "")).startswith(STANDARD) for i in items)
+    bodies = [str(i.get("body", "")) for i in items]
+    return solution.sealed(root, [b for b in bodies if b.startswith(STANDARD)])  # brief #2366
 
 
 def generic_problem(root: Path, text: str) -> str | None:

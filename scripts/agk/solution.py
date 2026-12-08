@@ -27,14 +27,17 @@ a missing `Critical:` line or an id on it that is not a critical grill item; a c
 no row (the ids of `Critical:`, which `draft` writes, and of a committed `Grill:` file inside the
 project; a file outside the checkout is never read); a part that is not shipped,
 installed or declared; a gap with fewer than two options or no `<URL> (accessed YYYY-MM-DD)`
-source. `screen` gives the standard screen's lines (SPEC-0072 rule 8): two plain lines in solo mode,
-the record's rows in team mode. Reads files only: no network, no model. Exit 0 ok, 1 a problem or
-a refusal, 2 usage.
+source. `digest` and `seal` give the record's digest, which `steward_owner.confirm` writes into the
+standard's yes; `steward_owner.confirmed` asks the yes again after the record is edited (answer 7),
+and the check still passes. `screen` gives the standard screen's lines (SPEC-0072 rule 8): two
+plain lines in solo mode, the record's rows in team mode. Reads files only: no network, no model.
+Exit 0 ok, 1 a problem or a refusal, 2 usage.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -325,6 +328,29 @@ def findings(root: Path) -> list[str]:
         elif not all(_part_known(root, p) for p in parts):
             out.append(UNKNOWN_PART)
     return list(dict.fromkeys(out))
+
+
+def digest(root: Path) -> str | None:
+    """Answer 7: the first 16 hex digits of the record's SHA-256, line endings as LF; None
+    without a record. The standard's yes carries it, so an edit after the yes asks the yes again."""
+    path = Path(root) / RECORD
+    if not path.is_file():
+        return None
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def seal(root: Path) -> str:
+    """The words the standard's `Setup` entry ends with: ` (solution <digest>)`, or none."""
+    found = digest(root)
+    return f" (solution {found})" if found else ""
+
+
+def sealed(root: Path, bodies: list[str]) -> bool:
+    """Answer 7: a yes counts for the record as it is now: with no record, any yes; with one, a
+    yes that carries its current digest (as the inventory sign-off names its head)."""
+    mark = seal(root)
+    return any(mark in b for b in bodies) if mark else bool(bodies)
 
 
 def _words(slug: str) -> str:
