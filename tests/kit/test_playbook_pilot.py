@@ -1,7 +1,7 @@
 """Tests of the shipped pilot playbook (SPEC-0038 rules 1, 10, 11 and 12 build (n)).
 
 REQ-045 AC5. `config/playbooks/pilot.toml` passes the playbook check, and `check_playbooks.py`
-passes with eleven playbooks. It orders `intake`, `research`, `choice`, `contract`, `build` with its
+passes with twelve playbooks. It orders `intake`, `research`, `choice`, `contract`, `build` with its
 three lanes, `demo` and `report`, with `research` and `choice` before `contract`. It holds the eight
 pilot gates of rule 10 as ten entries, since the research record and the cost estimate each have a
 `check` part and a `judgement` part. The choice and the credentials are `owner_only`. Each check
@@ -62,7 +62,7 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-I", str(SCRIPTS / "check_playbooks.py"), "--root", str(KIT_ROOT)],
         capture_output=True,
@@ -72,7 +72,7 @@ def test_check_playbooks_passes_with_eleven_playbooks() -> None:
     assert out.returncode == 0, out.stdout
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_the_phases_run_in_the_order_of_rule_11() -> None:

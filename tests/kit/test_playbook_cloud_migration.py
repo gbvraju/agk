@@ -1,7 +1,7 @@
 """Tests of the shipped cloud-migration playbook (SPEC-0038 rules 1, 10 and 12 build (j)).
 
 REQ-045 AC6. `config/playbooks/cloud-migration.toml` passes the playbook check, and
-`check_playbooks.py` passes with eleven playbooks. It holds exactly the cloud-migration gates of
+`check_playbooks.py` passes with twelve playbooks. It holds exactly the cloud-migration gates of
 rule 10: inventory, then wave plan, then cut-over, `check` that each cut-over brief depends on its
 wave plan brief, which depends on the inventory brief; a rollback rehearsal as evidence,
 `judgement`; plan diffs as evidence, `judgement`, a committed plan output with no credential in it;
@@ -45,7 +45,7 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-I", str(SCRIPTS / "check_playbooks.py"), "--root", str(KIT_ROOT)],
         capture_output=True,
@@ -55,7 +55,7 @@ def test_check_playbooks_passes_with_eleven_playbooks() -> None:
     assert out.returncode == 0, out.stdout
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_phases_inventory_then_wave_plan_then_cut_over() -> None:

@@ -1,7 +1,7 @@
 """Tests of the shipped multi-agent playbook (SPEC-0038 rules 1, 10 and 12 build (l)).
 
 REQ-045 AC6. `config/playbooks/multi-agent.toml` passes the playbook check, and
-`check_playbooks.py` passes with eleven playbooks. It holds exactly the multi-agent gates of rule
+`check_playbooks.py` passes with twelve playbooks. It holds exactly the multi-agent gates of rule
 10: role and handoff contracts, `check` (a contract file for each role and handoff, with tests
 mapped); trace-based evaluation, `judgement`; and cost and latency budgets, `check` that they are
 declared as numbers and `judgement` that a recorded run meets them. Each check gate names the step
@@ -47,7 +47,7 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-I", str(SCRIPTS / "check_playbooks.py"), "--root", str(KIT_ROOT)],
         capture_output=True,
@@ -57,7 +57,7 @@ def test_check_playbooks_passes_with_eleven_playbooks() -> None:
     assert out.returncode == 0, out.stdout
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_exactly_the_multi_agent_gates_of_rule_10() -> None:

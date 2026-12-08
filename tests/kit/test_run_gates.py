@@ -32,9 +32,11 @@ IMPLEMENTED.add("tests-floor")  # brief #1590 (ADR-0670)
 IMPLEMENTED.add("injection-set")  # brief #1712 (ADR-0717)
 IMPLEMENTED |= {"device-matrix", "design"}  # brief #2178 (ADR-0902)
 IMPLEMENTED.add("device-results")  # brief #2179 (ADR-0903)
+IMPLEMENTED |= {"ai-feature", "ai-fallbacks"}  # brief #2359 (ADR-0974)
 # a sample with no architecture record has no merged foundation (brief #1590, Q-1590-3)
 NOT_FOUNDED = "not run tests-first: no foundation yet\n"
 FOUNDATION_STEPS = ("tests-first", "prompt-injection-set")  # brief #1712 (ADR-0717)
+FOUNDATION_STEPS += ("ai-record", "fallbacks-tested")  # brief #2359 (ADR-0974)
 
 
 def _project(tmp_path: Path, work_type: str | None) -> Path:
