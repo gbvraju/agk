@@ -69,6 +69,7 @@ SINGLES = {
     "docs/runbooks/actions-blocked.md",
     "docs/runbooks/leaked-secret.md",
     "docs/runbooks/red-default-branch.md",
+    "config/check-gates.txt",  # brief #2365 (ADR-0980)
     "config/ci-tools.txt",
     "config/domain-signals.toml",  # brief #1936 (ADR-0805)
     "config/domains/field-service.toml",  # brief #1935 (ADR-0804)
@@ -104,6 +105,7 @@ SINGLES = {
     "config/parts/needs.toml",  # brief #2068 (ADR-0858)
     "config/parts/node.toml",  # brief #2069 (ADR-0859)
     "config/parts/python-pyproject.toml",  # brief #2069 build (b2) (ADR-0869)
+    "config/playbook-roles.toml",  # brief #2365 (ADR-0980)
     "config/playbooks/ai-feature.toml",
     "config/playbooks/api-service.toml",
     "config/playbooks/cloud-migration.toml",
