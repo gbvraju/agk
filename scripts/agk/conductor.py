@@ -2386,8 +2386,9 @@ def reprove_record(
     finally:
         git_code(root, "worktree", "remove", "--force", str(scratch))
         git_code(root, "worktree", "prune")
-        with contextlib.suppress(OSError):
-            text.unlink(missing_ok=True)
+        for done in (text, comments_file(scratch)):
+            with contextlib.suppress(OSError):
+                done.unlink(missing_ok=True)
         shutil.rmtree(home, ignore_errors=True)
 
 
@@ -2422,6 +2423,9 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
         saved, why = save_old(root, old, (number, carry, text))
         if why is not None:
             return none_line(why)
+    given = brief_comments(root, scratch, body)
+    if given is False:
+        return none_line(COMMENTS_UNREAD)
     git_code(root, "worktree", "remove", "--force", str(scratch))
     fetch = ["fetch", "-q", "origin", f"refs/pull/{number}/head"]
     made = [*common.CHECKOUT, "worktree", "add", "-q", "--detach", str(scratch), new]
@@ -2433,6 +2437,7 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     kit = kit_root.kit_dir(scratch)
     quick = ["--quick"] if has_testing(scratch) else []  # brief #2217 answer 3: else the full run
     run = [sys.executable, str(kit / "prepush.py"), *quick, "--record", "--body", str(text)]
+    run += ["--brief-comments", str(given)] if given else []
     run += ["--carry-scan", carry] if carry else []
     code, out = reprove_run([*sandbox, *run], scratch)
     record = shared / "agk-evidence" / f"{new}.json"
@@ -2450,6 +2455,33 @@ def record_in(root, scratch, text, home, shared, facts: tuple) -> tuple[str, str
     line = f"{new} {agrees[-1]} {note}" + (f" {CARRIED_NOTE}" if carry else "") + saved
     data = record.read_text(encoding="utf-8").rstrip("\n")
     return f"{evidence[-1]}\nLocal evidence: {line}\n\n```json\n{data}\n```", line
+
+
+COMMENTS_UNREAD = "the brief's comments cannot be read"
+
+
+def comments_file(scratch: Path) -> Path:
+    """The file beside the scratch worktree that holds the brief's comments (brief #2353)."""
+    return scratch.with_name(f"{scratch.name}.comments.json")
+
+
+def brief_comments(root, scratch: Path, body: str) -> Path | None | bool:
+    """Brief #2353 answer 1 (ADR-0973): the head's prepush runs under `env -i`, where no GitHub
+    sign-in reaches its read of the brief's comments, so the conductor reads them first with
+    `prepush.github_comments`, outside the sandbox, and writes them to a regular file the run gets
+    as `--brief-comments`. Returns that file; None when the body names no brief (no read, no
+    option); False when the read fails (the re-prove ends `none`, never a pass)."""
+    import prepush  # read only here: the brief line and the read of prepush itself
+
+    number = prepush.brief_number(body)
+    if number is None:
+        return None
+    found = prepush.github_comments(Path(root), number)
+    if found is None:
+        return False
+    path = comments_file(scratch)
+    path.write_text(json.dumps(found), encoding="utf-8")
+    return path
 
 
 SAVED_LINE = re.compile(r"evidence: record saved from (.+), record ([0-9a-f]{12})")
