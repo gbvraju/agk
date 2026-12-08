@@ -1,0 +1,1 @@
+- Gates: the `layers` step reads TypeScript and JavaScript imports, relative ones and the root `tsconfig.json` path aliases, so a Node web or mobile project has its layer directions checked instead of `not run` (brief #2362)
