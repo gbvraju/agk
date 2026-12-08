@@ -1080,6 +1080,15 @@ the light merge of the old head and the default branch (`session_plan.light_merg
 records it as `["carried", <old head>, <record sha12>]`; `evidence.py check` accepts it on the same proof, and the merger
 still needs every required check green on GitHub for that head (brief #2201, ADR-0913).
 
+When the shared folder lacks that old record, the conductor first runs
+`python3 scripts/agk/evidence.py save --head <old head> --pr N --body FILE`: it reads the old record as `check --pr`
+does (the note of the head, then the newest trusted `Evidence record:` comment of exactly that head; in personal mode
+the note only), checks those bytes as `check` does and, only when the check agrees, writes the same bytes to the folder,
+never over a file already there, printing `evidence: record saved from <channel>, record <sha12>`. The carried line
+then ends `(secret scan carried) (old record saved from <channel>)`; a save that differs or fails gives
+`Local evidence: none (the old head's record cannot be saved: <option or setting>)` and the record-only builder follows
+(brief #2335, ADR-0966).
+
 ## Actions minutes
 
     python3 scripts/agk/minutes.py [--json | --line] [--repo OWNER/REPO] [--today YYYY-MM-DD] [--api-dir DIR]
