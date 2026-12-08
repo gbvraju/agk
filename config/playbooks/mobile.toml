@@ -4,28 +4,86 @@
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
 format = 1
 work_type = "mobile"
-title = "The mobile gates on the usual flow: a device and simulator matrix, an offline state for every screen and the owner's store signing"
+title = "Foundation, then screens, then UI and services in two lanes, then device runs; four layers, a test map and the mobile gates"
 heavy_steps = []
 evidence = [
   "the device and simulator matrix file and its results",
   "the screen inventory with the offline state of each screen",
   "the owner's record of the store signing",
+  "the screen inventory with the purpose and the denied state of each phone permission",
 ]
-lanes = []
 
+# SPEC-0038 rule 10 by amendment 302 (brief #2361, ADR-0976): the web-app's depth for a phone app.
 [[phases]]
-name = "build"
+name = "foundation"
 order = 1
 after = []
 
-[split]
-brief_order = ["foundation", "build"]
-depends_on = []
+[[phases]]
+name = "screens"
+order = 2
+after = ["foundation"]
 
+[[phases]]
+name = "ui"
+order = 3
+after = ["screens"]
+
+[[phases]]
+name = "services"
+order = 3
+after = ["screens"]
+
+[[phases]]
+name = "device"
+order = 4
+after = ["ui", "services"]
+
+[split]
+brief_order = ["foundation", "screens", "ui", "services", "device"]
+depends_on = [
+  ["ui", "screens"],
+  ["services", "screens"],
+  ["device", "ui"],
+  ["device", "services"],
+]
+
+[[lanes]]
+name = "ui"
+kinds = ["ui"]
+
+[[lanes]]
+name = "services"
+kinds = ["services"]
+
+# A suggestion the foundation build writes only where the project has no map (Q-1208f-2: a common
+# app shape; a project of another shape changes the paths in its own pack, never weakening a gate).
 [testing]
 profile = "balanced"
-always_full = []
-map = []
+always_full = ["src/platform/**"]
+map = [
+  { code = "app/**", tests = "tests/ui/**" },
+  { code = "src/ui/**", tests = "tests/ui/**" },
+  { code = "src/features/**", tests = "tests/features/**" },
+  { code = "src/data/**", tests = "tests/data/**" },
+  { code = "src/platform/**", tests = "tests/platform/**" },
+]
+
+# SPEC-0072 rule 5: `platform` holds native modules and device services (the microphone, an
+# on-device model); the stack record still chooses the stack (SPEC-0077 rule 7).
+[architecture]
+layers = [
+  { name = "ui", paths = ["app/**", "src/ui/**"] },
+  { name = "features", paths = ["src/features/**"] },
+  { name = "data", paths = ["src/data/**"] },
+  { name = "platform", paths = ["src/platform/**"] },
+]
+allow = [
+  { from = "ui", to = "features" },
+  { from = "features", to = "data" },
+  { from = "features", to = "platform" },
+  { from = "data", to = "platform" },
+]
 
 [[gates]]
 id = "device-matrix"
@@ -49,6 +107,13 @@ step = "design"
 owner_only = false
 
 [[gates]]
+id = "permission-states"
+kind = "check"
+text = "Permission states: each phone permission a screen of the inventory asks for names its purpose, and the screen has a drawn denied state."
+step = "permission-states"
+owner_only = false
+
+[[gates]]
 id = "store-signing"
 kind = "judgement"
 text = "Store signing, done and recorded by the owner alone."
@@ -57,6 +122,14 @@ owner_only = true
 [milestones]
 shape = "per-brief"
 batch_by = "not batched: one pull request per brief, as today"
+
+[[claims]]
+text = "UI and services are built in parallel lanes after the screens, so a feature is expected to finish sooner than when the two are built one after the other."
+basis = "expected"
+
+[[claims]]
+text = "A drawn denied state for every phone permission finds a missing path before the screen is built, so fewer fix briefs are expected to chase one later."
+basis = "expected"
 
 [[claims]]
 text = "An offline state listed for every screen of the inventory finds a missing offline path while the screen is built, so fewer fix briefs are expected to chase one later."

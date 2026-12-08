@@ -605,6 +605,7 @@ tests = [
   "tests/kit_dev/test_design_inventory.py", "tests/kit_dev/test_design_prototype.py",
   "tests/kit_dev/test_design_write.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_pr_bodies_kit.py",
   "tests/kit/test_design_inventory_update.py", "tests/kit/test_mobile_gates.py",
+  "tests/kit/test_playbook_mobile_depth.py",
 ]
 [[testing.map]]
 code = "scripts/agk/design_prototype.py"
@@ -1160,6 +1161,9 @@ tests = [
 code = "scripts/agk/gates/design.py"
 tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
+code = "scripts/agk/gates/permission_states.py"
+tests = ["tests/kit/test_playbook_mobile_depth.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/gates/device_matrix.py"
 tests = ["tests/kit/test_mobile_gates.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
@@ -1634,6 +1638,7 @@ tests = [
   "tests/kit/test_python_pack.py", "tests/kit/test_node_pack.py",
   "tests/kit_dev/test_engines_discovery.py", "tests/kit_dev/test_kit_manifest.py",
   "tests/kit_dev/test_stack_playbook.py", "tests/kit/test_mobile_gates.py", "tests/kit/test_device_run.py",
+  "tests/kit/test_playbook_mobile_depth.py",
 ]
 [[testing.map]]
 code = "config/core-rules.md"

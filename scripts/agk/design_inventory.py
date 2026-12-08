@@ -29,7 +29,10 @@ for an inventory pull request and is no problem (`waiting_requirements`, amendme
 rule and the screen, never a value. With `[delivery] work_type = "mobile"` every screen needs a
 `- State offline: yes`, never `n/a` (brief #2178, ADR-0902); `offline_problems(root)`, the one
 reader of that line, is also the mobile `offline-states` gate's `design` step, and in
-`mode = "adopt"` that gate's baseline holds it instead (SPEC-0072 rule 7). Files only: no
+`mode = "adopt"` that gate's baseline holds it instead (SPEC-0072 rule 7). A screen may carry
+`- Permission <name>: <purpose>` lines (brief #2361, ADR-0976); with `work_type = "mobile"` each
+needs a purpose and the screen a `- State denied: yes`, read by `permission_problems(root)`, also
+the `permission-states` gate's step, held the same way in `mode = "adopt"`. Files only: no
 network, no model, nothing written.
 """
 
@@ -65,6 +68,8 @@ OPTIONAL_SCREEN_FIELDS = ("Sources", "Inspiration")  # amendment 219; brief #218
 # brief #2178 (ADR-0902): a required state of every screen of a mobile project, drawn (`yes`)
 OFFLINE = "State offline"
 MOBILE = "mobile"
+PERMISSION = "Permission "  # brief #2361 (ADR-0976): `- Permission <name>: <purpose>`
+DENIED = "State denied"
 
 
 def _parts(text: str) -> dict[str, list[tuple[str, list[str]]]]:
@@ -178,7 +183,7 @@ def _screen_problems(sections: list[tuple[str, list[str]]], out: list[str]) -> N
         found = _fields(heading, lines, out)
         for name in found:
             allowed = name in SCREEN_FIELDS or name in OPTIONAL_SCREEN_FIELDS
-            if not allowed and not name.startswith("State "):
+            if not allowed and not name.startswith(("State ", PERMISSION)):
                 out.append(f"{heading}: a line is not a field of the inventory")
         for name in SCREEN_FIELDS:
             if name not in found:
@@ -294,6 +299,33 @@ def offline_problems(root: Path) -> list[str]:
     return out
 
 
+def permission_problems(root: Path) -> list[str]:
+    """Brief #2361 (ADR-0976, SPEC-0038 rule 10): one `<screen>: ...` per screen of the inventory
+    that asks a phone permission (`- Permission <name>: <purpose>`) with no purpose (empty, or
+    `n/a`), a name that is not a lower-case slug, or no drawn denied state (`- State denied: yes`,
+    never `n/a`: the person can always deny); [] with no inventory or no permission. It names the
+    screen, never a permission or a value."""
+    path = root / INVENTORY
+    if not path.is_file():
+        return []
+    out = []
+    for heading, lines in _parts(path.read_text(encoding="utf-8")).get("Screens", []):
+        fields = [(m.group(1).strip(), m.group(2).strip()) for m in map(FIELD.match, lines) if m]
+        asked = [(n[len(PERMISSION) :].strip(), v) for n, v in fields if n.startswith(PERMISSION)]
+        if not asked:
+            continue
+        if any(not SLUG.match(name) for name, _ in asked):
+            out.append(f"{heading}: a permission name is not a lower-case slug")
+        if any(not value or NOT_APPLICABLE.match(value) for _, value in asked):
+            out.append(f"{heading}: a permission has no purpose")
+        denied = [v for n, v in fields if n == DENIED]
+        if not denied:
+            out.append(f"{heading}: the state denied is missing")
+        elif denied[0] != "yes":
+            out.append(f"{heading}: the state denied is not yes (setting: work_type)")
+    return out
+
+
 def inventory_problems(root: Path) -> list[str]:
     """The rule 3 problems of `docs/design/inventory.md`; an empty list when it passes. A product
     requirement that waits for an inventory pull request (`waiting_requirements`) is none."""
@@ -310,7 +342,7 @@ def inventory_problems(root: Path) -> list[str]:
     _requirement_problems(parts.get("Requirements", []), known, names, out, waiting)
     _screen_problems(screens, out)
     if offline_required(root) and load_config(root)["mode"] != "adopt":
-        out += [p for p in offline_problems(root) if p not in out]
+        out += [p for p in offline_problems(root) + permission_problems(root) if p not in out]
     found = [f"rule 3: {INVENTORY}: {problem}" for problem in out]
     if not screens and {"yes", "open"} & {value for _, value in discovery_screens(root)}:
         found.append(

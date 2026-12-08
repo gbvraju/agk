@@ -60,6 +60,7 @@ def test_exactly_the_mobile_gates_of_rule_10() -> None:
         "device-matrix",
         "device-matrix-results",
         "offline-states",
+        "permission-states",  # brief #2361 (ADR-0976, amendment 302)
         "store-signing",
     }
     # a device and simulator matrix: a check of its step since ADR-0902 (brief #2178)
@@ -99,6 +100,7 @@ def test_check_gates_name_a_step_and_judgement_gates_none() -> None:
         "device-matrix": "device-matrix",
         "device-matrix-results": "device-results",  # brief #2179 (ADR-0903)
         "offline-states": "design",
+        "permission-states": "permission-states",  # brief #2361 (ADR-0976)
     }
     assert all("reason" not in g for g in checks.values())
     assert all("step" not in g for g in by_id.values() if g["kind"] == "judgement")
@@ -110,18 +112,17 @@ def test_no_governance_step_is_added_for_the_check_gates() -> None:
 
 
 def test_the_shape_is_one_brief_at_a_time() -> None:
-    # rule 10 gives mobile gates only: no phase order, lane or milestone shape is invented
+    # amendment 302 (brief #2361, ADR-0976) gives mobile its phases, lanes and map; their detail is
+    # in test_playbook_mobile_depth.py; the milestone shape stays one brief at a time
     playbook = data()
-    assert [p["name"] for p in playbook["phases"]] == ["build"]
-    assert playbook["phases"][0]["after"] == []
-    assert playbook["split"]["brief_order"] == ["foundation", "build"]  # SPEC-0072 rule 4
-    assert playbook["split"]["depends_on"] == []
-    assert playbook["lanes"] == []
+    assert [p["name"] for p in playbook["phases"]][0] == "foundation"
+    assert playbook["split"]["brief_order"][0] == "foundation"  # SPEC-0072 rule 4
+    assert [lane["name"] for lane in playbook["lanes"]] == ["ui", "services"]
     assert playbook["milestones"]["shape"] == "per-brief"
     assert playbook["heavy_steps"] == []
     testing = playbook["testing"]
     assert testing["profile"] == "balanced"
-    assert testing["always_full"] == [] and testing["map"] == []
+    assert testing["map"] and testing["always_full"] == ["src/platform/**"]
 
 
 def test_the_evidence_names_the_gates_records() -> None:
