@@ -124,21 +124,21 @@ def test_the_four_rag_app_gates_of_rule_10() -> None:
         "version-pinning",
         "privacy-review",
     }
-    # the three checks are judgement with a reason since ADR-0666 (SPEC-0072 rule 3, brief #1586)
+    # the three checks run as the `ai-feature` step since brief #2363 (ADR-0978; ADR-0666 before)
     # a versioned evaluation set (a version line and invented data only)
-    assert gates["evaluation-set"]["kind"] == "judgement"
+    assert (gates["evaluation-set"]["kind"], gates["evaluation-set"]["step"]) == ("check", "ai-feature")
     assert "version" in gates["evaluation-set"]["text"]
     assert "invented" in gates["evaluation-set"]["text"]
     # a quality bar for retrieval and for answers: check that both are declared as numbers,
     # judgement that the recorded run meets them
-    assert gates["quality-bars"]["kind"] == "judgement"
+    assert (gates["quality-bars"]["kind"], gates["quality-bars"]["step"]) == ("check", "ai-feature")
     assert "retrieval" in gates["quality-bars"]["text"]
     assert "answers" in gates["quality-bars"]["text"]
     assert "numbers" in gates["quality-bars"]["text"]
     assert gates["quality-bars-met"]["kind"] == "judgement"
     assert "run" in gates["quality-bars-met"]["text"]
     # prompt and model version pinning (exact versions, no floating alias)
-    assert gates["version-pinning"]["kind"] == "judgement"
+    assert (gates["version-pinning"]["kind"], gates["version-pinning"]["step"]) == ("check", "ai-feature")
     assert "exact" in gates["version-pinning"]["text"]
     assert "alias" in gates["version-pinning"]["text"]
     # a privacy review of the corpus: judgement

@@ -4,8 +4,9 @@ REQ-045 AC6. `config/playbooks/voice-agent.toml` passes the playbook check, and
 `check_playbooks.py` passes with twelve playbooks. It holds exactly the voice-agent gates of rule
 10: a latency budget, `check` that it is declared and `judgement` that a recorded run meets it; an
 ASR/TTS evaluation set, `check` (the set exists with a version line); and barge-in and fallback
-scenarios, `check` (each scenario is listed and the map names its tests). Each check gate names
-the step a later build adds; this build adds none (brief #786 answer 2). Nothing beyond the gates
+scenarios, `check` (each scenario is listed and the map names its tests). The latency budget and
+the evaluation set run as the `ai-feature` step (brief #2363); the scenarios stay a judgement with
+a reason (ADR-0666). Nothing beyond the gates
 is invented, every speed claim is `expected`, and the file names no vendor, product or tool (brief
 #786 answer 1). It is shipped verbatim. Reads committed files only: no network.
 """
@@ -23,9 +24,10 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 REL = "config/playbooks/voice-agent.toml"
 PLAYBOOK = KIT_ROOT / REL
 SCRIPTS = KIT_ROOT / "scripts" / "agk"
-# SPEC-0072 rule 3 (ADR-0666, brief #1586): these checks are restated as judgement with a reason
-RESTATED = {"latency-budget", "asr-tts-evaluation-set", "barge-in-fallback-scenarios"}
-CHECKS: set[str] = set()
+# SPEC-0072 rule 3 (ADR-0666, brief #1586): this check is restated as judgement with a reason
+RESTATED = {"barge-in-fallback-scenarios"}
+# brief #2363 (ADR-0978): these run as the one `ai-feature` step
+CHECKS = {"latency-budget", "asr-tts-evaluation-set"}
 JUDGEMENTS = {"latency-budget-met", *RESTATED}
 
 
@@ -80,7 +82,7 @@ def test_exactly_the_voice_agent_gates_of_rule_10() -> None:
 
 def test_every_check_gate_names_its_step_and_no_judgement_gate_does() -> None:
     by_id = gates()
-    assert {gid: by_id[gid]["step"] for gid in CHECKS} == {gid: gid for gid in CHECKS}
+    assert {gid: by_id[gid]["step"] for gid in CHECKS} == {gid: "ai-feature" for gid in CHECKS}
     assert all("step" not in by_id[gid] for gid in JUDGEMENTS)
 
 

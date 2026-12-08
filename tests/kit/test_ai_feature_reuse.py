@@ -120,8 +120,8 @@ def test_a_complete_record_passes(work_type: str, record: str, ids, tmp_path: Pa
     [
         (
             "quality-bars",
-            "Quality bar: answer faithfulness >= 0.9\n",
-            "",
+            "Quality bar: answer faithfulness >= 0.9",
+            "Quality bar: faithfulness >= 0.9",
             "BAR_FOR",
             "Quality bar answer",
         ),
@@ -133,12 +133,12 @@ def test_a_complete_record_passes(work_type: str, record: str, ids, tmp_path: Pa
             "VERSION",
             "Model",
         ),
-        ("version-pinning", "Prompt: prompts/answer.md 1.0.2\n", "", "LINE", "Prompt"),
+        ("version-pinning", "Prompt: prompts/answer.md 1.0.2\n", "", "GATE_LINE", "Prompt"),
         (
             "evaluation-set",
             f"Evaluation set: {RAG_SET}\nQuality bar: ret",
             "Quality bar: ret",
-            "LINE",
+            "GATE_LINE",
             "Evaluation set",
         ),
     ],
@@ -165,7 +165,7 @@ def test_an_evaluation_set_with_no_version_line_fails(tmp_path: Path, capsys) ->
 @pytest.mark.parametrize(
     ("gate", "old", "new", "rule", "key"),
     [
-        ("latency-budget", "Latency p95 ms: 700\n", "", "LINE", "Latency p95 ms"),
+        ("latency-budget", "Latency p95 ms: 700\n", "", "GATE_LINE", "Latency p95 ms"),
         (
             "latency-budget",
             "Latency p95 ms: 700",
@@ -173,7 +173,13 @@ def test_an_evaluation_set_with_no_version_line_fails(tmp_path: Path, capsys) ->
             "NUMBER",
             "Latency p95 ms",
         ),
-        ("asr-tts-evaluation-set", f"Evaluation set: {VOICE_SET}\n", "", "LINE", "Evaluation set"),
+        (
+            "asr-tts-evaluation-set",
+            f"Evaluation set: {VOICE_SET}\n",
+            "",
+            "GATE_LINE",
+            "Evaluation set",
+        ),
     ],
 )
 def test_a_missing_budget_or_set_fails_a_voice_agent_project(
@@ -181,7 +187,9 @@ def test_a_missing_budget_or_set_fails_a_voice_agent_project(
 ) -> None:
     """REQ-079: brief #2363 answers 2 and 7 (voice-agent fails through the step)."""
     root = _project(tmp_path, "voice-agent", VOICE.replace(old, new))
-    assert _lines(root, capsys, (gate,)) == [_fail(gate, getattr(ai_feature, rule), key)]
+    lines = _lines(root, capsys, (gate,))
+    assert _fail(gate, getattr(ai_feature, rule), key) in lines
+    assert all(ln.startswith(f"FAIL gates: {gate}: ") for ln in lines)
 
 
 @pytest.mark.parametrize("kind", ["speech-recognition", "speech-output"])
