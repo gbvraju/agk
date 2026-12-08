@@ -156,34 +156,18 @@ def test_req079_an_undecodable_file_is_unread(tmp_path, capsys) -> None:
     assert "(path class: frontend/**)" in out
 
 
-MOBILE_LAYERS = """
-[architecture]
-layers = [
-  { name = "screens", paths = ["src/screens/**"] },
-  { name = "state", paths = ["src/state/**"] },
-  { name = "services", paths = ["src/services/**"] },
-  { name = "contracts", paths = ["src/contracts/**"] },
-]
-allow = [
-  { from = "screens", to = "state" },
-  { from = "state", to = "services" },
-  { from = "services", to = "contracts" },
-]
-"""
-
-
 def test_req079_a_mobile_layer_set_is_enforced(tmp_path, capsys) -> None:
+    """Brief #2361 (ADR-0976): the shipped mobile layers, `ui` to `features` to `data` and
+    `platform`; `ui` to `data` is not allowed."""
     root = project(tmp_path, work_type="mobile")
-    with (root / "config/playbooks/mobile.toml").open("a", encoding="utf-8") as fh:
-        fh.write(MOBILE_LAYERS)
-    write(root, "src/services/api.ts", "import { Shape } from '../contracts/shape';\n")
-    write(root, "src/contracts/shape.ts", "export type Shape = { site: string };\n")
-    write(root, "src/state/store.ts", "import { api } from '../services/api';\n")
-    write(root, "src/screens/Home.tsx", "import { store } from '../state/store';\n")
+    write(root, "src/platform/mic.ts", "export type Mic = { on: boolean };\n")
+    write(root, "src/data/notes.ts", "import { Mic } from '../platform/mic';\n")
+    write(root, "src/features/record.ts", "import { notes } from '../data/notes';\n")
+    write(root, "src/ui/Home.tsx", "import { record } from '../features/record';\n")
     assert run(root, capsys) == (0, "ok layers\n")
-    write(root, "src/screens/Home.tsx", "import { api } from '../services/api';\n")
+    write(root, "src/ui/Home.tsx", "import { notes } from '../data/notes';\n")
     code, out = run(root, capsys)
-    assert code == 1 and "(path class: src/screens/**; layers: screens to services)" in out
+    assert code == 1 and "(path class: src/ui/**; layers: ui to data)" in out
 
 
 def test_req079_adopt_counts_each_file_for_the_baseline(tmp_path) -> None:

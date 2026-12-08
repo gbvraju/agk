@@ -821,8 +821,10 @@ The mobile steps (brief #2178, ADR-0902; `mobile`): `device_matrix.py` (gate `de
 emulator or simulator or device |`, and fails a missing file, fewer than two Android sizes, no iOS row while an `ios/`
 folder exists, and a row of an unknown platform or kind, naming the column. `design.py` (gate `offline-states`) fails a
 screen of `docs/design/inventory.md` with no `- State offline: yes`; with `[delivery] work_type = "mobile"` the inventory
-check of `check_design.py` requires it too and refuses `n/a`. Both count per file, so an adopted project's first run
-holds them on its baseline. `device_results.py` (gate `device-matrix-results`, brief #2179, ADR-0903) reads
+check of `check_design.py` requires it too and refuses `n/a`. `permission_states.py` (gate `permission-states`, brief
+#2361, ADR-0976) fails a screen whose `- Permission <name>: <purpose>` line has no purpose, or that asks a permission and
+has no `- State denied: yes`; the inventory check requires the same for a mobile project. Each counts per file, so an
+adopted project's first run holds them on its baseline. `device_results.py` (gate `device-matrix-results`, brief #2179, ADR-0903) reads
 `docs/test/device-results.md` and fails a missing or stale file (its `Matrix:` digest is not the matrix's), a matrix row
 with no result and a `fail` row; a `not run` row is a warning and fails only on a release run. The data model is `docs/data-model.md`
 from `kit/templates/data-model.md`, and `check_plan.py` refuses a `Kind: back-end` brief that does not depend on the
