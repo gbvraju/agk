@@ -123,7 +123,7 @@ def test_req079_comments_and_template_strings_are_not_read(tmp_path, capsys) -> 
         "// import { db } from '../backend/db';\n"
         "/* const d = require('../backend/db'); */\n"
         "const s = `import '../backend/db'`;\n"
-        "const t = \"don't\";\n"
+        'const t = "don\'t";\n'
     )
     write(root, "frontend/note.ts", body)
     assert run(root, capsys) == (0, "ok layers\n")

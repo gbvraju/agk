@@ -258,11 +258,16 @@ def test_no_product_file_in_scope_is_not_run(
 def test_unset_project_lint_paths_names_the_layers_key(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """REQ-079: brief #1837 answer 3 (unset: the layers' paths)."""
+    """REQ-079: brief #1837 answer 3 (unset: the layers' paths); brief #2362 (ADR-0977): the
+    layers step now reads Node, so adopted layers that hold no file fail it (ADR-0767)."""
     root = node_sample(tmp_path)
     (root / "frontend" / "greet.ts").unlink()
     code, out = gates(root, capsys)
-    assert code == 0, out
+    fails = [ln for ln in out.splitlines() if ln.startswith("FAIL")]
+    assert code == 1 and fails == [
+        "FAIL gates: layers: SPEC-0072 rule 5: no source file is in any layer"
+        " (key: architecture.layers)"
+    ], out
     assert "not run standards node: no product file in scope (key: architecture.layers)" in out
 
 
