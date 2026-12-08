@@ -775,6 +775,16 @@ from 251 on whose item has no `Class:` line, or a class its text contradicts. Ex
 
 ## Playbook gates
 
+`python3 scripts/agk/check_playbooks.py --floor [--root DIR]` lists each playbook below the depth floor of its role, `floor
+<file> <count>` (with `(held)` at or under its line of `config/agk-baseline/playbook-floor.txt`), then `ok floor (<n> playbooks,
+<m> below the floor, held)` or one `FAIL playbooks:` line per item of a playbook whose count rose (SPEC-0072 rule 2 by amendment
+303; brief #2365, ADR-0980). The role is a playbook's own `role` key (`shape`, `capability` or `base`), else its row of
+`config/playbook-roles.toml` in the kit or for a pack's playbook. A `shape` starts `[split] brief_order` with `foundation`, has
+three or more phases, two or more layers with an `allow` direction, each layer path a `[testing] map` code, a registry step for
+every check gate and no `judgement` gate whose id `config/check-gates.txt` lists; a `capability` has its steps and three or more
+`[[discovery]]` items; a `base` is exempt. The plain `check_playbooks.py` (the `playbooks` step) fails the same rises and warns
+once with the count of held playbooks; an adopted project's first run writes its baseline.
+
 `python3 scripts/agk/run_gates.py [--baseline] [--root DIR]` runs, from `check_playbooks.py` once the playbooks pass (so inside
 `make governance` and the `governance` job, with no workflow change; Q-1586-3), the `step` of each
 `kind = "check"` gate of the playbook that `[delivery] work_type` names, composed with `default.toml` (or `default.toml` alone

@@ -1,0 +1,6 @@
+config/playbooks/api-service.toml 1
+config/playbooks/cloud-migration.toml 2
+config/playbooks/data-pipeline.toml 4
+config/playbooks/mcp-server.toml 5
+config/playbooks/multi-agent.toml 5
+config/playbooks/rag-app.toml 1

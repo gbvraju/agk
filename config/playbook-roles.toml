@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# The role of every shipped playbook (SPEC-0072 rule 2 by amendment 303; brief #2365, ADR-0980):
+# a `shape` is a product kind, held to web-app's depth; a `capability` is a module a shape adds;
+# a `base` is exempt. check_playbooks.py fails a shipped playbook missing from this table.
+default = "base"
+pilot = "base"
+web-app = "shape"
+mobile = "shape"
+api-service = "shape"
+data-pipeline = "shape"
+rag-app = "shape"  # Q-1208i-1: a product of its own; one that only adds retrieval takes ai-feature
+mcp-server = "shape"
+multi-agent = "shape"
+cloud-migration = "shape"
+ai-feature = "capability"
+voice-agent = "capability"

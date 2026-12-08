@@ -438,7 +438,7 @@ tests = [
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_check_playbooks.py", "tests/kit/test_delivery_declaration.py", "tests/kit/test_check_domains.py",
   "tests/kit/test_domain_compose.py", "tests/kit/test_standards_stack.py", "tests/kit/test_check_packs.py",
-  "tests/kit/test_check_parts_catalogue.py",
+  "tests/kit/test_check_parts_catalogue.py", "tests/kit/test_playbook_floor.py",
 ]
 [[testing.map]]
 code = "scripts/agk/check_pr_body.py"
@@ -1064,7 +1064,7 @@ tests = [
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_check_playbooks.py", "tests/kit/test_delivery_declaration.py",
   "tests/kit/test_playbook_split.py", "tests/kit/test_node_pack.py", "tests/kit/test_playbook_standard.py",
-  "tests/kit/test_pack_playbook_source.py",
+  "tests/kit/test_pack_playbook_source.py", "tests/kit/test_playbook_floor.py",
 ]
 [[testing.map]]
 code = "scripts/agk/plugin_snapshot.py"
@@ -1655,8 +1655,17 @@ tests = [
   "tests/kit/test_python_pack.py", "tests/kit/test_node_pack.py",
   "tests/kit_dev/test_engines_discovery.py", "tests/kit_dev/test_kit_manifest.py",
   "tests/kit_dev/test_stack_playbook.py", "tests/kit/test_mobile_gates.py", "tests/kit/test_device_run.py",
-  "tests/kit/test_playbook_mobile_depth.py",
+  "tests/kit/test_playbook_mobile_depth.py", "tests/kit/test_playbook_floor.py",
 ]
+[[testing.map]]
+code = "config/playbook-roles.toml"
+tests = ["tests/kit/test_playbook_floor.py", "tests/kit/test_parity.py"]
+[[testing.map]]
+code = "config/check-gates.txt"
+tests = ["tests/kit/test_playbook_floor.py", "tests/kit/test_parity.py"]
+[[testing.map]]
+code = "config/agk-baseline/playbook-floor.txt"
+tests = ["tests/kit/test_playbook_floor.py"]
 [[testing.map]]
 code = "config/core-rules.md"
 tests = [

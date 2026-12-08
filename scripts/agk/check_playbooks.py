@@ -52,6 +52,16 @@ The one composition (SPEC-0074 rule 4; REQ-081 AC2; brief #1936, ADR-0805): `com
 layers that `check_domains.compose` gives, the playbook's and then each pack of `[domain] packs`,
 so a pack gate restated weaker is the same `rule 21:` line naming the pack's file and the key; the
 order of `default`, the modules and the playbook is unchanged (Q-D74B-3).
+
+The depth floor (SPEC-0072 rule 2 by amendment 303; REQ-079; brief #2365, ADR-0980): a playbook's
+role is its own `role` key, else its row of `config/playbook-roles.toml`; with the table present a
+shipped playbook with no role fails. A `shape` starts `[split] brief_order` with `foundation`, has
+three or more phases, two or more layers and an `allow` direction, each layer path a `[testing] map`
+code, a registry step for every check gate and no `judgement` gate whose id `config/check-gates.txt`
+lists; a `capability` has a registry step for every check gate and three or more `[[discovery]]`
+items; a `base` is exempt. The floor is on the files, never composed. Each playbook below its floor
+is held at its count on `config/agk-baseline/playbook-floor.txt` (written when missing in
+`mode = "adopt"`) and fails only when the count rises; `--floor` lists each with its count.
 """
 
 from __future__ import annotations
@@ -67,12 +77,16 @@ import kit_root
 import packs
 import playbook_format
 from common import repo_root, run, utf8_output
-from gates import pins
+from gates import baseline, pins
 
 NAME = "playbooks"
 CHECK, JUDGEMENT = playbook_format.GATE_KINDS
 STANDARDS = "config/standards.toml"  # brief #1974 (ADR-0817): the stack-keyed entries
 FILE_KEYS = {**playbook_format.STANDARD_KEYS, "runtime": playbook_format.STR}
+ROLES = "config/playbook-roles.toml"  # brief #2365 (ADR-0980): the role of every shipped playbook
+CHECK_GATES = "config/check-gates.txt"  # the gate ids the specs mark `check`
+FLOOR = "playbook-floor"  # its baseline: config/agk-baseline/playbook-floor.txt
+MIN_PHASES, MIN_LAYERS, MIN_DISCOVERY = 3, 2, 3  # Q-1208i-2: web-app's shape at its minimum
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -357,6 +371,146 @@ def standard(path: Path, root: Path) -> tuple[dict[str, Any], list[dict[str, Any
     return architecture, list(packs.values()), problems
 
 
+def _check_ids(root: Path) -> set[str]:
+    try:
+        lines = kit_root.kit_file(Path(root), CHECK_GATES).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError, kit_root.Refused):
+        return set()  # a missing list is an empty one; the declaration names a refused layout
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+def _has_step(step: object) -> bool:
+    """A step in the runner's registry form whose module file is present (brief #2365 answer 7)."""
+    import run_gates  # here: the runner imports this module
+
+    if not isinstance(step, str) or not run_gates.STEP.match(step):
+        return False
+    return (run_gates.REGISTRY / f"{step.replace('-', '_')}.py").is_file()
+
+
+def _tables(value: object) -> list[dict[str, Any]]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def floor(path: Path, root: Path, role: str) -> list[str]:
+    """Amendment 303: the floor items of `role` the playbook at `path` misses, one line each,
+    naming the rule, the file and the key (a gate by its id, a kit name), never a value."""
+    if role not in ("shape", "capability"):
+        return []
+    data = _load(Path(path))
+    out = []
+    if role == "shape":
+        split = data.get("split")
+        order = split.get("brief_order") if isinstance(split, dict) else None
+        if not isinstance(order, list) or order[:1] != [playbook_format.FOUNDATION]:
+            out.append("`brief_order` does not start with `foundation` (key: split.brief_order)")
+        if len(_tables(data.get("phases"))) < MIN_PHASES:
+            out.append("fewer than three phases (key: phases)")
+        arch = data.get("architecture")
+        arch = arch if isinstance(arch, dict) else {}
+        layers = _tables(arch.get("layers"))
+        if len(layers) < MIN_LAYERS:
+            out.append("fewer than two layers (key: architecture.layers)")
+        if not _tables(arch.get("allow")):
+            out.append("no allowed direction between layers (key: architecture.allow)")
+        testing = data.get("testing")
+        testing = testing if isinstance(testing, dict) else {}
+        codes = {m.get("code") for m in _tables(testing.get("map"))}
+        paths = [p for layer in layers for p in layer.get("paths") or []]
+        if any(p not in codes for p in paths):
+            out.append("a layer path is not a `[testing] map` code (key: testing.map)")
+    check_ids = _check_ids(root) if role == "shape" else set()
+    for gate in _gates(data):
+        if gate.get("kind") == CHECK and not _has_step(gate.get("step")):
+            out.append(f"the gate {gate['id']} names no registry step (key: gates.step)")
+        elif gate.get("kind") == JUDGEMENT and gate["id"] in check_ids:
+            out.append(
+                f"the gate {gate['id']} is a check item shipped as a judgement (key: gates.kind)"
+            )
+    if role == "capability" and len(_tables(data.get("discovery"))) < MIN_DISCOVERY:
+        out.append("fewer than three `[[discovery]]` items (key: discovery)")
+    rel = f"{playbook_format.FOLDER}/{Path(path).name}"
+    return [f"{playbook_format.SPEC72}: {rel}: {line}" for line in out]
+
+
+def _roles(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
+    """The roles table, or None when the project has none; and its refusals, never a value."""
+    try:
+        file = kit_root.kit_file(Path(root), ROLES)
+    except kit_root.Refused:
+        return None, []  # the declaration names the setting (`layout`, the plugin root)
+    if not file.is_file():
+        return None, []
+    try:
+        table = tomllib.loads(file.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return {}, [f"rule 1: {ROLES}: the file is not TOML (path class: config/)"]
+    bad = any(v not in playbook_format.ROLES for v in table.values())
+    return table, [f"rule 1: {ROLES}: the role is refused (key: role)"] if bad else []
+
+
+def _assigned(root: Path, files: list[Path]) -> tuple[list[tuple[Path, str]], list[str]]:
+    """Each playbook with a sound role, and the problems of the roles (brief #2365 answers 1, 5, 6).
+    The table gives the role in the kit (it has `kit/manifest.json`) and of a pack's playbook; a
+    project's verbatim copy of a shipped playbook is the kit's, held by the kit's own governance."""
+    table, problems = _roles(root)
+    kit = (Path(root) / "kit" / "manifest.json").is_file()
+    out = []
+    for path in files:
+        rel = f"{playbook_format.FOLDER}/{path.name}"
+        own = _load(path).get("role")
+        by_table = kit or playbook_format._pack_layer(path, root) is not None
+        role = own if own is not None else (table or {}).get(path.stem) if by_table else None
+        shipped = path.stem in playbook_format.WORK_TYPES or path.stem == playbook_format.BASE
+        if role is None and table is not None and by_table and shipped:
+            problems.append(f"rule 1: {rel}: a shipped playbook has no role (key: role)")
+        elif own is not None and own not in playbook_format.ROLES:
+            problems.append(f"rule 1: {rel}: the role is refused (key: role)")
+        elif role in playbook_format.ROLES:
+            out.append((path, role))
+    return out, problems
+
+
+def floor_findings(root: Path, files: list[Path] | None = None) -> tuple[dict[str, int], list[str]]:
+    """Amendment 303: the count of each playbook below its floor, and the problems: the roles' and
+    the floor lines of each playbook whose count rose above its baseline line (SPEC-0072 rule 7)."""
+    root = Path(root)
+    files = playbook_format.playbooks(root) if files is None else files
+    assigned, problems = _assigned(root, files)
+    rows: dict[str, int] = {}
+    lines: dict[str, list[str]] = {}
+    for path, role in assigned:
+        found = floor(path, root, role)
+        if found:
+            rel = f"{playbook_format.FOLDER}/{path.name}"
+            rows[rel], lines[rel] = len(found), found
+    held = baseline.read(root, FLOOR)
+    if held is None and rows and baseline.adopted(root):
+        baseline.write(root, FLOOR, rows)  # answer 5: an adopted project's first run holds them
+        held = baseline.read(root, FLOOR)
+    held = held or {}
+    for rel, found in lines.items():
+        problems += found if rows[rel] > held.get(rel, 0) else []
+    return rows, list(dict.fromkeys(problems))
+
+
+def cmd_floor(root: Path) -> int:
+    """`--floor`: each playbook below its floor with its count, then the problems or `ok floor`."""
+    files = playbook_format.playbooks(root)
+    rows, problems = floor_findings(root, files)
+    held = baseline.read(root, FLOOR) or {}
+    for rel in sorted(rows):
+        mark = " (held)" if rows[rel] <= held.get(rel, 0) else ""
+        print(f"floor {rel} {rows[rel]}{mark}")
+    for line in problems:
+        print(f"FAIL {NAME}: {line}")
+    if problems:
+        return 1
+    n = len(_assigned(root, files)[0])
+    print(f"ok floor ({n} playbooks, {len(rows)} below the floor, held)")
+    return 0
+
+
 def findings(root: Path, files: list[Path] | None = None, domains: bool | None = None) -> list[str]:
     """The problems of the check: the given playbooks, or all of them, and the declaration; with
     all of them, or `domains`, the domain packs' too (SPEC-0074 rule 2, brief #1935, ADR-0804)."""
@@ -406,6 +560,8 @@ def cmd_check(root: Path) -> int:
     if chosen is not None and chosen not in files:
         files.append(chosen)
     found = findings(root, files, domains=True)
+    below, floor_problems = floor_findings(root, files)  # amendment 303 (brief #2365)
+    found = list(dict.fromkeys(found + floor_problems))
     for line in found:
         print(f"FAIL {NAME}: {line}")
     if found:
@@ -418,6 +574,12 @@ def cmd_check(root: Path) -> int:
         print(
             f"warn {NAME}: {len(missing)} stacks have no [[standards]] entry in any playbook: "
             "no pack for them yet (SPEC-0072 rule 2)",
+            file=sys.stderr,
+        )
+    if below:
+        print(
+            f"warn {NAME}: {len(below)} playbooks below the depth floor, held on "
+            f"{baseline.FOLDER}/{FLOOR}.txt (SPEC-0072 rule 2)",
             file=sys.stderr,
         )
     import check_domains
@@ -433,11 +595,14 @@ def cmd_check(root: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
+    floor_only = "--floor" in args
+    args = [a for a in args if a != "--floor"]
     root = Path(args[1]) if args[:1] == ["--root"] and len(args) == 2 else None
     if root is None and args:
-        print("usage: check_playbooks.py [--root DIR]", file=sys.stderr)
+        print("usage: check_playbooks.py [--root DIR] [--floor]", file=sys.stderr)
         return 2
-    return run(NAME, lambda: cmd_check(root or repo_root()))
+    command = cmd_floor if floor_only else cmd_check
+    return run(NAME, lambda: command(root or repo_root()))
 
 
 if __name__ == "__main__":

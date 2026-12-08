@@ -214,7 +214,9 @@ OPTIONAL_TOP: dict[str, str] = {
     "modules": STRS,
     "architecture": "table",  # SPEC-0072 rule 2
     "standards": TABLES,
+    "role": STR,  # SPEC-0072 rule 2 by amendment 303 (brief #2365, ADR-0980): the floor's role
 }
+ROLES = ("shape", "capability", "base")  # amendment 303: the roles of the depth floor
 # section -> (required keys, optional keys), each key with its type
 SECTIONS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "phases": ({"name": STR, "order": INT, "after": STRS}, {}),
@@ -848,6 +850,8 @@ def problems(path: Path, root: Path) -> list[str]:
     for key, kind in OPTIONAL_TOP.items():
         if key in data and not _is(data[key], kind):
             out.append(f"rule 2: {rel}: `{key}` has the wrong type")
+    if isinstance(data.get("role"), str) and data["role"] not in ROLES:
+        out.append(f"rule 1: {rel}: the role is refused (key: role)")  # never the value
     if _is(data.get("format"), INT) and data["format"] != FORMAT:
         out.append(f"rule 2: {rel}: `format` is not {FORMAT}")
     for section, (required, optional) in SECTIONS.items():
