@@ -373,9 +373,9 @@ def standard(path: Path, root: Path) -> tuple[dict[str, Any], list[dict[str, Any
 
 def _check_ids(root: Path) -> set[str]:
     try:
-        lines = (Path(root) / CHECK_GATES).read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        return set()
+        lines = kit_root.kit_file(Path(root), CHECK_GATES).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError, kit_root.Refused):
+        return set()  # a missing list is an empty one; the declaration names a refused layout
     return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
 
 
@@ -435,7 +435,10 @@ def floor(path: Path, root: Path, role: str) -> list[str]:
 
 def _roles(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """The roles table, or None when the project has none; and its refusals, never a value."""
-    file = Path(root) / ROLES
+    try:
+        file = kit_root.kit_file(Path(root), ROLES)
+    except kit_root.Refused:
+        return None, []  # the declaration names the setting (`layout`, the plugin root)
     if not file.is_file():
         return None, []
     try:
