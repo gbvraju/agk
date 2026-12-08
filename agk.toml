@@ -524,6 +524,7 @@ tests = ["tests/kit/test_ci_tools.py", "tests/kit/test_scanner_hygiene.py"]
 [[testing.map]]
 code = "scripts/agk/conductor.py"
 tests = [
+  "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_reprove_by_script.py",
   "tests/kit/test_watchdog_cleared_retry.py",
@@ -1089,6 +1090,7 @@ tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py"]
 [[testing.map]]
 code = "scripts/agk/prepush.py"
 tests = [
+  "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_prepush_lock_isolation.py",
   "tests/kit/test_batch.py", "tests/kit/test_evidence.py", "tests/kit/test_evidence_windows_tool.py",
