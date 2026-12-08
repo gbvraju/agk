@@ -20,7 +20,7 @@ an on-device budget, a fallback or what leaves the device.
 
 Follows: SPEC-0048 rule 23, a module is a shipped playbook another playbook names; SPEC-0074 rule 4, one composition.
 Lasting because: one module and one step serve any product shape, so a new use case adds no playbook (SPEC-0077 rule 2).
-Rejected: a gen AI playbook per use case (the class that left the gates in two playbooks); a kit model list (SPEC-0077 rule 7).
+Rejected: a gen AI playbook per use case (the class that left the gates in two playbooks); a kit model list (SPEC-0077 rule 7: a version is read when chosen)
 
 ## Items
 

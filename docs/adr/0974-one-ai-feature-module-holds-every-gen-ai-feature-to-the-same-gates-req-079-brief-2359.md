@@ -6,7 +6,7 @@
 - Related: ADR-0666, ADR-0682, ADR-0717, ADR-0902, SPEC-0038, SPEC-0048, SPEC-0072, SPEC-0073, SPEC-0074, SPEC-0077, REQ-079, brief #2359, plan #661
 - Requirements: REQ-079
 
-Protected classes: `config/`, `scripts/agk/`, `kit/`, `tests/kit/`, `agk.toml`, `docs/`
+Protected classes: `config/`, `scripts/agk/`, `kit/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`, `docs/`
 
 ## Context
 
@@ -38,6 +38,10 @@ data leaves the device. SPEC-0048 rule 23 already lets any playbook take a shipp
 4. **The gates.** `ai-record` and `fallbacks-tested` (check); `placement-confirmed`, `quality-bar-met` and `budgets-met`
    (judgement: the person's decision, and the recorded runs on the set and on the oldest device of the matrix).
 5. **Discovery.** Five grill items (SPEC-0073) in the one interview, each critical but the cost question.
+
+The work-type lists that must name every kind take it: `basics.NO_SKELETON`, `no_signal` of
+`config/stack-signals.toml` (a tree cannot show an AI feature), the verbatim list of `tests/kit_dev/test_kit_manifest.py`
+and the tests that count the shipped playbooks.
 
 No new `agk.toml` key; the one refusal of a setting is the existing `test_dirs` one. SPEC-0038 rules 1 and 10 gain the
 module by amendment 300; `rag-app.toml` and `voice-agent.toml` are unchanged (Q-1208c-2).

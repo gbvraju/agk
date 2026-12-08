@@ -67,7 +67,7 @@ def skipped(root: Path) -> str | None:
 
 
 def sections(text: str) -> list[list[tuple[str, str]]]:
-    """The `(key, value)` lines of each `## ` section, in order; text before the first is left out."""
+    """The `(key, value)` lines of each `## ` section, in order; text before the first is out."""
     out: list[list[tuple[str, str]]] = []
     for raw in text.splitlines():
         line = raw.strip()

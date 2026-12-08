@@ -2,7 +2,8 @@
 amendment 300 proposes; SPEC-0048 rule 23; SPEC-0072 rules 3 and 7; REQ-079).
 
 `config/playbooks/ai-feature.toml` is a work type and a module. Its `ai-record` gate runs the
-`ai-feature` step on `docs/ai/features.md`: a complete on-device, cloud and hybrid section each pass;
+`ai-feature` step on `docs/ai/features.md`: a complete on-device, cloud and hybrid section each
+pass;
 each missing line, a floating version, a value that is not a number, an evaluation set with no
 version line, a missing fallback case and two features in one section each fail naming the key,
 never a value. Its `fallbacks-tested` gate runs the `ai-fallbacks` step: no file under `tests/ai/`,
@@ -57,7 +58,8 @@ CLOUD = (
     + COMMON
     + "Cost per call usd: 0.002\n"
     + FALLBACKS.replace(
-        "low-memory -> summarise the first page only", "low-memory -> not applicable: runs in the cloud"
+        "low-memory -> summarise the first page only",
+        "low-memory -> not applicable: runs in the cloud",
     )
     + "Leaves the device: note text\n"
 )
@@ -87,7 +89,12 @@ def _project(
     shutil.copytree(KIT_ROOT / "config" / "playbooks", root / "config" / "playbooks")
     toml = f'mode = "init"\n{top}\n[delivery]\nwork_type = "{work_type}"\n\n{tail}'
     found = {"docs/architecture.md": "# Architecture\n"} if founded else {}
-    for rel, text in {"agk.toml": toml, "app/notes.py": "HOST = 'notes.example.com'\n", **found, **files}.items():
+    for rel, text in {
+        "agk.toml": toml,
+        "app/notes.py": "HOST = 'notes.example.com'\n",
+        **found,
+        **files,
+    }.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
     return root
@@ -107,7 +114,9 @@ def _offline(monkeypatch: pytest.MonkeyPatch) -> None:
 def _lines(root: Path, capsys: pytest.CaptureFixture[str]) -> list[str]:
     run_gates.main(["--root", str(root)])
     out = capsys.readouterr().out.splitlines()
-    return [ln for ln in out if ("ai-record" in ln or "fallbacks-tested" in ln) and "gates (" not in ln]
+    return [
+        ln for ln in out if ("ai-record" in ln or "fallbacks-tested" in ln) and "gates (" not in ln
+    ]
 
 
 def _record(root: Path, capsys, record: str) -> list[str]:
@@ -117,7 +126,9 @@ def _record(root: Path, capsys, record: str) -> list[str]:
 
 
 @pytest.mark.parametrize("section", [ON_DEVICE, CLOUD, HYBRID, ON_DEVICE + "\n" + CLOUD])
-def test_a_complete_section_of_each_placement_is_green(section: str, tmp_path: Path, capsys) -> None:
+def test_a_complete_section_of_each_placement_is_green(
+    section: str, tmp_path: Path, capsys
+) -> None:
     """REQ-079: brief #2359 answers 2 to 4 (on-device, cloud, hybrid, two sections)."""
     root = _project(tmp_path, {**GOOD, **TESTS})
     assert _record(root, capsys, section) == ["ok ai-record"]
@@ -143,16 +154,23 @@ def _fail(rule: str, key: str) -> str:
         ("Leaves the device: nothing\n", "Leaves the device"),
     ],
 )
-def test_each_missing_line_is_red_naming_the_key(line: str, key: str, tmp_path: Path, capsys) -> None:
+def test_each_missing_line_is_red_naming_the_key(
+    line: str, key: str, tmp_path: Path, capsys
+) -> None:
     """REQ-079: brief #2359 answers 2 and 3 (a section missing a line its placement needs)."""
     root = _project(tmp_path, {**GOOD, **TESTS})
     rule = ai_feature.PLACEMENT if key == "Placement" else ai_feature.LINE
     assert _record(root, capsys, ON_DEVICE.replace(line, "")) == [_fail(rule, key)]
 
 
-@pytest.mark.parametrize(("section", "key"), [(CLOUD, "Cost per call usd"), (HYBRID, "Cost per call usd"), (HYBRID, "Model size MB")])
-def test_a_line_only_some_placements_need_is_red_where_needed(section: str, key: str, tmp_path: Path, capsys) -> None:
-    """REQ-079: brief #2359 answers 2 and 8 (a hybrid needs both the cost and the on-device lines)."""
+@pytest.mark.parametrize(
+    ("section", "key"),
+    [(CLOUD, "Cost per call usd"), (HYBRID, "Cost per call usd"), (HYBRID, "Model size MB")],
+)
+def test_a_line_only_some_placements_need_is_red_where_needed(
+    section: str, key: str, tmp_path: Path, capsys
+) -> None:
+    """REQ-079: brief #2359 answers 2 and 8 (a hybrid needs the cost and the on-device lines)."""
     root = _project(tmp_path, {**GOOD, **TESTS})
     kept = "".join(ln + "\n" for ln in section.splitlines() if not ln.startswith(key))
     assert _record(root, capsys, kept) == [_fail(ai_feature.LINE, key)]
@@ -170,8 +188,10 @@ def test_a_line_only_some_placements_need_is_red_where_needed(section: str, key:
         ("prompts/summary.md 1.2.0", "prompts/summary.md latest", "Prompt"),
     ],
 )
-def test_a_version_that_is_not_exact_is_red(old: str, new: str, key: str, tmp_path: Path, capsys) -> None:
-    """REQ-079: brief #2359 answer 3 (`latest`, `*`, a range, a bare major), the value never named."""
+def test_a_version_that_is_not_exact_is_red(
+    old: str, new: str, key: str, tmp_path: Path, capsys
+) -> None:
+    """REQ-079: brief #2359 answer 3 (`latest`, `*`, a range, a bare major), never the value."""
     root = _project(tmp_path, {**GOOD, **TESTS})
     lines = _record(root, capsys, ON_DEVICE.replace(old, new))
     assert lines == [_fail(ai_feature.VERSION, key)]
@@ -188,7 +208,9 @@ def test_a_version_that_is_not_exact_is_red(old: str, new: str, key: str, tmp_pa
         ("Quality bar: rouge-l >= 0.42", "Quality bar: 0.42", "Quality bar"),
     ],
 )
-def test_a_value_that_is_not_a_number_is_red(old: str, new: str, key: str, tmp_path: Path, capsys) -> None:
+def test_a_value_that_is_not_a_number_is_red(
+    old: str, new: str, key: str, tmp_path: Path, capsys
+) -> None:
     """REQ-079: brief #2359 answer 3 (a value that is not a number where a number is asked)."""
     root = _project(tmp_path, {**GOOD, **TESTS})
     assert _record(root, capsys, ON_DEVICE.replace(old, new)) == [_fail(ai_feature.NUMBER, key)]
@@ -207,13 +229,19 @@ def test_a_placement_outside_the_three_is_red(tmp_path: Path, capsys) -> None:
 def test_a_fallback_case_not_listed_is_red(case: str, tmp_path: Path, capsys) -> None:
     """REQ-079: brief #2359 answers 2 and 3 (each of the five cases)."""
     root = _project(tmp_path, {**GOOD, **TESTS})
-    kept = "".join(ln + "\n" for ln in ON_DEVICE.splitlines() if not ln.startswith(f"Fallback: {case} "))
+    kept = "".join(
+        ln + "\n" for ln in ON_DEVICE.splitlines() if not ln.startswith(f"Fallback: {case} ")
+    )
     assert _record(root, capsys, kept) == [_fail(ai_feature.FALLBACK, f"Fallback {case}")]
 
 
 @pytest.mark.parametrize(
     "line",
-    ["Fallback: offline ->", "Fallback: offline -> not applicable:", "Fallback: offline show nothing"],
+    [
+        "Fallback: offline ->",
+        "Fallback: offline -> not applicable:",
+        "Fallback: offline show nothing",
+    ],
 )
 def test_a_fallback_without_a_behaviour_or_reason_is_red(line: str, tmp_path: Path, capsys) -> None:
     """REQ-079: brief #2359 answer 2 (`not applicable: <reason>` needs its reason)."""
@@ -237,7 +265,9 @@ def test_two_features_in_one_section_are_refused(tmp_path: Path, capsys) -> None
         ({}, "SET_MISSING"),
     ],
 )
-def test_an_evaluation_set_without_a_version_line_is_red(files: dict, rule: str, tmp_path: Path, capsys) -> None:
+def test_an_evaluation_set_without_a_version_line_is_red(
+    files: dict, rule: str, tmp_path: Path, capsys
+) -> None:
     """REQ-079: brief #2359 answer 3 (an evaluation set file without a `version:` line)."""
     good = {RECORD: GOOD[RECORD], **files} if files else {RECORD: GOOD[RECORD]}
     root = _project(tmp_path, {**good, **TESTS})
@@ -250,7 +280,9 @@ def test_no_record_and_an_empty_record_are_red(tmp_path: Path, capsys) -> None:
     assert [ln for ln in _lines(root, capsys) if "ai-record" in ln] == [
         f"FAIL gates: ai-record: {ai_feature.MISSING} (path class: {RECORD})"
     ]
-    assert _record(root, capsys, "") == [f"FAIL gates: ai-record: {ai_feature.EMPTY} (path class: {RECORD})"]
+    assert _record(root, capsys, "") == [
+        f"FAIL gates: ai-record: {ai_feature.EMPTY} (path class: {RECORD})"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -259,14 +291,22 @@ def test_no_record_and_an_empty_record_are_red(tmp_path: Path, capsys) -> None:
         ({}, MAP, "NO_TESTS", "test_dirs"),
         ({"tests/ai/README.md": "# Fallback tests\n"}, MAP, "NO_TESTS", "test_dirs"),
         (TESTS, "", "UNMAPPED", "testing.map"),
-        (TESTS, '[[testing.map]]\ncode = "app/**"\ntests = ["tests/unit/**"]\n', "UNMAPPED", "testing.map"),
+        (
+            TESTS,
+            '[[testing.map]]\ncode = "app/**"\ntests = ["tests/unit/**"]\n',
+            "UNMAPPED",
+            "testing.map",
+        ),
     ],
 )
-def test_unmapped_fallback_tests_are_red(files: dict, tail: str, rule: str, setting: str, tmp_path: Path, capsys) -> None:
-    """REQ-079: brief #2359 answers 3 and 4 (`fallbacks-tested`: the map names the fallback tests)."""
+def test_unmapped_fallback_tests_are_red(
+    files: dict, tail: str, rule: str, setting: str, tmp_path: Path, capsys
+) -> None:
+    """REQ-079: brief #2359 answers 3 and 4 (`fallbacks-tested`: the map names its tests)."""
     root = _project(tmp_path, {**GOOD, **files}, tail=tail)
     assert [ln for ln in _lines(root, capsys) if "fallbacks-tested" in ln] == [
-        f"FAIL gates: fallbacks-tested: {getattr(ai_fallbacks, rule)} (path class: tests/ai/; setting: {setting})"
+        f"FAIL gates: fallbacks-tested: {getattr(ai_fallbacks, rule)}"
+        f" (path class: tests/ai/; setting: {setting})"
     ]
 
 
@@ -289,13 +329,23 @@ def test_before_the_foundation_both_steps_are_not_run(tmp_path: Path, capsys) ->
 
 def test_an_adopted_tree_holds_the_counts_on_its_baseline(tmp_path: Path, capsys) -> None:
     """REQ-079: brief #2359 answer 6 (`mode = "adopt"`, SPEC-0072 rule 7), then the ratchet."""
-    root = _project(tmp_path, {RECORD: "# AI features\n\n" + ON_DEVICE.replace("Reason: privacy\n", "")})
+    root = _project(
+        tmp_path, {RECORD: "# AI features\n\n" + ON_DEVICE.replace("Reason: privacy\n", "")}
+    )
     toml = root / "agk.toml"
-    toml.write_text(toml.read_text(encoding="utf-8").replace('mode = "init"', 'mode = "adopt"'), "utf-8")
+    toml.write_text(
+        toml.read_text(encoding="utf-8").replace('mode = "init"', 'mode = "adopt"'), "utf-8"
+    )
     first = _lines(root, capsys)
     assert not any(ln.startswith("FAIL") for ln in first), first
     assert (root / "config" / "agk-baseline" / "ai-record.txt").is_file()
-    (root / RECORD).write_text("# AI features\n\n" + ON_DEVICE.replace("Reason: privacy\n", "").replace("Prompt: prompts/summary.md 1.2.0\n", ""), "utf-8")
+    (root / RECORD).write_text(
+        "# AI features\n\n"
+        + ON_DEVICE.replace("Reason: privacy\n", "").replace(
+            "Prompt: prompts/summary.md 1.2.0\n", ""
+        ),
+        "utf-8",
+    )
     assert any(ln.startswith("FAIL gates: ai-record") for ln in _lines(root, capsys))
 
 
@@ -319,12 +369,18 @@ def test_the_playbook_passes_its_check_alone(tmp_path: Path) -> None:
 
 
 def ai_ids() -> set[str]:
-    return {"ai-record", "placement-confirmed", "quality-bar-met", "budgets-met", "fallbacks-tested"}
+    return {
+        "ai-record",
+        "placement-confirmed",
+        "quality-bar-met",
+        "budgets-met",
+        "fallbacks-tested",
+    }
 
 
 DERIVED = (
     'format = 1\nwork_type = "voice-notes"\ntitle = "An invented voice-notes app"\n'
-    'modules = {modules}\nheavy_steps = []\nevidence = []\nlanes = []\nclaims = []\ngates = []\n'
+    "modules = {modules}\nheavy_steps = []\nevidence = []\nlanes = []\nclaims = []\ngates = []\n"
     '\n[[phases]]\nname = "build"\norder = 1\nafter = []\n'
     '\n[split]\nbrief_order = ["foundation", "build"]\ndepends_on = []\n'
     '\n[testing]\nprofile = "balanced"\nalways_full = []\nmap = []\n'
@@ -358,7 +414,9 @@ def test_an_invented_on_device_summary_feature_runs_end_to_end(tmp_path: Path, c
     root = _project(tmp_path, {**GOOD, **TESTS}, work_type="voice-notes")
     _derived(root, '["ai-feature"]')
     assert _lines(root, capsys) == ["ok ai-record", "ok fallbacks-tested"]
-    unpinned = ON_DEVICE.replace("2.1.0", "latest").replace("Fallback: timeout -> show the full note text after 3 seconds\n", "")
+    unpinned = ON_DEVICE.replace("2.1.0", "latest").replace(
+        "Fallback: timeout -> show the full note text after 3 seconds\n", ""
+    )
     assert _record(root, capsys, unpinned) == [
         _fail(ai_feature.VERSION, "Model"),
         _fail(ai_feature.FALLBACK, "Fallback timeout"),
