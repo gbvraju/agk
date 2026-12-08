@@ -29,6 +29,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" stack-ids
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" stack-write
 ```
 
+   Before the options, with a declared work type, draft the solution record (SPEC-0072 rule 8 by amendment 304) from the
+   grill's answers file, unless `docs/solution.md` already exists; it maps the shape, capabilities, domain and each
+   critical answer to a shipped part, or marks it `gap` for a recommendation from `steward_owner.py research` on the
+   person's permission, and the standard's one yes confirms it:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/solution.py" draft --answers ANSWERS
+```
+
    With a declared work type (`work_type` in the `[delivery]` table of `agk.toml`, the owner's line), `stack-write` reads that
    type's shipped playbook (`config/playbooks/<work type>.toml`) and writes into the skeleton one **Practices** bullet per gate
    of the playbook, `- <id>: check (step: <step>)` or `- <id>: judgement`, each marked `(playbook <work type>)`, and the

@@ -131,6 +131,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 import guard_logs  # noqa: E402
 import launch  # noqa: E402
 import session  # noqa: E402
+import solution  # noqa: E402
 import steward  # noqa: E402
 from common import (  # noqa: E402
     OUTSIDE_PROJECT,
@@ -587,7 +588,7 @@ def standard_screen(root: Path, slug: str | None) -> tuple[int, list[str]]:
                 else g.get("reason") or g.get("text")
             )
             out.append(f"Gate {g['id']}: {g['kind']} ({why})")
-        return 0, [*out, YES_ASK]
+        return 0, [*out, *solution.screen(root, team=True), YES_ASK]
     ids = {g["id"] for g in gates}
     more = len(ids - {n for names, _ in PLAIN for n in names})
     extra = f" (and {more} more checks your reviewers can list)" if more else ""
@@ -605,7 +606,7 @@ def standard_screen(root: Path, slug: str | None) -> tuple[int, list[str]]:
             out.append(
                 f"- The code is {joined}{' that use each other only in set ways' * (not checked)}."
             )
-    return 0, [*out, YES_ASK]
+    return 0, [*out, *solution.screen(root, team=False), YES_ASK]  # amendment 304 (brief #2366)
 
 
 def yes_of(

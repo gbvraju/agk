@@ -1267,6 +1267,22 @@ writes `answers`. It refuses an id that is not a grill item, an assumption with 
 team mode, naming `review_mode`. `ready` prints `critical <settled>/<total>; risk accepted: <ids or none>; questions
 <asked>/<budget>; accepted recommendations <n>` and exits 1 while a critical item is open with no accepted risk.
 
+## The solution record
+
+    python3 scripts/agk/solution.py draft --answers FILE [--gap ID ...] [--replace] [--root DIR]
+    python3 scripts/agk/solution.py check [--root DIR]
+
+Before the foundation brief, one record, `docs/solution.md` from `config/forms/solution.md` (SPEC-0072 rule 8 by amendment
+304, brief #2366, ADR-0981): the shape (`[delivery] work_type`), the capabilities (`[delivery] modules`), the domain
+(`[domain] packs`), the stack (the Accepted stack record, else `not chosen yet`) and one `## Needs` row per critical grill
+answer naming the part that covers it (`shipped <playbook>`, `pack <id>`, `domain <slug>`) or `gap`, with two or more
+options, trade-offs, a source `<URL> (accessed YYYY-MM-DD)` from `steward_owner.py research` and a `(verify)`
+recommendation. `draft` refuses to overwrite a record without `--replace`. `check`, run by `check_playbooks.py` beside the
+domain check, fails a missing record once a work type is declared and before `docs/architecture.md` exists, a critical
+answer with no row, a part not shipped, installed or declared, and a gap with no options or source, each as `rule 8:
+docs/solution.md: <what> (section: <section>)`, never a value. The standard screen shows it: two plain lines in solo mode,
+the rows in team mode. Reads files only. Exit 0 ok, 1 a problem or a refusal, 2 usage.
+
 ## Reading a log
 
     python3 scripts/agk/guard_logs.py [--max-lines N] FILE|-|--refusals

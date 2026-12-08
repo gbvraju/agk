@@ -1,0 +1,57 @@
+# ADR-0981: Before the foundation, one solution record maps every critical need to a part or a sourced recommendation
+
+- Status: Proposed
+- Date: 2026-12-08
+- Deciders: maintainers (the owner's yes on brief #2366, 2026-12-08T09:38Z)
+- Related: ADR-0681, ADR-0975, ADR-0980, SPEC-0072, SPEC-0073, SPEC-0074, SPEC-0077, SPEC-0048, REQ-079, brief #2366, brief #2360, plan #661
+- Requirements: REQ-079
+
+Protected classes: `scripts/agk/`, `config/`, `skills/`, `tests/kit/`, `agk.toml`, `docs/`, `kit/`
+
+## Context
+
+The analysis that turned "a mobile app that records voice and summarises it" into a shape, two capabilities, a domain
+and a stack was done by hand in chat. SPEC-0072 rule 8's standard screen shows one composed playbook's gates and layers;
+it names no capability, no domain pack and no need that no shipped part covers. `config/forms/` holds the architecture,
+parts and domain forms, and no form joins them into one solution view.
+
+## Decision
+
+1. **The record.** `docs/solution.md`, from the form `config/forms/solution.md`, is written by `python3
+   scripts/agk/solution.py draft --answers FILE` from the grill's answers and `agk.toml`: `Grill:` the answers file,
+   `## Shape` (`[delivery] work_type` and the first answer of its own grill items), `## Capabilities` (each of
+   `[delivery] modules` and its answered items), `## Domain` (each of `[domain] packs`), `## Stack` (the Accepted stack
+   record's ADR, else `not chosen yet`) and `## Needs`: one row per answered critical grill item naming every part whose
+   grill holds it, in composition order (`shipped <playbook>`, `domain <slug>`; `pack <id>` of `[packs] use` by hand),
+   the first winning, or `gap`. The draft refuses a project with no work type and never overwrites without `--replace`.
+2. **A gap is an expert recommendation, sourced.** A `gap` row (a `--gap` id, or a need no part holds) carries
+   `Options:` (two or more, `;` apart), `Trade-offs:`, `Source: <URL> (accessed YYYY-MM-DD)` from `steward_owner.py
+   research` on the person's permission, and `Recommendation: ... (verify)`; never from model memory (SPEC-0077 rule 7).
+   It becomes a derived gate (SPEC-0048 rule 22) or a kit brief offered to the owner.
+3. **The check.** `solution.py check`, files only, and `check_playbooks.findings` beside the domain check (the
+   `playbooks` step of governance and prepush, no workflow change), fail a missing record once a work type is declared
+   and before the foundation's `docs/architecture.md` exists, a missing section, an unreadable `Grill:` file, a critical
+   answer with no row, a part not shipped, installed or declared, and a gap with fewer than two options or no dated
+   source; each line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value.
+4. **Shown and confirmed.** `steward_owner.standard_screen` adds, in solo mode, at most two plain lines of 100
+   characters or fewer (the product in words, and how many needs have no ready part) and, in team mode, the record's
+   rows; the one yes of rule 8 confirms the record with the standard, and in team mode only a spec approver's yes
+   counts, as today.
+5. **Installed.** `solution.py` and the form are installed verbatim (`kit/manifest.json`); the `stack` skill drafts the
+   record before the options.
+
+SPEC-0072 rule 8 gains the record by amendment 304.
+
+## Consequences
+
+A combined product's needs are analysed by one drafted, checked and confirmed record, not by hand. A project that already
+has its architecture record needs no new file; one that writes a record is held to it. No new `agk.toml` key.
+
+## Residual
+
+- Q-1208j-1: in team mode the steward drafts a gap's recommendation and a spec approver's yes confirms it.
+- Q-1208j-2: the record links to the architecture record's `## Quality scenarios`; it does not replace them.
+- Q-2366-1: "before the foundation brief merges" is read from files as "before `docs/architecture.md` exists", which
+  also lets an adopted project with that record start without a solution record (answer 5's baseline).
+- Q-2366-2: answer 7's re-ask of the yes after an edit needs a digest of the standard that the memory does not hold
+  today; this build does not add one.
