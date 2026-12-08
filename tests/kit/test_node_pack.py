@@ -203,7 +203,7 @@ def sample(tmp: Path, code: str = CLEAN, rules: dict | None = None, **kw: object
         tool = bin_dir / name
         tool.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
         tool.chmod(0o755)
-    # brief #2361 (ADR-0976): the mobile playbook's layers name the code paths, `src/ui/` one of them
+    # brief #2361 (ADR-0976): the mobile playbook's layers name the code paths, src/ui/ one
     folder = tmp / ("src/ui" if kw.get("work_type") == "mobile" else "frontend")
     folder.mkdir(parents=True)
     (folder / str(kw.get("name", "greet.ts"))).write_text(code, encoding="utf-8")
