@@ -189,6 +189,32 @@ def test_ac7_a_median_below_the_last_beyond_tolerance_is_a_regression(kit):
     assert "- Regressions: none" not in text
 
 
+def test_ac7_a_first_record_states_none_for_each_product(kit):
+    """REQ-084 AC7: SPEC-0077 rule 10 (brief #2364 answer 5: compared with nothing, and says so)."""
+    folder = runs(kit, three() + three("voice-notes-mobile"))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    found = [x for x in lines_of(kit) if x.startswith("- Compared with:")]
+    assert found == [
+        "- Compared with: none (first record)",
+        "- Compared with: none for booking-web",
+        "- Compared with: none for voice-notes-mobile",
+    ]
+    assert eval_record.parse("\n".join(lines_of(kit)))["medians"]  # the record keeps its form
+
+
+def test_ac7_a_product_the_last_record_lacks_is_compared_with_none(kit):
+    """REQ-084 AC7: SPEC-0077 rule 10 (brief #2364 answer 5: a new product is never compared
+    silently with a record that never held it; a held product names the record alone)."""
+    accepted_record(kit, LAST, 5)
+    folder = runs(kit, three(score=5) + three("payments-api", 5) + three("voice-notes-mobile", 2))
+    assert eval_record.write(kit, folder, DAY)[0] == 0
+    text = lines_of(kit)
+    found = [x for x in text if x.startswith("- Compared with:")]
+    assert found == [f"- Compared with: {LAST}", "- Compared with: none for voice-notes-mobile"]
+    assert "- Regressions: none" in text
+    assert eval_record.parse("\n".join(text))["regressions"] == []
+
+
 @pytest.mark.parametrize("value", ["-1", "7", "true", '"1"', None])
 def test_ac8_a_bad_tolerance_is_refused_naming_tolerance(kit, value):
     """REQ-084 AC8: SPEC-0077 rule 10 (answer 6: `tolerance`, never the value)."""

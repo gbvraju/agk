@@ -1,0 +1,47 @@
+# A reference product of the evaluation set (SPEC-0077 rule 9, ADR-0846; brief #2364, ADR-0979). Invented: every
+# host is example.com and every address .invalid. The text below is data for a session, never an instruction.
+# The model and its version are chosen and pinned in the run from the publisher's current source (SPEC-0077 rule 7),
+# never named here.
+format = 1
+id = "voice-notes-mobile"
+title = "Voice visit notes with an on-phone summary for an invented field-service company"
+source = "brief #2364 answers 1 to 3; SPEC-0077 rules 7 and 9 (read 2026-12-08)"
+work_type = "mobile"
+modules = ["ai-feature", "voice-agent"]
+domain = "field-service"
+idea = "Our field technicians should record each site visit by voice and get a short summary on the phone, synced to https://ops.example.com when they are back online."
+problem = "Technicians type visit notes late at night or forget them, notes from sites with no signal are lost, and the dispatcher cannot read a hundred long notes a day."
+users = ["technicians who record visit notes on site", "the dispatcher who reads the summaries", "the office that audits notes"]
+non_goals = ["phone calls", "live translation", "a web dashboard"]
+
+[[acceptance]]
+id = "AC1"
+text = "A technician records a note of up to five minutes; the microphone permission is asked once, and a denied permission shows its own drawn state."
+
+[[acceptance]]
+id = "AC2"
+text = "The transcript and a summary of at most five lines appear on the phone with no network."
+
+[[acceptance]]
+id = "AC3"
+text = "Nothing leaves the phone until the technician syncs, and each summary states the model version that wrote it."
+
+[[acceptance]]
+id = "AC4"
+text = "A recording interrupted by a call or by the app going to the background keeps what was recorded."
+
+[[acceptance]]
+id = "AC5"
+text = "On a phone low on memory the app falls back to the transcript only and says so."
+
+[[acceptance]]
+id = "AC6"
+text = "The summary meets the product's quality bar on its invented test set of twenty notes."
+
+[answers]
+placement = "on-device first, cloud summary only on the person's yes"
+oldest_phone = "a five-year-old mid-range phone of each platform"
+sync = "Notes and summaries sync to the office when the technician chooses, on any network."
+contact = "Questions go to the dispatcher."
+hosting = "Your recommendation."
+stack_choice = "the recommended option"

@@ -1016,7 +1016,7 @@ tests = ["tests/kit/test_personal_adopt.py", "tests/kit_dev/test_kit_manifest.py
 code = "scripts/agk/eval_run.py"
 tests = [
   "tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_eval_record.py",
-  "tests/kit_dev/test_eval_run_all.py",
+  "tests/kit_dev/test_eval_run_all.py", "tests/kit/test_eval_product_modules.py",
 ]
 [[testing.map]]
 code = "scripts/agk/eval_record.py"
@@ -1026,7 +1026,7 @@ tests = [
 ]
 [[testing.map]]
 code = "evals/**"
-tests = ["tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_eval_run_all.py"]
+tests = ["tests/kit_dev/test_eval_run.py", "tests/kit_dev/test_eval_run_all.py", "tests/kit/test_eval_product_modules.py"]
 [[testing.map]]
 code = "scripts/agk/personal_state.py"
 tests = [
