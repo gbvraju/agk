@@ -1,0 +1,1 @@
+- Playbooks: the mobile playbook gains the web-app's depth: phases foundation, screens, UI and services in two lanes, then device; four layers with allowed directions and a test map; and a `permission-states` gate that needs a purpose and a drawn denied state for every phone permission a screen asks (brief #2361)

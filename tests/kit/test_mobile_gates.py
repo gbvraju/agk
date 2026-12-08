@@ -232,6 +232,10 @@ def test_an_adopted_mobile_project_first_run_is_green(
 ) -> None:
     """REQ-079: brief #2178 answer 4 (SPEC-0072 rule 7: listed in the baseline, never failing)."""
     root = project(tmp_path, offline="n/a: drawn later", rows=None, mode="adopt")
+    # brief #2361 (ADR-0976): the playbook now has layers, and an adopted tree with no source file
+    # in any layer fails until `layers.py --draft` (brief #1842); this tree has one
+    (root / "src" / "ui").mkdir(parents=True)
+    (root / "src" / "ui" / "home.py").write_text("TITLE = 'notes'\n", encoding="utf-8")
     assert di.inventory_problems(root) == []  # the gate's baseline holds it
     code, out = gates_out(root, capsys)
     assert code == 0, out
