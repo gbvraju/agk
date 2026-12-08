@@ -45,6 +45,13 @@ def project(root: Path, toml: str = VOICE_NOTES, review: str = "team") -> Path:
     return root
 
 
+def foundation(root: Path) -> None:
+    """A planned foundation brief file (SPEC-0072 rule 4)."""
+    folder = root / "docs/plan/briefs/M1"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "B1.md").write_text("# B1 foundation\n\nKind: foundation\n", encoding="utf-8")
+
+
 def drafted(root: Path, *gaps: str) -> str:
     code, lines = solution.draft(root, "docs/grill.json", list(gaps))
     assert code == 0, lines
@@ -119,12 +126,15 @@ def test_a_gap_needs_two_options_and_a_dated_source(tmp_path):
     assert solution.findings(root) == []
 
 
-def test_a_missing_record_fails_only_with_a_work_type_and_before_the_foundation(tmp_path):
-    """Answer 3: no work type, nothing; a work type and no record fails; the architecture record of
-    the foundation lets an older project pass without one (Q-2366-1)."""
+def test_a_missing_record_fails_only_while_the_foundation_is_pending(tmp_path):
+    """Answer 3: no work type, nothing; a work type alone, nothing; a planned foundation brief and
+    no record fails; the foundation's architecture record ends the wait (Q-2366-1)."""
     plain = project(tmp_path / "a", toml="")
+    foundation(plain)
     assert solution.findings(plain) == []
     root = project(tmp_path / "b")
+    assert solution.findings(root) == []
+    foundation(root)
     assert solution.findings(root) == [
         "rule 8: docs/solution.md: the solution record is missing (section: Shape)"
     ]
@@ -144,6 +154,7 @@ def test_a_grill_with_no_critical_answer_holds_shape_and_stack_and_passes(tmp_pa
 def test_the_playbooks_step_runs_the_check(tmp_path):
     """Answer 3: `check_playbooks.findings` adds the record's lines beside the domain check."""
     root = project(tmp_path)
+    foundation(root)
     assert solution.MISSING in check_playbooks.findings(root, domains=True)
 
 

@@ -275,6 +275,7 @@ OTHERS = {
     "scripts/agk/plan_sources.py": "its `architecture` source is docs/sources/, not the record",
     "scripts/agk/playbook_format.py": "checks the form of `[architecture]`",
     "scripts/agk/run_gates.py": "runs the layers and the two architecture record steps",
+    "scripts/agk/solution.py": "reads whether the record exists, for the solution record's wait",
     "scripts/agk/steward_owner.py": "shows the draft and passes it to derive-write (answer 2)",
 }
 NAMES = re.compile(r"docs/architecture\.md|[\"']architecture[\"']|\[architecture\]")

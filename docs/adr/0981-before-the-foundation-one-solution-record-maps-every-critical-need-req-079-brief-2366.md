@@ -29,8 +29,9 @@ parts and domain forms, and no form joins them into one solution view.
    research` on the person's permission, and `Recommendation: ... (verify)`; never from model memory (SPEC-0077 rule 7).
    It becomes a derived gate (SPEC-0048 rule 22) or a kit brief offered to the owner.
 3. **The check.** `solution.py check`, files only, and `check_playbooks.findings` beside the domain check (the
-   `playbooks` step of governance and prepush, no workflow change), fail a missing record once a work type is declared
-   and before the foundation's `docs/architecture.md` exists, a missing section, an unreadable `Grill:` file, a critical
+   `playbooks` step of governance and prepush, no workflow change), fail a missing record while the foundation is
+   pending (a declared work type, a planned brief file `Kind: foundation` under `docs/plan/briefs/` and no
+   `docs/architecture.md` yet), a missing section, an unreadable `Grill:` file, a critical
    answer with no row, a part not shipped, installed or declared, and a gap with fewer than two options or no dated
    source; each line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value.
 4. **Shown and confirmed.** `steward_owner.standard_screen` adds, in solo mode, at most two plain lines of 100
@@ -45,13 +46,14 @@ SPEC-0072 rule 8 gains the record by amendment 304.
 ## Consequences
 
 A combined product's needs are analysed by one drafted, checked and confirmed record, not by hand. A project that already
-has its architecture record needs no new file; one that writes a record is held to it. No new `agk.toml` key.
+has its architecture record, or has planned no foundation brief yet, needs no new file; one that writes a record is held to it. No new `agk.toml` key.
 
 ## Residual
 
 - Q-1208j-1: in team mode the steward drafts a gap's recommendation and a spec approver's yes confirms it.
 - Q-1208j-2: the record links to the architecture record's `## Quality scenarios`; it does not replace them.
-- Q-2366-1: "before the foundation brief merges" is read from files as "before `docs/architecture.md` exists", which
-  also lets an adopted project with that record start without a solution record (answer 5's baseline).
+- Q-2366-1: "once `[delivery] work_type` is set and before the foundation brief merges" is read from files as a
+  declared work type, a planned `Kind: foundation` brief file and no `docs/architecture.md`; a project with that
+  record (an adopted one, answer 5's baseline) or with no planned foundation brief is not held to a record.
 - Q-2366-2: answer 7's re-ask of the yes after an edit needs a digest of the standard that the memory does not hold
   today; this build does not add one.

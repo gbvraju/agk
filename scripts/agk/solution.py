@@ -20,8 +20,9 @@ part whose grill holds the id in composition order (`shipped <playbook>`, `domai
 refuses to overwrite a record without `--replace` and refuses a project with no work type.
 
 `check` (and `findings`, which `check_playbooks.findings` adds beside the domain check) fails, each
-line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value: a missing record once
-a work type is declared and before the foundation's architecture record exists; a missing section;
+line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value: a missing record while
+the foundation is pending (a declared work type, a planned `Kind: foundation` brief file and no
+`docs/architecture.md` yet); a missing section;
 a `Grill:` file that cannot be read; a critical answer with no row; a part that is not shipped,
 installed or declared; a gap with fewer than two options or no `<URL> (accessed YYYY-MM-DD)`
 source. `screen` gives the standard screen's lines (SPEC-0072 rule 8): two plain lines in solo mode,
@@ -249,13 +250,25 @@ def read(root: Path) -> dict[str, list[str]] | None:
     return sections(path.read_text(encoding="utf-8", errors="replace"))
 
 
+def foundation_pending(root: Path) -> bool:
+    """Answer 3's "once a work type is set and before the foundation brief merges", from files: a
+    declared work type, a planned brief file `Kind: foundation` (`docs/plan/briefs/`, SPEC-0072
+    rule 4) and no foundation record (`docs/architecture.md`) yet."""
+    import check_plan  # here: only a project with a declaration reads its plan
+
+    if playbook_format.declaration(root)[0] is None or (root / ARCHITECTURE).is_file():
+        return False
+    return any(
+        playbook_format.FOUNDATION in kinds for _, _, kinds, _ in check_plan._brief_kinds(root)
+    )
+
+
 def findings(root: Path) -> list[str]:
     """Answer 3: the record's problems, each naming the rule and the section, never a value."""
     root = Path(root)
     found = read(root)
     if found is None:
-        declared = playbook_format.declaration(root)[0] is not None
-        return [MISSING] if declared and not (root / ARCHITECTURE).is_file() else []
+        return [MISSING] if foundation_pending(root) else []
     out = [_line("the section is missing", s) for s in SECTIONS if s not in found]
     rows = needs(found.get("Needs", []))
     try:

@@ -1278,7 +1278,8 @@ Before the foundation brief, one record, `docs/solution.md` from `config/forms/s
 answer naming the part that covers it (`shipped <playbook>`, `pack <id>`, `domain <slug>`) or `gap`, with two or more
 options, trade-offs, a source `<URL> (accessed YYYY-MM-DD)` from `steward_owner.py research` and a `(verify)`
 recommendation. `draft` refuses to overwrite a record without `--replace`. `check`, run by `check_playbooks.py` beside the
-domain check, fails a missing record once a work type is declared and before `docs/architecture.md` exists, a critical
+domain check, fails a missing record while the foundation is pending (a declared work type, a planned `Kind: foundation` brief file and
+no `docs/architecture.md`), a critical
 answer with no row, a part not shipped, installed or declared, and a gap with no options or source, each as `rule 8:
 docs/solution.md: <what> (section: <section>)`, never a value. The standard screen shows it: two plain lines in solo mode,
 the rows in team mode. Reads files only. Exit 0 ok, 1 a problem or a refusal, 2 usage.
