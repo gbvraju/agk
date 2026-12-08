@@ -1,4 +1,4 @@
-"""Tests of the declared modules (SPEC-0038 rule 5 by amendment 301; REQ-045; brief #2360, ADR-0975).
+"""Tests of the declared modules (SPEC-0038 rule 5, amendment 301; REQ-045; brief #2360, ADR-0975).
 
 A project adds shipped playbooks to its work type in one setting, `[delivery] modules`, so a mobile
 app that records voice and summarises it is `mobile` plus `voice-agent` and `ai-feature`, with no
@@ -44,7 +44,7 @@ def composed_ids(root: Path) -> list[str]:
 
 
 def test_declared_modules_compose_after_the_work_type_in_order(tmp_path):
-    """Answer 2 and answer 8: `mobile` with `voice-agent` and `rag-app` takes all three gate lists."""
+    """Answers 2 and 8: `mobile` with `voice-agent` and `rag-app` takes all three gate lists."""
     root = project(tmp_path, 'work_type = "mobile"\nmodules = ["voice-agent", "rag-app"]\n')
     assert playbook_format.declaration(root) == ("mobile", [])
     assert playbook_format.declared_modules(root) == ["voice-agent", "rag-app"]
@@ -63,7 +63,8 @@ def test_the_evidence_of_a_declared_module_is_taken(tmp_path):
     root = project(tmp_path, 'work_type = "mobile"\nmodules = ["voice-agent"]\n')
     path = playbook_format.selected(root)
     _, evidence, _ = check_playbooks.composed(path, root)
-    assert all(e in evidence for e in playbook_format.load(SHIPPED / "voice-agent.toml")["evidence"])
+    module = playbook_format.load(SHIPPED / "voice-agent.toml")["evidence"]
+    assert all(e in evidence for e in module)
 
 
 def test_without_modules_the_composition_is_as_before(tmp_path):
@@ -81,9 +82,10 @@ def test_another_playbook_checked_takes_no_declared_module(tmp_path):
     root = project(tmp_path, 'work_type = "mobile"\nmodules = ["voice-agent"]\n')
     before = project(tmp_path / "b", 'work_type = "mobile"\n')
     path, other = root / playbook_format.FOLDER / "web-app.toml", before / playbook_format.FOLDER
-    assert check_playbooks.composed(path, root)[0] == check_playbooks.composed(
-        other / "web-app.toml", before
-    )[0]
+    assert (
+        check_playbooks.composed(path, root)[0]
+        == check_playbooks.composed(other / "web-app.toml", before)[0]
+    )
 
 
 def test_a_module_the_playbook_names_is_taken_once_at_the_playbooks_place(tmp_path):
@@ -120,7 +122,15 @@ def test_the_grill_takes_a_declared_modules_items(tmp_path):
         'modules = ["voice-agent"]\n',
         'work_type = "mobile"\nmodules = ["default"]\n',
     ],
-    ids=["not-shipped", "the-work-type", "repeat", "not-a-list", "not-strings", "no-work-type", "base"],
+    ids=[
+        "not-shipped",
+        "the-work-type",
+        "repeat",
+        "not-a-list",
+        "not-strings",
+        "no-work-type",
+        "base",
+    ],
 )
 def test_a_bad_module_list_is_refused_naming_the_setting(tmp_path, delivery):
     """Answer 3: each refusal names `delivery.modules`, never the value."""
@@ -167,4 +177,4 @@ def test_the_setting_is_listed_and_written_commented():
 
     assert "modules" in config.TABLE_KEYS["delivery"]
     template = (KIT_ROOT / "kit" / "templates" / "agk.toml").read_text(encoding="utf-8")
-    assert '# modules = []' in template
+    assert "# modules = []" in template

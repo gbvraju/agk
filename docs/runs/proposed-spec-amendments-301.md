@@ -21,8 +21,7 @@ names `modules` (SPEC-0048 rule 23), so combining two shipped kinds needs a deri
 Follows: SPEC-0048 rule 23, a module is a shipped playbook; SPEC-0074 rule 4, one composition; `[domain] packs`, a
 project-level list.
 Lasting because: any combination of shipped kinds is one line, so a new use case adds no playbook.
-Rejected: a derived playbook per combination (the class this closes); a module's phases and split (`Q-1208d-2`: the work
-type keeps its own).
+Rejected: a derived playbook per combination (a file and a research record for one use case); a module's phases (`Q-1208d-2`)
 
 ## Items
 
