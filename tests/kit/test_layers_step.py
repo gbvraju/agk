@@ -3,7 +3,7 @@ AC4 and AC6; brief #1588, ADR-0668).
 
 On a sample feature build of a work-type project a disallowed layer import, absolute or relative,
 fails naming both layers and the path class and no value; an allowed one, a standard library
-import and a project with no work type pass; a non-Python stack prints `not run`, never `ok`; the
+import and a project with no work type pass; a Node stack reads its `.ts` files, not `.py` ones; the
 foundation writes `docs/architecture.md` from the template once; the record is a protected path of
 every project template; a build brief without `Layer:`, with an unknown layer or missing a layer
 its `Touches:` meets is refused, while the foundation brief and a project with no work type need
@@ -133,20 +133,23 @@ STACK_RECORD = (
 )
 
 
-def test_a_non_python_stack_is_not_run_never_ok(tmp_path: Path, capsys) -> None:
-    """REQ-079 AC4, brief #1588 Q-1: `not run: no reader for <stack>` until its reader exists."""
+def test_a_node_stack_reads_typescript_not_python(tmp_path: Path, capsys) -> None:
+    """REQ-079 AC4, brief #2362 (ADR-0977): a `node` stack is read by its own reader, so its
+    `.ts` import fails and a `.py` file is not read; never `no reader for node`."""
     root = _project(tmp_path)
     (root / "docs" / "adr").mkdir(parents=True)
     (root / "docs/adr/0003-stack-options.md").write_text(STACK_RECORD, encoding="utf-8")
     (root / "data/store.py").write_text("from api import routes\n", encoding="utf-8")
+    (root / "api/routes.ts").write_text("export const r = 1;\n", encoding="utf-8")
+    (root / "data/store.ts").write_text("import { r } from '../api/routes';\n", encoding="utf-8")
     code, out = _gates(root, capsys)
     # brief #1909 (ADR-0791): an init project with no `package.json` and no architecture record
-    # waits for its foundation, so pins is not run (brief #1776 failed it here) and nothing fails
-    assert code == 0
-    assert "not run layers: no reader for node\n" in out and "ok layers" not in out
+    # waits for its foundation, so pins is not run (brief #1776 failed it here)
+    assert code == 1 and "no reader for node" not in out
+    assert "(path class: data/**; layers: data to api)" in out
     assert "not run pins: no foundation yet\n" in out
     fails = [ln for ln in out.splitlines() if ln.startswith("FAIL")]
-    assert fails == [], fails
+    assert len(fails) == 1 and "layers" in fails[0], fails
 
 
 def test_windows_line_ends_and_paths_compare_by_forward_slash(tmp_path: Path, capsys) -> None:

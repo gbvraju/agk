@@ -1210,7 +1210,8 @@ tests = [
   "tests/kit/test_standards_stack.py", "tests/kit/test_mobile_gates.py",
   "tests/kit/test_run_gates.py", "tests/kit/test_skeleton_basics.py", "tests/kit/test_tests_floor.py",
   "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_gate_runner_map.py", "tests/kit/test_domain_architecture.py",
-  "tests/kit_dev/test_eval_run_all.py", "tests/kit/test_playbook_mobile_depth.py",
+  "tests/kit_dev/test_eval_run_all.py", "tests/kit/test_gate_layers_node.py",
+  "tests/kit/test_playbook_mobile_depth.py",
 ]
 [[testing.map]]
 code = "scripts/agk/gates/baseline.py"
@@ -1223,6 +1224,7 @@ code = "scripts/agk/gates/layers.py"
 tests = [
   "tests/kit/test_layers_step.py", "tests/kit/test_run_gates.py", "tests/kit/test_installed_imports.py",
   "tests/kit/test_check_brief.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_layers_draft.py",
+  "tests/kit/test_gate_layers_node.py",
 ]
 [[testing.map]]
 code = "scripts/agk/gates/contract_tests.py"
