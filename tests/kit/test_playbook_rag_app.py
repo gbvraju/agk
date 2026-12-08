@@ -115,6 +115,9 @@ def test_heavy_step_and_milestone_shape() -> None:
     assert playbook["milestones"]["batch_by"]
 
 
+AI = ("check", "ai-feature")  # brief #2363 (ADR-0978)
+
+
 def test_the_four_rag_app_gates_of_rule_10() -> None:
     gates = {g["id"]: g for g in data()["gates"]}
     assert set(gates) == {
@@ -126,19 +129,19 @@ def test_the_four_rag_app_gates_of_rule_10() -> None:
     }
     # the three checks run as the `ai-feature` step since brief #2363 (ADR-0978; ADR-0666 before)
     # a versioned evaluation set (a version line and invented data only)
-    assert (gates["evaluation-set"]["kind"], gates["evaluation-set"]["step"]) == ("check", "ai-feature")
+    assert (gates["evaluation-set"]["kind"], gates["evaluation-set"]["step"]) == AI
     assert "version" in gates["evaluation-set"]["text"]
     assert "invented" in gates["evaluation-set"]["text"]
     # a quality bar for retrieval and for answers: check that both are declared as numbers,
     # judgement that the recorded run meets them
-    assert (gates["quality-bars"]["kind"], gates["quality-bars"]["step"]) == ("check", "ai-feature")
+    assert (gates["quality-bars"]["kind"], gates["quality-bars"]["step"]) == AI
     assert "retrieval" in gates["quality-bars"]["text"]
     assert "answers" in gates["quality-bars"]["text"]
     assert "numbers" in gates["quality-bars"]["text"]
     assert gates["quality-bars-met"]["kind"] == "judgement"
     assert "run" in gates["quality-bars-met"]["text"]
     # prompt and model version pinning (exact versions, no floating alias)
-    assert (gates["version-pinning"]["kind"], gates["version-pinning"]["step"]) == ("check", "ai-feature")
+    assert (gates["version-pinning"]["kind"], gates["version-pinning"]["step"]) == AI
     assert "exact" in gates["version-pinning"]["text"]
     assert "alias" in gates["version-pinning"]["text"]
     # a privacy review of the corpus: judgement

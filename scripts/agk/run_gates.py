@@ -20,9 +20,10 @@ gates under their own name where they apply (two or more layers; the record exis
 own output is unchanged. A step module may hold
 `skipped(root)`: a reason it prints as `not run <gate id>: <reason>`, never `ok`, and names in the
 last line (`; not run: <ids>`; brief #1588, ADR-0668), and `BY_GATE = True`: its `check` and
-`counts` then take the gate id as `gate=` (one step serving several gates; brief #2363). Files only: no network,
-no hosted scanner, nothing written. From `check_playbooks.py` it prints nothing when no gate is a
-check, so that check's output is unchanged there (the kit's own repository's case).
+`counts` then take the gate id as `gate=` (one step serving several gates; brief #2363). Files
+only: no network, no hosted scanner, nothing written. From `check_playbooks.py` it prints
+nothing when no gate is a check, so that check's output is unchanged there (the kit's own
+repository's case).
 `required_checks` is unchanged: it runs inside `governance`.
 
 The product steps (`PRODUCT_STEPS`): `pins` (SPEC-0072 rule 4; brief #1776, ADR-0742) where a

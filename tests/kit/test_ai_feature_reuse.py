@@ -1,5 +1,5 @@
-"""Tests of the rag-app and voice-agent AI gates read through the one `ai-feature` step (brief #2363,
-ADR-0978; SPEC-0038 rule 10; SPEC-0048 rule 23; SPEC-0072 rules 3 and 7; REQ-079).
+"""Tests of the rag-app and voice-agent AI gates read through the one `ai-feature` step (brief
+#2363, ADR-0978; SPEC-0038 rule 10; SPEC-0048 rule 23; SPEC-0072 rules 3 and 7; REQ-079).
 
 rag-app's `evaluation-set`, `quality-bars` and `version-pinning`, and voice-agent's `latency-budget`
 and `asr-tts-evaluation-set`, are `kind = "check"` gates whose step is `ai-feature`; the step's
