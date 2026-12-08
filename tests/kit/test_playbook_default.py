@@ -67,12 +67,12 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = check(KIT_ROOT)
     assert out.returncode == 0, out.stdout
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_exactly_the_five_gates_of_rule_21_in_its_order() -> None:

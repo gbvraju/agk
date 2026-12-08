@@ -1,7 +1,7 @@
 """Tests of the shipped mcp-server playbook (SPEC-0038 rules 1, 10 and 12 build (k)).
 
 REQ-045 AC6. `config/playbooks/mcp-server.toml` passes the playbook check, and
-`check_playbooks.py` passes with eleven playbooks. It holds exactly the mcp-server gates of rule 10:
+`check_playbooks.py` passes with twelve playbooks. It holds exactly the mcp-server gates of rule 10:
 tool schema contract tests, `check` (the testing map names a test glob for every schema file);
 permission scopes, `check` (every tool declares its scopes and none is a wildcard); and a
 prompt-injection test set, `check` (the set exists and the map names its tests). Each check gate
@@ -44,7 +44,7 @@ def test_the_playbook_passes_the_check() -> None:
     assert data()["format"] == playbook_format.FORMAT
 
 
-def test_check_playbooks_passes_with_eleven_playbooks() -> None:
+def test_check_playbooks_passes_with_twelve_playbooks() -> None:
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, "-I", str(SCRIPTS / "check_playbooks.py"), "--root", str(KIT_ROOT)],
         capture_output=True,
@@ -54,7 +54,7 @@ def test_check_playbooks_passes_with_eleven_playbooks() -> None:
     assert out.returncode == 0, out.stdout
     gates = "not run tests-first: no work type\nok secrets\nok environment-settings\n"
     gates += "ok gates (3 check gates; not run: tests-first)\n"  # briefs #1593 and #1590
-    assert out.stdout == "ok playbooks (11 playbooks)\n" + gates
+    assert out.stdout == "ok playbooks (12 playbooks)\n" + gates
 
 
 def test_exactly_the_mcp_server_gates_of_rule_10() -> None:

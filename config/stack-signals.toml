@@ -8,7 +8,7 @@
 # A stack is a language and its package tool (Q-S0057-1). A work type row is one manifest file and one word (rule 5).
 # `no_signal`: kinds that are an intention a tree cannot show (Q-S0057-6). `ignore`: folders whose files give no signal.
 
-no_signal = ["cloud-migration", "pilot"]
+no_signal = ["cloud-migration", "pilot", "ai-feature"]
 ignore = [".venv", "examples", "fixtures", "node_modules", "testdata", "third_party", "vendor", "venv"]
 
 [[stack]]

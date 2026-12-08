@@ -187,7 +187,7 @@ def test_ac2_no_packs_give_todays_composition_for_every_shipped_playbook(
         p.name: check_playbooks.composed(p, root)
         for p in sorted((root / "config/playbooks").glob("*.toml"))
     }
-    assert now == before and len(now) == 11
+    assert now == before and len(now) == 12  # ADR-0974 adds ai-feature
 
 
 def test_ac2_every_layer_passes_through_the_one_judgement(tmp_path, monkeypatch):

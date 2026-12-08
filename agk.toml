@@ -1187,6 +1187,12 @@ tests = ["tests/kit/test_gate_secrets_settings.py", "tests/kit/test_run_gates.py
 code = "scripts/agk/gates/glossary.py"
 tests = ["tests/kit/test_glossary_step.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
+code = "scripts/agk/gates/ai_feature.py"
+tests = ["tests/kit/test_gate_ai_feature.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = "scripts/agk/gates/ai_fallbacks.py"
+tests = ["tests/kit/test_gate_ai_feature.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/gates/injection_set.py"
 tests = ["tests/kit/test_gate_injection_set.py", "tests/kit/test_playbook_mcp_server.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
@@ -1196,6 +1202,7 @@ tests = ["tests/kit/test_tests_floor.py", "tests/kit/test_run_gates.py", "tests/
 code = "scripts/agk/gates/*.py"
 # every test that runs the gate runner, which loads the steps by name (brief #1750; tests/kit_dev/test_gate_runner_map.py)
 tests = [
+  "tests/kit/test_gate_ai_feature.py",
   "tests/kit/test_device_run.py", "tests/kit/test_parts_step.py", "tests/kit/test_parts_harvest.py",
   "tests/kit/test_architecture_record.py", "tests/kit/test_contracts.py", "tests/kit/test_gate_baseline.py",
   "tests/kit/test_gate_injection_set.py", "tests/kit/test_gate_secrets_settings.py", "tests/kit/test_layers_step.py",
@@ -1624,7 +1631,7 @@ tests = [
 [[testing.map]]
 code = "config/playbooks/*.toml"
 tests = [
-  "tests/kit/test_layers_step.py", "tests/kit/test_playbook_default.py",
+  "tests/kit/test_gate_ai_feature.py", "tests/kit/test_layers_step.py", "tests/kit/test_playbook_default.py",
   "tests/kit/test_standards_stack.py",
   "tests/kit/test_check_playbooks.py", "tests/kit/test_delivery_declaration.py",
   "tests/kit/test_impact_data_files.py", "tests/kit/test_playbook_cloud_migration.py",

@@ -807,6 +807,15 @@ not parse and an operation whose `operationId` no file under `test_dirs` names; 
 an operation with no JSON mock under `mocks/` (`{"operationId": ..., "response": {...}}`) of the same response keys. With
 no contract, or in `mode = "adopt"` one in another format, both print `not run`.
 
+The gen AI steps (brief #2359, ADR-0974; `ai-feature`, a work type mainly taken as a module): `ai_feature.py` (gate
+`ai-record`) reads `docs/ai/features.md`, one `## <feature id>` section per feature with `Placement:` (`on-device`, `cloud`,
+`hybrid`), `Reason:`, `Model:` and `Prompt:` with exact versions, `Evaluation set:` (a file with a `version:` line),
+`Quality bar: <metric> >= <number>`, `Latency p95 ms:`, `Cost per call usd:` (cloud, hybrid), `Model size MB:` and `Peak
+memory MB:` (on-device, hybrid), `Fallback: <case> -> <behaviour>` for `offline`, `model-unavailable`, `low-memory`, `timeout`
+and `unsafe-output`, and `Leaves the device:`, and fails each missing or malformed line naming its key. `ai_fallbacks.py`
+(gate `fallbacks-tested`) fails when no `[testing] map` glob names a file under `<first test_dirs entry>/ai/`. Both print
+`not run` until `docs/architecture.md` exists and count per file, so an adopted project holds them on its baseline.
+
 The mobile steps (brief #2178, ADR-0902; `mobile`): `device_matrix.py` (gate `device-matrix`) reads
 `docs/test/device-matrix.md`, one table row per device, `| <id> | android or ios | <size or model> | <OS version> |
 emulator or simulator or device |`, and fails a missing file, fewer than two Android sizes, no iOS row while an `ios/`
