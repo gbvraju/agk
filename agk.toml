@@ -558,6 +558,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_doctor_misplaced_settings.py",
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_parts_settings.py",
   "tests/kit/test_domain_settings.py",

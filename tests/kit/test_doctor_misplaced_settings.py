@@ -52,7 +52,7 @@ def test_the_list_names_the_twelve_tables():
         "kit",
     }
     assert {"auto_start", "launch_adapter", "min_free_memory_mb"} <= config.TABLE_KEYS["flow"]
-    assert config.TABLE_KEYS["delivery"] == frozenset({"work_type"})
+    assert config.TABLE_KEYS["delivery"] == frozenset({"work_type", "modules"})  # amendment 301
     assert config.TABLE_KEYS["steward"] == frozenset(
         {
             "auto_file",
