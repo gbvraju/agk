@@ -297,6 +297,23 @@ def chat_here() -> bool:
         return False
 
 
+def owner_closing(body) -> bool:
+    """BODY's last line, read as posted (CRLF as LF, the runtime's footer dropped), is exactly
+    `Who: ProductOwner`: the relayed owner marker the approval readers trust (brief #2354)."""
+    text = WHO_FOOTER.sub("", str(body or "").replace("\r\n", "\n")).rstrip()
+    lines = text.splitlines()
+    return bool(lines) and lines[-1].strip() == OWNER_WHO
+
+
+def relayed_form(body) -> bool:
+    """Brief #2354 answer 1 (ADR-0972): BODY is the relayed owner form, the one shape the shared
+    relay guard refuses outside the steward's scripts: it closes `Who: ProductOwner`
+    (`owner_closing`) or its first line opens `Owner lift:`. Shared with the readers so the guard
+    and `chat_yes`, `as_posted` never disagree on the shape."""
+    lines = str(body or "").replace("\r\n", "\n").strip().splitlines()
+    return owner_closing(body) or (bool(lines) and lines[0].strip().startswith("Owner lift:"))
+
+
 def chat_yes(item, solo: bool | None, people, chat: bool | None = None) -> bool:
     """Brief #2186 answer 2 (ADR-0908): ITEM is the solo steward's post of the person's recorded
     chat yes, which counts though GitHub marks it with an agent app. In solo mode (SOLO as the
@@ -312,9 +329,8 @@ def chat_yes(item, solo: bool | None, people, chat: bool | None = None) -> bool:
         return False
     if not (solo_here() if solo is None else solo):
         return False
-    text = WHO_FOOTER.sub("", str(item.get("body") or "").replace("\r\n", "\n")).rstrip()
     posted = as_posted(item, True)
-    if not text.endswith(OWNER_WHO) or posted is None or posted is item:
+    if not owner_closing(item.get("body")) or posted is None or posted is item:
         return False
     lines = [x.strip() for x in str(posted.get("body") or "").splitlines()]
     asked = [m[1] for x in lines if (m := CHAT_ASKED.fullmatch(x))]
@@ -354,7 +370,7 @@ def as_posted(item, solo: bool | None = None):
     while (shorter := without_who(body)) != body:  # two `Who:` lines: the last one is read
         body = shorter
     rest = [x.strip() for x in body.splitlines()]
-    if lines[-1].strip() != OWNER_WHO or not any(OWNER_QUOTE.fullmatch(x) for x in rest):
+    if not owner_closing(text) or not any(OWNER_QUOTE.fullmatch(x) for x in rest):
         return None
     if not any(ASKED_QUOTE.fullmatch(x) for x in rest):
         return None

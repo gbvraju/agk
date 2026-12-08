@@ -68,7 +68,7 @@ def body_file(tmp_path: Path, text: str, name: str = "body.md") -> Path:
 
 
 def test_req066_the_relayed_form_is_one_function_shared_with_the_readers():
-    """REQ-066: the last `Who:` line is `Who: ProductOwner`, or the first line opens `Owner lift:`."""
+    """REQ-066: the last `Who:` line is `Who: ProductOwner`, or a first line `Owner lift:`."""
     import reviewers
 
     assert reviewers.relayed_form(RELAYED)
@@ -141,7 +141,7 @@ def test_req066_other_closing_lines_pass(tmp_path, body):
         f"gh api {ISSUE} -F body=@- <<'EOF'\nx\nEOF",
         f'gh api {ISSUE} -f body="$(cat body.md)"',
         f"gh api {ISSUE} -f body='unclosed",
-        f"gh issue comment 12 --body-file -",
+        "gh issue comment 12 --body-file -",
     ],
 )
 def test_req066_a_body_the_hook_cannot_read_is_refused(tmp_path, command):
@@ -158,7 +158,7 @@ def test_req066_a_body_the_hook_cannot_read_is_refused(tmp_path, command):
         f"gh api -X GET {ISSUE} -f per_page=100",
         "gh api repos/example/project/issues/12 -X PATCH -f body=@x",
         "grep -n 'Who: ProductOwner' scripts/agk/reviewers.py",
-        "python3 scripts/agk/session.py watch --pr 12",
+        "ls -la docs",
     ],
 )
 def test_req066_commands_that_post_no_comment_pass(tmp_path, command):
@@ -183,7 +183,7 @@ APPROVE = "python3 scripts/agk/steward_owner.py approve --qid Q-1-1 --words w.tx
 @pytest.mark.parametrize("agent", ROLES)
 @pytest.mark.parametrize("command", [RELAY, APPROVE, f"cd x && {RELAY}"])
 def test_req066_a_role_session_cannot_run_the_relay_or_approve(tmp_path, agent, command):
-    """REQ-066 answer 2 (b): builder, conductor, shadow, architect and reviewer roles are refused."""
+    """REQ-066 answer 2 (b): builder, conductor, shadow, architect and reviewer are refused."""
     line = run(command, tmp_path, agent)
     assert line and "relayed owner form" in line and "agent_type" in line
 
@@ -233,7 +233,7 @@ def plugin_module():
 
 @pytest.mark.parametrize("layout", ["clean", "installed"])
 def test_req066_the_guard_runs_once_in_each_layout(tmp_path, layout):
-    """REQ-066 answer 3: the plugin runs it for a clean project; an installed project runs its own."""
+    """REQ-066 answer 3: the plugin runs it for a clean project; an installed one runs its own."""
     module = plugin_module()
     root = tmp_path / layout
     (root / ".claude" / "hooks").mkdir(parents=True)

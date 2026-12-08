@@ -1,0 +1,1 @@
+- Hooks: a shared relay guard refuses, in every session, a comment post that closes `Who: ProductOwner` or opens `Owner lift:`, and the steward's relay and approve in a builder, conductor or reviewer role, so only the steward's scripts post the owner's relayed word (brief #2354)

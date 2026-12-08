@@ -3,16 +3,17 @@
 # SPDX-License-Identifier: LicenseRef-AGK-Proprietary
 # AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
-"""The plugin's one hook: the five guards from the plugin (SPEC-0071 rule 4, #1454, ADR-0612).
+"""The plugin's one hook: the six guards from the plugin (SPEC-0071 rule 4, #1454, ADR-0612).
 
 `.claude-plugin/plugin.json` registers it as `plugin_hooks.py pre` (PreToolUse) and `plugin_hooks.py
 stop` (Stop). It runs the guard of this folder, the plugin's own copy, with the hook's input on its
 stdin, and passes back a refusal unchanged:
 
-- the data guard (PreToolUse) and `stop_check.py` (Stop) only for a project that does not register
-  them itself: `[kit] layout = "plugin"` in its `agk.toml`, or an `agk.toml` with no own copy of the
-  guard. An installed project, the kit's own repository and a project with no `agk.toml` keep
-  `.claude/settings.json` as today, so nothing runs twice;
+- the data guard (PreToolUse), the relay guard (Bash and PowerShell, brief #2354, ADR-0972) and
+  `stop_check.py` (Stop) only for a project that does not register them itself: `[kit] layout =
+  "plugin"` in its `agk.toml`, or an `agk.toml` with no own copy of the guard. An installed project,
+  the kit's own repository and a project with no `agk.toml` keep `.claude/settings.json` as today,
+  so nothing runs twice;
 - the agent's guard when the hook's `agent_type` names a guarded role (`ROLE_GUARDS`) in any
   spelling but the project's own agent file, on a tool the agents' matcher names: a recorded run
   (ADR-0612) showed that a plugin agent's own frontmatter hooks do not fire, in either layout;
@@ -165,6 +166,9 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
     if event == "stop":
         return [] if project_runs_own(root, "stop_check.py") else [("stop_check.py",)]
     runs = [] if project_runs_own(root, "data_guard.py") else [("data_guard.py",)]
+    tool_name = str(payload.get("tool_name") or "").casefold()
+    if tool_name in FLOOR_TOOLS and not project_runs_own(root, "relay_guard.py"):  # brief #2354
+        runs.append(("relay_guard.py",))
     agent = agent_guard(str(payload.get("agent_type") or ""), root)
     tool = str(payload.get("tool_name") or "")
     if agent and (tool in AGENT_TOOLS or tool.casefold() == "powershell"):  # brief #1763
