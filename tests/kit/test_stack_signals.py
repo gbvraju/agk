@@ -155,7 +155,7 @@ def test_ac4_every_shipped_playbook_is_accounted_for_and_only_rows_are_proposabl
     held = set(table["no_signal"])
     shipped = {p.stem for p in (KIT_ROOT / "config/playbooks").glob("*.toml")} - {"default"}
     assert rows | held == shipped and not rows & held
-    assert held == {"cloud-migration", "pilot"}
+    assert held == {"cloud-migration", "pilot", "ai-feature"}  # ADR-0974
     manifests = [name for row in table["stack"] for name in row["manifests"]]
     assert len(manifests) == len(set(manifests))  # one stack per manifest name
     assert {row["file"] for row in table["work_type"]} <= set(manifests)
