@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# The gen AI capability (brief #2359, ADR-0974; amendment 300 of SPEC-0038 rules 1 and 10): a work
+# type that is mainly taken as a module (SPEC-0048 rule 23, Q-1208c-1), on the device, in the cloud
+# or both. It pins no model list (SPEC-0077 rule 7): the record asks for the choice and its pin.
+format = 1
+work_type = "ai-feature"
+title = "The gen AI gates for a feature on the device, in the cloud or both: where the model runs and why, pinned versions, a measured bar, budgets and fallbacks"
+heavy_steps = []
+evidence = [
+  "the AI feature record, one section per feature, with its placement, pins, bar, budgets and fallbacks",
+  "the person's decision on where each model runs and what leaves the device",
+  "the recorded run on the versioned evaluation set measured against the quality bar",
+  "the recorded run on the oldest device of the matrix measured against the latency, cost and on-device budgets",
+  "the fallback tests, with the test glob the map names for them",
+]
+lanes = []
+
+[[phases]]
+name = "choose"
+order = 1
+after = []
+
+[[phases]]
+name = "evaluate"
+order = 2
+after = ["choose"]
+
+[[phases]]
+name = "build"
+order = 3
+after = ["evaluate"]
+
+[split]
+brief_order = ["foundation", "choose", "evaluate", "build"]
+depends_on = [["evaluate", "choose"], ["build", "evaluate"]]
+
+[testing]
+profile = "balanced"
+always_full = []
+map = []
+
+[[gates]]
+id = "ai-record"
+kind = "check"
+text = "The AI feature record: each feature names where its model runs and why, the exact model and prompt versions, a versioned evaluation set, a numeric quality bar, its budgets, its fallbacks and what leaves the device."
+step = "ai-feature"
+owner_only = false
+
+[[gates]]
+id = "placement-confirmed"
+kind = "judgement"
+text = "The person's yes on where each model runs and what data leaves the device, recorded as a decision."
+owner_only = false
+
+[[gates]]
+id = "quality-bar-met"
+kind = "judgement"
+text = "A recorded run on the evaluation set meets the quality bar; its run record is the evidence."
+owner_only = false
+
+[[gates]]
+id = "budgets-met"
+kind = "judgement"
+text = "A recorded run on the oldest device of the matrix meets the latency, cost and on-device budgets; its run record is the evidence."
+owner_only = false
+
+[[gates]]
+id = "fallbacks-tested"
+kind = "check"
+text = "Fallbacks tested: the testing map names the fallback tests of each feature."
+step = "ai-fallbacks"
+owner_only = false
+
+[milestones]
+shape = "per-brief"
+batch_by = "not batched: one pull request per brief, as today"
+
+[[claims]]
+text = "Where the model runs, its pins, its bar, its budgets and its fallbacks are written down before the feature is built, so fewer review rounds are expected on the model choice and fewer fix briefs on a late miss."
+basis = "expected"
+
+[[discovery]]
+id = "constraints"
+text = "What limits the work: a deadline, a budget, a team's skills, or a phone, model or service it must use?"
+
+[[discovery]]
+id = "success"
+text = "Which results show that the feature succeeded for the person using it, and how will each be measured?"
+
+[[discovery]]
+id = "data-rules"
+text = "Which rules apply to the speech, text and photos the feature reads, keeps or sends on?"
+
+[[discovery]]
+id = "environments"
+text = "Which environments must it run in, from a developer's machine to the phones and computers of its users?"
+
+[[discovery]]
+id = "non-functional"
+text = "Which needs of response time, memory, battery use, cost and security must it meet?"
+
+# The five grill items of brief #2359 answer 5 (SPEC-0073): asked in the one interview, each
+# critical but the last.
+[[discovery]]
+id = "ai-offline"
+text = "Must it work with no network?"
+depth = "light"
+critical = true
+
+[[discovery]]
+id = "ai-data-leaves"
+text = "May the person's speech, text or photos leave the phone, and with whose consent?"
+depth = "light"
+critical = true
+
+[[discovery]]
+id = "ai-oldest-device"
+text = "Which oldest phone or computer must it run on?"
+depth = "light"
+critical = true
+
+[[discovery]]
+id = "ai-good-enough"
+text = "What is a good enough result, and how will we measure it?"
+depth = "light"
+critical = true
+
+[[discovery]]
+id = "ai-cost"
+text = "What may one use cost?"
+depth = "standard"
+critical = false

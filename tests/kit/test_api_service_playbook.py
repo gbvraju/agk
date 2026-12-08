@@ -55,8 +55,8 @@ def data() -> dict:
 
 def test_api_service_is_a_work_type_and_passes_the_check() -> None:
     """REQ-045 AC1: SPEC-0038 rules 1 to 4 as ADR-0682 widens rule 1."""
-    assert playbook_format.WORK_TYPES[-1] == "api-service"
-    assert len(playbook_format.WORK_TYPES) == len(set(playbook_format.WORK_TYPES)) == 10
+    assert playbook_format.WORK_TYPES[9] == "api-service"  # ADR-0974 appends ai-feature
+    assert len(playbook_format.WORK_TYPES) == len(set(playbook_format.WORK_TYPES)) == 11
     assert playbook_format.problems(PLAYBOOK, KIT_ROOT) == []
     assert data()["work_type"] == "api-service" == PLAYBOOK.stem
     assert [d["id"] for d in data()["discovery"]][:5] == list(playbook_format.DISCOVERY_IDS)

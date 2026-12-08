@@ -50,7 +50,7 @@ def test_data_pipeline_is_a_work_type() -> None:
     import playbook_format
 
     assert playbook_format.WORK_TYPES[8] == "data-pipeline"  # ADR-0682 appends api-service
-    assert len(playbook_format.WORK_TYPES) == len(set(playbook_format.WORK_TYPES)) == 10
+    assert len(playbook_format.WORK_TYPES) == len(set(playbook_format.WORK_TYPES)) == 11
 
 
 def test_the_playbook_passes_the_check() -> None:

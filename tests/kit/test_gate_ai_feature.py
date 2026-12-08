@@ -30,7 +30,7 @@ import run_gates  # noqa: E402
 from gates import ai_fallbacks, ai_feature  # noqa: E402
 
 RECORD = "docs/ai/features.md"
-SET = "tests/ai/eval/summary-set.md"
+SET = "evals/note-summary.md"
 FALLBACKS = (
     "Fallback: offline -> show the saved notes without a summary\n"
     "Fallback: model-unavailable -> show the full note text\n"
@@ -111,6 +111,7 @@ def _lines(root: Path, capsys: pytest.CaptureFixture[str]) -> list[str]:
 
 
 def _record(root: Path, capsys, record: str) -> list[str]:
+    (root / RECORD).parent.mkdir(parents=True, exist_ok=True)
     (root / RECORD).write_text("# AI features\n\n" + record, encoding="utf-8")
     return [ln for ln in _lines(root, capsys) if "ai-record" in ln]
 
@@ -323,7 +324,7 @@ def ai_ids() -> set[str]:
 
 DERIVED = (
     'format = 1\nwork_type = "voice-notes"\ntitle = "An invented voice-notes app"\n'
-    'modules = {modules}\nheavy_steps = []\nevidence = []\nlanes = []\nclaims = []\n'
+    'modules = {modules}\nheavy_steps = []\nevidence = []\nlanes = []\nclaims = []\ngates = []\n'
     '\n[[phases]]\nname = "build"\norder = 1\nafter = []\n'
     '\n[split]\nbrief_order = ["foundation", "build"]\ndepends_on = []\n'
     '\n[testing]\nprofile = "balanced"\nalways_full = []\nmap = []\n'
