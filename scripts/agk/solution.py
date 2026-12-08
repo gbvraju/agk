@@ -99,7 +99,9 @@ def holders(root: Path) -> list[tuple[str, set[str]]]:
     out = []
     base = playbook_format.default_playbook(root)
     if base is not None:
-        out.append(("shipped default", {i[0] for i in playbook_format.grill_items(base)} | {"success"}))
+        out.append(
+            ("shipped default", {i[0] for i in playbook_format.grill_items(base)} | {"success"})
+        )
     work_type = playbook_format.declaration(root)[0]
     for name in [work_type, *playbook_format.declared_modules(root)] if work_type else []:
         path = playbook_format.path(root, name)
@@ -155,7 +157,9 @@ def form_path(root: Path) -> Path:
     return found if found.is_file() else FORM
 
 
-def draft(root: Path, answers: str, gaps: list[str], replace: bool = False) -> tuple[int, list[str]]:
+def draft(
+    root: Path, answers: str, gaps: list[str], replace: bool = False
+) -> tuple[int, list[str]]:
     """Answer 1: write the record; nothing is written on a refusal."""
     from check_licence_notice import without_header
 
@@ -173,10 +177,11 @@ def draft(root: Path, answers: str, gaps: list[str], replace: bool = False) -> t
     parts = holders(root)
     own = [i[0] for i in playbook_format.grill_items(playbook_format.path(root, work_type))]
     chosen = next((i for i in own if i in held), None) or "the [delivery] work_type setting"
-    capabilities = [
-        f"- {m}: {', '.join(sorted(dict(parts).get(f'shipped {m}', set()) & held)) or 'no answer yet'}"
-        for m in playbook_format.declared_modules(root)
-    ]
+    by_part = dict(parts)
+    capabilities = []
+    for m in playbook_format.declared_modules(root):
+        ids = sorted(by_part.get(f"shipped {m}", set()) & held)
+        capabilities.append(f"- {m}: {', '.join(ids) or 'no answer yet'}")
     needs: list[str] = []
     for item in critical:
         names = [label for label, ids in parts if item in ids]
@@ -265,7 +270,9 @@ def findings(root: Path) -> list[str]:
             out.append(_line(f"{len(left)} critical grill answers have no row", "Needs"))
     for parts, lines in rows.values():
         if parts == [GAP]:
-            options = [o for o in lines.get("Options", "").split(";") if o.strip() and TODO not in o]
+            options = [
+                o for o in lines.get("Options", "").split(";") if o.strip() and TODO not in o
+            ]
             if len(options) < 2:
                 out.append(FEW_OPTIONS)
             if not SOURCE.search(lines.get("Source", "")):

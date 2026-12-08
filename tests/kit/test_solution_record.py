@@ -3,10 +3,10 @@
 Before the foundation brief, one record, `docs/solution.md`, maps the product's shape, its
 capabilities, its domain and its stack, and each critical grill answer, to a shipped part or to a
 sourced recommendation with options. `solution.py draft` writes it from the grill's answers and
-`agk.toml`; `solution.py check` fails a missing record, a critical answer with no row, a part that is
-not shipped, installed or declared, and a gap with no source or no options, naming the rule and the
-section, never a value. The invented voice-notes product: a mobile app that records voice and
-summarises it, for field service. Fixtures in `tmp_path` only: invented data, no network.
+`agk.toml`; `solution.py check` fails a missing record, a critical answer with no row, an unknown
+part and a gap with no source or no options, naming the rule and the section, never a value. The
+invented voice-notes product: a mobile app that records voice and summarises it, for field
+service. Fixtures in `tmp_path` only: invented data, no network.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ import check_playbooks
 import pytest
 import solution
 import steward_owner
-
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 BASE_TOML = 'mode = "init"\nversion = "9.9.9"\ninstalled = "2020-01-02"\ndefault_branch = "main"\n'
@@ -82,7 +81,9 @@ def test_a_critical_answer_with_no_row_fails_naming_the_section(tmp_path):
     drafted(root)
     rewrite(root, "- ai-offline: shipped ai-feature\n", "")
     found = solution.findings(root)
-    assert found == ["rule 8: docs/solution.md: 1 critical grill answers have no row (section: Needs)"]
+    assert found == [
+        "rule 8: docs/solution.md: 1 critical grill answers have no row (section: Needs)"
+    ]
     assert "ai-offline" not in found[0]
 
 
@@ -94,7 +95,9 @@ def test_a_part_not_shipped_installed_or_declared_fails(tmp_path, part):
     drafted(root)
     rewrite(root, "- ai-offline: shipped ai-feature", f"- ai-offline: {part}")
     found = solution.findings(root)
-    assert found == ["rule 8: docs/solution.md: a part is not shipped, installed or declared (section: Needs)"]
+    assert found == [
+        "rule 8: docs/solution.md: a part is not shipped, installed or declared (section: Needs)"
+    ]
     assert part.split()[1] not in found[0]
 
 
@@ -107,7 +110,11 @@ def test_a_gap_needs_two_options_and_a_dated_source(tmp_path):
         "rule 8: docs/solution.md: a gap has fewer than two options (section: Needs)",
         "rule 8: docs/solution.md: a gap has no source line with an access date (section: Needs)",
     ]
-    rewrite(root, f"Options: {solution.TODO}", "Options: A on-device speech model; B cloud speech service")
+    rewrite(
+        root,
+        f"Options: {solution.TODO}",
+        "Options: A on-device speech model; B cloud speech service",
+    )
     rewrite(root, f"Source: {solution.TODO}", f"Source: {SOURCE}")
     assert solution.findings(root) == []
 
@@ -172,4 +179,16 @@ def test_the_draft_refuses_to_overwrite_a_record(tmp_path):
     drafted(root)
     code, lines = solution.draft(root, "docs/grill.json", [])
     assert code == 1 and lines == [solution.EXISTS]
-    assert solution.main(["draft", "--answers", "docs/grill.json", "--root", str(root), "--replace"]) == 0
+    assert (
+        solution.main(["draft", "--answers", "docs/grill.json", "--root", str(root), "--replace"])
+        == 0
+    )
+
+
+def test_the_form_ships_with_every_section_and_placeholder():
+    """Answer 6: `config/forms/solution.md` is the installed form the draft fills."""
+    text = (KIT_ROOT / "config/forms/solution.md").read_text(encoding="utf-8")
+    assert solution.FORM_REL == "config/forms/solution.md"
+    for section in solution.SECTIONS:
+        assert f"## {section}\n\n{{{section.lower()}}}" in text
+    assert "Grill: {grill}" in text
