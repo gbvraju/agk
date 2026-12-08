@@ -67,11 +67,11 @@ DRIVER = (
     "import sys\n"
     "sys.path.insert(0, sys.argv[1])\n"
     "import prepush\n"
-    "prepush.verdict_authors = lambda _root: {authors!r}\n"
+    f"prepush.verdict_authors = lambda _root: {AUTHORS!r}\n"
     "for name in ('lint', 'governance', 'secret_scan', 'tests'):\n"
     "    setattr(prepush, name, lambda *a, **k: prepush.Step('ok', ''))\n"
     "sys.exit(prepush.main(sys.argv[2:]))\n"
-).format(authors=AUTHORS)
+)
 
 
 def git(root: Path, *args: str) -> None:
@@ -175,7 +175,8 @@ def test_the_given_comments_replace_only_the_github_read(tmp_path, monkeypatch):
     monkeypatch.setattr(prepush, "github_comments", pytest.fail)
     monkeypatch.setattr(prepush, "personal_table", lambda _root: None)
     assert prepush.brief_correction(tmp_path, GOOD, CORRECTED) == UNAPPLIED
-    assert prepush.brief_correction(tmp_path, GOOD + "Corrections applied: 300\n", CORRECTED) is None
+    applied = GOOD + "Corrections applied: 300\n"
+    assert prepush.brief_correction(tmp_path, applied, CORRECTED) is None
     assert prepush.brief_correction(tmp_path, "Summary: no brief line\n", None) is None
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge" / "comments-9000.json").write_text(json.dumps(THREAD), encoding="utf-8")

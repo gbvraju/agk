@@ -1808,8 +1808,8 @@ def main(argv: list[str] | None = None) -> int:
     if body is not None and not body.is_file():
         print("prepush: the body file cannot be read (option: --body)")
         return 2
-    comments = None
-    if options["comments"] is not None and (comments := given_comments(options["comments"])) is None:
+    comments = given_comments(options["comments"]) if options["comments"] is not None else None
+    if options["comments"] is not None and comments is None:
         print(COMMENTS_REFUSED)
         return 2
     try:
