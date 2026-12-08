@@ -1080,6 +1080,13 @@ the light merge of the old head and the default branch (`session_plan.light_merg
 records it as `["carried", <old head>, <record sha12>]`; `evidence.py check` accepts it on the same proof, and the merger
 still needs every required check green on GitHub for that head (brief #2201, ADR-0913).
 
+The record runs under `env -i`, where no GitHub sign-in reaches the pr-body step's read of the brief's comments, so the
+conductor reads them first, in its own session, and runs the head's prepush with
+`python3 scripts/agk/prepush.py --brief-comments FILE` (a regular file holding a JSON list, else refused naming the
+option): the brief correction check reads that list instead of calling `gh`. A read that fails ends the re-prove with
+`Local evidence: none (the brief's comments cannot be read)`; a body without `Brief: #N` reads nothing (brief #2353,
+ADR-0973).
+
 When the shared folder lacks that old record, the conductor first runs
 `python3 scripts/agk/evidence.py save --head <old head> --pr N --body FILE`: it reads the old record as `check --pr`
 does (the note of the head, then the newest trusted `Evidence record:` comment of exactly that head; in personal mode

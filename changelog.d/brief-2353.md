@@ -1,0 +1,1 @@
+- Light re-prove: the conductor reads the brief's comments itself and passes them to the head's sandboxed prepush with the new `prepush.py --brief-comments FILE`, so the pr-body step's correction check no longer fails without a GitHub sign-in (brief #2353)

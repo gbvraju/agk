@@ -246,7 +246,7 @@ SKIP_CLASSES = (  # a skipped tests step's text ending, and its record class (br
 )
 USAGE = (
     "usage: prepush.py [--body FILE] [--base REF] [--quick] [--no-lock] [--record [FILE]] [--queue]"
-    " [--carry-scan SHA]"
+    " [--carry-scan SHA] [--brief-comments FILE]"
 )
 SCHEMA = 1
 AUTO_RECORD = "auto"  # `--record` with no FILE (brief #1269, ADR-0536)
@@ -343,7 +343,7 @@ class Ran:
 def parse_args(args: list[str]) -> dict:
     options: dict = {
         "body": None, "base": None, "quick": False, "lock": True, "record": None, "queue": False,
-        "carry": None,
+        "carry": None, "comments": None,
     }  # fmt: skip
     i = 0
     while i < len(args):
@@ -359,6 +359,9 @@ def parse_args(args: list[str]) -> dict:
             if not re.fullmatch(r"[0-9a-f]{40}", value):
                 raise Usage(CARRY_REFUSED)
             options["carry"] = value
+            i += 2
+        elif arg == "--brief-comments" and i + 1 < len(args):  # brief #2353 answer 2
+            options["comments"] = args[i + 1]
             i += 2
         elif arg == "--quick":
             options["quick"] = True
@@ -395,6 +398,8 @@ def queued(options: dict) -> int:
             keep = key == "base" or (key == "record" and options[key] == AUTO_RECORD)
             value = options[key] if keep else os.path.abspath(options[key])
             args += [f"--{key}", value]
+    if options["comments"]:
+        args += ["--brief-comments", os.path.abspath(options["comments"])]
     args += [] if options["lock"] else ["--no-lock"]
     return heavy_lock.queue_self("prepush.py", "prepush", Path(__file__), args, options["body"])
 
@@ -423,7 +428,7 @@ def ran_step(cmd: list[str], cwd: Path, env: dict | None = None) -> Step:
     return outcome(code, out, Ran(cmd, cwd, code, out))
 
 
-def pr_body(root: Path, body: Path | None) -> Step:
+def pr_body(root: Path, body: Path | None, comments: list | None = None) -> Step:
     if body is None:
         return Step("skipped", "no body file given (--body FILE)")
     cmd = [sys.executable, str(HERE / "check_pr_body.py"), "--draft", "false", str(body)]
@@ -433,13 +438,33 @@ def pr_body(root: Path, body: Path | None) -> Step:
             text = body.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return step  # check_pr_body.py has already read it
-        if (problem := brief_correction(root, text)) is not None:
+        if (problem := brief_correction(root, text, comments)) is not None:
             return Step("FAIL", f"{step.text}\n{problem}".lstrip("\n"), ran=step.ran)
     return step
 
 
 BRIEF_LINE = re.compile(r"Brief: #(\d+)")
 CORRECTION_UNREAD = "prepush: the brief's comments cannot be read (setting: Brief:)"
+COMMENTS_REFUSED = "prepush: the option is refused (option: --brief-comments)"
+
+
+def brief_number(text: str) -> int | None:
+    """The issue number of the body's `Brief: #N` line, or None."""
+    found = next((m for ln in text.splitlines() if (m := BRIEF_LINE.fullmatch(ln.strip()))), None)
+    return int(found.group(1)) if found else None
+
+
+def given_comments(value: str) -> list | None:
+    """Brief #2353 answer 2 (ADR-0973): the brief's comments that the conductor read and wrote to
+    the file VALUE; None unless it is a regular file, not a link, holding a JSON list."""
+    path = Path(value)
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, list) else None
 
 
 def github_comments(root: Path, number: int) -> list | None:
@@ -484,18 +509,21 @@ def sidecar_comments(root: Path, number: int) -> list | None:
     return found if isinstance(found, list) else None
 
 
-def brief_correction(root: Path, text: str) -> str | None:
+def brief_correction(root: Path, text: str, given: list | None = None) -> str | None:
     """Brief #2173 answer 3 (ADR-0899): the failing line when the body's brief holds a correction
-    its `Corrections applied:` line does not name, or its thread cannot be read; else None."""
-    found = next((m for ln in text.splitlines() if (m := BRIEF_LINE.fullmatch(ln.strip()))), None)
-    if found is None:
+    its `Corrections applied:` line does not name, or its thread cannot be read; else None.
+    GIVEN (brief #2353, ADR-0973): the comments `--brief-comments` holds, read instead of `gh`."""
+    number = brief_number(text)
+    if number is None:
         return None
-    number = int(found.group(1))
     try:
         personal = personal_table(root) is not None
     except CheckError:
         personal = False  # its own check refuses the setting
-    comments = sidecar_comments(root, number) if personal else github_comments(root, number)
+    if personal:
+        comments = sidecar_comments(root, number)
+    else:
+        comments = given if given is not None else github_comments(root, number)
     if comments is None:
         return CORRECTION_UNREAD
     cid = unapplied_correction(comments, text, verdict_authors(root))
@@ -1780,6 +1808,10 @@ def main(argv: list[str] | None = None) -> int:
     if body is not None and not body.is_file():
         print("prepush: the body file cannot be read (option: --body)")
         return 2
+    comments = given_comments(options["comments"]) if options["comments"] is not None else None
+    if options["comments"] is not None and comments is None:
+        print(COMMENTS_REFUSED)
+        return 2
     try:
         base = resolve_base(root, options["base"])
         if base is None:
@@ -1816,7 +1848,7 @@ def main(argv: list[str] | None = None) -> int:
         if record is not None:
             record["notes"].append(deprecated)
     steps: list[tuple[str, Callable[[], Step]]] = [
-        ("pr-body", lambda: pr_body(root, body)),
+        ("pr-body", lambda: pr_body(root, body, comments)),
         ("lint", lambda: lint(root)),
         ("governance", lambda: governance(root, base, body)),
         ("secret-scan", lambda: secret_scan(root, mb, body, options["carry"], base)),
