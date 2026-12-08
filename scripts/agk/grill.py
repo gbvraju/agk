@@ -159,6 +159,11 @@ def _own(root: Path, kind: str | None) -> tuple[list[tuple[str, str, str, bool]]
     _checked(base, root)
     own = _work_type(root, kind)
     items = [*playbook_format.grill_items(base), *(playbook_format.grill_items(own) if own else [])]
+    declared = playbook_format.declaration(root)[0]
+    for name in playbook_format.declared_modules(root) if own and own.stem == declared else []:
+        held = {item[0] for item in items}  # amendment 301: each id once, at its first place
+        module = playbook_format.grill_items(playbook_format.path(root, name))
+        items += [item for item in module if item[0] not in held]
     return items, base
 
 

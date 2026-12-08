@@ -129,6 +129,8 @@ RUNS = "docs/runs/"
 CONFIG = "agk.toml"
 DELIVERY = "delivery"
 WORK_TYPE = "work_type"
+MODULES = "modules"  # amendment 301 (brief #2360, ADR-0975): `[delivery] modules`
+MODULES_REFUSED = f"the [{DELIVERY}] table is refused (setting: {DELIVERY}.{MODULES})"
 
 GATE_KINDS = ("check", "judgement")
 SHAPES = ("per-brief", "per-phase", "per-batch")
@@ -920,10 +922,10 @@ def _declared(root: Path) -> tuple[str | None, str | None]:
     table = data[DELIVERY]
     if not isinstance(table, dict):
         return None, f"{where} `[{DELIVERY}]` is not a table (setting: {DELIVERY})"
-    if any(key != WORK_TYPE for key in table):
+    if any(key not in (WORK_TYPE, MODULES) for key in table):
         return None, f"{where} `[{DELIVERY}]` holds another key (setting: {DELIVERY})"
     if WORK_TYPE not in table:
-        return None, None
+        return None, f"{where} {MODULES_REFUSED}" if MODULES in table else None
     value = table[WORK_TYPE]
     if not isinstance(value, str):
         # Q-S0038-1: one work type per project; a list of two is refused like any other type.
@@ -940,7 +942,36 @@ def _declared(root: Path) -> tuple[str | None, str | None]:
             f"{where} `{WORK_TYPE}` names a work type whose playbook is missing under {FOLDER}/ "
             f"(setting: {WORK_TYPE})"
         )
+    if MODULES in table and _module_list(table[MODULES], value, root) is None:
+        return None, f"{where} {MODULES_REFUSED}"
     return value, None
+
+
+def _module_list(names: Any, work_type: str, root: Path) -> list[str] | None:
+    """Amendment 301: the `[delivery] modules` list, or None when it is refused: not a list of
+    strings, a name repeated, the work type itself, a name that is not shipped (`default` is not),
+    or a module that names modules (SPEC-0048 rule 23)."""
+    if not _is(names, STRS) or len(set(names)) != len(names) or work_type in names:
+        return None
+    if not all(_shipped(name, root) for name in names):
+        return None
+    if any(load(path(root, name)).get(MODULES) for name in names):
+        return None
+    return list(names)
+
+
+def declared_modules(root: Path) -> list[str]:
+    """Amendment 301 (brief #2360, ADR-0975): the shipped playbooks `[delivery] modules` names, in
+    order, after a declaration with no problem; `[]` when unset, empty or refused, since
+    `declaration` reports the refusal naming `delivery.modules`."""
+    value, problem = _declared(root)
+    if value is None or problem:
+        return []
+    try:
+        table = tomllib.loads((Path(root) / CONFIG).read_text(encoding="utf-8"))[DELIVERY]
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError, KeyError):
+        return []
+    return _module_list(table.get(MODULES, []), value, root) or []
 
 
 def declaration(root: Path) -> tuple[str | None, list[str]]:
