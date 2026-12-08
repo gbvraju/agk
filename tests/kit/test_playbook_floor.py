@@ -192,7 +192,7 @@ def test_a_base_is_exempt(tmp_path: Path) -> None:
 
 def test_an_unknown_role_is_refused_naming_the_key(tmp_path: Path) -> None:
     """REQ-079: brief #2365 answer 5 (in the table and in a playbook's own `role` key)."""
-    body = SHAPE.format(name="web-app") + 'role = "gadget"\n'
+    body = SHAPE.format(name="web-app").replace("title =", 'role = "gadget"\ntitle =')
     root = project(tmp_path, {"web-app": body}, roles='web-app = "widget"\n')
     found = check_playbooks.floor_findings(root)[1]
     assert "rule 1: config/playbook-roles.toml: the role is refused (key: role)" in found
@@ -233,7 +233,7 @@ def test_the_baseline_holds_a_count_and_fails_a_rise(tmp_path: Path) -> None:
     (base / "playbook-floor.txt").write_text("config/playbooks/mcp-server.toml 2\n", encoding="utf-8")
     assert check_playbooks.floor_findings(root)[1] == []
     path = root / "config" / "playbooks" / "mcp-server.toml"
-    path.write_text(thin.replace('step = "contract-tests"', 'step = "gone"'), encoding="utf-8")
+    path.write_text(thin.replace('["foundation", "build"', '["build"'), encoding="utf-8")
     found = check_playbooks.floor_findings(root)[1]
     assert len(found) == 3 and all("mcp-server.toml" in line for line in found)
 
