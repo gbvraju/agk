@@ -1535,8 +1535,9 @@ another value is refused naming `design.brand_step`.
     python3 scripts/agk/eval_run.py preflight --adapter COMMAND --out DIR
 
 Three kit-only commands of SPEC-0077 rule 9 (brief #2042, ADR-0846), never run by CI, a check or a governance step, and refused
-outside the kit's own repository (path class `evals/`). `check` reads `evals/rubric.toml` and the two invented reference products,
-`evals/booking-web/` and `evals/payments-api/`, and prints `ok evals: 2 products, 8 layers` or one `FAIL evals: <file class>: <rule>:
+outside the kit's own repository (path class `evals/`). `check` reads `evals/rubric.toml` and the three invented reference products,
+`evals/booking-web/`, `evals/payments-api/` and `evals/voice-notes-mobile/` (brief #2364, ADR-0979: a product may name `modules`,
+the kit's playbook stems, and a run writes `[delivery] work_type` and `modules` into its sidecar), and prints `ok evals: 3 products, 8 layers` or one `FAIL evals: <file class>: <rule>:
 <what> (setting: <key>)` line per problem, never a value. `median DIR` checks each run record `DIR/<product>/run-<n>.json` and prints
 per product and layer the median of three complete runs and the cost per accepted feature, or `<product> incomplete (<k> of 3 runs
 complete)`, never 0. A run saved `not priced` is priced from its saved tokens by the kit's `[cost.prices]` rows when it names one

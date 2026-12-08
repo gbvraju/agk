@@ -155,7 +155,7 @@ def test_ac8_all_runs_both_products_writes_one_record_and_prints_the_accept_line
     """REQ-084 AC8: SPEC-0077 rules 9 and 10 (brief #2263 answer 1: never accepts)."""
     assert run_all(stub) == 0
     out = capsys.readouterr().out
-    assert calls(stub) == 12  # two products, three runs, a build and a review each
+    assert calls(stub) == 18  # three products (brief #2364), three runs, a build and a review each
     text = record(stub).read_text("utf-8")
     assert (
         "- Status: proposed" in text and "| payments-api | architecture | 3 | 3 | 3 | 3 |" in text
@@ -166,7 +166,7 @@ def test_ac8_all_runs_both_products_writes_one_record_and_prints_the_accept_line
         f"accept: python3 scripts/agk/eval_record.py accept {DAY} --said FILE --at <UTC>"
     )
     summary = lines[-2]
-    assert summary == f"Summary: The eval record of {DAY} for 2 products, no regressions"
+    assert summary == f"Summary: The eval record of {DAY} for 3 products, no regressions"
     assert len(summary) - len("Summary: ") <= 120
     assert not (stub["out"] / eval_run.LOCK).exists()
 
@@ -212,7 +212,7 @@ def test_ac8_a_second_all_keeps_complete_runs_and_prints_the_accept_line_again(s
     capsys.readouterr()
     assert run_all(stub) == 0
     out = capsys.readouterr().out
-    assert calls(stub) == 12  # nothing ran again
+    assert calls(stub) == 18  # nothing ran again
     assert "ok eval: booking-web: 3 runs kept" in out and "refused: a record exists" in out
     assert (
         out.strip()
@@ -243,7 +243,7 @@ def test_ac8_a_regression_prints_the_rerun_line_and_fresh_replaces_the_proposed_
     out = capsys.readouterr().out
     assert out.strip().splitlines()[-1].endswith("--products payments-api --fresh")
     assert (stub["out"] / "booking-web" / "run-1.json.old").is_file()
-    assert calls(stub) == 18  # booking-web ran again, payments-api was kept
+    assert calls(stub) == 24  # booking-web ran again, the others were kept
     assert "| booking-web | architecture | 3 | 3 | 3 | 3 |" in record(stub).read_text("utf-8")
     assert "payments-api architecture 2 (was 3" in out  # its kept runs still regress
 
