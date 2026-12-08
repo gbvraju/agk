@@ -1553,6 +1553,7 @@ HOLD; an incomplete product prints `Gate: REVIEW <date> (incomplete: <product> a
 
     python3 scripts/agk/eval_record.py write --runs DIR [--date YYYY-MM-DD]
     python3 scripts/agk/eval_record.py accept <date> --said FILE --at <UTC time> [--by LOGIN]
+    python3 scripts/agk/eval_record.py accept <date> --comment ID [--by LOGIN]
 
 Two kit-only commands of SPEC-0077 rule 10 (brief #2043, ADR-0847), never run by CI or a check. `write` turns the run records under
 `DIR` into `docs/runs/evals/<date>.md` (`- Status: proposed`): the kit and the rubric's hash, `tolerance`, one table row per product and
@@ -1566,6 +1567,48 @@ figure; else SHIP) and `- Consistency:` (pass@3 and pass^3 of each product's acc
 `Setup` entry; any other reply changes no file, and a record with a regression is never accepted. Where `evals/rubric.toml` is on the
 base, a release pull request needs an accepted record dated on or after the last release, and a `curated` pack an accepted record
 named in its `evals`; the scorecard prints one `evals:` note.
+`accept --comment ID` (brief #2347, ADR-0971) reads the one comment `ID` with one GET instead of `--said`: its first line must be
+`Accept: eval-record <date> <head>` naming the date and the checkout's `HEAD`, and the words and time are those of its
+`Owner said (<time>): "<words>"` line. In solo mode it counts only as the solo steward's post of the person's chat yes
+(`reviewers.chat_yes`, so not under `[steward] approvals = "github"`); in team mode only when posted by the `spec_approvers` login
+that `--by` names, from their own account. Then it runs as `--said` does and the `- Accepted:` line ends `(comment <ID>)`. An
+unreadable comment, another date or head, or a line that is not a yes changes no file, naming `--comment`, the setting or the rule;
+`[personal]` (`forge = "files"`) is refused naming `[personal]`, where the person accepts with `--said`.
+
+### A scheduled evaluation
+
+The steward asks for the record (brief #2347, ADR-0971): on an open pull request titled `Eval record <date>:` whose record reads
+`- Gate: SHIP` it runs `steward_owner.py ask --target pr:<n>` at once with one plain sentence and the line
+`Accept: eval-record <date> <the 40-character head>`, and on the owner's plain yes `approve` posts it (solo, the chat chosen),
+prints it to paste (`[steward] approvals = "github"`, an `agent_apps` session) or refuses it in team mode, where a
+`spec_approvers` login pastes it from their own account. The sentence is plain: "The <day> evaluation shows no score fell on
+either product; accept it so the release can go? I recommend yes." On `- Gate: REVIEW` the owner list names each reason and asks
+the owner to accept with the exception or re-run; on `- Gate: HOLD` it names each regression's product, layer, score and runs and
+the gate's `re-run` step (`--fresh` for mixed runs). Only the newest record pull request is asked; an older one is named for the
+owner to close, and a newer ask closes an older one. When a release waits on `eval_gate` and no record pull request is open, the
+list asks the owner to start their evaluation task now; an accepted record not yet merged names the merge as the owner's step.
+`line_form` refuses the line on a tree without `evals/rubric.toml`, so a project using AGK is unaffected. The steward never runs
+`accept`, never merges and never fires a task.
+
+The owner's own scheduled task runs the evaluation and the acceptance. The owner creates it, sets its time and its words file; the
+kit creates no scheduled task and changes no workflow, and the task never runs in CI. Fire it nightly and on the owner's "run now",
+with this text:
+
+    Fetch the default branch and stop if `python3 scripts/agk/doctor.py --paused --ref origin/main` prints `agk paused`.
+    If an open pull request titled `Eval record <date>:` has a comment whose first line is `Accept: eval-record <date> <head>`
+    naming its head: check that head out, run `python3 scripts/agk/eval_record.py accept <date> --comment <id>`, commit only
+    `docs/runs/evals/<date>.md`, push the pull request's branch and stop.
+    Otherwise run `python3 scripts/agk/eval_run.py preflight --adapter <command> --out <a folder outside the kit>`, and on
+    `ready:` run `python3 scripts/agk/eval_run.py all --adapter <command> --said <the owner's words file>
+    --at <when the owner wrote them> --out <the same folder> --if-changed`. On a written record push a branch holding only
+    `docs/runs/evals/<date>.md` and open one pull request titled `Eval record <date>: <gate>`.
+    Never accept on your own words and never merge.
+
+The owner merges the record's pull request. The words file is the owner's own words in the owner's own task, kept with its time as
+`--at` and printed in each run's `said_at`; stopping the task withdraws it (`Q-1208b-2`). The proven place is the owner's own
+machine with a local scheduled task; a cloud scheduled task needs gitleaks, the adapter on `PATH` with model access and a session
+that lives through about five hours of runs, and stays `(verify)` until one firing's `preflight` reads `ready` and its record is
+written (`Q-1208b-1`); `--resume` keeps complete runs across firings.
 
 ## Design screenshots and comparison
 
