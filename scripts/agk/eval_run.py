@@ -29,6 +29,8 @@ with `eval_record.write` and prints the one accept command for the person; it ne
 Brief #2346 (ADR-0970): `all` ends with `Gate: SHIP|REVIEW|HOLD <date> <reasons>`; with
 `--if-changed` it starts nothing when a record already holds this kit; `preflight` (files and
 `PATH` only) names each missing need, and `all` runs the same checks before any session.
+Brief #2364 (ADR-0979): a product may name `modules`, the kit's playbook stems, checked as
+`work_type` is; a run writes both into its sidecar's `[delivery]` table.
 """
 
 from __future__ import annotations
@@ -77,6 +79,7 @@ PRODUCT = {
     "acceptance": ROWS,
     "answers": TABLE,
 }
+OPTIONAL = ("modules",)  # brief #2364 (ADR-0979): the kit's playbook stems, written to `[delivery]`
 RUBRIC = {"format": INT, "scale": INT, "tolerance": NUM, "layer": ROWS}
 RECORD = {
     "product": STR,
@@ -150,7 +153,7 @@ def texts(value: Any) -> list[str]:
 
 def product_problems(data: dict, folder: str) -> list:
     rule = "rule 9"
-    out = keys(data, PRODUCT, rule)
+    out = keys(data, PRODUCT, rule, OPTIONAL)
     if data.get("format") != 1 and _is(data.get("format"), INT):
         out.append((rule, "an unknown format", "format"))
     if _is(data.get("id"), STR) and data["id"] != folder:
@@ -158,6 +161,10 @@ def product_problems(data: dict, folder: str) -> list:
     stems = {p.stem for p in (KIT / "config" / "playbooks").glob("*.toml")}  # the kit's own
     if _is(data.get("work_type"), STR) and data["work_type"] not in stems:
         out.append((rule, "a value outside its list", "work_type"))
+    if "modules" in data and not _is(data["modules"], STRS):
+        out.append((rule, "a value of the wrong type", "modules"))
+    elif any(m not in stems for m in data.get("modules", [])):
+        out.append((rule, "a value outside its list", "modules"))
     if _is(data.get("domain"), STR) and data["domain"] not in ("none", *shipped_domains()):
         out.append((rule, "a value outside its list", "domain"))
     if _is(data.get("source"), STR) and not DATE.search(data["source"]):
@@ -182,6 +189,22 @@ def product_problems(data: dict, folder: str) -> list:
         if any(not _ours(a, "invalid") for a in ADDRESS.findall(text)):
             out.append((rule, "an address outside .invalid", "address"))
     return list(dict.fromkeys(out))
+
+
+def declare_delivery(sidecar: Path, data: dict) -> None:
+    """Brief #2364 answer 4: the product's `[delivery] work_type` and `modules` (ADR-0975) at the
+    end of the run's sidecar `agk.toml`, committed, so the session builds to its playbooks."""
+    work, mods = str(data["work_type"]), [str(m) for m in data.get("modules", [])]
+    table = f"\n[delivery]\nwork_type = {json.dumps(work)}\nmodules = {json.dumps(mods)}\n"
+    with (sidecar / "agk.toml").open("a", encoding="utf-8") as handle:
+        handle.write(table)
+    git(sidecar, "add", "agk.toml")
+    who = "eval-person"  # the sidecar's own person, as `make_sidecar` names it
+    git(
+        sidecar,
+        *("-c", f"user.name={who}", "-c", f"user.email={who}@personal.invalid"),
+        *("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "eval: delivery"),
+    )
 
 
 def _ours(host: str, suffix: str) -> bool:
@@ -760,12 +783,14 @@ def run_one(n: int, opts: dict, model: str | None, prices: dict, kit: dict) -> d
 
     pid, minutes = opts["--product"], int(opts["--minutes"])
     text = (KIT / "evals" / pid / "product.toml").read_text(encoding="utf-8")
-    ids = [r["id"] for r in tomllib.loads(text)["acceptance"]]
+    data = tomllib.loads(text)
+    ids = [r["id"] for r in data["acceptance"]]
     scratch = (Path(opts["--out"]) / pid / f"scratch-{n}").resolve()
     product, sidecar = scratch / "product", scratch / "sidecar"
     product.mkdir(parents=True)
     git(product, "init", "-q", "-b", "main")
     personal_state.make_sidecar(sidecar, "eval-person")
+    declare_delivery(sidecar, data)
     before = docs_of(sidecar)
     start = datetime.now(UTC)
     prompt = BUILD_PROMPT.format(sidecar=sidecar, product=text)

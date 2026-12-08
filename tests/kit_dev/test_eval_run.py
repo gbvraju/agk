@@ -64,10 +64,10 @@ def edit(path: Path, old: str, new: str) -> None:
 
 
 def test_ac7_the_shipped_set_passes_its_check():
-    """REQ-084 AC7: SPEC-0077 rule 9 (two products and eight layers)."""
+    """REQ-084 AC7: SPEC-0077 rule 9 (three products and eight layers; brief #2364)."""
     proc = run("check")
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.strip() == "ok evals: 2 products, 8 layers"
+    assert proc.stdout.strip() == "ok evals: 3 products, 8 layers"
 
 
 def test_ac7_the_products_are_invented_and_complete():
@@ -942,7 +942,7 @@ def test_ac7_the_scope_line_reads_the_grill_as_approved():
     assert not re.search(r"\d", text), "the checkpoint is the depth's own, never a figure"
     proc = run("check")
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.strip() == "ok evals: 2 products, 8 layers"
+    assert proc.stdout.strip() == "ok evals: 3 products, 8 layers"
 
 
 def test_ac7_every_other_criterion_and_key_is_unchanged():

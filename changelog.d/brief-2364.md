@@ -1,0 +1,1 @@
+- Evaluations: a third invented reference product, a mobile voice-notes app that transcribes and summarises a field visit on the phone, joins the evaluation set; a product may name `modules`, and a run writes `[delivery] work_type` and `modules` into its session's settings (brief #2364)
