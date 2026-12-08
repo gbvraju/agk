@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 from test_conductor_guard import HEX, Evidence
-from test_evidence import LINE, project, write
+from test_evidence import LINE, project, toml, write
 from test_evidence_location import MISSING, shared
-from test_prepush import TOML
+from test_prepush import LINT_OK, MK_OK, TOML
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
@@ -397,3 +397,190 @@ def test_the_builder_start_text_names_the_settings_post_reads():
     assert "posts nothing" in sentence
     assert evidence.NOT_LOCAL.endswith("(setting: execution)")
     assert evidence.PERSONAL_POST.endswith("(setting: personal.forge)")
+
+
+# --- save (brief #2335, ADR-0966) ----------------------------------------------------------
+
+
+def saving(repo, outside, monkeypatch, comments=(), note: bool = False, settings: str = LOCAL):
+    """A local-mode project whose head has no folder record; the record lives only in COMMENTS
+    (each a function of the record's bytes and head) or, with NOTE, in the fetched note:
+    (the head, the record's bytes, the gh stub, the body file)."""
+    files = {"agk.toml": toml(outside) + settings, "agk.mk": MK_OK, "Makefile": LINT_OK}
+    repo.commit({**files, "src/a.txt": "a\n"}, "base")
+    repo.branch("feature")
+    repo.commit({"src/a.txt": "b\n", "tests/test_new.py": "# new\n"}, "change")
+    head = repo.git("rev-parse", "HEAD").strip()
+    data = write(outside / "record.json", repo).read_bytes()
+    temp = outside / "tmp"
+    temp.mkdir(exist_ok=True)
+    for name in ("TMPDIR", "TMP", "TEMP"):
+        monkeypatch.setenv(name, str(temp))
+    monkeypatch.chdir(repo.root)
+    monkeypatch.setattr(evidence, "repo_slug", lambda root: SLUG)
+    monkeypatch.setattr(evidence, "fetched_note", lambda root, at: data if note else None)
+    fake = FakeGh([make(data, head) for make in comments])
+    monkeypatch.setattr(evidence, "gh", fake)
+    body = outside / "pr-body.md"
+    body.write_text("Brief: #70\nSummary: An example change.\n", encoding="utf-8")
+    return head, data, fake, body
+
+
+def save(head: str, body: Path, *extra: str) -> int:
+    return evidence.main(["save", "--head", head, "--pr", "7", "--body", str(body), *extra])
+
+
+def test_save_writes_the_exact_bytes_of_a_checked_comment_and_names_the_channel(
+    repo, outside, monkeypatch, capsys
+):
+    """REQ-057: brief #2335 answer 1 (read as `check --pr`, checked, the same bytes saved, the
+    channel and the digest printed, and the digest is the `Evidence check:` line's)."""
+    head, data, fake, body = saving(repo, outside, monkeypatch, [good(12)])
+    code = save(head, body)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert (shared(repo) / f"{head}.json").read_bytes() == data
+    sha12 = hashlib.sha256(data).hexdigest()[:12]
+    found = LINE.search(out)
+    assert found and found.group(1) == "agrees" and found.group(3) == sha12
+    assert f"evidence: record saved from the pull request (comment 12), record {sha12}" in out
+    assert all(call[:2] == ["--method", "GET"] for call in fake.calls)
+
+
+def test_save_reads_the_note_first_and_names_it(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 answers 1 and 5 (a note pushed from another machine is read before
+    any comment, and no comment is read)."""
+    head, data, fake, body = saving(repo, outside, monkeypatch, [good(12)], note=True)
+    assert save(head, body) == 0
+    sha12 = hashlib.sha256(data).hexdigest()[:12]
+    out = capsys.readouterr().out
+    assert f"evidence: record saved from the note of the head, record {sha12}" in out
+    assert (shared(repo) / f"{head}.json").read_bytes() == data and fake.calls == []
+
+
+def test_save_never_overwrites_a_folder_record(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 answers 1 and 6 (a file already in the folder is kept; the save
+    refuses to overwrite and reads nothing)."""
+    head, _, fake, body = saving(repo, outside, monkeypatch, [good(12)])
+    folder = shared(repo)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{head}.json").write_bytes(b"kept\n")
+    assert save(head, body) == 0
+    out = capsys.readouterr().out
+    assert evidence.SAVE_HELD in out and "record saved" not in out
+    assert (folder / f"{head}.json").read_bytes() == b"kept\n" and fake.calls == []
+
+
+def test_save_keeps_a_file_that_appears_before_the_write(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 edge 6 (a file that appeared between the look and the write is kept)."""
+    head, _, _, body = saving(repo, outside, monkeypatch, [good(12)])
+    folder = shared(repo)
+    real = evidence.in_worktree
+
+    def racing(*args, **kw):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{head}.json").write_bytes(b"raced\n")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(evidence, "in_worktree", racing)
+    assert save(head, body) == 0
+    assert evidence.SAVE_HELD in capsys.readouterr().out
+    assert (folder / f"{head}.json").read_bytes() == b"raced\n"
+
+
+def test_save_of_a_record_that_differs_saves_nothing(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 answer 1 (a check that differs saves nothing, exit 1)."""
+
+    def failed(data: bytes, head: str) -> dict:
+        record = json.loads(data)
+        record["result"] = "failed"
+        return comment(12, posted_of((json.dumps(record) + "\n").encode(), head))
+
+    head, _, _, body = saving(repo, outside, monkeypatch, [failed])
+    assert save(head, body) == 1
+    out = capsys.readouterr().out
+    assert "Evidence check: differs" in out and "record saved" not in out
+    assert not (shared(repo) / f"{head}.json").exists()
+
+
+def test_save_with_no_record_anywhere_is_the_exit_3_naming_pr(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 answer 1 (no record anywhere is the exit 3 of `check` naming `--pr`)."""
+    head, _, _, body = saving(repo, outside, monkeypatch, [])
+    assert save(head, body) == 3
+    assert capsys.readouterr().err.strip() == evidence.NO_PR_RECORD
+    assert not (shared(repo) / f"{head}.json").exists()
+
+
+def test_save_whose_folder_cannot_be_written_names_record(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 edge 6 (a folder that cannot be written: exit 3 naming `--record`)."""
+    head, _, _, body = saving(repo, outside, monkeypatch, [good(12)])
+    monkeypatch.setattr(evidence, "shared_record", lambda root, at: outside / "src" / "x.json")
+    (outside / "src").write_text("a file, not a folder\n", encoding="utf-8")
+    assert save(head, body) == 3
+    err = capsys.readouterr().err.strip()
+    assert err == evidence.NOT_SAVED and err.endswith("(option: --record)")
+
+
+@pytest.mark.parametrize("value", ["hosted", "hybrid", "pool"])
+def test_save_outside_local_mode_prints_the_setting_and_saves_nothing(
+    repo, outside, monkeypatch, capsys, value
+):
+    """REQ-057: brief #2335 answer 4 (`execution` other than local saves nothing and names it)."""
+    settings = f'execution = "{value}"\n'
+    head, _, fake, body = saving(repo, outside, monkeypatch, [good(12)], settings=settings)
+    assert save(head, body) == 0
+    assert capsys.readouterr().out.strip() == evidence.NOT_LOCAL
+    assert fake.calls == [] and not (shared(repo) / f"{head}.json").exists()
+
+
+@pytest.mark.parametrize(
+    "settings, setting",
+    [('execution = "nowhere"\n', "execution"), (LOCAL + "agent_apps = [1]\n", "agent_apps")],
+)
+def test_save_refuses_a_malformed_setting_naming_it(
+    repo, outside, monkeypatch, capsys, settings, setting
+):
+    """REQ-057: brief #2335 answer 4 (a malformed `execution` or `agent_apps` is refused naming
+    the setting, never the value; exit 2)."""
+    head, _, _, body = saving(repo, outside, monkeypatch, [good(12)], settings=settings)
+    assert save(head, body) == 2
+    err = capsys.readouterr().err
+    assert f"(setting: {setting}" in err and "nowhere" not in err
+    assert not (shared(repo) / f"{head}.json").exists()
+
+
+@pytest.mark.parametrize("table", ['\n[personal]\nforge = "files"\n', 'forge = "files"\n'])
+def test_save_in_personal_mode_reads_no_comment(repo, outside, monkeypatch, capsys, table):
+    """REQ-057: brief #2335 answers 4 and 5 (personal mode: the folder and the note only; one line
+    naming `personal.forge` where a comment would have been read)."""
+    head, _, fake, body = saving(repo, outside, monkeypatch, [good(12)], settings=LOCAL + table)
+    assert save(head, body) == 3
+    captured = capsys.readouterr()
+    assert evidence.PERSONAL_SAVE in captured.out and "(setting: personal.forge)" in captured.out
+    assert fake.calls == [] and not (shared(repo) / f"{head}.json").exists()
+
+
+def test_save_in_personal_mode_still_saves_from_the_note(repo, outside, monkeypatch, capsys):
+    """REQ-057: brief #2335 answer 5 (personal mode: the note is still read)."""
+    settings = LOCAL + '\n[personal]\nforge = "files"\n'
+    head, data, fake, body = saving(repo, outside, monkeypatch, note=True, settings=settings)
+    assert save(head, body) == 0
+    assert (shared(repo) / f"{head}.json").read_bytes() == data and fake.calls == []
+
+
+@pytest.mark.parametrize(
+    "args, option",
+    [
+        (["--pr", "7", "--body", "b.md"], "--head"),
+        (["--head", "HEAD", "--body", "b.md"], "--pr"),
+        (["--head", "HEAD", "--pr", "7"], "--body"),
+        (["--head", "HEAD", "--pr", "0", "--body", "b.md"], "--pr"),
+        (["--head", "HEAD", "--pr", "7", "--body", "b.md", "--pr", "8"], "--pr"),
+        (["--head", "HEAD", "--pr", "7", "--body", "b.md", "--x", "1"], "--x"),
+    ],
+)
+def test_save_usage_errors_name_the_option(repo, outside, monkeypatch, capsys, args, option):
+    """REQ-057: brief #2335 answer 1 (`save --head SHA --pr N --body FILE`)."""
+    saving(repo, outside, monkeypatch, [good(12)])
+    assert evidence.main(["save", *args]) == 2
+    assert f"(option: {option})" in capsys.readouterr().err

@@ -8,6 +8,7 @@
     python3 scripts/agk/evidence.py check --head SHA [--sample N] [--body FILE] [--json]
     python3 scripts/agk/evidence.py push --branch BRANCH [--remote REMOTE]
     python3 scripts/agk/evidence.py post --pr N --head SHA [--session ID]
+    python3 scripts/agk/evidence.py save --head SHA --pr N --body FILE
 
 RECORD is the file that `prepush.py --record` wrote (schema 1, brief #374, ADR-0208). A record of
 another schema, or one whose fields are not those of schema 1, is refused (exit 2, naming the field,
@@ -112,10 +113,22 @@ request's comments (GET pages of 100) and takes the newest whose first line is `
 `evidence: record read from the pull request (comment <id>)` and checks those bytes exactly as a
 record file. With none left it exits 3 naming `--pr`. Without `--pr` nothing changes.
 
+Brief #2335 (ADR-0966): `save --head SHA --pr N --body FILE`, which the conductor's light re-prove
+runs without gitleaks when the shared folder lacks the old head's record, reads that record as
+`check --pr` does (the note, then the comment; in personal mode, `forge = "files"`, the note only,
+printing one line naming `personal.forge` where it would read a comment), checks those bytes as
+`check` does (governance with the body, a sample) and, only when the check agrees, writes the same
+bytes to the shared folder, never over a file already there (`... already holds this head's record;
+nothing saved (option: --head)`, exit 0). It prints `evidence: record saved from <the note of the
+head|the pull request (comment <id>)>, record <sha12>` (exit 0); a check that differs saves nothing
+(exit 1); no record anywhere is the exit 3 above; a folder that cannot be written names `--record`
+(exit 3). Outside `execution = "local"` it prints the not-local line and saves nothing (exit 0).
+
 Exit 0 when the record agrees, 1 when it differs, 2 on a usage error or a bad record, 3 on an I/O
 error (a record that cannot be read, a worktree that cannot be made, make not installed). It posts
 nothing, needs no network but the notes fetch and the record comments above and changes nothing
-in the repository but the worktree it removes (and the fetched notes ref).
+in the repository but the worktree it removes (and the fetched notes ref, and the one record file
+`save` writes to the shared folder).
 """
 
 from __future__ import annotations
@@ -130,6 +143,7 @@ import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tempfile
 import threading
+import tomllib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -192,6 +206,7 @@ USAGE = (
     " | check --head SHA [--pr N] ..."
     " | push --branch BRANCH [--remote REMOTE]"
     " | post --pr N --head SHA [--session ID]"
+    " | save --head SHA --pr N --body FILE"
 )
 NO_SHARED = "evidence: no record for this head in the shared evidence folder (option: --record)"
 FETCHED_REF = NOTES_REF + "-origin"  # the remote's notes, kept apart from the clone's own
@@ -217,6 +232,13 @@ NO_PR_READ = "evidence: the pull request or its comments cannot be read (option:
 NO_ORIGIN = "evidence: origin is not a GitHub repository (setting: remote.origin.url)"
 NOT_POSTED = "evidence: the comment cannot be posted (option: --pr)"
 TOO_LARGE = "evidence: the record is too large to post on a pull request (option: --record)"
+SAVE_USAGE = "usage: evidence.py save --head SHA --pr N --body FILE"
+SAVE_HELD = (
+    "evidence: the shared evidence folder already holds this head's record; nothing saved"
+    " (option: --head)"
+)
+NOT_SAVED = "evidence: the record cannot be saved in the shared evidence folder (option: --record)"
+PERSONAL_SAVE = "evidence: personal mode reads no pull request comment (setting: personal.forge)"
 POST_LIMIT = 60000  # bytes: the comment stays under GitHub's 65536 characters (brief #2329)
 RECORD_FIRST = re.compile(r"Evidence record: ([0-9a-f]{40}) ([0-9a-f]{64})")
 BLOCK_OPEN = "```json\n"
@@ -493,6 +515,11 @@ def trusted(item: dict, author: str, apps: set[str]) -> bool:
 def pr_record(root: Path, head: str, pr: int, as_json: bool = False) -> bytes:
     """The bytes of the newest trusted `Evidence record:` comment of HEAD on pull request PR whose
     block holds one schema 1 record with the digest of its first line (brief #2329 answer 2)."""
+    return pr_comment(root, head, pr, as_json)[0]
+
+
+def pr_comment(root: Path, head: str, pr: int, as_json: bool = False) -> tuple[bytes, object]:
+    """`pr_record`'s bytes and the id of the comment that held them (brief #2335 answer 1)."""
     slug = repo_slug(root)
     if slug is None:
         raise Unreadable(NO_ORIGIN)
@@ -530,7 +557,7 @@ def pr_record(root: Path, head: str, pr: int, as_json: bool = False) -> bytes:
             continue
         line = f"evidence: record read from the pull request (comment {item.get('id')})"
         print(line, file=sys.stderr if as_json else sys.stdout)
-        return data
+        return data, item.get("id")
     raise Unreadable(NO_PR_RECORD)
 
 
@@ -578,8 +605,7 @@ def post(root: Path, args: list[str]) -> int:
     for field in sorted(record):
         if scan_text(json.dumps(record[field])):
             raise Usage(
-                "evidence: the secret guard flags the record; nothing was posted"
-                f" (field: {field})"
+                f"evidence: the secret guard flags the record; nothing was posted (field: {field})"
             )
     slug = repo_slug(root)
     if slug is None:
@@ -604,6 +630,102 @@ def post(root: Path, args: list[str]) -> int:
     if not isinstance(made, dict) or "id" not in made:
         raise Unreadable(NOT_POSTED)
     print(f"evidence: record posted on the pull request (comment {made['id']})")
+    return 0
+
+
+def save_options(args: list[str]) -> dict[str, str]:
+    """`--head SHA --pr N --body FILE`, each once; any other, repeated or missing option is a usage
+    error naming it (brief #2335 answer 1)."""
+    options: dict[str, str] = {}
+    i = 0
+    while i < len(args):
+        name = args[i]
+        if name not in ("--head", "--pr", "--body") or name in options or i + 1 >= len(args):
+            raise Usage(f"{SAVE_USAGE} (option: {name})")
+        options[name] = args[i + 1]
+        i += 2
+    for name in ("--head", "--pr", "--body"):
+        if name not in options:
+            raise Usage(f"{SAVE_USAGE} (option: {name})")
+    if not options["--pr"].isdigit() or int(options["--pr"]) < 1:
+        raise Usage(f"{SAVE_USAGE} (option: --pr)")
+    return options
+
+
+def personal_files(root: Path) -> bool:
+    """`forge = "files"` at the top level or in `[personal]` of agk.toml (SPEC-0041), read as
+    `conductor.personal_forge` reads it: no forge is read. An agk.toml that cannot be read is not
+    personal mode here; `execution` refuses it next, naming the setting."""
+    try:
+        data = tomllib.loads((root / "agk.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+    table = data.get(PERSONAL_TABLE)
+    return data.get("forge") == "files" or (
+        isinstance(table, dict) and table.get("forge") == "files"
+    )
+
+
+def save(root: Path, args: list[str]) -> int:
+    """`save --head SHA --pr N --body FILE` (brief #2335, ADR-0966): when the shared folder has no
+    record of SHA, read it as `check --pr` reads it (the note, then the newest trusted `Evidence
+    record:` comment of exactly that head; in personal mode the note only), check those bytes as
+    `check` does and, only when the check agrees, write the same bytes to the folder, never over a
+    file already there. Exit 0 saved (or a file already there, `SAVE_HELD`, or not local mode),
+    1 when the check differs, 2 on a usage error or a malformed setting, 3 with no record."""
+    options = save_options(args)
+    try:
+        files = personal_files(root)
+        local = execution(root) == "local"
+    except (CheckError, OSError, ValueError):
+        raise Usage("evidence: the settings cannot be read (setting: execution)") from None
+    if not local:
+        print(NOT_LOCAL)
+        return 0
+    head = resolve(root, options["--head"], True)
+    path = shared_record(root, head)
+    if path is None:
+        raise Unreadable(NOT_SAVED)
+    if path.exists():
+        print(SAVE_HELD)
+        return 0
+    data, channel = fetched_note(root, head), "the note of the head"
+    if data is not None:
+        print(NOTE_READ)
+    elif files:
+        print(PERSONAL_SAVE)
+        raise Unreadable(NO_SHARED)
+    else:
+        data, cid = pr_comment(root, head, int(options["--pr"]))
+        channel = f"the pull request (comment {cid})"
+    record, sha = parse(data)
+    found = problems(record, head)
+    body = read_body(options["--body"])
+    body_sha = None if body is None else hashlib.sha256(body).hexdigest()
+    if body is None:
+        found.append(NO_BODY)
+    ran = None if found else in_worktree(root, record, head, DEFAULT_SAMPLE, body)
+    if report(head, sha, found, ran, False, body_sha) != 0:
+        return 1
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raise Unreadable(NOT_SAVED) from None
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    try:
+        handle = os.open(path, flags, 0o644)  # never over a file that appeared meanwhile (edge 6)
+    except FileExistsError:
+        print(SAVE_HELD)
+        return 0
+    except OSError:
+        raise Unreadable(NOT_SAVED) from None
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+    except OSError:
+        path.unlink(missing_ok=True)  # only the file this save made
+        raise Unreadable(NOT_SAVED) from None
+    print(f"evidence: record saved from {channel}, record {sha[:12]}")
     return 0
 
 
@@ -1266,7 +1388,7 @@ def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
     try:
-        command = args[0] if args[:1] in (["push"], ["post"]) else "check"
+        command = args[0] if args[:1] in (["push"], ["post"], ["save"]) else "check"
         options = parse_args(args) if command == "check" else {}
         top = git(Path.cwd(), "rev-parse", "--show-toplevel")
         if top.returncode != 0:
@@ -1276,6 +1398,8 @@ def main(argv: list[str] | None = None) -> int:
             return push(root, args[1:])
         if command == "post":
             return post(root, args[1:])
+        if command == "save":
+            return save(root, args[1:])
         head = resolve(root, options["head"], options["head"] is not None)
         if options["record"] is not None:
             record, sha = load(Path(options["record"]))

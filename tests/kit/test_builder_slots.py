@@ -156,9 +156,9 @@ def test_take_posts_one_marker_on_the_assignments_issue(proj, stub):
     assert out.returncode == 0, out.stdout
     done = posts(stub)
     assert len(done) == 1 and done[0][1] == COMMENTS
-    assert done[0][2][1].startswith(f"body=Slot: active {DAY}") and done[0][2][1].endswith(
-        f" s1 mine{WHO}"
-    )
+    assert done[0][2][1].startswith(
+        tuple(f"body=Slot: active {d}" for d in {DAY, iso()[:10]})
+    ) and done[0][2][1].endswith(f" s1 mine{WHO}")
 
 
 def test_a_take_mints_a_run_name_kept_in_the_git_directory(proj, stub):

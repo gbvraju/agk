@@ -476,6 +476,10 @@ RECORD_TEXT = (
     '{{"head": "{}", "result": "passed", "steps": [{{"name": "pr-body", "outcome": "ok"}}]}}'
 )
 BODY = "Brief: #70\nSummary: An example change.\n"
+NO_RECORD_ANYWHERE = (  # evidence.NO_PR_RECORD: what `evidence.py save` prints with no old record
+    "evidence: no record for this head in the shared evidence folder, the note or the pull request"
+    " (option: --pr)"
+)
 
 
 class LocalStub(Stub):
@@ -524,10 +528,14 @@ class Runs:
 
     def __init__(self, clone: Path, new: str, prepush: int = 0, check: str = "agrees", digest=""):
         self.clone, self.new, self.prepush, self.check, self.argv = clone, new, prepush, check, []
+        self.saved: list[list[str]] = []
         self.record = clone / ".git" / "agk-evidence" / f"{new}.json"
         self.digest = digest or "0123456789ab"
 
     def __call__(self, argv: list[str], cwd: Path) -> tuple[int, str]:
+        if argv[2:3] == ["save"]:  # brief #2335: no old record anywhere, kept apart from argv
+            self.saved.append(argv)
+            return 3, NO_RECORD_ANYWHERE + "\n"
         self.argv.append(argv)
         if "prepush.py" in " ".join(argv):
             assert git(cwd, "rev-parse", "HEAD") == self.new
