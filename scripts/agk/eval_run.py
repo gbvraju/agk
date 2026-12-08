@@ -199,9 +199,10 @@ def declare_delivery(sidecar: Path, data: dict) -> None:
     with (sidecar / "agk.toml").open("a", encoding="utf-8") as handle:
         handle.write(table)
     git(sidecar, "add", "agk.toml")
+    who = "eval-person"  # the sidecar's own person, as `make_sidecar` names it
     git(
         sidecar,
-        *("-c", "user.name=eval-person", "-c", "user.email=eval-person@personal.invalid"),
+        *("-c", f"user.name={who}", "-c", f"user.email={who}@personal.invalid"),
         *("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "eval: delivery"),
     )
 

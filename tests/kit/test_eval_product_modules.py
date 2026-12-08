@@ -8,7 +8,6 @@ list of the kit's playbook stems, checked as `work_type` is, and a run writes th
 
 from __future__ import annotations
 
-import subprocess
 import tomllib
 from pathlib import Path
 
@@ -56,10 +55,8 @@ def test_a_dry_run_writes_work_type_and_modules_into_the_session_settings(tmp_pa
     eval_run.declare_delivery(sidecar, product())
     data = tomllib.loads((sidecar / "agk.toml").read_text("utf-8"))
     assert data["delivery"] == {"work_type": "mobile", "modules": ["ai-feature", "voice-agent"]}
-    status = subprocess.run(
-        ["git", "-C", str(sidecar), "status", "--porcelain"], capture_output=True, text=True
-    )
-    assert status.stdout == ""  # committed, so the session starts from a clean sidecar
+    status = eval_run.git(sidecar, "status", "--porcelain")
+    assert status.stdout == b""  # committed, so the session starts from a clean sidecar
 
 
 def test_a_product_without_modules_writes_an_empty_list(tmp_path: Path):
