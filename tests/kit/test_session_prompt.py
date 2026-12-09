@@ -231,3 +231,11 @@ def test_1568_the_prompt_names_every_ready_report_form_ready_for_review_first(pr
     places = [tail.index(f"`Report: <head> {form}") for form in kit_session.READY_REPORTS]
     assert places == sorted(places)
     assert places[0] == tail.index("`Report: <head> ready for review`")
+
+
+def test_req080_ac6_tests_first_names_the_testing_guide_sections(proj, stub):
+    """REQ-080 AC6 (brief #2397 answer 4): the "Tests first" sentence names both sections."""
+    text = " ".join(prompt(proj, stub, "--brief", "9").split())
+    sentence = text[text.index("Tests first:") :].split(". ")[0]
+    assert "docs/guides/testing.md" in sentence
+    assert "`Writing a test`" in sentence and "`Refactor on green`" in sentence

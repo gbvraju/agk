@@ -230,3 +230,15 @@ def test_req037_the_one_page_roles_of_this_repository_fit():
     from rules import page_problems
 
     assert page_problems(ROOT, ONE_PAGE, PAGE_WORDS) == []
+
+
+def test_req080_ac6_the_review_checklist_keeps_its_words_and_rules():
+    """REQ-080 AC6 (brief #2397 answer 5): item 3's rewording raises neither count."""
+    from rules import counts
+
+    text = (ROOT / "config" / "review-checklist.md").read_text(encoding="utf-8")
+    budget = (ROOT / "config" / "rule-budget.txt").read_text(encoding="utf-8")
+    line = next(ln for ln in budget.splitlines() if ln.startswith("config/review-checklist.md "))
+    assert line.split()[1:] == ["306", "12"]
+    assert counts(text) == (306, 12)
+    assert "Mocked internals?" in text

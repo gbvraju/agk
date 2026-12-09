@@ -52,9 +52,53 @@ DECISIONS_LOG = KIT / "kit" / "templates" / "decisions-log.md"
 PLUGIN_JSON = KIT / ".claude-plugin" / "plugin.json"
 LAW = PERSONAL_PINNED  # rule 26: the pinned copies, checked by `doctor.py`
 # Rule 27: the schema this plugin writes, and the step from each older one: a function of the
-# sidecar that changes its files and returns their paths (none yet: schema 1 is the first).
-PLUGIN_SCHEMA = 1
-MIGRATIONS: dict[int, Callable[[Path], list[str]]] = {}
+# sidecar that changes its files and returns their paths. Schema 2 re-pins the law (brief #2397).
+PLUGIN_SCHEMA = 2
+KEPT_LOCAL = "upgrade: kept a pinned copy changed locally (path class: {cls})"
+PLUGIN_LINE = re.compile(r"^plugin_version = .*$", re.MULTILINE)
+
+
+def released_digests(kit: Path) -> dict[str, set[str]]:
+    """Every digest `kit/hashes.json` records for each pinned file, over all releases."""
+    try:
+        releases = json.loads((kit / "kit" / "hashes.json").read_text(encoding="utf-8"))["releases"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise CheckError("kit/hashes.json cannot be read (path class: kit/)") from None
+    found: dict[str, set[str]] = {rel: set() for rel in LAW}
+    for row in releases.values() if isinstance(releases, dict) else ():
+        verbatim = row.get("verbatim") if isinstance(row, dict) else None
+        for rel in LAW:
+            listed = verbatim.get(rel) if isinstance(verbatim, dict) else None
+            found[rel].update(d for d in listed or () if isinstance(d, str))
+    return found
+
+
+def repin(sidecar: Path, kit: Path = KIT) -> list[str]:
+    """SPEC-0073 rule 8: re-copy each pinned file whose copy an older release shipped, keep one
+    changed locally (one line naming its path class), and record the kit's plugin version."""
+    released, changed = released_digests(kit), []
+    for rel in LAW:
+        copy, current = sidecar / rel, (kit / rel).read_bytes()
+        data = copy.read_bytes() if copy.is_file() else None
+        if data is None or data.replace(b"\r\n", b"\n") == current:
+            continue
+        seen = {hashlib.sha256(d).hexdigest() for d in (data, data.replace(b"\r\n", b"\n"))}
+        if seen & released[rel]:
+            copy.write_bytes(current)
+            changed.append(rel)
+        else:
+            print(KEPT_LOCAL.format(cls=rel.split("/", 1)[0] + "/"))
+    version = plugin_version(kit / ".claude-plugin" / "plugin.json")
+    toml = sidecar / "agk.toml"
+    text = toml.read_text(encoding="utf-8")
+    if version and PLUGIN_LINE.search(text):
+        toml.write_text(
+            PLUGIN_LINE.sub(f"plugin_version = {json.dumps(version)}", text, 1), "utf-8"
+        )
+    return changed
+
+
+MIGRATIONS: dict[int, Callable[[Path], list[str]]] = {1: repin}
 HOOK_MARK = "# agk personal mode: written by `personal.py hook install` (SPEC-0041 rule 19)"
 HOOK_GONE = (
     "agk pre-push: refused: the plugin path this hook records is gone; "
@@ -208,10 +252,10 @@ def private(home: Path):
             os.umask(old)
 
 
-def plugin_version() -> str | None:
+def plugin_version(plugin_json: Path = PLUGIN_JSON) -> str | None:
     """The version of the plugin this script runs from (rule 26), None when it cannot be read."""
     try:
-        found = json.loads(PLUGIN_JSON.read_text(encoding="utf-8")).get("version")
+        found = json.loads(plugin_json.read_text(encoding="utf-8")).get("version")
     except (OSError, ValueError, AttributeError):
         return None
     return found if isinstance(found, str) and found else None
