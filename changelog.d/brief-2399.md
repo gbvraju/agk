@@ -1,0 +1,1 @@
+- Stack choice: a project with more than one layer now fails its gate when the stack record's `## Designs compared` lacks a chosen and a rejected design for each layer (one design with `[quality] designs = 1`); `engines.py stack-check` reports the same; an older accepted record is a note until its next edit (brief #2399)
