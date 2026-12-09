@@ -36,6 +36,7 @@ IMPLEMENTED.add("device-results")  # brief #2179 (ADR-0903)
 IMPLEMENTED |= {"ai-feature", "ai-fallbacks"}  # brief #2359 (ADR-0974)
 IMPLEMENTED.add("data-contract")  # brief #2381 (ADR-0985)
 IMPLEMENTED.add("tool-contracts")  # brief #2382 (ADR-0986)
+IMPLEMENTED.add("agent-contracts")  # brief #2383 (ADR-0987)
 # a sample with no architecture record has no merged foundation (brief #1590, Q-1590-3)
 NOT_FOUNDED = "not run tests-first: no foundation yet\n"
 FOUNDATION_STEPS = ("tests-first", "prompt-injection-set")  # brief #1712 (ADR-0717)
@@ -44,6 +45,7 @@ FOUNDATION_STEPS += ("evaluation-set", "quality-bars", "version-pinning")  # bri
 FOUNDATION_STEPS += ("latency-budget", "asr-tts-evaluation-set")  # brief #2363 (ADR-0978)
 FOUNDATION_STEPS += ("data-contract", "reconciliation-declared")  # brief #2381 (ADR-0985)
 FOUNDATION_STEPS += ("tool-schema-contract-tests", "permission-scopes")  # brief #2382 (ADR-0986)
+FOUNDATION_STEPS += ("role-handoff-contracts", "cost-latency-budgets")  # brief #2383 (ADR-0987)
 
 
 def _project(tmp_path: Path, work_type: str | None) -> Path:
@@ -119,8 +121,8 @@ def test_the_restated_gates_are_judgement_with_a_reason_and_no_step() -> None:
                 assert "step" not in gate, gate["id"]
     # brief #1593 made 4 checks, brief #1597 three (ADR-0677), brief #1712 one (ADR-0717),
     # brief #2178 two (ADR-0902); brief #2363 made five of them checks again (ADR-0978), brief
-    # #2381 two (ADR-0985), brief #2382 two (ADR-0986)
-    assert restated == 9
+    # #2381 two (ADR-0985), brief #2382 two (ADR-0986), brief #2383 two (ADR-0987)
+    assert restated == 7
 
 
 def test_the_kit_without_a_work_type_runs_default_only(

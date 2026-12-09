@@ -241,3 +241,55 @@ def test_ai_record_still_reads_the_whole_record(tmp_path: Path) -> None:
     whole = ai_feature.check(root, {})
     assert whole == ai_feature.check(root, {}, gate="ai-record")
     assert (ai_feature.PLACEMENT, f"{RECORD}; key: Placement") in whole
+
+
+# brief #2383 (ADR-0987): multi-agent's `cost-latency-budgets` reads both budgets of every section
+AGENTS = (
+    "## planner\n\nModel: invented-large-lm 2026-05-01\nLatency p95 ms: 1200\n"
+    "Cost per call usd: 0.02\n\n"
+    "## writer\n\nModel: invented-small-lm 1.4.0\nLatency p95 ms: 300\nCost per call usd: 0\n"
+)
+BUDGETS = "cost-latency-budgets"
+
+
+def test_the_multi_agent_budgets_are_a_check_of_the_one_step() -> None:
+    """REQ-079: brief #2383 answers 4 and 5 (a check of `ai-feature`; `-met` stays judgement)."""
+    gates = _gates("multi-agent")
+    assert (gates[BUDGETS]["kind"], gates[BUDGETS].get("step")) == ("check", "ai-feature")
+    assert "reason" not in gates[BUDGETS]
+    met = gates["cost-latency-budgets-met"]
+    assert met["kind"] == "judgement" and "step" not in met
+    assert ai_feature.GATES[BUDGETS] == ("Latency p95 ms", "Cost per call usd")
+    assert ai_feature.GATES["latency-budget"] == ("Latency p95 ms",)
+
+
+def test_complete_multi_agent_budgets_pass(tmp_path: Path, capsys) -> None:
+    """REQ-079: brief #2383 answers 4 and 10 (a role that pays no call declares 0, a number)."""
+    root = _project(tmp_path, "multi-agent", AGENTS)
+    assert _lines(root, capsys, (BUDGETS,)) == [f"ok {BUDGETS}"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "rule", "key"),
+    [
+        ("Cost per call usd: 0\n", "", "GATE_LINE", "Cost per call usd"),
+        ("Cost per call usd: 0.02", "Cost per call usd: cheap", "NUMBER", "Cost per call usd"),
+        ("Latency p95 ms: 300\n", "", "GATE_LINE", "Latency p95 ms"),
+    ],
+)
+def test_a_missing_or_unnumbered_budget_fails_naming_the_key(
+    old: str, new: str, rule: str, key: str, tmp_path: Path, capsys
+) -> None:
+    """REQ-079: brief #2383 answer 4 (every section declares both budgets as numbers)."""
+    assert old in AGENTS
+    root = _project(tmp_path, "multi-agent", AGENTS.replace(old, new, 1))
+    lines = _lines(root, capsys, (BUDGETS,))
+    assert lines == [_fail(BUDGETS, getattr(ai_feature, rule), key)]
+    assert "cheap" not in lines[0] and "planner" not in lines[0]
+
+
+def test_the_voice_latency_budget_still_reads_latency_only(tmp_path: Path, capsys) -> None:
+    """REQ-079: brief #2383 answer 8 (the new row is read only for its own gate id)."""
+    root = _project(tmp_path, "voice-agent", VOICE)
+    assert "Cost per call usd" not in VOICE
+    assert _lines(root, capsys, ("latency-budget",)) == ["ok latency-budget"]

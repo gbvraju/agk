@@ -310,3 +310,13 @@ def test_mcp_server_meets_the_floor_and_has_no_baseline_line() -> None:
     assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
     held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
     assert rel not in held
+
+
+def test_multi_agent_meets_the_floor_and_has_no_baseline_line() -> None:
+    """REQ-079: brief #2383 answers 7 and 11 (no floor line, no baseline line; a rise fails)."""
+    rel = "config/playbooks/multi-agent.toml"
+    path = KIT_ROOT / rel
+    assert check_playbooks.floor(path, KIT_ROOT, "shape") == []
+    assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
+    held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
+    assert rel not in held

@@ -4,10 +4,10 @@ REQ-045 AC6. `config/playbooks/multi-agent.toml` passes the playbook check, and
 `check_playbooks.py` passes with twelve playbooks. It holds exactly the multi-agent gates of rule
 10: role and handoff contracts, `check` (a contract file for each role and handoff, with tests
 mapped); trace-based evaluation, `judgement`; and cost and latency budgets, `check` that they are
-declared as numbers and `judgement` that a recorded run meets them. Each check gate names the step
-a later build adds; this build adds none (brief #780 answer 2). Nothing beyond the gates is
-invented, every speed claim is `expected`, and the file names no vendor, product or tool (brief
-#780 answer 1). It is shipped verbatim. Reads committed files only: no network.
+declared as numbers and `judgement` that a recorded run meets them. Role and handoff contracts run
+the `agent-contracts` step and the declared budgets the `ai-feature` step, on three phases and four
+mapped layers (brief #2383, ADR-0987). Every speed claim is `expected`, and the file names no
+vendor, product or tool (brief #780 answer 1). It is shipped verbatim. Reads committed files only: no network.
 """
 
 from __future__ import annotations
@@ -23,10 +23,16 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 REL = "config/playbooks/multi-agent.toml"
 PLAYBOOK = KIT_ROOT / REL
 SCRIPTS = KIT_ROOT / "scripts" / "agk"
-# SPEC-0072 rule 3 (ADR-0666, brief #1586): these checks are restated as judgement with a reason
-RESTATED = {"role-handoff-contracts", "cost-latency-budgets"}
-CHECKS: set[str] = set()
-JUDGEMENTS = {"trace-based-evaluation", "cost-latency-budgets-met", *RESTATED}
+# brief #2383 (ADR-0987): the two checks restated as judgements (ADR-0666) run as checks again
+CHECKS = {"role-handoff-contracts", "cost-latency-budgets"}
+STEPS = {"role-handoff-contracts": "agent-contracts", "cost-latency-budgets": "ai-feature"}
+JUDGEMENTS = {"trace-based-evaluation", "cost-latency-budgets-met"}
+LAYERS = {  # Q-pf-d-2: the layer paths
+    "contracts": "contracts/agents/**",
+    "orchestration": "src/orchestration/**",
+    "agents": "src/agents/**",
+    "tools": "src/tools/**",
+}
 
 
 def data() -> dict:
@@ -79,8 +85,46 @@ def test_exactly_the_multi_agent_gates_of_rule_10() -> None:
 
 def test_every_check_gate_names_its_step_and_no_judgement_gate_does() -> None:
     by_id = gates()
-    assert {gid: by_id[gid]["step"] for gid in CHECKS} == {gid: gid for gid in CHECKS}
+    assert {gid: by_id[gid]["step"] for gid in CHECKS} == STEPS
     assert all("step" not in by_id[gid] for gid in JUDGEMENTS)
+
+
+def test_no_check_gate_carries_a_reason() -> None:
+    """REQ-079: brief #2383 answer 5 (the stronger kind, its `reason` removed)."""
+    assert all("reason" not in gates()[gid] for gid in CHECKS)
+
+
+def test_the_phases_follow_contract_agent_orchestration() -> None:
+    """REQ-079: brief #2383 answer 1 (three phases, no lane)."""
+    playbook = data()
+    phases = [(p["name"], p["order"], p["after"]) for p in playbook["phases"]]
+    assert phases == [
+        ("contract", 1, []),
+        ("agent", 2, ["contract"]),
+        ("orchestration", 3, ["agent"]),
+    ]
+    assert playbook["split"] == {
+        "brief_order": ["foundation", "contract", "agent", "orchestration"],
+        "depends_on": [["agent", "contract"], ["orchestration", "agent"]],
+    }
+    assert playbook["lanes"] == []
+
+
+def test_the_layers_are_mapped_with_their_directions() -> None:
+    """REQ-079: brief #2383 answer 2 (four layers; orchestration to agents, agents to tools)."""
+    arch = data()["architecture"]
+    assert [(layer["name"], layer["paths"]) for layer in arch["layers"]] == [
+        (name, [path]) for name, path in LAYERS.items()
+    ]
+    assert [(a["from"], a["to"]) for a in arch["allow"]] == [
+        ("orchestration", "agents"),
+        ("agents", "tools"),
+    ]
+    mapped = {m["code"]: m["tests"] for m in data()["testing"]["map"]}
+    assert mapped == {
+        "contracts/agents/**": "tests/contract/agents/**",
+        **{path: f"tests/{name}/**" for name, path in LAYERS.items() if name != "contracts"},
+    }
 
 
 def test_no_gate_is_owner_only() -> None:
@@ -89,27 +133,24 @@ def test_no_gate_is_owner_only() -> None:
 
 
 def test_no_governance_step_is_added_for_the_check_gates() -> None:
-    # until a build adds each step, the gate is read as judgement (Q-651-2, brief #780 answer 2)
+    # the runner loads each step by name, no workflow change (brief #2383 answer 9)
     mk = (KIT_ROOT / "agk.mk").read_text(encoding="utf-8")
-    for gid in CHECKS | RESTATED:
+    for gid in CHECKS:
         assert gid not in mk, gid
     workflows = KIT_ROOT / ".github" / "workflows"
     for wf in sorted(workflows.glob("*.yml")) if workflows.is_dir() else []:
         text = wf.read_text(encoding="utf-8")
-        assert all(gid not in text for gid in CHECKS | RESTATED), wf.name
+        assert all(gid not in text for gid in CHECKS), wf.name
 
 
-def test_nothing_beyond_rule_10_is_invented() -> None:
-    # rule 10 gives the gates only: no order, lane, test map, heavy step or batching is invented
+def test_nothing_beyond_the_brief_is_invented() -> None:
+    # no heavy step or batching is invented; the contracts run in full (brief #2383 answer 2)
     playbook = data()
-    assert [p["name"] for p in playbook["phases"]] == ["build"]
-    assert playbook["split"] == {"brief_order": ["foundation", "build"], "depends_on": []}
-    assert playbook["lanes"] == []
     assert playbook["heavy_steps"] == []
     assert playbook["milestones"]["shape"] == "per-brief"
     testing = playbook["testing"]
     assert testing["profile"] == "balanced"
-    assert testing["always_full"] == [] and testing["map"] == []
+    assert testing["always_full"] == ["contracts/agents/**"]
 
 
 def test_the_evidence_names_the_gates_records() -> None:
