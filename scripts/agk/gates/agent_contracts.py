@@ -6,19 +6,19 @@
 SPEC-0072 rules 2, 3 and 7; brief #2383, ADR-0987; REQ-079).
 
 A role contract is one JSON file per role under `contracts/agents/roles/`: an object with a `name`,
-an object `inputSchema` and an object `outputSchema`. A handoff contract is one JSON file per handoff
-under `contracts/agents/handoffs/`: an object with `from` and `to`, each the `name` of a role file,
-and an object `payloadSchema` (Q-pf-d-2). The step fails a role folder with no file; two or more role
-files and no handoff file; a file that does not parse as a JSON object (every file under a folder is
-read, never skipped); a file lacking a key; a handoff whose `from` or `to` names no role; a second
-role file with a `name` already seen; and a file no `[testing] map` entry of `agk.toml` covers by its
-`code` with a non-empty `tests`. A single role needs no handoff, a handoff back to the same role is
-allowed, and a role named by no handoff passes (Q-pf-d-3: reach is read in the trace-based
-evaluation). Not run while the architecture record `docs/architecture.md` is absent (`no foundation
-yet`). `counts` gives the failures per file (a folder failing as a whole counts on the folder) for
-the adopt baseline (SPEC-0072 rule 7). A malformed `[testing]` setting is refused naming it
-(`impact.testing_table`). Each failure names the rule, the path class and the key, never a role or
-file (principle 8). Files only: no network.
+an object `inputSchema` and an object `outputSchema`. A handoff contract is one JSON file per
+handoff under `contracts/agents/handoffs/`: an object with `from` and `to`, each the `name` of a
+role file, and an object `payloadSchema` (Q-pf-d-2). The step fails a role folder with no file; two
+or more role files and no handoff file; a file that does not parse as a JSON object (every file
+under a folder is read, never skipped); a file lacking a key; a handoff whose `from` or `to` names
+no role; a second role file with a `name` already seen; and a file no `[testing] map` entry of
+`agk.toml` covers by its `code` with a non-empty `tests`. A single role needs no handoff, a handoff
+back to the same role is allowed, and a role named by no handoff passes (Q-pf-d-3: reach is read in
+the trace-based evaluation). Not run while the architecture record `docs/architecture.md` is absent
+(`no foundation yet`). `counts` gives the failures per file (a folder failing as a whole counts on
+the folder) for the adopt baseline (SPEC-0072 rule 7). A malformed `[testing]` setting is refused
+naming it (`impact.testing_table`). Each failure names the rule, the path class and the key, never a
+role or file (principle 8). Files only: no network.
 """
 
 from __future__ import annotations

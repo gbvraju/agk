@@ -24,8 +24,9 @@ id, and `GATES`, one table here and never per project, names the keys each gate 
 section. `ai-record`, and any id the table does not hold, reads the whole record. rag-app's
 `quality-bars` also needs, across the record, a bar whose metric names `retrieval` and one that
 names `answer`; voice-agent's `asr-tts-evaluation-set` needs its sets to hold a `speech-recognition`
-and a `speech-output` item; multi-agent's `cost-latency-budgets` reads `Latency p95 ms` and `Cost per
-call usd` as numbers in every section (brief #2383, ADR-0987). A record missing, empty or unread fails each gate the same way.
+and a `speech-output` item; multi-agent's `cost-latency-budgets` reads `Latency p95 ms` and
+`Cost per call usd` as numbers in every section (brief #2383, ADR-0987). A record missing, empty
+or unread fails each gate the same way.
 """
 
 from __future__ import annotations

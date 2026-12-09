@@ -1,12 +1,12 @@
-"""Tests of the `agent-contracts` step of the multi-agent `role-handoff-contracts` gate (brief #2383,
-ADR-0987; SPEC-0038 rule 10, SPEC-0072 rules 2, 3 and 7; REQ-079).
+"""Tests of the `agent-contracts` step of the multi-agent `role-handoff-contracts` gate (brief
+#2383, ADR-0987; SPEC-0038 rule 10, SPEC-0072 rules 2, 3 and 7; REQ-079).
 
 A role contract is one JSON file per role under `contracts/agents/roles/` (an object with `name`, an
 object `inputSchema` and an object `outputSchema`); a handoff contract is one JSON file per handoff
 under `contracts/agents/handoffs/` (`from` and `to`, each the `name` of a role file, and an object
 `payloadSchema`). An invented two-role system with one handoff that a `[testing] map` entry covers
-is green; no role file, two roles and no handoff, a file that does not parse, a file lacking a key, a
-handoff naming no role, two roles with one name and a file no map entry covers each fail. A single
+is green; no role file, two roles and no handoff, a file that does not parse, a file lacking a key,
+a handoff naming no role, two roles with one name and a file no map entry covers each fail. A single
 role needs no handoff, a role named by no handoff passes (Q-pf-d-3) and a handoff back to the same
 role passes. Before the foundation it prints `not run`. Each failure names the gate id, the rule,
 the path class and the key, never a role or file name; `counts` gives the failures per file.

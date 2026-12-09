@@ -1,13 +1,13 @@
 """Tests of the shipped multi-agent playbook (SPEC-0038 rules 1, 10 and 12 build (l)).
 
-REQ-045 AC6. `config/playbooks/multi-agent.toml` passes the playbook check, and
-`check_playbooks.py` passes with twelve playbooks. It holds exactly the multi-agent gates of rule
-10: role and handoff contracts, `check` (a contract file for each role and handoff, with tests
-mapped); trace-based evaluation, `judgement`; and cost and latency budgets, `check` that they are
-declared as numbers and `judgement` that a recorded run meets them. Role and handoff contracts run
-the `agent-contracts` step and the declared budgets the `ai-feature` step, on three phases and four
-mapped layers (brief #2383, ADR-0987). Every speed claim is `expected`, and the file names no
-vendor, product or tool (brief #780 answer 1). It is shipped verbatim. Reads committed files only: no network.
+REQ-045 AC6. `config/playbooks/multi-agent.toml` passes the playbook check, and `check_playbooks.py`
+passes with twelve playbooks. It holds exactly the multi-agent gates of rule 10: role and handoff
+contracts, `check` (a contract file for each role and handoff, with tests mapped); trace-based
+evaluation, `judgement`; and cost and latency budgets, `check` that they are declared as numbers and
+`judgement` that a recorded run meets them. Role and handoff contracts run the `agent-contracts`
+step and the declared budgets the `ai-feature` step, on three phases and four mapped layers (brief
+#2383, ADR-0987). Every speed claim is `expected`, and the file names no vendor, product or tool
+(brief #780 answer 1). It is shipped verbatim. Reads committed files only: no network.
 """
 
 from __future__ import annotations
