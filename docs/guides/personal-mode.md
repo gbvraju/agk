@@ -148,7 +148,7 @@ Field notes stay out unless `--with-notes`. Nothing is pushed; the `gh issue cre
 
 ## Upgrade and detach
 
-`personal.py upgrade` raises the sidecar's `schema` to the plugin's, one commit per step, and refuses a newer one.
+`personal.py upgrade` raises the sidecar's `schema` to the plugin's, one commit per step, and refuses a newer one. Schema 2 re-pins the law: each pinned file whose copy an older release shipped takes the plugin's text, a copy changed locally is kept with one line naming its path class, and `plugin_version` becomes the plugin's (brief #2397).
 `personal_state.py detach` removes the registry entry and the unedited hook and keeps the state; `--delete-state`
 deletes the sidecar too, after you type its id at a terminal. Run `export` first if the team should keep the records.
 

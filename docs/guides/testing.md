@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+-->
 # Testing: which tests guard which code
 
 AGK itself has one area (`[proof.kit]`), one language, one runner (pytest), a curated map (the `[[testing.map]]` entries of `agk.toml`, written by hand) and tests of its own checks. A project has many stacks and test levels, a map that must be generated and must learn, and test costs that depend on the environment.
@@ -12,6 +17,25 @@ The pre-push gate (`prepush.py`) runs the selection before a push, as described 
 runs the selected tests on the head, only with `proof_regression = true` in the `[testing]` table, off by default. By default
 governance still runs every project test on every ready push; with `pr_tests = "selected"` a pull request runs only the selected
 tests, while the default branch and every release pull request run them all (see the project CI guide).
+
+## Writing a test
+
+Selection decides which tests run; these five rules decide whether a passing test proves anything (SPEC-0073 rule 8).
+A builder reads them before writing the brief's tests, and the review asks them as checklist item 3 (`test-proves-less`).
+They name no language and apply to every stack; a change with no code (text only) has nothing for them to check.
+
+1. One behaviour per test, and the test is named by that behaviour, so a failure says what broke.
+2. The expected value comes from the spec, the brief or the requirement, never from running the code and copying what it printed.
+3. Replace (mock, stub or fake) only system boundaries (the network, the forge, a subprocess, the clock, the file system outside `tmp_path`, randomness), never the module under test or its own helpers; a boundary the code takes as an injected argument, such as a clock, is still a boundary.
+4. Test through the public interface (the command, the function another module calls), so a refactor changes no test.
+5. End-to-end tests come last, after the unit slices they cross are green.
+
+## Refactor on green
+
+After the selected tests pass, a builder may add one `refactor:` commit. It changes no test file and no behaviour, only
+the shape of the code the tests already prove. Before the next push the builder re-runs the selected tests with
+`python3 scripts/agk/prepush.py`; a red run means the refactor changed behaviour, and it is undone, not the test.
+The checkpoints of session rule 7 are unchanged: the refactor commit is one more step that leaves the tests green.
 
 ## The table
 
@@ -43,7 +67,7 @@ budget_seconds = 300
   `selected: <file> -> <k> tests (hub: <n> importers, importers not expanded; setting: testing.hub_importers)`. Any other
   value is refused naming the setting (brief #2055, ADR-0853). Under `balanced` a covered file also selects the tests that
   name its exact path, never its folder words; a file no entry covers still reads its folder (SPEC-0055 rule 6).
-- `install_helpers`: optional, a non-empty list of names (the kit sets the install helpers of its `tests/kit_dev/conftest.py`);
+- `install_helpers`: optional, a non-empty list of names (the kit sets the install helpers of its own development tests);
   without it the selection is as above. A changed file of the installed set (listed by `kit/manifest.json`, or under
   `kit/templates/` or `config/forms/`) selects, under every profile, each test file that imports one of the names or takes one
   as a fixture, read statically, and the plan prints `installed: <file> -> <k> readers`. Any other value is refused naming the

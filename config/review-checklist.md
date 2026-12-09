@@ -12,7 +12,7 @@ The last pull request of a brief without `Closes #<brief>` or `Finishes:` is a f
 
 1. `wrong-assumption`: which assumption, or term (against docs/glossary.md), did you check against the record, and what did it say?
 2. `false-declaration`: does every declaration (`Behaviour: unchanged`, a count, a status) match the change? Show the line and the evidence.
-3. `test-proves-less`: for each criterion, what would a passing test still allow? Name the uncovered case.
+3. `test-proves-less`: what would a passing test still allow? Name it. Mocked internals? Derived expected values?
 4. `stale-claim`: does any text or output claim something the current head no longer does? Quote the claim and head.
 5. `fragile-code`: does any behaviour depend on a string's ending, order or spelling? Name it.
 6. `security`: credentials, redirects, origins, permissions, what is logged: what did you read, and what could a stranger do?

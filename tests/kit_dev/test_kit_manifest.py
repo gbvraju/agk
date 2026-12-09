@@ -66,6 +66,7 @@ SINGLES = {
     "docs/guides/session-forms.md",  # brief #2318 (ADR-0957)
     "docs/guides/steward-first-run.md",
     "docs/guides/steward-voice.md",
+    "docs/guides/testing.md",  # brief #2397 (ADR-0988)
     "docs/runbooks/actions-blocked.md",
     "docs/runbooks/leaked-secret.md",
     "docs/runbooks/red-default-branch.md",
