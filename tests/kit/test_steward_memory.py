@@ -976,7 +976,7 @@ def test_req066_brief_2377_personal_mode_names_the_entry_number_and_show_reads_i
     """REQ-066 AC7: brief #2377 answer 3, with `[personal]` the id is the sidecar entry number,
     the time is `-` (an entry has none) and `show` reads the body from the file, no call."""
     (root / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
-    for text in ("Owner list: one.", "Term: a widget is a part.", "Morning list for the owner: two."):
+    for text in ("Owner list: one.", "Term: a part.", "Morning list for the owner: two."):
         steward.personal_append(root, text)
     gh = GitHub()
     code, lines = steward.start(root, "s1", gh, NOW)
