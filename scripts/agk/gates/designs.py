@@ -14,7 +14,7 @@ layer twice; and with the single default layer `src` (or none) a section that ho
 indented line continues its bullet; CRLF reads as lines. A refused `[quality]` table fails with
 `config.quality_settings`' refusal. Each failure names `SPEC-0073 rule 8`, the path class
 `docs/adr/` and the key (`quality.designs` or `architecture.layers`), never a layer, design or file
-(principle 8). Not run with no stack record (`no stack record yet`); an Accepted record with no line
+(principle 8). Not run with no stack record (`no stack options yet`); an Accepted record with no line
 is a note until its next edit (`Q-2399-2`, as amendment 236 holds `QUALITY_SECTIONS`). It applies
 where a work type is declared or a stack record exists, so the kit's own output is unchanged.
 `engines.py stack-check` calls `problems`. Files only: no network. Installed; it imports only
@@ -31,9 +31,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # isolated mode (-I) leaves it off
 
-import config  # noqa: E402
 from playbook_format import declaration  # noqa: E402
 
+import config  # noqa: E402
 from gates import layers  # noqa: E402
 
 CLASS = "docs/adr/"
@@ -49,7 +49,7 @@ REJECTED = f"SPEC-0073 rule 8: a Designs compared line lacks a rejected design {
 UNKNOWN = f"SPEC-0073 rule 8: a Designs compared line names no layer of the playbook {LAYERS}"
 TWICE = f"SPEC-0073 rule 8: a layer has two lines under Designs compared {LAYERS}"
 NOT_EMPTY = f"SPEC-0073 rule 8: one default layer needs an empty Designs compared {LAYERS}"
-NO_RECORD = "no stack record yet"
+NO_RECORD = "no stack options yet"
 HELD = f"an Accepted stack record with no design line is a note until its next edit {DESIGNS}"
 LINE = re.compile(r"^- (?P<layer>\S.*?) layer: chosen: (?P<chosen>.*?); (?P<rest>.*)$")
 ONE = "one design (designs = 1)"
@@ -128,6 +128,15 @@ def line_problems(bullet: str, count: int) -> tuple[str | None, str | None]:
     if not WHY.sub("", rejected).strip() or same(chosen, rejected):
         return layer, REJECTED
     return layer, None
+
+
+def refused(root: Path) -> str | None:
+    """`config.quality_settings`' refusal (naming its key, never the value), or None."""
+    try:
+        config.quality_settings(Path(root))
+    except config.QualitySettingError as refusal:
+        return str(refusal)
+    return None
 
 
 def problems(root: Path) -> list[str]:

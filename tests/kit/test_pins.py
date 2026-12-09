@@ -42,6 +42,13 @@ def option(letter: str, parts: str, recommended: bool) -> str:
     )
 
 
+# brief #2399 (ADR-0990): a multi-layer record names a chosen and a rejected design per layer
+DESIGNS = "## Designs compared\n\n" + "".join(
+    f"- {x} layer: chosen: one module per screen; rejected: one shared module (harder to test)\n"
+    for x in ("contracts", "mocks", "frontend", "backend")  # web-app's layers
+)
+
+
 def record(a_parts: str = PY_PARTS, status: str = "Proposed", chosen: str = "none yet") -> str:
     options = option("A", a_parts, True) + option("B", NODE_PARTS, False)
     return f"""# ADR-0002: stack options
@@ -63,6 +70,7 @@ A reading list for readers at example.com.
    - pinned actions: check (step: the workflow lint of the adopting build)
 3. **Chosen**: {chosen}
 
+{DESIGNS}
 ## Consequences
 
 The architect accepts one option; the ADR then locks it.

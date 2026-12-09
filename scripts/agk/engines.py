@@ -1111,8 +1111,10 @@ def cmd_stack_check(root: Path) -> int:
         problems += stack_problems(path.name, text) or (
             [] if cited is None else domain_fit_problems(text, cited, warns)
         )
-    # brief #2399 (ADR-0990): the gate's own reading of `## Designs compared`, before the pull request
-    if designs.skipped(root) is None:
+    # brief #2399 (ADR-0990): the gate's reading of `## Designs compared`, before the PR
+    if designs.refused(root):  # as the domain fit: governance's `designs` step fails on it
+        print(f"not run engines-stack designs: {designs.refused(root)}")
+    elif designs.skipped(root) is None:
         problems += [f"{p} (path class: {designs.CLASS})" for p in designs.problems(root)]
     for warn in warns:
         print(f"warn engines: {warn}")

@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
 import pytest
 from conftest import KIT_ROOT, clean_env
@@ -234,6 +235,17 @@ def test_ac3_nothing_else_of_the_adr_changes(started):
     assert text.replace(TEST_SELECTION, original, 1) == template
 
 
+def designs_lines(root: Path) -> str:
+    """Brief #2399 (ADR-0990): a chosen and a rejected design for each layer of the project."""
+    sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
+    from gates import designs
+
+    return "".join(
+        f"- {x} layer: chosen: one module per screen; rejected: one shared module (harder to test)\n"
+        for x in designs.names(root)
+    )
+
+
 def test_ac3_the_skeleton_with_the_playbook_practices_passes_the_check_once_drafted(started):
     """REQ-045 AC3: SPEC-0038 rule 6 (the bullets are well-formed practices; the proposals are
     read by `stack-check` as the chosen option's `[testing]` values)."""
@@ -258,6 +270,8 @@ def test_ac3_the_skeleton_with_the_playbook_practices_passes_the_check_once_draf
             )
         elif "Domain fit: TODO(architect)" in line:  # brief #2264: the slot after each option
             line = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
+        if line == "## Designs compared\n":
+            line += f"\n{designs_lines(started)}"
         lines.append(line)
     path.write_text("".join(lines), encoding="utf-8")
     out = engines(started, "stack-check").stdout.splitlines()

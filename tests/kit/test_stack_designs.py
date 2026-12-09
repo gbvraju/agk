@@ -126,7 +126,6 @@ def test_req_080_stack_check_reports_the_designs_failure_of_the_gate(tmp_path):
     """Brief #2399 answer 3 (ADR-0990): `engines.py stack-check` calls the gate's function, so the
     person sees a multi-layer record with no `## Designs compared` lines before the pull request."""
     import test_stack_choice as choice
-
     from gates import designs
 
     toml = '\n[delivery]\nwork_type = "api-service"\n'
@@ -137,3 +136,6 @@ def test_req_080_stack_check_reports_the_designs_failure_of_the_gate(tmp_path):
     single = choice.project(tmp_path / "one", choice.record())
     proc = choice.engines(single, "stack-check")
     assert proc.returncode == 0 and "designs" not in proc.stdout, proc.stdout
+    broken = choice.project(tmp_path / "broken", choice.record(), toml=toml + "x = [\n")
+    proc = choice.engines(broken, "stack-check")
+    assert "not run engines-stack designs: the [quality] table is refused" in proc.stdout

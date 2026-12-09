@@ -78,7 +78,7 @@ def project(
     if section is not None:
         adr = tmp_path / "docs" / "adr" / f"{n}-stack-options.md"
         adr.parent.mkdir(parents=True, exist_ok=True)
-        chosen = "Option A — the invented need of example.com" if status == "Accepted" else "none yet"
+        chosen = "Option A — example.com's need" if status == "Accepted" else "none yet"
         body = RECORD.format(n=n, status=status, chosen=chosen, section=section)
         adr.write_text(body, encoding="utf-8")
     return tmp_path
@@ -105,7 +105,7 @@ def test_a_complete_four_layer_record_passes_with_two_and_with_one(tmp_path: Pat
 
 
 def test_no_section_fails_naming_quality_designs(tmp_path: Path) -> None:
-    """REQ-080: the brief's Measured: a multi-layer record with no section fails naming quality.designs."""
+    """REQ-080: the brief's Measured: a multi-layer record, no section, fails on quality.designs."""
     found = failures(project(tmp_path, ""))
     assert found == [(designs.NO_SECTION, "docs/adr/")]
     assert_named(found, "quality.designs")
@@ -210,7 +210,7 @@ def test_no_record_is_not_run_and_no_work_type_applies_nothing(tmp_path: Path) -
     """REQ-080."""
     root = project(tmp_path, None)
     assert designs.applies(root) and designs.skipped(root) == designs.NO_RECORD
-    assert designs.NO_RECORD == "no stack record yet"
+    assert designs.NO_RECORD == "no stack options yet"
     bare = project(tmp_path / "bare", None, work_type=None)
     assert not designs.applies(bare)
 
@@ -237,4 +237,4 @@ def test_the_runner_runs_the_step_and_names_the_class(
     project(tmp_path, None)
     (root / "docs" / "adr" / "0002-stack-options.md").unlink()
     run_gates.main(["--root", str(root)])
-    assert "not run designs: no stack record yet" in capsys.readouterr().out
+    assert "not run designs: no stack options yet" in capsys.readouterr().out

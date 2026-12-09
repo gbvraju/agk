@@ -28,10 +28,11 @@ passes every pull request. The rule was asked, never checked.
    naming a layer the playbook lacks, or a layer twice. With `src` alone, or no layers, a section holding a line fails.
    Lines are matched by layer name, in any order; an indented line continues its bullet; CRLF reads as lines.
 2. **When it runs.** Where a work type is declared or a stack record exists, so the kit's own output is unchanged. No
-   record prints `not run designs: no stack record yet`. An Accepted record with no line under the section is a note
+   record prints `not run designs: no stack options yet`. An Accepted record with no line under the section is a note
    until its next edit (Q-2399-2), the hold amendment 236 gives `QUALITY_SECTIONS`, so existing projects pass unchanged.
 3. **The skill.** `engines.py stack-check` adds the same failures, so the person sees them before the pull request;
-   `stack_problems` is otherwise unchanged.
+   with a refused `[quality]` table it prints `not run engines-stack designs: <refusal>`, as it does for the domain
+   fit, and governance's step fails on it. `stack_problems` is otherwise unchanged.
 4. **Refusals.** Each failure names `SPEC-0073 rule 8`, the path class `docs/adr/` and the key, `quality.designs` (the
    section and the line's form) or `architecture.layers` (a layer missing, unknown or twice), never a layer, design or
    file (principle 8). A refused `[quality]` table fails with `config.quality_settings`' own refusal, naming its key.
