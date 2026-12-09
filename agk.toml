@@ -584,7 +584,7 @@ tests = ["tests/kit/test_stage_pulls.py",
   "tests/kit/test_failures.py", "tests/kit/test_model_routes.py", "tests/kit/test_models_table.py",
   "tests/kit/test_usage_transcript.py",
   "tests/kit/test_stop_check_changed.py", "tests/kit/test_plugin_version_pin.py",
-  "tests/kit_dev/test_kit_manifest.py",
+  "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py",
 ]
 [[testing.map]]
 code = "scripts/agk/core_audit.py"
@@ -869,6 +869,7 @@ tests = [
   "tests/kit/test_wait_until_event.py",
   "tests/kit/test_conductor_guard_launch.py", "tests/kit/test_launch.py", "tests/kit/test_launch_auto_start.py",
   "tests/kit/test_launch_kinds.py", "tests/kit/test_route_finishes.py", "tests/kit_dev/test_launch_skill.py", "tests/kit_dev/test_review_pass_skill.py",
+  "tests/kit/test_read_nudge.py",
 ]
 [[testing.map]]
 code = "scripts/agk/lessons.py"
@@ -1539,7 +1540,13 @@ code = ".claude/hooks/branch_check.py"
 tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = ".claude/hooks/plugin_hooks.py"
-tests = ["tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
+tests = ["tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py"]
+[[testing.map]]
+code = ".claude/hooks/read_nudge.py"
+tests = ["tests/kit/test_read_nudge.py", "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = ".claude/agents/reader.md"
+tests = ["tests/kit/test_read_nudge.py", "tests/kit/test_session_rules.py", "tests/kit/test_plugin_hooks.py"]
 [[testing.map]]
 code = ".claude/hooks/relay_guard.py"
 tests = ["tests/kit/test_relay_guard.py", "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]

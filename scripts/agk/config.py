@@ -389,9 +389,10 @@ def model_settings(root: Path) -> dict[str, dict[str, str]]:
     table = _models_table(root)
     model_providers(root)
     model_prices(root)
+    model_reader(root)
     settings = {k: {"tier": t, "effort": e} for k, (t, e) in MODEL_DEFAULTS.items()}
     for kind, entry in table.items():
-        if kind in ("names", "providers", "prices", "routes", "conductor"):
+        if kind in ("names", "providers", "prices", "routes", "conductor", "reader"):
             continue
         if (
             kind not in MODEL_KINDS
@@ -404,6 +405,25 @@ def model_settings(root: Path) -> dict[str, dict[str, str]]:
             raise _refuse_model(f"models.{kind}")
         settings[kind] = {"tier": entry["tier"], "effort": entry["effort"]}
     return settings
+
+
+# Brief #2326 build (b), amendment 296 (ADR-0982): the large-read nudge and its mark in lines.
+READER_DEFAULTS = {"nudge": False, "lines": 350}
+READER_LINES = range(100, 20001)
+
+
+def model_reader(root: Path) -> dict:
+    """`[models] reader = { nudge, lines }` with its defaults: `nudge` a boolean, `lines` a whole
+    number from 100 to 20000; any other shape is refused naming `setting: models.reader`."""
+    entry = _models_table(root).get("reader", {})
+    if not isinstance(entry, dict) or set(entry) - set(READER_DEFAULTS):
+        raise _refuse_model("models.reader")
+    got = {**READER_DEFAULTS, **entry}
+    if type(got["nudge"]) is not bool or type(got["lines"]) is not int:
+        raise _refuse_model("models.reader")
+    if got["lines"] not in READER_LINES:
+        raise _refuse_model("models.reader")
+    return got
 
 
 # Brief #1359 answer 3 (ADR-0571): a project may pin every conductor pass to `strongest`.

@@ -17,6 +17,9 @@ stdin, and passes back a refusal unchanged:
 - the agent's guard when the hook's `agent_type` names a guarded role (`ROLE_GUARDS`) in any
   spelling but the project's own agent file, on a tool the agents' matcher names: a recorded run
   (ADR-0612) showed that a plugin agent's own frontmatter hooks do not fire, in either layout;
+- the large-read nudge (brief #2326 build (b), ADR-0982) last, only for a project that does not
+  register it itself, as the data guard; it adds a line of context, never a denial, and fails
+  open: a nudge that is missing or crashes adds nothing;
 - the safety floor (brief #2218, ADR-0919) only for a clean project: a Bash or PowerShell command
   any part of which matches a `Bash(...)` entry of the deny list of the plugin's own
   `.claude/settings.json` is refused in every session, naming its class (`git history`, `direct
@@ -30,6 +33,7 @@ Standard library; no network.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -176,6 +180,20 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
     return runs
 
 
+def read_nudge(payload: dict, root: Path) -> str | None:
+    """The nudge's hook output for this call, or None; it fails open (brief #2326 build (b))."""
+    if project_runs_own(root, "read_nudge.py"):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("read_nudge", HOOKS / "read_nudge.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        line = module.nudge(payload, root, os.environ.get("AGK_KIND"))
+        return module.output(line) if line else None
+    except (Exception, SystemExit):  # noqa: BLE001 - fails open: it never denies
+        return None
+
+
 def refuse(reason: str) -> int:
     """A PreToolUse denial with its reason."""
     out = {"hookEventName": "PreToolUse", "permissionDecision": "deny"}
@@ -230,6 +248,8 @@ def main(argv: list[str]) -> int:
             sys.stdout.buffer.write(proc.stdout)
             return 0
         sys.stderr.buffer.write(proc.stderr)
+    if event == "pre" and (added := read_nudge(payload, root)):
+        print(added)
     return 0
 
 
