@@ -112,8 +112,10 @@ def problems(root: Path, gate: str) -> list[tuple[str, str, str]]:
         if not found:
             out.append((side, MISSING, side))
         for rel in found:
-            each = _reconciled(root, rel, side) if gate == RECONCILE_GATE else (
-                _contract(root, rel, side, globs)
+            each = (
+                _reconciled(root, rel, side)
+                if gate == RECONCILE_GATE
+                else (_contract(root, rel, side, globs))
             )
             out += [(rel, rule, cls) for rule, cls in each]
     return out
@@ -123,6 +125,8 @@ def counts(root: Path, playbook: dict[str, Any], gate: str = "data-contract") ->
     return dict(Counter(where for where, _, _ in problems(root, gate)))
 
 
-def check(root: Path, playbook: dict[str, Any], gate: str = "data-contract") -> list[tuple[str, str]]:
+def check(
+    root: Path, playbook: dict[str, Any], gate: str = "data-contract"
+) -> list[tuple[str, str]]:
     """The runner's interface: (rule, path class) of each failure, one line each, none on a pass."""
     return list(dict.fromkeys((rule, cls) for _, rule, cls in problems(root, gate)))

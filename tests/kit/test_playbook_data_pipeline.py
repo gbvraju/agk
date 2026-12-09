@@ -10,8 +10,8 @@ checksum reconciliation, `check` that one is declared for every table or stream 
 and `judgement` that a recorded run matches; a dry run on a sample, `judgement`; a rollback, `check`
 that the split puts a rollback brief before every cut-over brief and `judgement` that a rehearsal
 record exists; and any run against production data, `judgement` and `owner_only`. Each check gate
-names its step: `rollback-order`, and `data-contract` for the contract and its declared reconciliation
-with four mapped layers (brief #2381, ADR-0985). Every claim is `expected`, and the file
+names its step: `rollback-order`, and `data-contract` for the contract and its declared
+reconciliation with mapped layers (brief #2381, ADR-0985). Every claim is `expected`, and the file
 names no vendor, product or tool (brief #690 answer 2). It is shipped verbatim. Reads committed
 files only: no network.
 """
@@ -110,17 +110,23 @@ def test_every_check_gate_names_its_step() -> None:
 
 
 def test_the_layers_are_mapped_with_their_directions() -> None:
-    """REQ-079: brief #2381 answer 1 (four code layers and the contracts, jobs to each code layer)."""
+    """REQ-079: brief #2381 answer 1 (four code layers and contracts; jobs to each code layer)."""
     arch = data()["architecture"]
     assert {layer["name"]: layer["paths"] for layer in arch["layers"]} == {
         name: [path] for name, path in LAYERS.items()
     }
     assert sorted((a["from"], a["to"]) for a in arch["allow"]) == [
-        ("jobs", "extract"), ("jobs", "load"), ("jobs", "transform")
+        ("jobs", "extract"),
+        ("jobs", "load"),
+        ("jobs", "transform"),
     ]
     mapped = {m["code"]: m["tests"] for m in data()["testing"]["map"]}
     assert mapped == {
-        **{path: f"tests/pipeline/{name}/**" for name, path in LAYERS.items() if name != "contracts"},
+        **{
+            path: f"tests/pipeline/{name}/**"
+            for name, path in LAYERS.items()
+            if name != "contracts"
+        },
         "contracts/data/**": "tests/contract/data/**",
     }
 
@@ -181,9 +187,29 @@ def test_the_playbook_names_no_vendor_product_or_tool() -> None:
     assert all(host.endswith("example.com") for host in re.findall(r"@([\w.-]+)", text))
     assert not re.search(r"\b\d+\.\d+(\.\d+)?\b", text)
     lowered = text.lower()
-    for word in ("anthropic", "claude", "openai", "gpt", "google", "microsoft", "amazon", "aws",
-                 "azure", "github", "python", "sql", "spark", "kafka", "airflow", "dbt",
-                 "snowflake", "postgres", "oracle", "sdk", "secret"):
+    for word in (
+        "anthropic",
+        "claude",
+        "openai",
+        "gpt",
+        "google",
+        "microsoft",
+        "amazon",
+        "aws",
+        "azure",
+        "github",
+        "python",
+        "sql",
+        "spark",
+        "kafka",
+        "airflow",
+        "dbt",
+        "snowflake",
+        "postgres",
+        "oracle",
+        "sdk",
+        "secret",
+    ):
         assert not re.search(rf"\b{re.escape(word)}s?\b", lowered), word
     assert "reviewed" not in data(), "no amendment 129 key (SPEC-0048 rule 25)"
 

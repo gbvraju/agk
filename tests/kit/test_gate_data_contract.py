@@ -35,7 +35,7 @@ MAP = '[[testing.map]]\ncode = "contracts/data/**"\ntests = ["tests/contract/dat
 SECRET_WORDS = ("orders", "zz_amount", "zz_shopper", "shop.example.com")
 
 
-def contract(fields: dict | None = None, reconcile: list | None = None) -> str:
+def contract(fields: dict | None = None, reconcile: object = None) -> str:
     body: dict = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://shop.example.com/contracts/orders.json",
@@ -123,7 +123,7 @@ def test_a_side_with_no_contract_file_fails_both_gates(
 
 
 def test_a_yaml_or_misplaced_contract_is_not_read(tmp_path: Path, capsys) -> None:
-    """REQ-079: brief #2381 answer 9 (JSON only, ADR-0677; a file outside both sides is not read)."""
+    """REQ-079: brief #2381 answer 9 (JSON only, ADR-0677; a file outside both sides: not read)."""
     files = {
         f"{SOURCE}orders.json": None,
         f"{SOURCE}orders.yaml": "type: object\n",
@@ -206,10 +206,12 @@ def test_a_contract_without_both_reconciliations_fails(
     reconcile: object, tmp_path: Path, capsys
 ) -> None:
     """REQ-079: brief #2381 answer 3 and Q-pf-b-1 (every contract file of both sides)."""
-    text = contract(reconcile=reconcile)  # type: ignore[arg-type]
+    text = contract(reconcile=reconcile)
     root = _project(tmp_path, {f"{TARGET}orders.json": text})
     assert _lines(root, capsys, "reconciliation-declared") == [
-        _fail("reconciliation-declared", data_contract.RECONCILE, f"{TARGET}; key: x-reconciliation")
+        _fail(
+            "reconciliation-declared", data_contract.RECONCILE, f"{TARGET}; key: x-reconciliation"
+        )
     ]
     assert _lines(root, capsys, "data-contract") == ["ok data-contract"]
 
