@@ -810,6 +810,12 @@ exists, and refuses a `test_dirs` that is not a list of folders naming the setti
 `properties`, a field with no `type` and a file no `[testing] map` entry's `code` covers, `reconciliation-declared` a file
 whose `x-reconciliation` list lacks `row-count` or `checksum`; each failure names the side and the key, never a field, and
 it prints `not run <gate id>: no foundation yet` until `docs/architecture.md` exists.
+`tool_contracts.py`, the `tool-contracts` step of `mcp-server.toml`'s `tool-schema-contract-tests` and `permission-scopes`
+checks (brief #2382, ADR-0986), reads one JSON file per tool under `contracts/tools/`; `tool-schema-contract-tests` fails
+an empty folder, a file that is not a JSON object, a file lacking `name`, `description` or an object `inputSchema`, two
+files with one `name` and a file no `[testing] map` entry's `code` covers, `permission-scopes` a file whose `x-scopes` is
+not a non-empty list of strings, holds `none` beside another scope or holds a `*`; each failure names the path class and
+the key, never a tool or scope, and it prints `not run <gate id>: no foundation yet` until `docs/architecture.md` exists.
 Every reader of `test_dirs` reads each entry as one folder (brief #1839, ADR-0769): `tests\`, `.\tests`, `./tests`
 and `tests/` are all `tests`, a back slash is read as `/`, and `.` or an empty entry is the repository root.
 It prints `ok <gate id>` per gate that passes and `FAIL gates: <gate id>: <rule> (path class: <class>)` per failure, never a

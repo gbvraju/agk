@@ -4,9 +4,9 @@ REQ-045 AC6. `config/playbooks/mcp-server.toml` passes the playbook check, and
 `check_playbooks.py` passes with twelve playbooks. It holds exactly the mcp-server gates of rule 10:
 tool schema contract tests, `check` (the testing map names a test glob for every schema file);
 permission scopes, `check` (every tool declares its scopes and none is a wildcard); and a
-prompt-injection test set, `check` (the set exists and the map names its tests). Each check gate
-names the step a later build adds; this build adds none (brief #757 answer 2). Nothing beyond the
-gates is invented, every speed claim is `expected`, and the file names no vendor, product or tool
+prompt-injection test set, `check` (the set exists and the map names its tests). The first two run
+the `tool-contracts` step, on three phases and four mapped layers (brief #2382, ADR-0986); the set
+runs `injection-set`. Every speed claim is `expected`, and the file names no vendor, product or tool
 (brief #757 answer 1). It is shipped verbatim. Reads committed files only: no network.
 """
 
@@ -24,6 +24,14 @@ REL = "config/playbooks/mcp-server.toml"
 PLAYBOOK = KIT_ROOT / REL
 SCRIPTS = KIT_ROOT / "scripts" / "agk"
 GATES = {"tool-schema-contract-tests", "permission-scopes", "prompt-injection-set"}
+# brief #2382 (ADR-0986): the two restated checks (ADR-0666) run as checks of one step
+CONTRACT = {"tool-schema-contract-tests", "permission-scopes"}
+LAYERS = {  # Q-pf-c-3: the layer paths
+    "contracts": "contracts/tools/**",
+    "server": "src/server/**",
+    "tools": "src/tools/**",
+    "adapters": "src/adapters/**",
+}
 
 
 def data() -> dict:
@@ -60,10 +68,9 @@ def test_check_playbooks_passes_with_twelve_playbooks() -> None:
 def test_exactly_the_mcp_server_gates_of_rule_10() -> None:
     by_id = gates()
     assert set(by_id) == GATES
-    # SPEC-0072 rule 3 (ADR-0666, brief #1586): restated as judgement with a reason, except the
-    # prompt-injection set, which is a check of its own step (brief #1712, ADR-0717)
-    assert all(g["kind"] == "judgement" for k, g in by_id.items() if k != "prompt-injection-set")
-    assert by_id["prompt-injection-set"]["kind"] == "check"
+    # every gate of rule 10 is a check (briefs #1712 and #2382, ADR-0717 and ADR-0986)
+    assert all(g["kind"] == "check" for g in by_id.values())
+    assert {k: by_id[k]["step"] for k in CONTRACT} == dict.fromkeys(CONTRACT, "tool-contracts")
     assert by_id["prompt-injection-set"]["step"] == "injection-set"
     schema = by_id["tool-schema-contract-tests"]["text"].lower()
     for word in ("tool schema", "contract tests", "testing map", "test glob", "every schema file"):
@@ -76,10 +83,38 @@ def test_exactly_the_mcp_server_gates_of_rule_10() -> None:
         assert word in injection, word
 
 
-def test_every_restated_gate_names_its_reason_and_no_step() -> None:
-    restated = [g for k, g in gates().items() if k != "prompt-injection-set"]
-    assert all("step" not in g and "(ADR-0666)" in g["reason"] for g in restated)
-    assert "reason" not in gates()["prompt-injection-set"]  # brief #1712: a check has none
+def test_no_check_gate_carries_a_reason() -> None:
+    """REQ-079: brief #2382 answer 5 (the stronger kind, its `reason` removed)."""
+    assert all("reason" not in g for g in gates().values())
+
+
+def test_the_phases_follow_contract_tool_join() -> None:
+    """REQ-079: brief #2382 answer 1 (three phases, no lane)."""
+    playbook = data()
+    phases = [(p["name"], p["order"], p["after"]) for p in playbook["phases"]]
+    assert phases == [("contract", 1, []), ("tool", 2, ["contract"]), ("join", 3, ["tool"])]
+    assert playbook["split"] == {
+        "brief_order": ["foundation", "contract", "tool", "join"],
+        "depends_on": [["tool", "contract"], ["join", "tool"]],
+    }
+    assert playbook["lanes"] == []
+
+
+def test_the_layers_are_mapped_with_their_directions() -> None:
+    """REQ-079: brief #2382 answer 2 (four layers; server to tools, tools to adapters)."""
+    arch = data()["architecture"]
+    assert [(layer["name"], layer["paths"]) for layer in arch["layers"]] == [
+        (name, [path]) for name, path in LAYERS.items()
+    ]
+    assert [(a["from"], a["to"]) for a in arch["allow"]] == [
+        ("server", "tools"),
+        ("tools", "adapters"),
+    ]
+    mapped = {m["code"]: m["tests"] for m in data()["testing"]["map"]}
+    assert mapped == {
+        "contracts/tools/**": "tests/contract/tools/**",
+        **{path: f"tests/{name}/**" for name, path in LAYERS.items() if name != "contracts"},
+    }
 
 
 def test_no_gate_is_owner_only() -> None:
@@ -88,7 +123,7 @@ def test_no_gate_is_owner_only() -> None:
 
 
 def test_no_governance_step_is_added_for_the_check_gates() -> None:
-    # until a build adds each step, the gate is read as judgement (Q-651-2, brief #757 answer 2)
+    # the runner loads each step by name, no workflow change (brief #2382 answer 9)
     mk = (KIT_ROOT / "agk.mk").read_text(encoding="utf-8")
     for gid in GATES:
         assert gid not in mk, gid
@@ -98,17 +133,14 @@ def test_no_governance_step_is_added_for_the_check_gates() -> None:
         assert all(gid not in text for gid in GATES), wf.name
 
 
-def test_nothing_beyond_rule_10_is_invented() -> None:
-    # rule 10 gives the gates only: no order, lane, test map, heavy step or batching is invented
+def test_nothing_beyond_the_brief_is_invented() -> None:
+    # no heavy step or batching is invented; the contracts run in full (brief #2382 answer 2)
     playbook = data()
-    assert [p["name"] for p in playbook["phases"]] == ["build"]
-    assert playbook["split"] == {"brief_order": ["foundation", "build"], "depends_on": []}
-    assert playbook["lanes"] == []
     assert playbook["heavy_steps"] == []
     assert playbook["milestones"]["shape"] == "per-brief"
     testing = playbook["testing"]
     assert testing["profile"] == "balanced"
-    assert testing["always_full"] == [] and testing["map"] == []
+    assert testing["always_full"] == ["contracts/tools/**"]
 
 
 def test_the_evidence_names_the_gates_records() -> None:

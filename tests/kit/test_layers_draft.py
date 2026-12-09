@@ -272,6 +272,7 @@ OTHERS = {
     "scripts/agk/gates/node_pack.py": "reads the layer paths as its default scope",
     "scripts/agk/gates/pins.py": "reads whether the record exists, for its wait (brief #1909)",
     "scripts/agk/gates/python_pack.py": "reads the layer paths as its default scope",
+    "scripts/agk/gates/tool_contracts.py": "is not run until the record exists (brief #2382)",
     "scripts/agk/gates/tests_floor.py": "reads whether the record exists and the files in a layer",
     "scripts/agk/plan_sources.py": "its `architecture` source is docs/sources/, not the record",
     "scripts/agk/playbook_format.py": "checks the form of `[architecture]`",
