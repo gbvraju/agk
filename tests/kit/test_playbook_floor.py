@@ -280,3 +280,13 @@ def test_the_kit_roles_cover_every_shipped_playbook_and_its_floor_holds() -> Non
     assert problems == []
     assert "config/playbooks/web-app.toml" not in rows
     assert "config/playbooks/mobile.toml" not in rows
+
+
+def test_data_pipeline_meets_the_floor_and_has_no_baseline_line() -> None:
+    """REQ-079: brief #2381 answers 6 and 10 (no floor line, no baseline line; a rise fails)."""
+    rel = "config/playbooks/data-pipeline.toml"
+    path = KIT_ROOT / rel
+    assert check_playbooks.floor(path, KIT_ROOT, "shape") == []
+    assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
+    held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
+    assert rel not in held

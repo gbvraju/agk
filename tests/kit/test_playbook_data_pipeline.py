@@ -10,7 +10,8 @@ checksum reconciliation, `check` that one is declared for every table or stream 
 and `judgement` that a recorded run matches; a dry run on a sample, `judgement`; a rollback, `check`
 that the split puts a rollback brief before every cut-over brief and `judgement` that a rehearsal
 record exists; and any run against production data, `judgement` and `owner_only`. Each check gate
-names the step a later build adds; this build adds none. Every claim is `expected`, and the file
+names its step: `rollback-order`, and `data-contract` for the contract and its declared reconciliation
+with four mapped layers (brief #2381, ADR-0985). Every claim is `expected`, and the file
 names no vendor, product or tool (brief #690 answer 2). It is shipped verbatim. Reads committed
 files only: no network.
 """
@@ -28,11 +29,15 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 REL = "config/playbooks/data-pipeline.toml"
 PLAYBOOK = KIT_ROOT / REL
 SCRIPTS = KIT_ROOT / "scripts" / "agk"
-# SPEC-0072 rule 3 (ADR-0666, brief #1586): these checks are restated as judgement with a reason
-RESTATED = {"data-contract", "reconciliation-declared"}
-CHECKS = {"rollback-order"}
-JUDGEMENTS = {
-    "reconciliation-matches", "dry-run-on-sample", "rollback-rehearsal", "production-run", *RESTATED
+# brief #2381 (ADR-0985): the two restated checks (ADR-0666) run as checks of one step again
+CONTRACT = {"data-contract", "reconciliation-declared"}
+CHECKS = {"rollback-order", *CONTRACT}
+JUDGEMENTS = {"reconciliation-matches", "dry-run-on-sample", "rollback-rehearsal", "production-run"}
+LAYERS = {
+    "jobs": "pipeline/jobs/**",
+    "extract": "pipeline/extract/**",
+    "transform": "pipeline/transform/**",
+    "load": "pipeline/load/**",
 }
 
 
@@ -97,8 +102,26 @@ def test_exactly_the_data_pipeline_gates_of_rule_18() -> None:
 
 def test_every_check_gate_names_its_step() -> None:
     by_id = gates()
-    assert {gid: by_id[gid]["step"] for gid in CHECKS} == {gid: gid for gid in CHECKS}
+    steps = {gid: by_id[gid]["step"] for gid in CHECKS}
+    assert steps == {"rollback-order": "rollback-order", **dict.fromkeys(CONTRACT, "data-contract")}
     assert all("step" not in by_id[gid] for gid in JUDGEMENTS)
+    assert all("reason" not in by_id[gid] for gid in CHECKS)  # brief #2381 answer 4
+
+
+def test_the_layers_are_mapped_with_their_directions() -> None:
+    """REQ-079: brief #2381 answer 1 (four layers, jobs to each other layer, each path a code)."""
+    arch = data()["architecture"]
+    assert {layer["name"]: layer["paths"] for layer in arch["layers"]} == {
+        name: [path] for name, path in LAYERS.items()
+    }
+    assert sorted((a["from"], a["to"]) for a in arch["allow"]) == [
+        ("jobs", "extract"), ("jobs", "load"), ("jobs", "transform")
+    ]
+    mapped = {m["code"]: m["tests"] for m in data()["testing"]["map"]}
+    assert mapped == {
+        **{path: f"tests/pipeline/{name}/**" for name, path in LAYERS.items()},
+        "contracts/data/**": "tests/contract/data/**",
+    }
 
 
 def test_only_a_run_against_production_data_is_owner_only() -> None:
@@ -108,12 +131,12 @@ def test_only_a_run_against_production_data_is_owner_only() -> None:
 def test_no_governance_step_is_added_for_the_check_gates() -> None:
     # until a build adds each step, the gate is read as judgement (Q-651-2, as brief #757 read it)
     mk = (KIT_ROOT / "agk.mk").read_text(encoding="utf-8")
-    for gid in CHECKS | RESTATED:
+    for gid in CHECKS:  # the runner loads each step by name (brief #2381 answer 8)
         assert gid not in mk, gid
     workflows = KIT_ROOT / ".github" / "workflows"
     for wf in sorted(workflows.glob("*.yml")) if workflows.is_dir() else []:
         text = wf.read_text(encoding="utf-8")
-        assert all(gid not in text for gid in CHECKS | RESTATED), wf.name
+        assert all(gid not in text for gid in CHECKS), wf.name
 
 
 def test_the_split_puts_the_rollback_brief_before_the_cut_over_brief() -> None:
@@ -132,7 +155,7 @@ def test_nothing_beyond_rule_18_is_invented() -> None:
     assert playbook["milestones"]["shape"] == "per-brief"
     testing = playbook["testing"]
     assert testing["profile"] == "balanced"
-    assert testing["always_full"] == [] and testing["map"] == []
+    assert testing["always_full"] == ["contracts/data/**"]  # brief #2381 answer 1
 
 
 def test_the_evidence_names_the_gates_records() -> None:
