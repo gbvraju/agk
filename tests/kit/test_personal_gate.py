@@ -467,3 +467,13 @@ def test_req_079_a_held_floor_row_is_no_personal_floor_failure(tmp_path, monkeyp
     ok, line = personal.gates_step(tmp_path, tmp_path, "0" * 40)
     assert ok, line
     assert line == "floor: gates ok (3 check gates)"
+
+
+def test_req_080_tests_first_fails_a_refactor_commit_that_changes_a_test(tmp_path):
+    """REQ-080: brief #2398 answer 4 (`tests-first` runs the refactor check through proof_step)."""
+    clone = clone_of(tmp_path)
+    (clone / "tests" / "test_total.py").write_text("import shop\nassert shop.TOTAL >= 3\n", "utf-8")
+    commit(clone, "refactor: loosen the test")
+    _, _, done = gated(tmp_path, "tests-first", clone)
+    assert done.returncode == 1, done.stdout
+    assert "gate: tests-first FAIL: SPEC-0073 rule 8" in done.stdout
