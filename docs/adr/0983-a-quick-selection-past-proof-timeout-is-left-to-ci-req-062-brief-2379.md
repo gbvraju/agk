@@ -7,7 +7,7 @@
 - Requirements: REQ-062
 - Amends: ADR-0910 (decision 2)
 
-Protected classes: `scripts/agk/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `agk.toml`
 
 ## Context
 
@@ -27,6 +27,9 @@ Q-1130b-2 (2026-12-09T10:44Z, quoted as data): "Yes, file F-st-agk-day-1130b".
    that fails (any exit but 0) still fails. The full prepush, without `--quick`, is unchanged.
 3. `evidence.py` and `merge_cleared.py` are unchanged: such a record reads `tests whole only`, and in local mode the
    head merges only when every required check is green (ADR-0918 decision 3); hosted, CI's checks gate as today.
+4. `tests/kit/test_prepush_quick_selection.py`, whose end-to-end test of decision 3 imports `merge_cleared`, joins the
+   `agk.toml` `[[testing.map]]` entry of `scripts/agk/merge_cleared.py` (ADR-0393's rule that an importing test is
+   mapped).
 
 ## Consequences
 
