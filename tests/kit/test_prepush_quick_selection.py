@@ -6,7 +6,8 @@ one run named `selected` per `[proof]` area (`selected-<area>` when two areas ho
 record's tests step carries `"quick_selection": true`, which `evidence.py check` replays. A full
 selection runs no regression file here and prints one line naming `testing.local_full`.
 `"whole"`, the default and the value when the key is absent, runs exactly the quick run of
-brief #1971. Any other value is refused naming the setting, never the value.
+brief #1971. Any other value is refused naming the setting, never the value. A selected run past
+`proof_timeout` leaves the selection to CI, recorded as the whole tests only (brief #2379).
 
 The fixture repositories are those of `test_prepush_regression.py`. Invented data only
 (example.com); no network.
@@ -170,7 +171,7 @@ def test_a_selection_past_proof_timeout_is_left_to_ci(repo, outside):
     ids=["whole_timeout", "zero", "text"],
 )
 def test_a_whole_test_past_proof_timeout_or_a_bad_limit_still_fails(repo, outside, limit, line):
-    """REQ-062: brief #2379 answers 1 and 3 (a whole run's timeout fails; a bad value is refused)."""
+    """REQ-062: brief #2379 answers 1 and 3 (a whole timeout fails; a bad value is refused)."""
     text = f"proof_timeout = {limit}\n" + toml(
         outside, area_cmd=slow("test_a"), testing=BASE + SELECTED + WHOLE + MAP
     )
@@ -194,7 +195,7 @@ def test_two_areas_one_timing_out_records_no_selected_run(repo, outside):
 
 
 def test_a_timed_out_selection_merges_locally_only_on_green_checks(repo, outside):
-    """REQ-062: brief #2379 answers 2 and 6 (`tests whole only`; held until the checks are green)."""
+    """REQ-062: brief #2379 answers 2 and 6 (`tests whole only`; held until checks are green)."""
     import merge_cleared
 
     text = "proof_timeout = 2\n" + toml(
