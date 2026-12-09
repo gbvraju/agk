@@ -38,6 +38,7 @@ LAYERS = {
     "extract": "pipeline/extract/**",
     "transform": "pipeline/transform/**",
     "load": "pipeline/load/**",
+    "contracts": "contracts/data/**",  # a map code is in a layer, as api-service holds it
 }
 
 
@@ -109,7 +110,7 @@ def test_every_check_gate_names_its_step() -> None:
 
 
 def test_the_layers_are_mapped_with_their_directions() -> None:
-    """REQ-079: brief #2381 answer 1 (four layers, jobs to each other layer, each path a code)."""
+    """REQ-079: brief #2381 answer 1 (four code layers and the contracts, jobs to each code layer)."""
     arch = data()["architecture"]
     assert {layer["name"]: layer["paths"] for layer in arch["layers"]} == {
         name: [path] for name, path in LAYERS.items()
@@ -119,7 +120,7 @@ def test_the_layers_are_mapped_with_their_directions() -> None:
     ]
     mapped = {m["code"]: m["tests"] for m in data()["testing"]["map"]}
     assert mapped == {
-        **{path: f"tests/pipeline/{name}/**" for name, path in LAYERS.items()},
+        **{path: f"tests/pipeline/{name}/**" for name, path in LAYERS.items() if name != "contracts"},
         "contracts/data/**": "tests/contract/data/**",
     }
 

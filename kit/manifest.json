@@ -169,6 +169,7 @@
     "scripts/agk/gates/committed_secrets.py",
     "scripts/agk/gates/contract_tests.py",
     "scripts/agk/gates/cut_over_order.py",
+    "scripts/agk/gates/data_contract.py",
     "scripts/agk/gates/design.py",
     "scripts/agk/gates/device_matrix.py",
     "scripts/agk/gates/device_results.py",

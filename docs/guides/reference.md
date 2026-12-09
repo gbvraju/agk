@@ -804,6 +804,12 @@ type` (the kit's own repository), `no foundation yet` or `no reader for <stack>`
 when no `test_dirs` entry holds an `injection/` folder, when the folder holds no file but a README, or when no `[testing] map`
 entry of `agk.toml` names a file of it; it prints `not run prompt-injection-set: no foundation yet` until `docs/architecture.md`
 exists, and refuses a `test_dirs` that is not a list of folders naming the setting.
+`data_contract.py`, the `data-contract` step of `data-pipeline.toml`'s `data-contract` and `reconciliation-declared` checks
+(brief #2381, ADR-0985), reads one JSON Schema file per table or stream under `contracts/data/source/` and
+`contracts/data/target/`; `data-contract` fails a side with no file, a file that is not an object with a non-empty
+`properties`, a field with no `type` and a file no `[testing] map` entry's `code` covers, `reconciliation-declared` a file
+whose `x-reconciliation` list lacks `row-count` or `checksum`; each failure names the side and the key, never a field, and
+it prints `not run <gate id>: no foundation yet` until `docs/architecture.md` exists.
 Every reader of `test_dirs` reads each entry as one folder (brief #1839, ADR-0769): `tests\`, `.\tests`, `./tests`
 and `tests/` are all `tests`, a back slash is read as `/`, and `.` or an empty entry is the repository root.
 It prints `ok <gate id>` per gate that passes and `FAIL gates: <gate id>: <rule> (path class: <class>)` per failure, never a

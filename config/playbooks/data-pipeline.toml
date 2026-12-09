@@ -39,21 +39,41 @@ depends_on = [
 
 [testing]
 profile = "balanced"
-always_full = []
-map = []
+always_full = ["contracts/data/**"]
+map = [
+  { code = "pipeline/jobs/**", tests = "tests/pipeline/jobs/**" },
+  { code = "pipeline/extract/**", tests = "tests/pipeline/extract/**" },
+  { code = "pipeline/transform/**", tests = "tests/pipeline/transform/**" },
+  { code = "pipeline/load/**", tests = "tests/pipeline/load/**" },
+  { code = "contracts/data/**", tests = "tests/contract/data/**" },
+]
+
+[architecture]
+layers = [
+  { name = "jobs", paths = ["pipeline/jobs/**"] },
+  { name = "extract", paths = ["pipeline/extract/**"] },
+  { name = "transform", paths = ["pipeline/transform/**"] },
+  { name = "load", paths = ["pipeline/load/**"] },
+  { name = "contracts", paths = ["contracts/data/**"] },
+]
+allow = [
+  { from = "jobs", to = "extract" },
+  { from = "jobs", to = "transform" },
+  { from = "jobs", to = "load" },
+]
 
 [[gates]]
 id = "data-contract"
-kind = "judgement"
+kind = "check"
 text = "A data contract: a contract file names each source and target field with its type, and the testing map names a test glob for it."
-reason = "The data contract is a JSON Schema file under contracts/ (ADR-0677); no offline step compares its fields with the source and target yet, so a reviewer does."
+step = "data-contract"
 owner_only = false
 
 [[gates]]
 id = "reconciliation-declared"
-kind = "judgement"
+kind = "check"
 text = "Row-count and checksum reconciliation: one is declared for every table or stream the contract names."
-reason = "No path is named for the reconciliation declarations yet, so no offline step can read it; a reviewer does (ADR-0666)."
+step = "data-contract"
 owner_only = false
 
 [[gates]]
