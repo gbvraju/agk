@@ -235,7 +235,7 @@ def test_two_roles_with_one_name_fail(tmp_path: Path, capsys) -> None:
         "",
         '[testing]\nprofile = "balanced"\n',
         '[[testing.map]]\ncode = "src/**"\ntests = ["tests/agents/**"]\n',
-        '[[testing.map]]\ncode = "contracts/agents/**"\ntests = []\n',
+        '[[testing.map]]\ncode = "contracts/tools/**"\ntests = ["tests/contract/**"]\n',
     ],
 )
 def test_a_file_no_map_entry_covers_fails(tail: str, tmp_path: Path, capsys) -> None:
