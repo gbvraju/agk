@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 REL = "config/playbooks/rag-app.toml"
@@ -183,3 +186,64 @@ def test_the_playbook_is_shipped_verbatim() -> None:
     assert REL in manifest["verbatim"]
     assert "config/playbooks/web-app.toml" in manifest["verbatim"]
     assert manifest["verbatim"] == sorted(manifest["verbatim"])
+
+
+ALLOWED = {
+    ("retrieval", "corpus"),
+    ("answers", "retrieval"),
+    ("evaluation", "retrieval"),
+    ("evaluation", "answers"),
+}
+TREE = {
+    "corpus/__init__.py": "",
+    "corpus/shops.py": "SITE = 'https://example.com'\n",
+    "retrieval/__init__.py": "",
+    "retrieval/search.py": "from corpus import shops\n",
+    "answers/__init__.py": "",
+    "answers/reply.py": "from retrieval import search\n",
+    "evaluation/__init__.py": "",
+    "evaluation/run.py": "from answers import reply\nfrom retrieval.search import shops\n",
+}
+
+
+def test_the_allowed_directions_are_the_phase_order() -> None:
+    """REQ-079: brief #2380 answer 2 (four directions; corpus imports nothing, nothing imports
+    evaluation)."""
+    allow = {(e["from"], e["to"]) for e in data()["architecture"]["allow"]}
+    assert allow == ALLOWED
+
+
+def _tree(root: Path, extra: dict[str, str]) -> Path:
+    shutil.copytree(KIT_ROOT / "config" / "playbooks", root / "config" / "playbooks")
+    (root / "agk.toml").write_text(
+        'mode = "init"\n\n[delivery]\nwork_type = "rag-app"\n', encoding="utf-8"
+    )
+    for rel, body in {**TREE, **extra}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(body, encoding="utf-8")
+    return root
+
+
+def test_the_phase_order_imports_pass_the_layers_step(tmp_path: Path) -> None:
+    """REQ-079: brief #2380 answers 2 and 9 (answers may import retrieval, by the layers step)."""
+    sys.path.insert(0, str(SCRIPTS))
+    from gates import layers
+
+    assert layers.problems(_tree(tmp_path, {})) == []
+
+
+@pytest.mark.parametrize(
+    ("rel", "body", "pair"),
+    [
+        ("retrieval/back.py", "from answers import reply\n", "retrieval to answers"),
+        ("corpus/back.py", "import retrieval.search\n", "corpus to retrieval"),
+        ("answers/back.py", "from evaluation import run\n", "answers to evaluation"),
+    ],
+)
+def test_every_other_crossing_still_fails(tmp_path: Path, rel: str, body: str, pair: str) -> None:
+    """REQ-079: brief #2380 answer 7 (no direction against the phase order is allowed)."""
+    sys.path.insert(0, str(SCRIPTS))
+    from gates import layers
+
+    found = layers.problems(_tree(tmp_path, {rel: body}))
+    assert found and all(pair in " ".join(item) for item in found), found
