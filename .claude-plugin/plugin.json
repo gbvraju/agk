@@ -14,6 +14,7 @@
     "./.claude/agents/conductor.md",
     "./.claude/agents/drift-auditor.md",
     "./.claude/agents/personal-reviewer.md",
+    "./.claude/agents/reader.md",
     "./.claude/agents/shadow.md",
     "./.claude/agents/steward.md"
   ],

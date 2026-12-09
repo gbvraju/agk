@@ -208,7 +208,7 @@ def test_req052_the_kits_own_agk_toml_and_templates_leave_the_nudge_off():
     """REQ-052: Q-3 (no template or kit agk.toml turns the nudge on)."""
     assert config.model_reader(ROOT)["nudge"] is False
     for path in sorted((ROOT / "kit" / "templates").glob("agk*.toml")):
-        assert "reader" not in path.read_text(encoding="utf-8"), path
+        assert not re.search(r"(?m)^\s*reader\s*=", path.read_text(encoding="utf-8")), path
 
 
 # --- answer 4: the reader agent -------------------------------------------------------------------
@@ -267,7 +267,7 @@ def test_req052_the_builder_reads_exact_lines_before_an_edit():
 @pytest.fixture()
 def plugin(tmp_path) -> Path:
     stub = tmp_path / "plugin"
-    for part in (".claude-plugin", ".claude/hooks", ".claude/agents"):
+    for part in (".claude-plugin", ".claude/hooks", ".claude/agents", "scripts/agk"):
         shutil.copytree(ROOT / part, stub / part, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / ".claude" / "settings.json", stub / ".claude" / "settings.json")
     return stub

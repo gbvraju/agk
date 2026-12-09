@@ -769,6 +769,7 @@ def start_with(
         raise CheckError("the adapter is empty (option --adapter)")
     refused = 0
     shown = "true" if show_jobs(root or Path.cwd()) else "false"
+    fast = config.model_names(root or Path.cwd()).get("fast")  # the reader's model (#2326 (b))
     for index, (session, brief, build) in enumerate(found):
         if has_process(worktree_of(root or Path.cwd(), session)):
             print(STILL_RUNNING.format(name=session), file=sys.stderr)
@@ -786,6 +787,9 @@ def start_with(
         env.update({"AGK_KIND": kind, "AGK_TIER": tier, "AGK_EFFORT": effort})
         if model:
             env["AGK_MODEL"] = model
+        env.pop("AGK_MODEL_FAST", None)
+        if fast:
+            env["AGK_MODEL_FAST"] = fast
         try:
             done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
                 words,
