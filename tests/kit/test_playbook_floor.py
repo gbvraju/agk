@@ -290,3 +290,13 @@ def test_data_pipeline_meets_the_floor_and_has_no_baseline_line() -> None:
     assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
     held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
     assert rel not in held
+
+
+@pytest.mark.parametrize("name", ["api-service", "rag-app", "cloud-migration"])
+def test_the_three_data_short_playbooks_meet_the_floor_and_leave_the_baseline(name: str) -> None:
+    """REQ-079: brief #2380 answers 4 and 8 (no floor line, no baseline line; a rise fails)."""
+    rel = f"config/playbooks/{name}.toml"
+    assert check_playbooks.floor(KIT_ROOT / rel, KIT_ROOT, "shape") == []
+    assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
+    held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
+    assert rel not in held

@@ -75,7 +75,13 @@ layers = [
   { name = "retrieval", paths = ["retrieval/**"] },
   { name = "answers", paths = ["answers/**"] },
 ]
-allow = []
+# brief #2380 answer 2: the phase order and nothing more; corpus imports no layer, none imports evaluation
+allow = [
+  { from = "retrieval", to = "corpus" },
+  { from = "answers", to = "retrieval" },
+  { from = "evaluation", to = "retrieval" },
+  { from = "evaluation", to = "answers" },
+]
 
 [[gates]]
 id = "evaluation-set"

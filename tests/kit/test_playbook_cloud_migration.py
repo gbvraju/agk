@@ -82,7 +82,31 @@ def test_nothing_beyond_rule_10_is_invented() -> None:
     assert playbook["milestones"]["shape"] == "per-brief"
     testing = playbook["testing"]
     assert testing["profile"] == "balanced"
-    assert testing["always_full"] == [] and testing["map"] == []
+    assert testing["always_full"] == []
+
+
+def test_three_mapped_layers_with_one_direction() -> None:
+    """REQ-079: brief #2380 answer 3 (modules, environments, migration; environments to modules;
+    each layer path a `[testing] map` code)."""
+    play = data()
+    layers = [(layer["name"], layer["paths"]) for layer in play["architecture"]["layers"]]
+    assert layers == [
+        ("modules", ["infra/modules/**"]),
+        ("environments", ["infra/environments/**"]),
+        ("migration", ["migration/**"]),
+    ]
+    allow = {(e["from"], e["to"]) for e in play["architecture"]["allow"]}
+    assert allow == {("environments", "modules")}
+    mapped = {(m["code"], m["tests"]) for m in play["testing"]["map"]}
+    assert mapped == {
+        ("infra/modules/**", "tests/infra/modules/**"),
+        ("infra/environments/**", "tests/infra/environments/**"),
+        ("migration/**", "tests/migration/**"),
+    }
+    sys.path.insert(0, str(SCRIPTS))
+    import check_playbooks
+
+    assert check_playbooks.standard(PLAYBOOK, KIT_ROOT)[2] == []
 
 
 def test_exactly_the_cloud_migration_gates_of_rule_10() -> None:

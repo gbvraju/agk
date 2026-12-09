@@ -137,3 +137,16 @@ def test_detect_does_not_propose_it_for_a_web_app(tmp_path: Path) -> None:
     out = detect(tmp_path / "web", WEB_APP)
     assert not [line for line in out if "api-service" in line]
     assert 'work type: web-app (proposed) file "package.json" signal react-dom' in out
+
+
+def test_the_phases_are_the_split_kinds_after_the_foundation() -> None:
+    """REQ-079: brief #2380 answer 1 (contract, back-end, join, in `depends_on` order; no lane)."""
+    play = data()
+    phases = [(p["name"], p["order"], p["after"]) for p in play["phases"]]
+    assert phases == [
+        ("contract", 1, []),
+        ("back-end", 2, ["contract"]),
+        ("join", 3, ["back-end"]),
+    ]
+    assert [p[0] for p in phases] == play["split"]["brief_order"][1:]
+    assert play["lanes"] == []

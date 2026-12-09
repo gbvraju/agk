@@ -39,7 +39,22 @@ depends_on = [
 [testing]
 profile = "balanced"
 always_full = []
-map = []
+map = [
+  { code = "infra/modules/**", tests = "tests/infra/modules/**" },
+  { code = "infra/environments/**", tests = "tests/infra/environments/**" },
+  { code = "migration/**", tests = "tests/migration/**" },
+]
+
+# brief #2380 answer 3: shared modules, the environments that use them, the data-move and cut-over scripts
+[architecture]
+layers = [
+  { name = "modules", paths = ["infra/modules/**"] },
+  { name = "environments", paths = ["infra/environments/**"] },
+  { name = "migration", paths = ["migration/**"] },
+]
+allow = [
+  { from = "environments", to = "modules" },
+]
 
 [[gates]]
 id = "cut-over-order"
