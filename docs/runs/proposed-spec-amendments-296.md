@@ -1,7 +1,7 @@
 # Proposed spec amendments 296 (SPEC-0045; REQ-052)
 
 Date: 2026-12-09 (from `date -u`). Approved specs change only through a proposal like this one (principle 6). Written for
-ADR-0962 (brief #2326 build (b)), which stays `Proposed` for the maintainers' decision. The spec is in `docs/specs/`
+ADR-0982 (brief #2326 build (b)), which stays `Proposed` for the maintainers' decision. The spec is in `docs/specs/`
 under number 0045. Brief #2326 reserved the number 296, and the owner approved it on the brief ("Maintainer answer:
 amendment 296 approved", 2026-12-06T12:18Z). This file proposes the line and does not edit the spec. A later pull
 request applies it word for word.
@@ -20,7 +20,7 @@ Read on main at 14693f1 (2026-12-09): rule 2 accepts in `[models]` only the five
 
 Follows: rule 1, no review, design session or required reading changes; rule 3, the reader agent names no model.
 Lasting because: the nudge only adds context and never denies, and it is off until the owner turns it on.
-Rejected: a hook that blocks whole reads of large files (it would remove a reading rule 1 keeps).
+Rejected: a hook that blocks whole reads of large files (it would remove a reading rule 1 keeps)
 
 ## Items
 
