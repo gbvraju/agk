@@ -28,8 +28,9 @@ passes every pull request. The rule was asked, never checked.
    naming a layer the playbook lacks, or a layer twice. With `src` alone, or no layers, a section holding a line fails.
    Lines are matched by layer name, in any order; an indented line continues its bullet; CRLF reads as lines.
 2. **When it runs.** Where a work type is declared or a stack record exists, so the kit's own output is unchanged. No
-   record prints `not run designs: no stack options yet`. An Accepted record with no line under the section is a note
-   until its next edit (Q-2399-2), the hold amendment 236 gives `QUALITY_SECTIONS`, so existing projects pass unchanged.
+   record prints `not run designs: no stack options yet`. An Accepted record is a note until its next edit sets it back
+   to Proposed (Q-2399-2, brief answers 2 and 7), the hold amendment 236 gives `QUALITY_SECTIONS`, so existing projects
+   pass unchanged and a layer added after acceptance fails only on that edit. A Proposed record is always checked.
 3. **The skill.** `engines.py stack-check` adds the same failures, so the person sees them before the pull request;
    with a refused `[quality]` table it prints `not run engines-stack designs: <refusal>`, as it does for the domain
    fit, and governance's step fails on it. `stack_problems` is otherwise unchanged.
@@ -45,4 +46,4 @@ no new run, no workflow change. Whether the rejected design was a real alternati
 ## Residual
 
 - Q-2399-1: a check, not a judgement: a missing line is a file fact.
-- Q-2399-2: an Accepted record with no design line is a note until its next edit.
+- Q-2399-2: an Accepted record is a note until its next edit.

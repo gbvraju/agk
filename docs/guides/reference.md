@@ -950,7 +950,7 @@ runner, run where a work type is declared or a stack record exists. With more th
 the section is empty or absent. A missing section, a layer with no line or two, an unknown layer, a line out of form or
 a rejected design empty or the same as the chosen fails naming `docs/adr/` and `quality.designs` or
 `architecture.layers`, never a layer or a design. No record prints `not run designs: no stack options yet`; an Accepted
-record with no line is a note until its next edit. `engines.py stack-check` prints the same failures (a refused
+record is a note until its next edit sets it back to Proposed. `engines.py stack-check` prints the same failures (a refused
 `[quality]` table there prints `not run engines-stack designs: <refusal>`).
 A build brief of a work-type project other than its foundation carries one line `Layer: <layer>, ...` naming every layer
 its `Touches:` meets; `check_brief.py --root` refuses one without it or with an unknown layer (SPEC-0072 rule 8).

@@ -14,8 +14,9 @@ layer twice; and with the single default layer `src` (or none) a section that ho
 indented line continues its bullet; CRLF reads as lines. A refused `[quality]` table fails with
 `config.quality_settings`' refusal. Each failure names `SPEC-0073 rule 8`, the path class
 `docs/adr/` and the key (`quality.designs` or `architecture.layers`), never a layer, design or file
-(principle 8). Not run with no record (`no stack options yet`); an Accepted record with no line
-is a note until its next edit (`Q-2399-2`, as amendment 236 holds `QUALITY_SECTIONS`). It applies
+(principle 8). Not run with no record (`no stack options yet`); an Accepted record is a note until
+its next edit sets it back to Proposed (`Q-2399-2`, brief answers 2 and 7, as amendment 236 holds
+`QUALITY_SECTIONS`), so a playbook layer added after acceptance never fails it at once. It applies
 where a work type is declared or a stack record exists, so the kit's own output is unchanged.
 `engines.py stack-check` calls `problems`. Files only: no network. Installed; it imports only
 installed modules; the runner's interface of `scripts/agk/gates/` (`RULE`, `check`, `skipped`,
@@ -50,7 +51,7 @@ UNKNOWN = f"SPEC-0073 rule 8: a Designs compared line names no layer of the play
 TWICE = f"SPEC-0073 rule 8: a layer has two lines under Designs compared {LAYERS}"
 NOT_EMPTY = f"SPEC-0073 rule 8: one default layer needs an empty Designs compared {LAYERS}"
 NO_RECORD = "no stack options yet"
-HELD = f"an Accepted stack record with no design line is a note until its next edit {DESIGNS}"
+HELD = f"an Accepted stack record is a note until its next edit {DESIGNS}"
 LINE = re.compile(r"^- (?P<layer>\S.*?) layer: chosen: (?P<chosen>.*?); (?P<rest>.*)$")
 ONE = "one design (designs = 1)"
 WHY = re.compile(r"\s*\([^()]*\)\s*$")
@@ -100,9 +101,7 @@ def skipped(root: Path) -> str | None:
     if path is None:
         return NO_RECORD
     text = path.read_text(encoding="utf-8", errors="replace")
-    if ACCEPTED.search(text) and not section(text) and names(Path(root)):
-        return HELD
-    return None
+    return HELD if ACCEPTED.search(text) else None  # a Proposed record is always checked
 
 
 def same(chosen: str, rejected: str) -> bool:

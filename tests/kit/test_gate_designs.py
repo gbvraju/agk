@@ -186,14 +186,29 @@ def test_the_single_src_layer_passes_with_no_section_and_fails_a_line(tmp_path: 
     assert_named(found, "architecture.layers")
 
 
-def test_an_old_accepted_record_with_no_line_is_a_note(tmp_path: Path) -> None:
+def test_an_accepted_record_is_a_note_until_its_next_edit(tmp_path: Path) -> None:
     """REQ-080, Q-2399-2: as amendment 236 holds QUALITY_SECTIONS, a note until its next edit."""
-    for section in ("", "\n## Designs compared\n\n"):
+    for section in ("", "\n## Designs compared\n\n", FULL):
         root = project(tmp_path, section, status="Accepted")
         assert designs.applies(root) and designs.skipped(root) == designs.HELD
-    root = project(tmp_path, "\n## Designs compared\n\n" + line("api"), status="Accepted")
+    assert designs.HELD.endswith("(setting: quality.designs)") and "docs/adr/" not in designs.HELD
+
+
+def test_answer_7_a_layer_added_after_acceptance_fails_only_on_the_next_edit(
+    tmp_path: Path,
+) -> None:
+    """REQ-080: brief #2399 answer 7: an Accepted four-layer record with three lines is a note;
+    the same record set back to Proposed for its edit fails with the NO_LINE line."""
+    three = "\n## Designs compared\n\n" + "".join(line(x) for x in LAYERS[:3])
+    root = project(tmp_path, three, status="Accepted")
+    assert designs.skipped(root) == designs.HELD
+    path = root / "docs" / "adr" / "0002-stack-options.md"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("- Status: Accepted", "- Status: Proposed"),
+        encoding="utf-8",
+    )
     assert designs.skipped(root) is None
-    assert designs.check(root, {}) == [(designs.NO_LINE, "docs/adr/")] * 3
+    assert designs.check(root, {}) == [(designs.NO_LINE, "docs/adr/")]
 
 
 def test_the_newest_record_by_number_is_read(tmp_path: Path) -> None:
