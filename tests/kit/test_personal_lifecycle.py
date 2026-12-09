@@ -276,7 +276,7 @@ def test_rule27_upgrade_on_the_current_schema_changes_nothing(tmp_path, capsys):
 def test_rule27_upgrade_refuses_a_schema_newer_than_the_plugins(tmp_path, capsys):
     """REQ-048 AC1: rule 27 (a newer schema is refused, naming the setting)."""
     _, _, side, _ = attached(tmp_path)
-    settings(side, "schema = 1", f"schema = {ps.PLUGIN_SCHEMA + 1}")
+    settings(side, f"schema = {ps.PLUGIN_SCHEMA}", f"schema = {ps.PLUGIN_SCHEMA + 1}")
     before = subjects(side)
     assert personal.main(["upgrade", "--sidecar", str(side)]) == 1
     out = capsys.readouterr().out
@@ -295,31 +295,94 @@ def test_rule27_upgrade_takes_two_steps_as_two_commits(tmp_path, monkeypatch, ca
 
         return migrate
 
-    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", 3)
-    monkeypatch.setattr(ps, "MIGRATIONS", {1: step("one"), 2: step("two")})
+    s = ps.PLUGIN_SCHEMA  # a fresh sidecar is current; two invented steps follow it
+    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", s + 2)
+    monkeypatch.setattr(ps, "MIGRATIONS", {s: step("one"), s + 1: step("two")})
     assert personal.main(["upgrade", "--sidecar", str(side)]) == 0
     out = capsys.readouterr().out
-    assert "upgrade: schema 1 to 2" in out and "upgrade: schema 2 to 3" in out
+    assert f"upgrade: schema {s} to {s + 1}" in out and f"upgrade: schema {s + 1} to {s + 2}" in out
     assert subjects(side)[:2] == [
-        "personal: upgrade schema 2 to 3",
-        "personal: upgrade schema 1 to 2",
+        f"personal: upgrade schema {s + 1} to {s + 2}",
+        f"personal: upgrade schema {s} to {s + 1}",
     ]
     assert git(side, "show", "--name-only", "--format=", "HEAD~1").splitlines() == [
         "agk.toml", "records/one.txt",
     ]  # fmt: skip
-    assert common.personal_table(side)["schema"] == 3
+    assert common.personal_table(side)["schema"] == s + 2
     assert git(side, "status", "--porcelain") == ""
 
 
 def test_rule27_upgrade_refuses_a_sidecar_with_uncommitted_changes(tmp_path, monkeypatch, capsys):
     """REQ-048 AC1: rule 27 (a step's commit holds the step only)."""
     _, _, side, _ = attached(tmp_path)
-    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", 2)
-    monkeypatch.setattr(ps, "MIGRATIONS", {1: lambda sidecar: []})
+    s = ps.PLUGIN_SCHEMA
+    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", s + 1)
+    monkeypatch.setattr(ps, "MIGRATIONS", {s: lambda sidecar: []})
     (side / "records" / "draft.txt").write_text("draft\n", encoding="utf-8")
     assert personal.main(["upgrade", "--sidecar", str(side)]) == 1
     assert "uncommitted" in capsys.readouterr().out
-    assert common.personal_table(side)["schema"] == 1
+    assert common.personal_table(side)["schema"] == s
+
+
+# Rule 27 and SPEC-0073 rule 8 (brief #2397 answer 6): the re-pin of a changed pinned file.
+CHECKLIST = "config/review-checklist.md"
+OLD_CHECKLIST = "# Review checklist\n\n3. `test-proves-less`: an older released wording.\n"
+
+
+def release_kit(tmp_path: Path, released: dict[str, str], version: str = "9.9.0") -> Path:
+    """An invented kit: the pinned files of this checkout, a plugin version, and one older release
+    whose `kit/hashes.json` row holds the digests of `released` (the texts that release shipped)."""
+    kit = tmp_path / "kit-root"
+    for rel in common.PERSONAL_PINNED:
+        (kit / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, kit / rel)
+    (kit / ".claude-plugin").mkdir()
+    (kit / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": version}), "utf-8")
+    row = {rel: [hashlib.sha256(t.encode()).hexdigest()] for rel, t in released.items()}
+    table = {"table": 1, "releases": {"0.0.1": {"verbatim": row}}}
+    (kit / "kit").mkdir()
+    (kit / "kit" / "hashes.json").write_text(json.dumps(table), encoding="utf-8")
+    return kit
+
+
+def test_req080_ac6_a_released_older_checklist_is_re_pinned(tmp_path, capsys):
+    """REQ-080 AC6: a copy that an older release shipped is replaced by the kit's current text."""
+    _, _, side, _ = attached(tmp_path)
+    (side / CHECKLIST).write_text(OLD_CHECKLIST, encoding="utf-8")
+    kit = release_kit(tmp_path, {CHECKLIST: OLD_CHECKLIST})
+    assert ps.repin(side, kit) == [CHECKLIST]
+    assert (side / CHECKLIST).read_bytes() == (ROOT / CHECKLIST).read_bytes()
+    assert common.personal_table(side)["plugin_version"] == "9.9.0"
+    assert capsys.readouterr().out == ""
+
+
+def test_req080_ac6_a_locally_changed_copy_is_kept_with_one_line(tmp_path, capsys):
+    """REQ-080 AC6: brief #2397 answer 9 (an edited copy is kept; the line names the class)."""
+    _, _, side, _ = attached(tmp_path)
+    edited = "# Review checklist\n\n3. my own wording, example.com\n"
+    (side / CHECKLIST).write_text(edited, encoding="utf-8")
+    kit = release_kit(tmp_path, {CHECKLIST: OLD_CHECKLIST})
+    assert ps.repin(side, kit) == []
+    assert (side / CHECKLIST).read_text(encoding="utf-8") == edited
+    out = capsys.readouterr().out.splitlines()
+    assert out == [ps.KEPT_LOCAL.format(cls="config/")]
+    assert "example.com" not in out[0] and "review-checklist" not in out[0]
+
+
+def test_req080_ac6_upgrade_runs_the_re_pin_as_its_own_schema_step(tmp_path, capsys):
+    """REQ-080 AC6: `personal.py upgrade` from schema 1 runs the re-pin in one sidecar commit."""
+    _, _, side, _ = attached(tmp_path)
+    assert ps.MIGRATIONS[1] is ps.repin and ps.PLUGIN_SCHEMA == 2
+    edited = "# Review checklist\n\n3. my own wording\n"
+    (side / CHECKLIST).write_text(edited, encoding="utf-8")
+    settings(side, f"schema = {ps.PLUGIN_SCHEMA}", "schema = 1")
+    assert personal.main(["upgrade", "--sidecar", str(side)]) == 0
+    out = capsys.readouterr().out
+    assert ps.KEPT_LOCAL.format(cls="config/") in out and "upgrade: schema 1 to 2" in out
+    assert (side / CHECKLIST).read_text(encoding="utf-8") == edited
+    assert common.personal_table(side)["schema"] == 2
+    assert subjects(side)[0] == "personal: upgrade schema 1 to 2"
+    assert git(side, "status", "--porcelain") == ""
 
 
 # Rule 19: the opt-in pre-push hook, the one write under `.git/`.
@@ -498,10 +561,11 @@ def test_rule27_the_product_is_untouched_through_the_whole_life_of_a_sidecar(
     assert done.returncode == 0, done.stdout + done.stderr
     assert product(clone) == before
     monkeypatch.setenv("AGK_HOME", str(home))
-    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", 2)
-    monkeypatch.setattr(ps, "MIGRATIONS", {1: lambda sidecar: []})
+    s = ps.PLUGIN_SCHEMA
+    monkeypatch.setattr(ps, "PLUGIN_SCHEMA", s + 1)
+    monkeypatch.setattr(ps, "MIGRATIONS", {s: lambda sidecar: []})
     assert personal.main(["upgrade", "--clone", str(clone)]) == 0
-    assert "upgrade: schema 1 to 2" in capsys.readouterr().out
+    assert f"upgrade: schema {s} to {s + 1}" in capsys.readouterr().out
     assert product(clone) == before
     done = run("personal_state.py", "detach", "--clone", str(clone), env=env)
     assert done.returncode == 0, done.stdout

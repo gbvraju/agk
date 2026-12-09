@@ -7,4 +7,4 @@ review_mode = "solo"
 forge = "files"
 level = "light"
 ai_disclosure = "both"
-schema = 1
+schema = 2

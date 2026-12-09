@@ -359,6 +359,9 @@ STEPS = {
 # Writers of a protected path that are no step of this table, each with where it is held.
 ELSEWHERE = {
     "scripts/agk/personal.py::upgrade": "the sidecar's own schema, never a product repository",
+    "scripts/agk/personal_state.py::repin": (
+        "the sidecar's own pinned copies, never a product repository"
+    ),
     "scripts/agk/req_status.py::edit": "a Status-only edit of the requirements file is exempt",
     "scripts/agk/setup.py::write_settings": "writes its own ADR naming `agk.toml` (rule 9)",
     "scripts/agk/uninstall.py::pause": "the pause needs the person's own ADR (ADR-0196)",

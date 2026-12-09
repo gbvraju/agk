@@ -102,6 +102,7 @@
     "docs/guides/session-forms.md",
     "docs/guides/steward-first-run.md",
     "docs/guides/steward-voice.md",
+    "docs/guides/testing.md",
     "docs/runbooks/actions-blocked.md",
     "docs/runbooks/leaked-secret.md",
     "docs/runbooks/red-default-branch.md",
