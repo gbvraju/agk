@@ -13,9 +13,24 @@ evidence = [
   "the check each request meets before use, with its test",
   "the log and trace lines a failed request leaves",
 ]
-phases = []
 lanes = []
 claims = []
+
+# brief #2380 answer 1: the kinds of `brief_order` after `foundation`, in `depends_on` order
+[[phases]]
+name = "contract"
+order = 1
+after = []
+
+[[phases]]
+name = "back-end"
+order = 2
+after = ["contract"]
+
+[[phases]]
+name = "join"
+order = 3
+after = ["back-end"]
 
 [split]
 brief_order = ["foundation", "contract", "back-end", "join"]
