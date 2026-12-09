@@ -1,0 +1,1 @@
+- A `refactor:` or `refactor(<scope>):` commit that changes a test file is refused, naming the rule and the path class, by the prepush tests step, by proof (`not-proven (refactor-test)`) and by the personal `tests-first` gate; a merge commit is not read (brief #2398)

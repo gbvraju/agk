@@ -26,7 +26,9 @@ with that step's own output:
 4. `secret-scan`: gitleaks over the branch's commits (merge base to `HEAD`); a missing gitleaks
    fails the step, naming the tool and the version the governance workflow pins (`GITLEAKS_PIN`),
    and is never `not run`, in any mode and also with `--quick` (brief #632, ADR-0306);
-5. `tests`: each run of `test_plan.py` (the plan proof runs), its command in its folder; `--quick`
+5. `tests`: first `proof.refactor_problems` (brief #2398, ADR-0989): a `refactor:` commit of the
+   branch that changes a test file fails the step before any run; then
+   each run of `test_plan.py` (the plan proof runs), its command in its folder; `--quick`
    runs only the `[testing] whole_tests` files that `impact` selects, one run named `whole` per
    `[proof]` area, under the lock, and is `skipped`, naming the reason, when it selects none
    (brief #1971, ADR-0825); with `[testing] quick_selection = "selected"` it then runs the
@@ -233,7 +235,7 @@ from impact import (
     workers_line,
     workers_setting,
 )
-from proof import area_command, execute, is_test_file, timeout_note
+from proof import area_command, execute, is_test_file, refactor_problems, timeout_note
 from reviewers import verdict_authors
 from test_map import refresh
 
@@ -875,6 +877,9 @@ def secret_scan(
 
 
 def tests(root: Path, mb: str, quick: bool, use_lock: bool = True) -> Step:
+    refused = refactor_problems(root, mb, "HEAD")  # before the selected run (brief #2398)
+    if refused:
+        return Step("FAIL", refused[0])
     if quick:
         return quick_tests(root, mb, use_lock)
     plan = HERE / "test_plan.py"

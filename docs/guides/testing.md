@@ -36,6 +36,8 @@ After the selected tests pass, a builder may add one `refactor:` commit. It chan
 the shape of the code the tests already prove. Before the next push the builder re-runs the selected tests with
 `python3 scripts/agk/prepush.py`; a red run means the refactor changed behaviour, and it is undone, not the test.
 The checkpoints of session rule 7 are unchanged: the refactor commit is one more step that leaves the tests green.
+A `refactor:` or `refactor(<scope>):` commit that changes a test file is refused, naming the rule and the path class:
+by `prepush.py`'s tests step, by `proof.py` and by the personal `tests-first` gate (brief #2398). A merge commit is not read.
 
 ## The table
 

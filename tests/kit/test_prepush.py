@@ -345,5 +345,6 @@ def test_a_refactor_commit_that_changes_a_test_fails_the_tests_step(repo, tmp_pa
     proc = prepush(repo, scan=scanner(tmp_path / "bin", 0))
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert steps(proc.stdout)["tests"] == "FAIL"
-    assert "SPEC-0073 rule 8: a refactor commit changes a test file (path class: tests)" in proc.stdout
+    refused = "SPEC-0073 rule 8: a refactor commit changes a test file (path class: tests)"
+    assert refused in proc.stdout
     assert "RAN_PROJECT_TESTS" not in proc.stdout  # nothing ran after the refusal
