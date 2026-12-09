@@ -1,0 +1,1 @@
+- Data pipeline: the `data-contract` step checks the JSON Schema contract files under `contracts/data/source/` and `contracts/data/target/` (fields typed, covered by the testing map, `row-count` and `checksum` declared in `x-reconciliation`), both gates run as checks, and the playbook gains mapped layers, so it meets the depth floor (brief #2381)
