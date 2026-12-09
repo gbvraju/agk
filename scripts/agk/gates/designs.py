@@ -14,7 +14,7 @@ layer twice; and with the single default layer `src` (or none) a section that ho
 indented line continues its bullet; CRLF reads as lines. A refused `[quality]` table fails with
 `config.quality_settings`' refusal. Each failure names `SPEC-0073 rule 8`, the path class
 `docs/adr/` and the key (`quality.designs` or `architecture.layers`), never a layer, design or file
-(principle 8). Not run with no stack record (`no stack options yet`); an Accepted record with no line
+(principle 8). Not run with no record (`no stack options yet`); an Accepted record with no line
 is a note until its next edit (`Q-2399-2`, as amendment 236 holds `QUALITY_SECTIONS`). It applies
 where a work type is declared or a stack record exists, so the kit's own output is unchanged.
 `engines.py stack-check` calls `problems`. Files only: no network. Installed; it imports only

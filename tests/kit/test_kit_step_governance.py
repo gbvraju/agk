@@ -173,7 +173,7 @@ def designs_lines(root: Path) -> str:
     from gates import designs
 
     return "".join(
-        f"- {x} layer: chosen: one module per screen; rejected: one shared module (harder to test)\n"
+        f"- {x} layer: chosen: one module per screen; rejected: one shared module (hard to test)\n"
         for x in designs.names(root)
     )
 
