@@ -67,7 +67,7 @@ budget_seconds = 300
   `selected: <file> -> <k> tests (hub: <n> importers, importers not expanded; setting: testing.hub_importers)`. Any other
   value is refused naming the setting (brief #2055, ADR-0853). Under `balanced` a covered file also selects the tests that
   name its exact path, never its folder words; a file no entry covers still reads its folder (SPEC-0055 rule 6).
-- `install_helpers`: optional, a non-empty list of names (the kit sets the install helpers of its `tests/kit_dev/conftest.py`);
+- `install_helpers`: optional, a non-empty list of names (the kit sets the install helpers of its own development tests);
   without it the selection is as above. A changed file of the installed set (listed by `kit/manifest.json`, or under
   `kit/templates/` or `config/forms/`) selects, under every profile, each test file that imports one of the names or takes one
   as a fixture, read statically, and the plan prints `installed: <file> -> <k> readers`. Any other value is refused naming the
