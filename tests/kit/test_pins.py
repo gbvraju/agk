@@ -49,7 +49,9 @@ DESIGNS = "## Designs compared\n\n" + "".join(
 )
 
 
-def record(a_parts: str = PY_PARTS, status: str = "Proposed", chosen: str = "none yet") -> str:
+def record(
+    a_parts: str = PY_PARTS, status: str = "Proposed", chosen: str = "none yet", designs: str = ""
+) -> str:
     options = option("A", a_parts, True) + option("B", NODE_PARTS, False)
     return f"""# ADR-0002: stack options
 
@@ -69,8 +71,7 @@ A reading list for readers at example.com.
 {options}2. **Practices**
    - pinned actions: check (step: the workflow lint of the adopting build)
 3. **Chosen**: {chosen}
-
-{DESIGNS}
+{designs}
 ## Consequences
 
 The architect accepts one option; the ADR then locks it.
@@ -147,7 +148,8 @@ def no_values(text: str) -> None:
 
 
 def test_req036_ac4_a_record_with_exact_parts_passes(tmp_path: Path) -> None:
-    result = run(ENGINES, "stack-check", "--root", str(project(tmp_path, record())))
+    text = record(designs=f"\n{DESIGNS}")  # brief #2399: web-app's layers name their designs
+    result = run(ENGINES, "stack-check", "--root", str(project(tmp_path, text)))
     assert result.returncode == 0, result.stdout + result.stderr
 
 
