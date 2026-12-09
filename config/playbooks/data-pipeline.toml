@@ -41,20 +41,20 @@ depends_on = [
 profile = "balanced"
 always_full = ["contracts/data/**"]
 map = [
-  { code = "pipeline/jobs/**", tests = "tests/pipeline/jobs/**" },
-  { code = "pipeline/extract/**", tests = "tests/pipeline/extract/**" },
-  { code = "pipeline/transform/**", tests = "tests/pipeline/transform/**" },
-  { code = "pipeline/load/**", tests = "tests/pipeline/load/**" },
+  { code = "job/extract/**", tests = "tests/pipeline/extract/**" },
+  { code = "job/transform/**", tests = "tests/pipeline/transform/**" },
+  { code = "job/load/**", tests = "tests/pipeline/load/**" },
   { code = "contracts/data/**", tests = "tests/contract/data/**" },
+  { code = "job/**", tests = "tests/pipeline/jobs/**" },
 ]
 
 [architecture]
 layers = [
-  { name = "jobs", paths = ["pipeline/jobs/**"] },
-  { name = "extract", paths = ["pipeline/extract/**"] },
-  { name = "transform", paths = ["pipeline/transform/**"] },
-  { name = "load", paths = ["pipeline/load/**"] },
+  { name = "extract", paths = ["job/extract/**"] },
+  { name = "transform", paths = ["job/transform/**"] },
+  { name = "load", paths = ["job/load/**"] },
   { name = "contracts", paths = ["contracts/data/**"] },
+  { name = "jobs", paths = ["job/**"] },
 ]
 allow = [
   { from = "jobs", to = "extract" },

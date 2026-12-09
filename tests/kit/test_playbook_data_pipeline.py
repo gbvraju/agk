@@ -33,12 +33,12 @@ SCRIPTS = KIT_ROOT / "scripts" / "agk"
 CONTRACT = {"data-contract", "reconciliation-declared"}
 CHECKS = {"rollback-order", *CONTRACT}
 JUDGEMENTS = {"reconciliation-matches", "dry-run-on-sample", "rollback-rehearsal", "production-run"}
-LAYERS = {
-    "jobs": "pipeline/jobs/**",
-    "extract": "pipeline/extract/**",
-    "transform": "pipeline/transform/**",
-    "load": "pipeline/load/**",
+LAYERS = {  # Q-2381-1: inside the skeleton's `job/` package, `jobs` last (the first match wins)
+    "extract": "job/extract/**",
+    "transform": "job/transform/**",
+    "load": "job/load/**",
     "contracts": "contracts/data/**",  # a map code is in a layer, as api-service holds it
+    "jobs": "job/**",
 }
 
 
@@ -112,9 +112,9 @@ def test_every_check_gate_names_its_step() -> None:
 def test_the_layers_are_mapped_with_their_directions() -> None:
     """REQ-079: brief #2381 answer 1 (four code layers and contracts; jobs to each code layer)."""
     arch = data()["architecture"]
-    assert {layer["name"]: layer["paths"] for layer in arch["layers"]} == {
-        name: [path] for name, path in LAYERS.items()
-    }
+    assert [(layer["name"], layer["paths"]) for layer in arch["layers"]] == [
+        (name, [path]) for name, path in LAYERS.items()
+    ]
     assert sorted((a["from"], a["to"]) for a in arch["allow"]) == [
         ("jobs", "extract"),
         ("jobs", "load"),

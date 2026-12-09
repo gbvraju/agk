@@ -395,7 +395,8 @@ def test_req079_adopt_mode_holds_a_file_entry_in_the_baseline(
     (root / "agk.toml").write_text(
         (root / "agk.toml").read_text().replace('mode = "init"', 'mode = "adopt"'), encoding="utf-8"
     )
-    (root / "src" / "app.py").write_text("import json\n", encoding="utf-8")
+    (root / "job").mkdir()  # Q-2381-1: data-pipeline's layers are under `job/` (brief #2381)
+    (root / "job" / "app.py").write_text("import json\n", encoding="utf-8")
     code, out = gates(root, capsys)
     assert code == 0, out
     assert (root / "config/agk-baseline/standards-python-pyproject-lint.txt").is_file()
