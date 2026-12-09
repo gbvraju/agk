@@ -88,8 +88,7 @@ def targets(payload: dict) -> list[str]:
 
 
 def line_count(path: Path) -> int:
-    with path.open("rb") as handle:
-        return sum(1 for _ in handle)
+    return len(path.read_bytes().splitlines())
 
 
 def nudge(payload: object, root: Path, kind: str | None) -> str | None:
