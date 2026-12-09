@@ -26,7 +26,7 @@ They name no language and apply to every stack; a change with no code (text only
 
 1. One behaviour per test, and the test is named by that behaviour, so a failure says what broke.
 2. The expected value comes from the spec, the brief or the requirement, never from running the code and copying what it printed.
-3. Replace only system boundaries (the network, the forge, a subprocess, the clock, the file system outside `tmp_path`, randomness), never the module under test or its own helpers; a boundary the code takes as an injected argument, such as a clock, is still a boundary.
+3. Replace (mock, stub or fake) only system boundaries (the network, the forge, a subprocess, the clock, the file system outside `tmp_path`, randomness), never the module under test or its own helpers; a boundary the code takes as an injected argument, such as a clock, is still a boundary.
 4. Test through the public interface (the command, the function another module calls), so a refactor changes no test.
 5. End-to-end tests come last, after the unit slices they cross are green.
 
