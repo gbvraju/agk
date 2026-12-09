@@ -6,8 +6,8 @@ A tool contract is one JSON file per tool under `contracts/tools/`: an object wi
 `description`, an object `inputSchema` and a top-level `x-scopes` list. An mcp-server sample with a
 foundation and two complete tools that a `[testing] map` entry covers is green; no tool file, a file
 that does not parse, a file lacking one of the three keys, two files with one `name` and a file no
-map entry covers each fail `tool-schema-contract-tests`; a missing, empty or non-string `x-scopes`, a
-wildcard and `none` beside another scope each fail `permission-scopes`. Before the foundation both
+map entry covers each fail `tool-schema-contract-tests`; a missing, empty or non-string `x-scopes`,
+a wildcard and `none` beside another scope each fail `permission-scopes`. Before the foundation both
 print `not run`. Each failure names the gate id, the rule, the path class and the key, never a tool,
 scope or file name; `counts` gives the failures per file. Fixtures in `tmp_path` only: invented data
 (example.com), no network.
@@ -261,6 +261,9 @@ def test_counts_give_the_failures_per_file(tmp_path: Path) -> None:
 
 def test_a_repeated_failure_is_one_line(tmp_path: Path) -> None:
     """REQ-079: brief #2382 answer 6 (a line names the class, so two files give one line)."""
-    files = {f"{FOLDER}lookup.json": tool(scopes=["*"]), f"{FOLDER}notes.json": tool("zz_notes", ["*"])}
+    files = {
+        f"{FOLDER}lookup.json": tool(scopes=["*"]),
+        f"{FOLDER}notes.json": tool("zz_notes", ["*"]),
+    }
     found = tool_contracts.check(_project(tmp_path, files), {}, gate=SCOPES_GATE)
     assert found == [(tool_contracts.WILDCARD, f"{FOLDER}; key: x-scopes")]
