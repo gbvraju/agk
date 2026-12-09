@@ -168,6 +168,16 @@ FILLS = (
 )
 
 
+def designs_lines(root: Path) -> str:
+    """Brief #2399 (ADR-0990): a chosen and a rejected design for each layer of the project."""
+    from gates import designs
+
+    return "".join(
+        f"- {x} layer: chosen: one module per screen; rejected: one shared module (hard to test)\n"
+        for x in designs.names(root)
+    )
+
+
 def stack_write(root: Path) -> str:
     on(root, "stack/options")
     out = kit(root, "engines.py", "stack-write", "--ref", default(root), "--root", ".")
@@ -176,6 +186,7 @@ def stack_write(root: Path) -> str:
     for old, new in FILLS:
         text = text.replace(old, new, 1 if old.startswith("Parts") else -1)
     text = re.sub(r"(?m)^   - test selection: judgement.*$", lambda _: SELECTION, text)
+    text = text.replace("## Designs compared\n", f"## Designs compared\n\n{designs_lines(root)}")
     path.write_text(text, encoding="utf-8")
     assert "ok engines-stack" in kit(root, "engines.py", "stack-check", "--root", "."), text
     return out

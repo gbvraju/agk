@@ -42,7 +42,16 @@ def option(letter: str, parts: str, recommended: bool) -> str:
     )
 
 
-def record(a_parts: str = PY_PARTS, status: str = "Proposed", chosen: str = "none yet") -> str:
+# brief #2399 (ADR-0990): a multi-layer record names a chosen and a rejected design per layer
+DESIGNS = "## Designs compared\n\n" + "".join(
+    f"- {x} layer: chosen: one module per screen; rejected: one shared module (harder to test)\n"
+    for x in ("contracts", "mocks", "frontend", "backend")  # web-app's layers
+)
+
+
+def record(
+    a_parts: str = PY_PARTS, status: str = "Proposed", chosen: str = "none yet", designs: str = ""
+) -> str:
     options = option("A", a_parts, True) + option("B", NODE_PARTS, False)
     return f"""# ADR-0002: stack options
 
@@ -62,7 +71,7 @@ A reading list for readers at example.com.
 {options}2. **Practices**
    - pinned actions: check (step: the workflow lint of the adopting build)
 3. **Chosen**: {chosen}
-
+{designs}
 ## Consequences
 
 The architect accepts one option; the ADR then locks it.
@@ -139,7 +148,8 @@ def no_values(text: str) -> None:
 
 
 def test_req036_ac4_a_record_with_exact_parts_passes(tmp_path: Path) -> None:
-    result = run(ENGINES, "stack-check", "--root", str(project(tmp_path, record())))
+    text = record(designs=f"\n{DESIGNS}")  # brief #2399: web-app's layers name their designs
+    result = run(ENGINES, "stack-check", "--root", str(project(tmp_path, text)))
     assert result.returncode == 0, result.stdout + result.stderr
 
 
