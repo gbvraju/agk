@@ -93,9 +93,9 @@ def _contract(body: dict[str, Any] | None, rel: str, seen: set[str], globs: list
         if missing:
             found.append((KEYS, f"{FOLDER}; key: {missing[0]}"))
         name = body.get("name")
-        if _text(name) and name in seen:
-            found.append((DUPLICATE, f"{FOLDER}; key: name"))
-        if _text(name):
+        if isinstance(name, str) and _text(name):
+            if name in seen:
+                found.append((DUPLICATE, f"{FOLDER}; key: name"))
             seen.add(name)
     if not any(matches(rel, g) for g in globs):
         found.append((UNMAPPED, f"{FOLDER}; key: testing.map"))
@@ -121,7 +121,8 @@ def problems(root: Path, gate: str) -> list[tuple[str, str, str]]:
     found = files(root)
     if not found:
         return [(FOLDER, MISSING, FOLDER)]
-    out, seen = [], set()
+    out: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
     for rel in found:
         body = _load(Path(root) / rel)
         each = _scopes(body) if gate == SCOPES_GATE else _contract(body, rel, seen, globs)
