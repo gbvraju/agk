@@ -902,3 +902,96 @@ def test_req066_brief_2338_the_steward_quotes_the_waiting_line_never_reckons_a_w
     assert "never reckoned by hand" in role
     by_hand = re.compile(r"(?i)\b(reckon|work out|count|estimate|compute)\w*\b[^.]{0,40}\bwait")
     assert not by_hand.search(role) and not by_hand.search(ground)
+
+
+def head_after_memory(lines: list[str]) -> str:
+    """The line right after the start's `memory:` line."""
+    at = next(i for i, line in enumerate(lines) if line.startswith("memory: "))
+    return lines[at + 1]
+
+
+def test_req066_brief_2377_start_names_the_newer_list_by_id_and_time(root):
+    """REQ-066 AC7: brief #2377 answers 1 and 5, a Morning list newer than an Owner list is the
+    one `last list:` names, with its comment id and minute; the older list is not named."""
+    gh = GitHub()
+    number = gh.add_issue()
+    gh.comment(number, "Owner list: Tuesday's three items.", minutes=300)
+    morning = gh.comment(number, "Morning list for the owner: Wednesday's two items.", minutes=90)
+    code, lines = steward.start(root, "s1", gh, NOW)
+    assert code == 0
+    want = f"last list: {morning['id']} {morning['created_at'][:16]}Z Morning list for the owner"
+    assert head_after_memory(lines) == want
+    assert sum(line.startswith("last list:") for line in lines) == 1
+
+
+def test_req066_brief_2377_two_lists_in_one_minute_take_the_higher_id(root):
+    """REQ-066 AC7: brief #2377 answer 5, the same minute: the higher comment id wins."""
+    gh = GitHub()
+    number = gh.add_issue()
+    gh.comment(number, "Morning list for the owner: first.", minutes=60)
+    later = gh.comment(number, "Owner list: second.", minutes=60)
+    _, lines = steward.start(root, "s1", gh, NOW)
+    assert head_after_memory(lines).startswith(f"last list: {later['id']} ")
+    assert head_after_memory(lines).endswith(" Owner list")
+
+
+def test_req066_brief_2377_the_line_survives_the_80_line_cut(root):
+    """REQ-066 AC7: brief #2377 answer 1, more than 80 summary lines still print `last list:`
+    right after `memory:`, since it is part of the head."""
+    gh = GitHub()
+    number = gh.add_issue()
+    for n in range(90):
+        gh.comment(number, f"Draft brief: F-x-{n} Draft number {n}", minutes=200)
+    listed = gh.comment(number, "Owner list: today.", minutes=100)
+    _, lines = steward.start(root, "s1", gh, NOW)
+    assert any(line.endswith("more lines: steward.py find <word>") for line in lines)
+    assert head_after_memory(lines).startswith(f"last list: {listed['id']} ")
+
+
+def test_req066_brief_2377_after_a_roll_over_the_line_names_the_closed_issues_list(root):
+    """REQ-066 AC7: brief #2377 answer 4, a rolled-over chain names the list on the closed issue
+    until the new issue has one."""
+    gh = GitHub()
+    old = gh.add_issue()
+    listed = gh.comment(old, "Owner list: carried over.", minutes=300)
+    for n in range(499):
+        gh.comment(old, f"Term: word{n} means thing{n}.", minutes=200)
+    _, lines = steward.start(root, "s1", gh, NOW)
+    assert gh.issues[old]["state"] == "closed"
+    assert head_after_memory(lines) == (
+        f"last list: {listed['id']} {listed['created_at'][:16]}Z Owner list"
+    )
+
+
+def test_req066_brief_2377_no_list_prints_none(root):
+    """REQ-066 AC7: brief #2377 answer 1, no list in the memory prints `last list: none`."""
+    gh = GitHub()
+    number = gh.add_issue()
+    gh.comment(number, "Term: a widget is a part.", minutes=100)
+    _, lines = steward.start(root, "s1", gh, NOW)
+    assert head_after_memory(lines) == "last list: none"
+
+
+def test_req066_brief_2377_personal_mode_names_the_entry_number_and_show_reads_it(root):
+    """REQ-066 AC7: brief #2377 answer 3, with `[personal]` the id is the sidecar entry number,
+    the time is `-` (an entry has none) and `show` reads the body from the file, no call."""
+    (root / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
+    for text in ("Owner list: one.", "Term: a part.", "Morning list for the owner: two."):
+        steward.personal_append(root, text)
+    gh = GitHub()
+    code, lines = steward.start(root, "s1", gh, NOW)
+    assert code == 0 and gh.calls == []
+    assert head_after_memory(lines) == "last list: 3 - Morning list for the owner"
+    assert steward.show(root, 3, gh) == (0, ["Morning list for the owner: two."])
+    assert gh.calls == []
+
+
+def test_req066_brief_2377_the_agent_file_continues_from_the_last_list_line():
+    """REQ-066 AC1: brief #2377 answer 2, the role file says to continue from `last list:` with
+    `steward.py show <id>`, never by a memory issue's number (its words: never issue numbers)."""
+    text = (Path(__file__).resolve().parents[2] / ".claude" / "agents" / "steward.md").read_text(
+        encoding="utf-8"
+    )
+    start = text.split("Start and end.", 1)[1].split("\n\n", 1)[0]
+    assert "`last list:`" in start and "`steward.py show <id>`" in start
+    assert "continue from `last list:`, never issue numbers" in start
