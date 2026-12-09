@@ -657,6 +657,37 @@ def brief_study_fails_from(root: Path) -> date | None:
     raise refused
 
 
+# --- the day the brief practice fails from (brief #2402, ADR-0993) ------------------------------
+
+
+class BriefPracticeDaySettingError(CheckError):
+    """`[flow] brief_practice_fails_from` is refused, naming the setting and never the value."""
+
+
+def brief_practice_fails_from(root: Path) -> date | None:
+    """The UTC day from which a brief without its Evidence, three answers or redesign line fails:
+    a TOML date or a `"YYYY-MM-DD"` string; None when unset, so they only warn (Q-2402-1: a
+    default day would fail every project, and every test root, that never set one)."""
+    refused = BriefPracticeDaySettingError(
+        "rule 4: the setting is refused (setting: flow.brief_practice_fails_from)"
+    )
+    try:
+        flow = config_source(root).get("flow", {})
+    except (OSError, ValueError):
+        raise refused from None
+    value = flow.get("brief_practice_fails_from") if isinstance(flow, dict) else None
+    if value is None:
+        return None
+    if type(value) is date:
+        return value
+    if isinstance(value, str) and DAY_FORM.fullmatch(value):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            raise refused from None
+    raise refused
+
+
 # --- the stop hook's mode (brief #1254, ADR-0531) -------------------------------------------------
 
 STOP_CHECK_MODES = ("changed", "full", "off")
@@ -1211,6 +1242,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "auto_merge_method",
             "auto_start",
             "brief_code_paths",
+            "brief_practice_fails_from",
             "brief_prior_warnings",
             "brief_study_fails_from",
             "builder_memory_gb",

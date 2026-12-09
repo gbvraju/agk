@@ -18,11 +18,16 @@ STUDY = (  # brief #1800: a passing --root brief shows its study (ADR-0752)
     "Cost: none: a test brief\nTests: none: a test brief\nWiring: none: a test brief\n"
     "Prior: none: a test brief\nClass: a test brief; seen 0 (searched nothing)\n"
 )
+# Brief #2402 (ADR-0993): a brief naming a requirement carries the Evidence line and three answers.
+EVIDENCE = "Evidence (traced on main 1a2b3c4d, read 2026-12-01):\n- `scripts/agk/tool.py` reads.\n"
+TITLED = "2. **Settings.** none read.\n3. **Edge cases.** none.\n4. **Tests first.** this file.\n"
 BODY = (
     'Sentence: "A team can run a thing."\n'
     "Existing:\n- `src/app.py:1`: the app; not enough: x.\n\n"  # brief #2065: a project's line
-    "Answers (the maintainers'):\n1. one\n"
-    "Size: M\nAdvances: REQ-001\nTouches: src/app.py\n{adds}"
+    + EVIDENCE
+    + "Answers (the maintainers'):\n1. one\n"
+    + TITLED
+    + "Size: M\nAdvances: REQ-001\nTouches: src/app.py\n{adds}"
     "Contexts: kit (x); github (x); local (x); personal (x); stacks (x)\n" + STUDY
 )
 
@@ -101,7 +106,7 @@ def test_two_adds_lines_name_both_and_the_merged_line(tmp_path):
     out = check(tmp_path, "Adds: a.py, b.py\nAdds: c.py\n", [])
     assert out.returncode == 1
     assert (
-        "line 10 and line 11 are both Adds: lines; use one line Adds: a.py, b.py, c.py"
+        "line 15 and line 16 are both Adds: lines; use one line Adds: a.py, b.py, c.py"
         in out.stdout
     )
     assert "at most one line Adds" not in out.stdout

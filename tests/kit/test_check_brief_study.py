@@ -14,8 +14,15 @@ sys.path.insert(0, str(SCRIPTS))
 
 import brief_study  # noqa: E402
 
+# Brief #2402 (ADR-0993): a brief naming a requirement carries the Evidence line and three answers.
+EVIDENCE = "Evidence (traced on main 1a2b3c4d, read 2026-12-01):\n- `scripts/agk/tool.py` reads.\n"
+TITLED = "3. **Settings.** none read.\n4. **Edge cases.** none.\n5. **Tests first.** this file.\n"
 SHAPE = (
-    'Sentence: "A team can run a thing."\nAnswers:\n1. one\n2. two\nSize: M\n'
+    'Sentence: "A team can run a thing."\n'
+    + EVIDENCE
+    + "Answers:\n1. one\n2. two\n"
+    + TITLED
+    + "Size: M\n"
     "Advances: REQ-001\nTouches: scripts/agk/tool.py, docs/x.md\nPriority: 1\n"
     "Contexts: kit (x); github (x); local (x); personal (x); stacks (x)\n"
 )

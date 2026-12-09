@@ -283,16 +283,21 @@ import brief_study
 
 _KIT = Path({kit!r}).resolve()
 _read = brief_study.brief_study_fails_from
+_practice = brief_study.brief_practice_fails_from  # brief #2402: the practice's own day
 
 
-def _kit_day(root):
-    """The kit's own agk.toml with the day set to 2000-01-01; every other root as written."""
-    if Path(root).resolve() == _KIT:
-        return date(2000, 1, 1)
-    return _read(root)
+def _past(read):
+    def _kit_day(root):
+        """The kit's own agk.toml with the day set to 2000-01-01; every other root as written."""
+        if Path(root).resolve() == _KIT:
+            return date(2000, 1, 1)
+        return read(root)
+
+    return _kit_day
 
 
-brief_study.brief_study_fails_from = _kit_day
+brief_study.brief_study_fails_from = _past(_read)
+brief_study.brief_practice_fails_from = _past(_practice)
 '''
 
 

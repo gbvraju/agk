@@ -86,7 +86,7 @@ def root_of(
 def body(adds: str, touches: str = "", answer: str = "", reserved: str = "") -> str:
     entries = ", ".join(x for x in ("scripts/agk/tool.py, docs/x.md", touches, adds) if x)
     text = STUDIED.replace(TOUCHES, f"Touches: {entries}\nAdds: {adds or 'none'}\n{reserved}")
-    return text.replace("2. two\n", f"2. two\n3. {answer}\n") if answer else text
+    return text.replace("this file.\n", f"this file.\n6. {answer}\n", 1) if answer else text
 
 
 def result(root: Path, text: str, today: str = BEFORE, filed: object = None):

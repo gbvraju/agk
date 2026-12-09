@@ -18,6 +18,7 @@ SCRIPTS = HERE.parents[1] / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
 
 import brief_study  # noqa: E402
+
 import config  # noqa: E402
 
 EVIDENCE = (
@@ -36,6 +37,7 @@ COMPLETE = HEAD + EVIDENCE + "\n" + ANSWERS
 CAUSE = "Root cause: example-cause: a guess; before: {}; removed by: a check\n"
 ROOT_FIX = COMPLETE + "Fix type: root\n" + CAUSE.format("#11, ADR-0007")
 WHY = "Not a redesign: the two earlier fixes touched other files than this one\n"
+NO_EVIDENCE = "study: no Evidence line traced on a main sha (setting: Evidence:)"
 BEFORE = date(2026, 12, 10)
 AFTER = date(2026, 12, 20)
 
@@ -130,8 +132,10 @@ def test_req066_before_the_day_it_warns_and_from_it_it_fails(tmp_path):
     assert filed == ([], fails)  # an open brief filed before the day: warned, never failed
 
 
-def test_req066_unset_the_default_day_holds(tmp_path):
-    assert config.brief_practice_fails_from(tree(tmp_path)) == config.BRIEF_PRACTICE_FAILS_FROM
+def test_req066_unset_it_only_warns_and_a_day_is_read(tmp_path):
+    body = COMPLETE.replace(EVIDENCE, "")
+    assert config.brief_practice_fails_from(tree(tmp_path)) is None
+    assert brief_study.practice_result(body, tree(tmp_path), "2999-01-01") == ([], [NO_EVIDENCE])
     assert config.brief_practice_fails_from(tree(tmp_path, "2026-12-15")) == date(2026, 12, 15)
 
 
