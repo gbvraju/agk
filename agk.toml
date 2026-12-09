@@ -944,6 +944,7 @@ tests = [
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_prepush_quick_selection.py",
 ]
 [[testing.map]]
 code = "scripts/agk/measures.py"
