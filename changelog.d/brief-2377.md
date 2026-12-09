@@ -1,0 +1,1 @@
+- Steward memory: `steward.py start` prints one `last list: <id> <time> <heading>` line right after `memory:`, naming the newest owner or morning list across the live memory issue and its chain (the sidecar entry number in personal mode), never cut by the 80-line limit, and the steward role file continues from it with `steward.py show <id>` (brief #2377)

@@ -164,6 +164,7 @@ BEAT = re.compile(r"^Started: steward \S+ \S+ beat (\d{4}-\d{2}-\d{2}T\d{2}:\d{2
 DRAFT_ID = re.compile(r"F-[\w.-]+")
 DRAFT_FOR_OWNER = re.compile(r"draft for the owner", re.I)
 ONLY_NEWEST = ("Owner list", "Morning list for the owner")
+LIST_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})")
 NO_START = "refused: no live start in this clone; run steward.py start --session <session> first"
 ENDED = re.compile(r"^Ended: steward (\S+)")
 QID = re.compile(r"\bQ-[\w-]+\b")
@@ -263,6 +264,18 @@ def summary(memory: dict) -> list[str]:
         ids = ", ".join(str(i) for i in memory["unknown"])
         lines.append(f"unknown first word, read as text: comment {ids}")
     return lines
+
+
+def last_list(notes: list[dict]) -> str:
+    """Brief #2377 answer 1: the newest list of either `ONLY_NEWEST` kind across the digest (the
+    live issue and its chain), by time then id; a personal entry has no time and prints `-`."""
+    lists = [n for n in notes if entry_kind(n.get("body") or "") in ONLY_NEWEST]
+    if not lists:
+        return "last list: none"
+    item = max(lists, key=order)
+    at = LIST_TIME.match(item.get("created_at") or "")
+    when = f"{at[1]}Z" if at else "-"
+    return f"last list: {item.get('id')} {when} {entry_kind(item['body'])}"
 
 
 def minute(text: str) -> datetime | None:
@@ -1073,8 +1086,10 @@ def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[
         held = {"at": seconds(now)}
         save_cache(root, {"personal": len(comments) + 1, "checkpoint": held, "running": run})
         text = personal_digest(root, comments, now)
-        memory = read_memory(digest_notes(text))
-        lines = shown(root, text, [*stale, f"memory: {PERSONAL_FILE.as_posix()}"])
+        notes = digest_notes(text)
+        memory = read_memory(notes)
+        here = [f"memory: {PERSONAL_FILE.as_posix()}", last_list(notes)]
+        lines = shown(root, text, [*stale, *here])
         return 0, [*lines, *first_question(root, memory)]
     cache = load_cache(root)
     issue = memory_issue(gh, root, cache, now)
@@ -1093,8 +1108,9 @@ def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[
     if cache.get("dirty"):  # answer 4: written by start only when its read folded anything
         write_digest(gh, root, cache, now)
     text = cache["digest"] = digest_text(cache, now)[0]
-    memory = read_memory(digest_notes(text))
-    head = [*stale, f"memory: #{cache['issue']}", *cache.pop("notice", [])]
+    notes = digest_notes(text)
+    memory = read_memory(notes)
+    head = [*stale, f"memory: #{cache['issue']}", last_list(notes), *cache.pop("notice", [])]
     save_cache(root, cache)
     return 0, [*shown(root, text, head), *first_question(root, memory)]
 

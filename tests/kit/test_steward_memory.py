@@ -988,10 +988,10 @@ def test_req066_brief_2377_personal_mode_names_the_entry_number_and_show_reads_i
 
 def test_req066_brief_2377_the_agent_file_continues_from_the_last_list_line():
     """REQ-066 AC1: brief #2377 answer 2, the role file says to continue from `last list:` with
-    `steward.py show <id>`, never by a memory issue's number."""
+    `steward.py show <id>`, never by a memory issue's number (its words: never by issue number)."""
     text = (Path(__file__).resolve().parents[2] / ".claude" / "agents" / "steward.md").read_text(
         encoding="utf-8"
     )
     start = text.split("Start and end.", 1)[1].split("\n\n", 1)[0]
     assert "`last list:`" in start and "`steward.py show <id>`" in start
-    assert "never by a memory issue's number" in start
+    assert "continue from `last list:`, never by issue number" in start
