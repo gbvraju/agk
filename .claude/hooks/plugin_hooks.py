@@ -33,10 +33,10 @@ Standard library; no network.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
-import importlib.util
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib

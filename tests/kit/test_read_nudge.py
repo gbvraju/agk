@@ -85,7 +85,10 @@ def test_req052_a_whole_read_over_the_mark_adds_one_line(tmp_path, kind):
     """REQ-052: answer 5 (one line of context in a build, small or mechanical session)."""
     root = project(tmp_path)
     got = context(run(root, read(root), kind))
-    assert got == "large read (400 lines): ask the reader agent, or read only the lines you will change"
+    assert (
+        got
+        == "large read (400 lines): ask the reader agent, or read only the lines you will change"
+    )
 
 
 @pytest.mark.parametrize("kind", ["design", "review", None, "conductor"])
@@ -96,7 +99,14 @@ def test_req052_silent_for_other_kinds_and_a_person(tmp_path, kind):
 
 
 @pytest.mark.parametrize(
-    "toml", [None, "", "[models]\n", "[models]\nreader = { nudge = false }\n", "[models]\nreader = { lines = 100 }\n"]
+    "toml",
+    [
+        None,
+        "",
+        "[models]\n",
+        "[models]\nreader = { nudge = false }\n",
+        "[models]\nreader = { lines = 100 }\n",
+    ],
 )
 def test_req052_silent_unless_the_nudge_is_on(tmp_path, toml):
     """REQ-052: answer 6 and Q-3 (`nudge` is false by default and when absent)."""
@@ -117,7 +127,9 @@ def test_req052_the_mark_is_the_lines_setting(tmp_path):
     assert context(run(root, read(root))) is None
     root = project(tmp_path, ON, size=351)
     assert context(run(root, read(root))).startswith("large read (351 lines)")
-    (root / "agk.toml").write_text("[models]\nreader = { nudge = true, lines = 400 }\n", encoding="utf-8")
+    (root / "agk.toml").write_text(
+        "[models]\nreader = { nudge = true, lines = 400 }\n", encoding="utf-8"
+    )
     assert context(run(root, read(root))) is None
 
 
@@ -149,7 +161,10 @@ def test_req052_a_whole_file_print_counts_as_in_answer_1(tmp_path, tool, command
     assert (got is not None) == nudged, got
 
 
-@pytest.mark.parametrize("payload", ["", "not json", "[]", '{"tool_name": "Read"}', '{"tool_name": "Read", "tool_input": 3}'])
+@pytest.mark.parametrize(
+    "payload",
+    ["", "not json", "[]", '{"tool_name": "Read"}', '{"tool_name": "Read", "tool_input": 3}'],
+)
 def test_req052_bad_input_fails_open(tmp_path, payload):
     """REQ-052: answer 5 (input it cannot read adds nothing and exits 0)."""
     root = project(tmp_path)
@@ -194,7 +209,7 @@ def test_req052_the_reader_setting_is_read_with_its_defaults(tmp_path):
     ],
 )
 def test_req052_a_bad_reader_setting_is_refused_naming_the_setting(tmp_path, value):
-    """REQ-052: answer 6 (another type or out of range: `setting: models.reader`, never the value)."""
+    """REQ-052: answer 6 (a bad type or range: `setting: models.reader`, never the value)."""
     root = project(tmp_path, f"[models]\nreader = {value}\n")
     for read_it in (config.model_reader, config.model_settings):
         with pytest.raises(config.ModelSettingError) as caught:
@@ -217,7 +232,8 @@ def test_req052_the_kits_own_agk_toml_and_templates_leave_the_nudge_off():
 def front_matter(text: str) -> dict[str, str]:
     head = text.split("---", 2)[1]
     return dict(
-        (k.strip(), v.strip()) for k, v in (ln.split(":", 1) for ln in head.splitlines() if ":" in ln)
+        (k.strip(), v.strip())
+        for k, v in (ln.split(":", 1) for ln in head.splitlines() if ":" in ln)
     )
 
 
@@ -243,7 +259,9 @@ def test_req052_the_project_registers_the_nudge_after_the_data_guard_and_never_b
     data = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     entries = data["hooks"]["PreToolUse"]
     at = [i for i, e in enumerate(entries) for h in e["hooks"] if "read_nudge.py" in h["command"]]
-    guard = [i for i, e in enumerate(entries) for h in e["hooks"] if "data_guard.py" in h["command"]]
+    guard = [
+        i for i, e in enumerate(entries) for h in e["hooks"] if "data_guard.py" in h["command"]
+    ]
     assert len(at) == 1 and at[0] > guard[0]
     (h,) = entries[at[0]]["hooks"]
     assert entries[at[0]]["matcher"] == "Read|Bash|PowerShell"
@@ -286,7 +304,10 @@ def test_req052_a_crashing_nudge_in_the_plugin_adds_nothing_and_denies_nothing(t
     """REQ-052: answer 5 (the nudge fails open inside plugin_hooks.py too)."""
     (plugin / ".claude/hooks/read_nudge.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
     root = project(tmp_path, '[kit]\nlayout = "plugin"\n' + ON)
-    assert context(run(root, read(root), "build", plugin / ".claude/hooks/plugin_hooks.py", "pre")) is None
+    assert (
+        context(run(root, read(root), "build", plugin / ".claude/hooks/plugin_hooks.py", "pre"))
+        is None
+    )
 
 
 def test_req052_an_installed_project_gets_no_second_nudge_from_the_plugin(tmp_path, plugin):
