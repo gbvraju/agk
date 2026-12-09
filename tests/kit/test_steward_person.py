@@ -43,7 +43,8 @@ def test_req069_ac1_a_first_solo_start_asks_one_question_and_records_one_person_
     asks = [line for line in lines if line.startswith("ask: ")]
     assert len(asks) == 1 and asks[0].count("?") == 1
     assert "in your own words" in asks[0] and "business side or the technical side" in asks[0]
-    assert not [line for line in lines[1:] if not line.startswith(("ask: ", "first start"))]
+    assert lines[1] == "last list: none"  # brief #2377 answer 1: the head's second line
+    assert not [line for line in lines[2:] if not line.startswith(("ask: ", "first start"))]
     code, _ = steward.record(solo, "Person", WORDS, gh)
     assert code == 0
     person = [b for b in bodies(gh) if steward.entry_kind(b) == "Person"]
@@ -82,7 +83,7 @@ def test_req069_ac8_team_mode_asks_nothing_new(tmp_path, monkeypatch):
     monkeypatch.setenv("AGK_STEWARD_CACHE", str(tmp_path / "cache.json"))
     (tmp_path / "agk.toml").write_text('review_mode = "team"\n', encoding="utf-8")
     code, lines = steward.start(tmp_path, "s1", GitHub(), NOW)
-    assert code == 0 and lines == ["memory: #1"]
+    assert code == 0 and lines == ["memory: #1", "last list: none"]  # brief #2377 answer 1
 
 
 def run_stage(turns: list[tuple[str, str]], out: Path, tmp_path: Path) -> list[int]:
