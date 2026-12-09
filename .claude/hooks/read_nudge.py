@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-AGK-Proprietary
 # AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
-"""The large-read nudge (brief #2326 build (b), ADR-0962, amendment 296; REQ-052).
+"""The large-read nudge (brief #2326 build (b), ADR-0982, amendment 296; REQ-052).
 
 A PreToolUse hook, registered after `data_guard.py` in `.claude/settings.json` and run by
 `plugin_hooks.py` in a clean project. Only with `[models] reader = { nudge = true }` in

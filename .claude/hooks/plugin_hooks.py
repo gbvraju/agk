@@ -17,7 +17,7 @@ stdin, and passes back a refusal unchanged:
 - the agent's guard when the hook's `agent_type` names a guarded role (`ROLE_GUARDS`) in any
   spelling but the project's own agent file, on a tool the agents' matcher names: a recorded run
   (ADR-0612) showed that a plugin agent's own frontmatter hooks do not fire, in either layout;
-- the large-read nudge (brief #2326 build (b), ADR-0962) last, only for a project that does not
+- the large-read nudge (brief #2326 build (b), ADR-0982) last, only for a project that does not
   register it itself, as the data guard; it adds a line of context, never a denial, and fails
   open: a nudge that is missing or crashes adds nothing;
 - the safety floor (brief #2218, ADR-0919) only for a clean project: a Bash or PowerShell command

@@ -407,7 +407,7 @@ def model_settings(root: Path) -> dict[str, dict[str, str]]:
     return settings
 
 
-# Brief #2326 build (b), amendment 296 (ADR-0962): the large-read nudge and its mark in lines.
+# Brief #2326 build (b), amendment 296 (ADR-0982): the large-read nudge and its mark in lines.
 READER_DEFAULTS = {"nudge": False, "lines": 350}
 READER_LINES = range(100, 20001)
 

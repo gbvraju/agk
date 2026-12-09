@@ -1,4 +1,4 @@
-"""The reader agent and the large-read nudge (brief #2326 build (b), ADR-0962, amendment 296).
+"""The reader agent and the large-read nudge (brief #2326 build (b), ADR-0982, amendment 296).
 
 REQ-052: `.claude/hooks/read_nudge.py` adds one line of context, never a denial, when a `build`,
 `small` or `mechanical` session (`AGK_KIND`) reads a file of more than `[models] reader.lines`
