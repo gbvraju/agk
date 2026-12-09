@@ -193,7 +193,7 @@ def test_an_old_accepted_record_with_no_line_is_a_note(tmp_path: Path) -> None:
         assert designs.applies(root) and designs.skipped(root) == designs.HELD
     root = project(tmp_path, "\n## Designs compared\n\n" + line("api"), status="Accepted")
     assert designs.skipped(root) is None
-    assert designs.check(root, {}) == [(designs.NO_LINE, "docs/adr/")]
+    assert designs.check(root, {}) == [(designs.NO_LINE, "docs/adr/")] * 3
 
 
 def test_the_newest_record_by_number_is_read(tmp_path: Path) -> None:

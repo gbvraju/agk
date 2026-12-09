@@ -940,6 +940,17 @@ product steps only where `docs/glossary.md` exists: one table `| Term | Meaning 
 meaning in each row, no term twice (case-folded, against every synonym of another row), at most `[quality]
 glossary_terms` rows (40; several `In code` names are one row). Each failure names the rule, `docs/glossary.md` and the
 row number, never a term. `--write` writes the glossary from `config/forms/glossary.md` once, never over one.
+
+    python3 scripts/agk/gates/designs.py
+
+The `designs` step (SPEC-0073 rule 8; brief #2399, ADR-0990) of `run_gates.py`'s `QUALITY_STEPS` is a module of the
+runner, run where a work type is declared or a stack record exists. With more than one composed layer (or one other than
+`src`) the newest stack record (by number) holds `## Designs compared` with one line per layer, `- <layer> layer: chosen:
+<design>; rejected: <design> (<why>)`, or with `[quality] designs = 1` `...; one design (designs = 1)`; with `src` alone
+the section is empty or absent. A missing section, a layer with no line or two, an unknown layer, a line out of form or
+a rejected design empty or the same as the chosen fails naming `docs/adr/` and `quality.designs` or
+`architecture.layers`, never a layer or a design. No record prints `not run designs: no stack record yet`; an Accepted
+record with no line is a note until its next edit. `engines.py stack-check` prints the same failures.
 A build brief of a work-type project other than its foundation carries one line `Layer: <layer>, ...` naming every layer
 its `Touches:` meets; `check_brief.py --root` refuses one without it or with an unknown layer (SPEC-0072 rule 8).
 

@@ -44,7 +44,9 @@ The `architecture-quality` step (SPEC-0073 rule 8, amendment 236; brief #1952, A
 
 The quality step (`QUALITY_STEPS`: `glossary`; SPEC-0073 rule 8, brief #1951, ADR-0812) runs after
 them only where `docs/glossary.md` exists: one table, one row per term, no term twice, at most
-`[quality] glossary_terms` rows.
+`[quality] glossary_terms` rows. The `designs` step (brief #2399, ADR-0990) follows where a work
+type is declared or a stack record exists: a chosen and a rejected design per layer under the
+newest stack record's `## Designs compared`; `not run designs: no stack record yet` without one.
 
 The standards packs (SPEC-0072 rule 6; brief #1589, ADR-0669): after the gates, each composed
 `[[standards]]` entry whose stack a pack module of `PACKS` serves is run once per module, only when
@@ -120,8 +122,9 @@ ARCHITECTURE_STEPS = (
 # brief #1776 (ADR-0742): `pins` first, where a work type is declared; no stack chosen is not run.
 # brief #2071 (ADR-0867): `parts` after `pins`, SPEC-0076 rule 8, only where a parts record is read.
 PRODUCT_STEPS = ("pins", "parts", "bom", "licences")
-# brief #1951 (ADR-0812): SPEC-0073 rule 8's glossary form check, only where docs/glossary.md exists
-QUALITY_STEPS = ("glossary",)
+# brief #1951 (ADR-0812): SPEC-0073 rule 8's glossary form check, only where docs/glossary.md exists;
+# brief #2399 (ADR-0990): `designs`, a design compared per layer in the stack record
+QUALITY_STEPS = ("glossary", "designs")
 PACKS = ("python_pack", "node_pack")  # pack modules of the registry, imported by name
 STEP_KEYS = ("lint", "format", "type")
 NO_PACK_STEP = "SPEC-0072 rule 6: a pack step has no implementation (key: standards)"
