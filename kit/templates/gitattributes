@@ -67,6 +67,7 @@ docs/guides/local-mode.md text eol=lf
 docs/guides/session-forms.md text eol=lf
 docs/guides/steward-first-run.md text eol=lf
 docs/guides/steward-voice.md text eol=lf
+docs/guides/testing.md text eol=lf
 docs/runbooks/actions-blocked.md text eol=lf
 docs/runbooks/leaked-secret.md text eol=lf
 docs/runbooks/red-default-branch.md text eol=lf

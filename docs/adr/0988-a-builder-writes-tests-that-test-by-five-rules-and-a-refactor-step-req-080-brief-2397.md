@@ -6,7 +6,7 @@
 - Related: ADR-0801, ADR-0812, ADR-0330, SPEC-0073, SPEC-0041, SPEC-0071, REQ-080, brief #2397, backlog #1915, plan #661
 - Requirements: REQ-080
 
-Protected classes: `docs/guides/`, `scripts/agk/`, `config/`, `kit/`, `tests/kit/`, `docs/`
+Protected classes: `docs/guides/`, `scripts/agk/`, `config/`, `kit/`, `tests/kit/`, `tests/kit_dev/`, `docs/`
 
 ## Context
 
