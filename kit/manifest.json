@@ -160,6 +160,7 @@
     "scripts/agk/front_door.py",
     "scripts/agk/full_run.py",
     "scripts/agk/gates/__init__.py",
+    "scripts/agk/gates/agent_contracts.py",
     "scripts/agk/gates/ai_fallbacks.py",
     "scripts/agk/gates/ai_feature.py",
     "scripts/agk/gates/architecture_quality.py",

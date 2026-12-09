@@ -15,24 +15,51 @@ evidence = [
 lanes = []
 
 [[phases]]
-name = "build"
+name = "contract"
 order = 1
 after = []
 
+[[phases]]
+name = "agent"
+order = 2
+after = ["contract"]
+
+[[phases]]
+name = "orchestration"
+order = 3
+after = ["agent"]
+
 [split]
-brief_order = ["foundation", "build"]
-depends_on = []
+brief_order = ["foundation", "contract", "agent", "orchestration"]
+depends_on = [["agent", "contract"], ["orchestration", "agent"]]
 
 [testing]
 profile = "balanced"
-always_full = []
-map = []
+always_full = ["contracts/agents/**"]
+map = [
+  { code = "contracts/agents/**", tests = "tests/contract/agents/**" },
+  { code = "src/orchestration/**", tests = "tests/orchestration/**" },
+  { code = "src/agents/**", tests = "tests/agents/**" },
+  { code = "src/tools/**", tests = "tests/tools/**" },
+]
+
+[architecture]
+layers = [
+  { name = "contracts", paths = ["contracts/agents/**"] },
+  { name = "orchestration", paths = ["src/orchestration/**"] },
+  { name = "agents", paths = ["src/agents/**"] },
+  { name = "tools", paths = ["src/tools/**"] },
+]
+allow = [
+  { from = "orchestration", to = "agents" },
+  { from = "agents", to = "tools" },
+]
 
 [[gates]]
 id = "role-handoff-contracts"
-kind = "judgement"
+kind = "check"
 text = "Role and handoff contracts: a contract file for each role and each handoff, with tests mapped."
-reason = "No path is named for the role and handoff contracts yet, so no offline step can read it; a reviewer does (ADR-0666)."
+step = "agent-contracts"
 owner_only = false
 
 [[gates]]
@@ -43,9 +70,9 @@ owner_only = false
 
 [[gates]]
 id = "cost-latency-budgets"
-kind = "judgement"
+kind = "check"
 text = "Cost and latency budgets: both budgets are declared as numbers."
-reason = "No path is named for the cost and latency budgets yet, so no offline step can read it; a reviewer does (ADR-0666)."
+step = "ai-feature"
 owner_only = false
 
 [[gates]]

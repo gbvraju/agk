@@ -816,6 +816,14 @@ an empty folder, a file that is not a JSON object, a file lacking `name`, `descr
 files with one `name` and a file no `[testing] map` entry's `code` covers, `permission-scopes` a file whose `x-scopes` is
 not a non-empty list of strings, holds `none` beside another scope or holds a `*`; each failure names the path class and
 the key, never a tool or scope, and it prints `not run <gate id>: no foundation yet` until `docs/architecture.md` exists.
+`agent_contracts.py`, the `agent-contracts` step of `multi-agent.toml`'s `role-handoff-contracts` check (brief #2383,
+ADR-0987), reads one JSON file per role under `contracts/agents/roles/` (`name`, an object `inputSchema` and an object
+`outputSchema`) and one per handoff under `contracts/agents/handoffs/` (`from` and `to`, each a role's `name`, and an
+object `payloadSchema`); it fails an empty role folder, two or more roles with no handoff, a file that is not a JSON
+object or lacks a key, a handoff naming no role, two roles with one `name` and a file no `[testing] map` entry's `code`
+covers; each failure names the path class and the key, never a role, and it prints `not run <gate id>: no foundation yet`
+until `docs/architecture.md` exists. `multi-agent.toml`'s `cost-latency-budgets` runs `ai_feature.py`, which reads
+`Latency p95 ms` and `Cost per call usd` as numbers in every section of `docs/ai/features.md`.
 Every reader of `test_dirs` reads each entry as one folder (brief #1839, ADR-0769): `tests\`, `.\tests`, `./tests`
 and `tests/` are all `tests`, a back slash is read as `/`, and `.` or an empty entry is the repository root.
 It prints `ok <gate id>` per gate that passes and `FAIL gates: <gate id>: <rule> (path class: <class>)` per failure, never a

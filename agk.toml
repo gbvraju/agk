@@ -1228,6 +1228,9 @@ tests = ["tests/kit/test_gate_injection_set.py", "tests/kit/test_playbook_mcp_se
 code = "scripts/agk/gates/tests_floor.py"
 tests = ["tests/kit/test_tests_floor.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
+code = "scripts/agk/gates/agent_contracts.py"
+tests = ["tests/kit/test_gate_agent_contracts.py", "tests/kit/test_playbook_multi_agent.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/gates/tool_contracts.py"
 tests = ["tests/kit/test_gate_tool_contracts.py", "tests/kit/test_playbook_mcp_server.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
@@ -1247,7 +1250,7 @@ tests = [
   "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_gate_runner_map.py", "tests/kit/test_domain_architecture.py",
   "tests/kit_dev/test_eval_run_all.py", "tests/kit/test_gate_layers_node.py",
   "tests/kit/test_playbook_mobile_depth.py", "tests/kit/test_gate_data_contract.py",
-  "tests/kit/test_gate_tool_contracts.py",
+  "tests/kit/test_gate_tool_contracts.py", "tests/kit/test_gate_agent_contracts.py",
 ]
 [[testing.map]]
 code = "scripts/agk/gates/baseline.py"
