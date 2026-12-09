@@ -31,7 +31,9 @@ with that step's own output:
    `[proof]` area, under the lock, and is `skipped`, naming the reason, when it selects none
    (brief #1971, ADR-0825); with `[testing] quick_selection = "selected"` it then runs the
    selection that is not full, one run named `selected` per area (`quick_selected_sets`), and a
-   full one prints `QUICK_LEFT` and is CI's (brief #2200, ADR-0910). With a `[testing]` table
+   full one prints `QUICK_LEFT` and is CI's (brief #2200, ADR-0910); a selected run past
+   `proof_timeout` prints `QUICK_TIMED_OUT`, drops every `selected` run and is `not run`, CI's
+   (brief #2379, ADR-0983). With a `[testing]` table
    (brief #417, ADR-0227) it then runs the regression set of `impact.py`: `project_tests` once
    when the set is full (or when no `[proof]` table can take the selected files), otherwise each
    selected file through the command of the `[proof]` area it lies in, with `{files}` filled in
@@ -275,6 +277,7 @@ ALWAYS_FULL = re.compile(r"^always_full (\S+) matches ")
 RUNS_HERE = "tests: full suite runs here (setting: testing.local_full; no CI proof job)"
 QUICK_LEFT = "tests: full selection left to CI (setting: testing.local_full)"  # brief #2200
 QUICK_BOTH = f"{QUICK}: the whole tests and the selection"  # brief #2200 answer 1
+QUICK_TIMED_OUT = "tests: selection over proof_timeout left to CI (setting: proof_timeout)"
 PROOF_WORKFLOW = ".github/workflows/proof.yml"
 RECORD_TITLE = "Local mode since"  # the one local-mode record issue (docs/guides/local-mode.md)
 LOCK = "heavy"
@@ -1522,7 +1525,8 @@ def gate(
     """Proof's runs, then the regression set (brief #417 answers 1 and 2), each run with its line
     printed when it ends; what is not run is printed before the regression runs. With QUICK the
     regression set is the whole tests alone, recorded as the set `whole` (brief #1971), and with
-    SELECTION also the selection that is not full, recorded as the set `selected` (brief #2200)."""
+    SELECTION also the selection that is not full, recorded as the set `selected` (brief #2200);
+    a selected run past LIMIT leaves the whole selection to CI, unrecorded (brief #2379)."""
     made: list[dict] = []
     warnings: list[str] = []
     kinds: dict[str, str] = {}
@@ -1578,6 +1582,12 @@ def gate(
             if warning:
                 print(warning, flush=True)
                 warnings.append(warning)
+        if code is None and kind == "selected":  # brief #2379 answer 1: left to CI, unrecorded
+            print(QUICK_TIMED_OUT, flush=True)
+            made = [r for r in made if r["set"] != "selected"]
+            text = f"{QUICK}: the whole tests only"
+            done = Step("ok", text, not_run=True, ran=ran, runs=made, notes=warnings, quick=quick)
+            return marked(done, False)
         if code is None:
             return marked(
                 Step("FAIL", timeout_note(limit), ran=ran, runs=made, notes=warnings, quick=quick),
