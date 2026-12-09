@@ -140,17 +140,77 @@ def test_a_selected_file_in_no_area_is_not_run_and_named(repo, outside):
     assert "prepush: passed; not run: tests" in proc.stdout
 
 
-def test_proof_timeout_fails_a_selection_that_does_not_finish(repo, outside):
-    """REQ-062: brief #2200 answer 6 (past `proof_timeout`: the timeout line, never a pass)."""
-    area = 'case "{files}" in *pay*) sleep 5;; esac; echo kit {files} >> LOG'
+TIMED_OUT = "tests: selection over proof_timeout left to CI (setting: proof_timeout)"
+BAD_LIMIT = "proof_timeout must be a positive integer (setting: proof_timeout)"
+
+
+def slow(files: str) -> str:
+    """An area command that runs past a 2 s `proof_timeout` for the files matching FILES."""
+    return f'case "{{files}}" in *{files}*) sleep 5;; esac; echo kit {{files}} >> LOG'
+
+
+def test_a_selection_past_proof_timeout_is_left_to_ci(repo, outside):
+    """REQ-062: brief #2379 answer 1 (a timed-out selection is left to CI, never recorded)."""
     text = "proof_timeout = 2\n" + toml(
-        outside, area_cmd=area, testing=BASE + SELECTED + WHOLE + MAP
+        outside, area_cmd=slow("pay"), testing=BASE + SELECTED + WHOLE + MAP
+    )
+    wide_project(repo, text)
+    record = outside / "record.json"
+    proc = prepush(repo, outside, "--quick", "--record", str(record))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert TIMED_OUT in proc.stdout and "prepush: passed; not run: tests" in proc.stdout
+    tests = step_of(json.loads(record.read_text(encoding="utf-8")))
+    assert tests["outcome"] == "ok" and "quick_selection" not in tests
+    assert [r["set"] for r in tests["runs"]] == ["whole"]
+
+
+@pytest.mark.parametrize(
+    ("limit", "line"),
+    [("2", "the limit set by `proof_timeout`"), ("0", BAD_LIMIT), ('"2"', BAD_LIMIT)],
+    ids=["whole_timeout", "zero", "text"],
+)
+def test_a_whole_test_past_proof_timeout_or_a_bad_limit_still_fails(repo, outside, limit, line):
+    """REQ-062: brief #2379 answers 1 and 3 (a whole run's timeout fails; a bad value is refused)."""
+    text = f"proof_timeout = {limit}\n" + toml(
+        outside, area_cmd=slow("test_a"), testing=BASE + SELECTED + WHOLE + MAP
     )
     wide_project(repo, text)
     proc = prepush(repo, outside, "--quick")
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert "the limit set by `proof_timeout`" in proc.stdout
-    assert ran(outside) == ["kit tests/test_a.py"]
+    assert line in proc.stdout and TIMED_OUT not in proc.stdout
+    assert "kit tests/billing/test_pay.py" not in ran(outside)
+
+
+def test_two_areas_one_timing_out_records_no_selected_run(repo, outside):
+    """REQ-062: brief #2379 answer 5 (the passed area's run is dropped too)."""
+    text = "proof_timeout = 2\n" + toml(outside, testing=BASE + SELECTED + WHOLE).replace(
+        "[proof]\n", f"[proof]\nslow = {{ dirs = [\"tests/other\"], patterns = [\"test_*.py\"], "
+        f"command = '{slow('other').replace('LOG', str(outside / 'ran.log'))}' }}\n"
+    ) + 'map = [ { code = "src/billing/**", tests = ["tests/billing/**", "tests/other/**"] } ]\n'
+    wide_project(repo, text, {"src/billing/pay.py": "change\n", "tests/other/test_x.py": "# x\n"})
+    record, data, _ = quick_record(repo, outside)
+    assert [r["set"] for r in step_of(data)["runs"]] == ["whole"]
+    assert "kit tests/billing/test_pay.py" in ran(outside)
+
+
+def test_a_timed_out_selection_merges_locally_only_on_green_checks(repo, outside):
+    """REQ-062: brief #2379 answers 2 and 6 (`tests whole only`; held until the checks are green)."""
+    import merge_cleared
+
+    text = "proof_timeout = 2\n" + toml(
+        outside, area_cmd=slow("pay"), testing=BASE + SELECTED + WHOLE + MAP
+    )
+    wide_project(repo, text)
+    record, _, scan = quick_record(repo, outside)
+    proc = check(repo, outside, record, scan)
+    line = next(x for x in proc.stdout.splitlines() if x.startswith("Evidence check: agrees"))
+    assert ", tests whole only, " in line, proc.stdout
+    sha = repo.git("rev-parse", "HEAD").strip()
+    body = f"Verdict: cleared {sha}\n\nLocal evidence: {sha[:12]} {line}\n"
+    verdict = {"id": 5, "created_at": "2026-12-09T10:00:00Z", "user": {"login": "c"}, "body": body}
+    with pytest.raises(merge_cleared.Held, match="tests not run"):
+        merge_cleared.local_evidence(verdict, [verdict], sha, [], ci_green=lambda: False)
+    merge_cleared.local_evidence(verdict, [verdict], sha, [], ci_green=lambda: True)
 
 
 def test_the_selection_runs_under_the_heavy_lock(repo, outside):
