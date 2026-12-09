@@ -1,0 +1,1 @@
+- MCP server: the `tool-contracts` step checks one JSON tool file per tool under `contracts/tools/` (`name`, `description` and `inputSchema` present, one name per tool, covered by the testing map; `x-scopes` declared, non-empty and without a wildcard), both gates run as checks, and the playbook gains three phases and mapped layers, so it meets the depth floor (brief #2382)

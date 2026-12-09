@@ -14,31 +14,58 @@ evidence = [
 lanes = []
 
 [[phases]]
-name = "build"
+name = "contract"
 order = 1
 after = []
 
+[[phases]]
+name = "tool"
+order = 2
+after = ["contract"]
+
+[[phases]]
+name = "join"
+order = 3
+after = ["tool"]
+
 [split]
-brief_order = ["foundation", "build"]
-depends_on = []
+brief_order = ["foundation", "contract", "tool", "join"]
+depends_on = [["tool", "contract"], ["join", "tool"]]
 
 [testing]
 profile = "balanced"
-always_full = []
-map = []
+always_full = ["contracts/tools/**"]
+map = [
+  { code = "contracts/tools/**", tests = "tests/contract/tools/**" },
+  { code = "src/server/**", tests = "tests/server/**" },
+  { code = "src/tools/**", tests = "tests/tools/**" },
+  { code = "src/adapters/**", tests = "tests/adapters/**" },
+]
+
+[architecture]
+layers = [
+  { name = "contracts", paths = ["contracts/tools/**"] },
+  { name = "server", paths = ["src/server/**"] },
+  { name = "tools", paths = ["src/tools/**"] },
+  { name = "adapters", paths = ["src/adapters/**"] },
+]
+allow = [
+  { from = "server", to = "tools" },
+  { from = "tools", to = "adapters" },
+]
 
 [[gates]]
 id = "tool-schema-contract-tests"
-kind = "judgement"
+kind = "check"
 text = "Tool schema contract tests: the testing map names a test glob for every schema file."
-reason = "No path is named for the tool schema files yet, so no offline step can read it; a reviewer does (ADR-0666)."
+step = "tool-contracts"
 owner_only = false
 
 [[gates]]
 id = "permission-scopes"
-kind = "judgement"
+kind = "check"
 text = "Permission scopes: every tool declares its scopes and none is a wildcard."
-reason = "No path is named for the tools' scope declarations yet, so no offline step can read it; a reviewer does (ADR-0666)."
+step = "tool-contracts"
 owner_only = false
 
 [[gates]]

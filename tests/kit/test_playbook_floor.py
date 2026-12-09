@@ -300,3 +300,13 @@ def test_the_three_data_short_playbooks_meet_the_floor_and_leave_the_baseline(na
     assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
     held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
     assert rel not in held
+
+
+def test_mcp_server_meets_the_floor_and_has_no_baseline_line() -> None:
+    """REQ-079: brief #2382 answers 7 and 11 (no floor line, no baseline line; a rise fails)."""
+    rel = "config/playbooks/mcp-server.toml"
+    path = KIT_ROOT / rel
+    assert check_playbooks.floor(path, KIT_ROOT, "shape") == []
+    assert rel not in check_playbooks.floor_findings(KIT_ROOT)[0]
+    held = (KIT_ROOT / "config" / "agk-baseline" / "playbook-floor.txt").read_text("utf-8")
+    assert rel not in held

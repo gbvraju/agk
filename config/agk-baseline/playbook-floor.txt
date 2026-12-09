@@ -1,2 +1,1 @@
-config/playbooks/mcp-server.toml 5
 config/playbooks/multi-agent.toml 5
