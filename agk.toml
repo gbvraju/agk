@@ -1459,7 +1459,7 @@ tests = [
   "tests/kit/test_plan_holders.py", "tests/kit/test_plan_what_if.py", "tests/kit/test_pool_health.py",
   "tests/kit/test_route_red.py", "tests/kit/test_session.py", "tests/kit/test_session_flow.py",
   "tests/kit/test_session_kind.py", "tests/kit/test_session_next_plan.py", "tests/kit/test_session_parked.py",
-  "tests/kit/test_session_paused.py", "tests/kit/test_session_plan.py", "tests/kit/test_session_plan_lanes.py",
+  "tests/kit/test_session_paused.py", "tests/kit/test_session_plan.py", "tests/kit/test_plan_build_line.py", "tests/kit/test_session_plan_lanes.py",
   "tests/kit/test_session_plan_malformed.py", "tests/kit/test_session_plan_milestones.py",
   "tests/kit/test_session_plan_overlap.py", "tests/kit/test_session_plan_reads.py", "tests/kit/test_session_prompt.py", "tests/kit/test_session_resume.py", "tests/kit/test_session_review.py",
   "tests/kit/test_rule18_claim.py", "tests/kit/test_dependency_beats_overlap.py",

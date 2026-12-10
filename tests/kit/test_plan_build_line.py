@@ -1,4 +1,4 @@
-"""The plan reads a merged build from its title or one body line `Build: (<x>)` (brief #2448; REQ-041).
+"""The plan reads a merged build from its title or one line `Build: (<x>)` (brief #2448; REQ-041).
 
 The #2046 case rebuilt with invented numbers: a pull request titled "SPEC-0099 build (g) part (a)"
 merged for a brief built in parts, and the plan waited on it in silence. Recorded pull requests
