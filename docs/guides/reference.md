@@ -525,9 +525,18 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/conductor.py lease (--show | --take NAME | --release NAME)
     python3 scripts/agk/conductor.py watchdog [--session NAME] [--install] [--pass] [--conductor-only]
     python3 scripts/agk/conductor.py review --pr N [--start]
+    python3 scripts/agk/conductor.py plan-body [--write] [--since-start] | --close-complete | --why NAME FILE
     python3 scripts/agk/session.py prompt --brief N [--session ID] [--follow-up TEXT]
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
+
+The plan's tracker (brief #2444, ADR-1019). `plan-body` prints the block between `<!-- agk-plan-tracker -->` and
+`<!-- /agk-plan-tracker -->` of the `[flow] plan_issue` body: each milestone's counts and due date, one `#<brief> merged
+#<pr>` line per merged pull request whose `Brief: #n` names an issue of it, `slipped:` with the owner's `why:` (else `not
+stated`) for one past due with work open, and `complete: ready to close`. `--write` edits only that block, when it changed;
+the supervisor's pass runs it at most once an hour while it holds the lease. `--close-complete` closes the complete
+milestones and `--why NAME FILE` sets one slip's reason: both are a person's commands. Unset `plan_issue` or personal mode
+reads nothing and names the setting.
 
 Problem issues (brief #2418, SPEC-0048 rules 1, 3 and 13). `sweep` prints `PROBLEM #<n> <line>` for each open
 `agk-problem` issue, the line `front_door.py status --issue` prints, and `NEEDS-YOU: problem #<n> <what>` when it waits
@@ -1194,6 +1203,21 @@ other value is refused, naming the setting. The command prints one line, `execut
 With `pool` or `hybrid` set and no repository variable `AGK_HEAVY_RUNNER`, a second line points to
 [self-hosted-runner.md](self-hosted-runner.md). It reads through `minutes.py` (GET only), changes no workflow and writes
 nothing (ADR-0237).
+
+## Which kit GitHub jobs run
+
+`actions` in `agk.toml` names, in one top-level line, which kit workflows a repository runs (SPEC-0032 rule 15, ADR-0653):
+`full` (the default, also when unset: every kit workflow), `events` (only the comment jobs of the router and the merger) or
+`off` (none). `events` and `off` are refused unless `execution = "local"`; a clean-layout project (`[kit] layout =
+"plugin"`) takes `off` only and reads an absent key as `off`; personal mode refuses the key. Each refusal names the setting
+and the layout or mode, never a value. `config.actions_mode` reads it, at a ref when given. The jobs read the repository
+variable `AGK_ACTIONS` (unset reads as `full`); `agk doctor`'s `actions-setting` line compares the setting, the variable and
+each kit workflow's state with GET calls only, and says when auto-merge is held by the ruleset or Actions is disabled.
+Reading the variable takes the same token permission as reading `AGK_MERGER` (the repository's Actions variables, read;
+verify). Where the repository has no `AGK_ACTIONS` and its organisation has one, the organisation's applies (GitHub's
+precedence: the repository's variable wins over the organisation's; verify), and the doctor reads
+`GET repos/{owner}/{repo}/actions/organization-variables` (verify) and says so by name. The owner switches with
+`python3 scripts/agk/local_mode.py actions <value>`; a session never does (session rule 30).
 
 ## Draft state at run time
 
