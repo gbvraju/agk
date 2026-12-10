@@ -210,9 +210,9 @@ brief_study_fails_from = "{{date}}"
 # by its brief's Size: line (the values below), and the conductor stops a build past it. A table with numbers replaces them
 # whole and needs an ADR and a Caps-evidence: line in the same pull request (rule 13); enabled = false alone turns caps off.
 # [caps]
-# S = { tokens = 50000000, hours = 4 }
-# M = { tokens = 150000000, hours = 12 }
-# L = { tokens = 300000000, hours = 24 }
+# S = { tokens = 50_000_000, hours = 4 }
+# M = { tokens = 150_000_000, hours = 12 }
+# L = { tokens = 300_000_000, hours = 24 }
 # To turn every cap off, the table holds this one line alone:
 # [caps]
 # enabled = false
