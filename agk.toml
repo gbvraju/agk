@@ -517,6 +517,7 @@ tests = ["tests/kit/test_check_runbooks.py"]
 [[testing.map]]
 code = "scripts/agk/check_specs.py"
 tests = [
+  "tests/kit/test_actions_setting.py",
   "tests/kit/test_merger_spec_record.py",
   "tests/kit/test_guard_plugin_forms.py",
   "tests/kit/test_agent_apps.py", "tests/kit/test_agent_apps_check.py", "tests/kit/test_approval_same_text.py",
@@ -573,6 +574,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_actions_setting.py",
   "tests/kit/test_doctor_misplaced_settings.py",
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_parts_settings.py",
@@ -671,6 +673,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/doctor.py"
 tests = [
+  "tests/kit/test_actions_setting.py",
   "tests/kit/test_delivery_modules.py",
   "tests/kit/test_device_run.py",
   "tests/kit/test_parts_settings.py",

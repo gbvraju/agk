@@ -11,15 +11,16 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - fixed argument lists only, no shell
 import tomllib
 from pathlib import Path
 
 import check_specs
-import config
 import doctor
 import pytest
 from common import CheckError
+
+import config
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 SPEC = next((KIT_ROOT / "docs" / "specs").glob("0032-*.md"))
@@ -30,7 +31,7 @@ VALUES = ("full", "events", "off")
 
 def project(tmp_path: Path, text: str) -> Path:
     root = tmp_path / "root"
-    root.mkdir(exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
     (root / "agk.toml").write_text(text, encoding="utf-8")
     return root
 
@@ -104,7 +105,7 @@ def test_personal_mode_refuses_any_value(tmp_path, value):
 
 
 def git(root: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)  # noqa: S603
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)  # nosec B603 B607 - fixed git call
 
 
 def test_the_value_at_a_ref_is_read_as_last_fetched(tmp_path):
@@ -135,7 +136,13 @@ def test_the_template_shows_the_commented_key_beside_execution():
     at = lines.index('# actions = "full"')
     assert abs(at - lines.index('# execution = "hosted"')) < 12
     block = " ".join(lines[at - 7 : at])
-    for words in ('"events"', '"off"', "local_mode.py actions", "needs an ADR", 'execution = "local"'):
+    for words in (
+        '"events"',
+        '"off"',
+        "local_mode.py actions",
+        "needs an ADR",
+        'execution = "local"',
+    ):
         assert words in block, words
 
 
@@ -175,7 +182,7 @@ EVENTS_FLOWS = flows(governance="disabled_manually", proof="disabled_manually")
 
 def answers(tmp_path: Path, **over) -> doctor.Reads:
     api = tmp_path / "api"
-    api.mkdir()
+    api.mkdir(parents=True)
     data = {
         "repo": {"default_branch": "main", "permissions": {"admin": True}},
         "variable-agk-actions": {"name": "AGK_ACTIONS", "value": "events"},
@@ -205,17 +212,19 @@ def test_setting_variable_and_workflows_in_step_is_ok(tmp_path):
     assert row(tmp_path, EVENTS).status == "ok"
 
 
-def test_without_the_key_and_the_variable_only_the_variable_is_read(tmp_path):
-    """REQ-039 AC1: brief #2410 answer 3 (nothing reported; one GET)."""
+def test_without_the_key_nothing_is_read(tmp_path):
+    """REQ-039 AC1: brief #2410 answers 3 and 7 (absent: no change anywhere; Q-2410-1)."""
     root = project(tmp_path, 'execution = "local"\n')
-    reads = answers(tmp_path, **{"variable-agk-actions": UNSET})
+    reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "off"}})
     assert doctor.actions_setting_result(root, reads, {"execution": "local"}).status == "ok"
-    assert [k[0] for k in reads.seen] == ["variable-agk-actions"]
+    assert reads.seen == {}
 
 
 def test_the_setting_and_the_variable_differ(tmp_path):
     """REQ-039 AC1: brief #2410 answers 3 and 9 (naming both, never a value)."""
-    res = row(tmp_path, EVENTS, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "full"}})
+    res = row(
+        tmp_path, EVENTS, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "full"}}
+    )
     assert res.status == "fail"
     assert "setting actions" in res.message and "variable AGK_ACTIONS" in res.message
     assert "full" not in res.message and "events" not in res.message
@@ -269,7 +278,7 @@ def test_a_workflow_out_of_step_is_counted(tmp_path, states, words):
 
 def test_auto_merge_with_a_ruleset_requiring_a_check_is_held(tmp_path):
     """REQ-039 AC1: brief #2410 answer 3 (ADR-0653 decision 3)."""
-    text = EVENTS + "required_checks = [\"governance\"]\n[flow]\nauto_merge = true\n"
+    text = EVENTS + 'required_checks = ["governance"]\n[flow]\nauto_merge = true\n'
     over = {"rulesets": [{"id": 7, "target": "branch"}], "ruleset-7": RULESET}
     res = row(tmp_path, text, **over)
     assert res.status == "fail" and "held by the ruleset until the owner changes it" in res.message
@@ -354,7 +363,11 @@ def test_rule_15_is_the_approved_text_after_rule_14():
 
 @pytest.mark.parametrize(
     ("number", "rule"),
-    [(2, "7. **A red default branch.**"), (3, "8. **What it does not do.**"), (4, "1. **The router.**")],
+    [
+        (2, "7. **A red default branch.**"),
+        (3, "8. **What it does not do.**"),
+        (4, "1. **The router.**"),
+    ],
 )
 def test_each_sentence_ends_its_rule(number, rule):
     """REQ-039 AC1: brief #2410 answer 5 (amendment 190 items 2, 3 and 4)."""
@@ -365,7 +378,7 @@ def test_the_tests_line_and_the_contexts():
     """REQ-039 AC1: brief #2410 answer 5 (amendment 190 items 5 and 6; check_specs passes)."""
     text = SPEC.read_text(encoding="utf-8")
     assert item(6) in check_specs.section_lines(text, "Tests")
-    blocks = re.findall(r"```\n(- .*?)\n```", AMENDMENT.read_text(encoding="utf-8"))
+    blocks = re.findall(r"```\n\s*(- .*?)\n\s*```", AMENDMENT.read_text(encoding="utf-8"))
     lines = check_specs.section_lines(text, "Contexts")
     assert blocks and all(b in lines for b in blocks)
     listed = "; ".join(x.strip().removeprefix("- ") for x in lines if x.strip())

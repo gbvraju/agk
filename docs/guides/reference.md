@@ -1189,6 +1189,21 @@ With `pool` or `hybrid` set and no repository variable `AGK_HEAVY_RUNNER`, a sec
 [self-hosted-runner.md](self-hosted-runner.md). It reads through `minutes.py` (GET only), changes no workflow and writes
 nothing (ADR-0237).
 
+## Which kit GitHub jobs run
+
+`actions` in `agk.toml` names, in one top-level line, which kit workflows a repository runs (SPEC-0032 rule 15, ADR-0653):
+`full` (the default, also when unset: every kit workflow), `events` (only the comment jobs of the router and the merger) or
+`off` (none). `events` and `off` are refused unless `execution = "local"`; a clean-layout project (`[kit] layout =
+"plugin"`) takes `off` only and reads an absent key as `off`; personal mode refuses the key. Each refusal names the setting
+and the layout or mode, never a value. `config.actions_mode` reads it, at a ref when given. The jobs read the repository
+variable `AGK_ACTIONS` (unset reads as `full`); `agk doctor`'s `actions-setting` line compares the setting, the variable and
+each kit workflow's state with GET calls only, and says when auto-merge is held by the ruleset or Actions is disabled.
+Reading the variable takes the same token permission as reading `AGK_MERGER` (the repository's Actions variables, read;
+verify). Where the repository has no `AGK_ACTIONS` and its organisation has one, the organisation's applies (GitHub's
+precedence: the repository's variable wins over the organisation's; verify), and the doctor reads
+`GET repos/{owner}/{repo}/actions/organization-variables` (verify) and says so by name. The owner switches with
+`python3 scripts/agk/local_mode.py actions <value>`; a session never does (session rule 30).
+
 ## Draft state at run time
 
     python3 scripts/agk/pr_state.py --pull FILE [--event-draft true|false]
