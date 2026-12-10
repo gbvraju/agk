@@ -422,7 +422,7 @@ def wakes(
     comment: dict,
     approvers: AbstractSet[str],
     problem: bool = False,
-    apps: AbstractSet[str] | list[str] = (),
+    apps: AbstractSet[str] | list[str] = frozenset(),
 ) -> bool:
     """Whether a comment's first line wakes `watch`: a `Question:` or `Report:`; an `Answer:` or
     `Maintainer answer:` that names a `Q-` id; an `Approve:` by a spec approver (brief #1112).
@@ -448,6 +448,7 @@ def wakes(
 
 
 READS = ["full"]  # `github_reads` of this run, set once by `watch` (brief #1314, ADR-0555)
+APPS: list[str] = []  # `agent_apps` of this run, set once by `watch` (brief #2418 answer 3)
 
 
 def new_lines(
@@ -455,7 +456,7 @@ def new_lines(
     since: datetime,
     approvers: AbstractSet[str] = frozenset(),
     reads: str = "",
-    apps: AbstractSet[str] | list[str] = (),
+    apps: AbstractSet[str] | list[str] = frozenset(),
 ) -> list[str]:
     """The waking lines of the open briefs, problem issues and pull requests since `since`. With
     `reads` delta (brief #1314, ADR-0555 decision 2) one `changed_comments` read stands for every
@@ -497,7 +498,7 @@ def new_lines(
         )
         for c in sorted(comments, key=lambda c: c.get("id") or 0):
             first = session.first_line(c)
-            woke = wakes(c, approvers, number in problems, apps)
+            woke = wakes(c, approvers, number in problems, apps or APPS)
             if woke and session.moment(c.get("created_at")) > since:
                 lines.append(f"{number} {first}")
     if TELL_ROOT[0] is not None:  # brief #1970 answer 2: the Tells to the conductor, same delta
@@ -691,6 +692,7 @@ def watch_loop(root, since: datetime, once: bool) -> int:
     repo = session.repo_name(root)
     interval = session.flow_int(root, POLL[0], POLL[1], 0)
     READS[0] = session.github_reads(root)
+    APPS[:] = common.agent_apps(Path(root))  # brief #2418 answer 3: a problem issue's app rule
     print(f"reads: {READS[0]}", file=sys.stderr, flush=True)  # once (brief #1314 answer 5)
     started = time.monotonic()
     renewed: float | None = None
@@ -702,8 +704,7 @@ def watch_loop(root, since: datetime, once: bool) -> int:
                     return code
                 renewed = time.monotonic()
             approvers = {a.lstrip("@").lower() for a in spec_approvers(Path(root))}
-            apps = common.agent_apps(Path(root))
-            lines = new_lines(repo, since, approvers, apps=apps) + green_lines(root, repo, since)
+            lines = new_lines(repo, since, approvers) + green_lines(root, repo, since)
             lines = lines or held_lines(root, repo)
             lines = lines + start_lines(root, repo)  # with every return (brief #1179, ADR-0500)
         except CheckError as exc:
