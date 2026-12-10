@@ -322,6 +322,9 @@ def test_a_renew_prints_no_tools_line_and_checks_the_tool_again(repo, stub, tmp_
     )
     stub.serve(PLAN, [held])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
+    mark = repo.root / ".git" / "agk" / "lease"  # brief #2439: the old marker is this checkout's
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text("c2\n", encoding="utf-8")
     out = take(repo, stub, tmp_path, scanner=scanner)
     assert out.returncode == 0, out.stderr
     assert TOOLS not in out.stdout

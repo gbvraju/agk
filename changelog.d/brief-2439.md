@@ -1,0 +1,1 @@
+- Conductor: the lease on the plan issue names its session with a token, so a second conductor under any name, the same name included, refuses at its first step (`lease --take`); `launch.py role --role conductor` starts nothing while another session holds it (brief #2439)
