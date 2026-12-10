@@ -495,7 +495,7 @@ def test_ac5_saved_releases_give_each_freshness_metric(repo, tmp_path):
     assert got["verify_oldest_days"][1] == "90" and got["pins_behind"][1] == "-"
     assert "pins unknown: 2" in proc.stdout  # gamma's 404 and the Python package (verify)
     table = [line.split("|")[1].strip() for line in proc.stdout.splitlines() if "|" in line]
-    assert table[2:] == [*LEVEL, *FRESH, "goals_not_met"]
+    assert table[2:] == [*LEVEL, *FRESH, "shallow_files", "goals_not_met"]  # amendment 239
 
 
 def test_ac5_a_newer_release_of_the_same_day_counts_the_pin_as_behind(repo, tmp_path):
@@ -850,3 +850,15 @@ def test_ac7_the_writer_calls_only_the_project_repository(repo, tmp_path_factory
     assert proc.returncode == 0, proc.stdout + proc.stderr
     endpoints = [next(a for a in c if a.startswith("repos/")) for c in calls]
     assert endpoints and all(e.startswith("repos/owner/name/") for e in endpoints), endpoints
+
+
+def test_ac6_shallow_files_sits_after_stale_guides_with_a_whole_number_line(repo, tmp_path):
+    """REQ-080 AC6 (brief #2401, `Q-H5-1`): the row after `stale_guides` and before
+    `goals_not_met`, line 0 by default; a line that is not a whole number is refused by name."""
+    assert scorecard.METRICS[-3:] == ["stale_guides", "shallow_files", "goals_not_met"]
+    assert config.SCORECARD_LINES["shallow_files"] == 0
+    project(repo, 'default_branch = "main"\n[scorecard]\nshallow_files = 1.5\n')
+    with pytest.raises(config.ScorecardSettingError, match=r"setting: scorecard\.shallow_files"):
+        config.scorecard_settings(repo.root)
+    project(repo, 'default_branch = "main"\n[scorecard]\nshallow_files = 2\n')
+    assert config.scorecard_settings(repo.root)["lines"]["shallow_files"] == 2
