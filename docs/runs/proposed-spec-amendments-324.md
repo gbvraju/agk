@@ -8,6 +8,15 @@ The sentence (brief #2450), quoted as data: "The weekly drift audit gets the Fin
 needs, so a valid release commit is no longer reported every week as a protected change without an ADR (D1); the workflow
 change is proposed for the owner to apply (amendment 324, ADR-1017)."
 
+## Approach
+
+Follows: SPEC-0004 rule 6 as amendment 121 made it (the exemption reads the Final comments of the parent's records) and
+the governance workflow's `Record comments` step (one GET each, 8 at a time, ADR-0480), by a proposal the owner applies
+(ADR-0505).
+Lasting because: the audit names the ids from git alone and the workflow only reads them, so the decision stays in the
+tested script and the class "an option a check reads that its caller never passes" has a test of its own.
+Rejected: drop the release exemption from D1 (a valid release would stay a finding every week); fetch every comment of the repository (far more reads than the records the check verifies)
+
 ## Items
 
 1. **Rule 6, one sentence at its end.** "The workflow gives `--comments` the Final record comments that `drift_audit.py --print-record-ids` names for the release commits of the window, each read with one `GET` of `issues/comments/<id>` and left out when it cannot be read (amendment 324)."
