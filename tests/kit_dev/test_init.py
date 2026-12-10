@@ -584,6 +584,8 @@ CI_STEP = re.compile(r"^\s*run:\s*((?:make -f agk\.mk|python scripts/agk/)[^\n]*
 
 
 BLOCK_STEP = re.compile(r"^\s*((?:make -f agk\.mk|python scripts/agk/)[^\n]*?)\s*$", re.M)
+# The fetch helper is a read of GitHub, not a check (brief #2436 answer 1): a project never runs it.
+FETCH = "python scripts/agk/gh_get.py"
 
 
 def ci_steps(root: Path) -> list[str]:
@@ -595,11 +597,12 @@ def ci_steps(root: Path) -> list[str]:
     for block in re.split(r"(?m)^      - ", text):
         if "hashFiles('kit/agk-kit.mk') != ''" in block and not kit:
             continue
-        found = CI_STEP.findall(block)
+        found = [s for s in CI_STEP.findall(block) if not s.startswith(FETCH)]
         if not found and "run: |\n" in block and 'if [ "$EVENT" = pull_request ]' in block:
             # brief #1166 (ADR-0496): a `run: |` step that picks its options by event; a pull
             # request (the event `run_ci` saves comments for) runs its first command
-            found = BLOCK_STEP.findall(block.split("run: |\n", 1)[1])[:1]
+            lines = BLOCK_STEP.findall(block.split("run: |\n", 1)[1])
+            found = [s for s in lines if not s.startswith(FETCH)][:1]
         steps += found
     return steps
 
