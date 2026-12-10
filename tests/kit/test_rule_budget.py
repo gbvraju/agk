@@ -242,3 +242,17 @@ def test_req080_ac6_the_review_checklist_keeps_its_words_and_rules():
     assert line.split()[1:] == ["306", "12"]
     assert counts(text) == (306, 12)
     assert "Mocked internals?" in text
+
+
+def test_req066_the_steward_holds_the_brief_rule_within_its_budget():
+    """REQ-066 (brief #2402 answer 6): the filing line names tracing the code for every setting's
+    impact and the check that holds it, and the steward file keeps its words and rules."""
+    from rules import counts
+
+    text = (ROOT / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
+    budget = (ROOT / "config" / "rule-budget.txt").read_text(encoding="utf-8")
+    line = next(ln for ln in budget.splitlines() if ln.startswith(".claude/agents/steward.md "))
+    assert line.split()[1:] == ["1067", "0"]
+    assert counts(text) <= (1067, 0)
+    filing = next(x for x in text.splitlines() if "Before filing" in x)
+    assert "trace the code for every setting's impact (`check_brief.py`)" in filing

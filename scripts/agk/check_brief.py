@@ -53,6 +53,11 @@ Brief #1800 (ADR-0752): with `--root DIR` a brief that passes also shows its stu
 ...`), failures for a brief filed on or after `[flow] brief_study_fails_from` (brief #1815,
 ADR-0757): an event by the issue's `created_at`, a saved file by today's UTC date from
 `common.utc_day`.
+Brief #2402 (ADR-0993, amendment 305): with `--root DIR` a brief whose `Advances:` names a
+requirement, but a release, has one `Evidence (traced on main <sha>` line with a `- ` bullet naming
+a path, Answers items titled `Settings`, `Edge cases` and `Tests first`, and, as a root fix whose
+`before:` names two or more earlier fixes, `Fix type: redesign` or one `Not a redesign: <why>`;
+warnings, failures from `[flow] brief_practice_fails_from` (unset: warnings only, Q-2402-1).
 Brief #1813 (ADR-0756): `brief_result` is that whole reading, the one that `plan_intake.py
 publish`, the steward's filing, fixing and triage and the conductor's guard call too.
 Brief #1856 (ADR-0774, rule 4c): with a `[testing]` table, a brief whose `Touches:` does not name
@@ -845,6 +850,10 @@ def brief_result(
         return problems, []
     if root is None:
         return [], study + phrase_warnings(body)
+    fails, practice = brief_study.practice_result(body, root, today or utc_day(), filed)
+    if fails:  # brief #2402: Evidence, the three answers and the redesign line
+        return fails, []
+    study += practice
     fails, testing = testing_problems(body, root, today or utc_day(), filed)  # brief #1856
     if fails:
         return fails, []

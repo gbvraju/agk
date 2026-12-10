@@ -22,6 +22,24 @@ STUDY = (  # brief #1800: a passing --root brief shows its study (ADR-0752)
     "Prior: none: a test brief\nClass: a test brief; seen 0 (searched nothing)\n"
 )
 EXISTING = "Existing: none: `grep -rn thing scripts/` gives 0 matches\n"
+# Brief #2402 (ADR-0993): a passing --root brief that names a requirement carries the practice.
+EVIDENCE = "Evidence (traced on main 1a2b3c4d, read 2026-12-01):\n- `scripts/agk/x.py` reads.\n"
+TITLES = ("Settings", "Edge cases", "Tests first")
+
+
+def practice(body: str) -> str:
+    """The Evidence line before `Answers` and the three titled items after its last item."""
+    lines = body.splitlines(keepends=True)
+    head = next((i for i, x in enumerate(lines) if x.startswith("Answers")), None)
+    if head is None or "Evidence (" in body:
+        return body
+    last, end = 0, head + 1
+    while end < len(lines) and (lines[end][:1] in (" ", "") or lines[end][0].isdigit()):
+        if lines[end][0].isdigit():
+            last = int(lines[end].split(".", 1)[0])
+        end += 1
+    items = [f"{last + n}. **{name}.** x\n" for n, name in enumerate(TITLES, 1)]
+    return "".join([*lines[:head], EVIDENCE, *lines[head:end], *items, *lines[end:]])
 
 
 def check(tmp_path: Path, body: str | None, *extra: str):
@@ -30,6 +48,8 @@ def check(tmp_path: Path, body: str | None, *extra: str):
         body += STUDY
     if body is not None and "--root" in extra and "Existing:" not in body:
         body = body.replace("Answers", EXISTING + "Answers", 1)  # brief #2065: a project's line
+    if body is not None and "--root" in extra:
+        body = practice(body)
     if body is not None:
         (tmp_path / "brief.md").write_text(body, encoding="utf-8")
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
@@ -914,9 +934,7 @@ def test_req066_2143_the_check_runs_from_the_command_line(tmp_path):
 # --- brief #2198 (ADR-0911): a setting key a rule's list lacks, and setup.py's installs ----------
 
 KEYS_WHERE = "; change rule 3 by amendment (setting: config/spec-paths.txt)"
-KEY_2179 = (
-    "spec fit: a setting the Answers add is not a key SPEC-0055 rule 3 lists" + KEYS_WHERE
-)
+KEY_2179 = "spec fit: a setting the Answers add is not a key SPEC-0055 rule 3 lists" + KEYS_WHERE
 TOUCH_2179 = "Touches: scripts/agk/basics.py, scripts/agk/device_run.py, changelog.d/*\n"
 FIT_2179 = "Spec fit: SPEC-0055 rules 3, 4 and 10 within\n"
 TOUCH_2185 = "Touches: scripts/agk/setup.py, tests/kit/test_setup_example.py, changelog.d/*\n"
@@ -1007,3 +1025,32 @@ def test_req066_2198_a_priority_0_brief_is_held_only_for_a_change(tmp_path):
     root = governed_root(tmp_path, day="2026-11-30")
     body = keyed(TOUCH_2179, "`[proof.app.levels.device] flows`", FIT_2179)
     assert fit(body.replace("Priority: 1", "Priority: 0"), root, "2026-11-30T03:00:00Z") == ([], [])
+
+
+# --- the brief practice (brief #2402, ADR-0993; REQ-066) ----------------------------------------
+
+
+def test_req066_a_root_brief_without_the_practice_warns_naming_each_setting(tmp_path):
+    """REQ-066: before the day each missing part is one warning line naming its setting."""
+    root = requirements(tmp_path, "REQ-001", "REQ-002")
+    (root / "agk.toml").write_text('[flow]\nbrief_practice_fails_from = "2999-01-01"\n', "utf-8")
+    bare = GOOD + STUDY + "Evidence (none)\n"
+    out = check(tmp_path, bare.replace("Answers", EXISTING + "Answers", 1), "--root", str(root))
+    assert out.returncode == 0
+    warned = [x for x in out.stdout.splitlines() if x.startswith("warning: study: ")]
+    assert [x.rsplit("(setting: ", 1)[1] for x in warned] == [
+        "Evidence:)",
+        "Settings)",
+        "Edge cases)",
+        "Tests first)",
+    ]
+
+
+def test_req066_from_the_day_the_practice_fails_the_brief(tmp_path):
+    """REQ-066: on or after `[flow] brief_practice_fails_from` the first refusal is the brief's."""
+    root = requirements(tmp_path, "REQ-001", "REQ-002")
+    (root / "agk.toml").write_text('[flow]\nbrief_practice_fails_from = "2000-01-01"\n', "utf-8")
+    out = check(tmp_path, GOOD.replace("Answers", EVIDENCE + "Answers", 1), "--root", str(root))
+    assert out.returncode == 1
+    assert "Settings" in out.stdout and "1a2b3c4d" not in out.stdout
+    assert check(tmp_path, GOOD, "--root", str(root)).stdout.strip() == "ok brief"

@@ -61,7 +61,13 @@ import plan_names
 from common import CheckError, run, utf8_output
 from session import touches_of
 
-from config import BRIEF_PRIOR_WARNINGS, TABLE_KEYS, brief_prior_warnings, brief_study_fails_from
+from config import (
+    BRIEF_PRIOR_WARNINGS,
+    TABLE_KEYS,
+    brief_practice_fails_from,
+    brief_prior_warnings,
+    brief_study_fails_from,
+)
 
 NAME = "brief-study"
 USAGE = "usage: brief_study.py FILE --root DIR [--open-briefs FILE]"
@@ -802,6 +808,104 @@ def root_cause_open_problems(body: str, briefs: list[dict], number: int | None) 
     return []
 
 
+# Brief #2402 (ADR-0993, amendment 305): the brief-writing practice a kit brief follows.
+EVIDENCE = re.compile(r"Evidence \(traced on main ([0-9a-fA-F]{7,40})\b")
+PATH_WORD = re.compile(r"\w/\w")
+ANSWER_TITLE = re.compile(r"\d+\.\s+\*\*([^*]+?)\.?\*\*")
+PRACTICE_TITLES = ("Settings", "Edge cases", "Tests first")
+EARLIER_FIX = re.compile(r"#\d+|\bADR-\d{4}\b")
+NOT_REDESIGN = "Not a redesign:"
+NO_EVIDENCE = "study: no Evidence line traced on a main sha (setting: Evidence:)"
+REDESIGN = (
+    "study: a root fix after two or more earlier fixes is a redesign or says why not"
+    " (setting: Fix type:)"
+)
+
+
+def practice_held(lines: list[str]) -> bool:
+    """Answer 4: a brief whose `Advances:` names a requirement, but a release (its `Touches:`
+    names `CHANGELOG.md`); the router's red briefs, their pair and intakes name none."""
+    advances = _one(lines, "Advances:") or ""
+    touches = _one(lines, "Touches:") or ""
+    release = "CHANGELOG.md" in re.split(r"[,\s]+", touches)
+    return bool(re.search(r"\bREQ-\d+", advances)) and not release
+
+
+def evidence_problems(lines: list[str]) -> list[str]:
+    """Answer 1: one `Evidence (traced on main <sha>` line, then a `- ` bullet naming a path."""
+    found = [i for i, x in enumerate(lines) if x.startswith("Evidence (")]
+    if len(found) != 1 or not EVIDENCE.match(lines[found[0]]):
+        return [NO_EVIDENCE]
+    bullets = []
+    for line in lines[found[0] + 1 :]:
+        if line.strip() and not line.startswith(("- ", "  ")):
+            break
+        bullets.append(line)
+    if any(x.startswith("- ") and PATH_WORD.search(x) for x in bullets):
+        return []
+    return ["study: the Evidence line has no - bullet naming a path (setting: Evidence:)"]
+
+
+def answer_title_problems(body: str) -> list[str]:
+    """Answer 2: the Answers hold one item titled each of `PRACTICE_TITLES`, in any case."""
+    from check_brief import answers_text  # check_brief imports this module
+
+    titles = [
+        m[1].strip().lower()
+        for x in answers_text(body).splitlines()
+        if (m := ANSWER_TITLE.match(x.strip()))
+    ]
+    return [
+        f"study: the Answers need one item titled {name} (setting: {name})"
+        for name in PRACTICE_TITLES
+        if titles.count(name.lower()) != 1
+    ]
+
+
+def redesign_problems(lines: list[str]) -> list[str]:
+    """Answer 3 (Q-H6-1): a root fix whose `before:` names two or more `#n` or `ADR-` references
+    is `Fix type: redesign` or has one `Not a redesign: <why>` line of eight words or more."""
+    kind, _, _ = fix_of("\n".join(lines))
+    cause = _one(lines, "Root cause:")
+    match = ROOT_CAUSE.fullmatch(f"Root cause: {cause}") if cause else None
+    if kind != "root" or not match or len(set(EARLIER_FIX.findall(match[2]))) < 2:
+        return []
+    why = [x[len(NOT_REDESIGN) :].split() for x in lines if x.startswith(NOT_REDESIGN)]
+    if not why:
+        return [REDESIGN]
+    if len(why) != 1 or len(why[0]) < 8:
+        return [
+            "study: the Not a redesign: line gives fewer than eight words"
+            " (setting: Not a redesign:)"
+        ]
+    return []
+
+
+def practice_problems(body: str) -> list[str]:
+    """Answers 1 to 4: what a held brief breaks, by the setting and never a value."""
+    lines = [x.rstrip() for x in body.splitlines()]
+    if not practice_held(lines):
+        return []
+    out = evidence_problems(lines) + answer_title_problems(body)
+    return out + (redesign_problems(lines) if fix_brief(lines) else [])
+
+
+def practice_enforced(root: Path, today: str | None, filed: object = None) -> bool:
+    """Answer 5: failures for a brief filed on or after `[flow] brief_practice_fails_from`, judged
+    by its `created_at`, else by the caller's `today`; warnings before it or with none set."""
+    day = brief_practice_fails_from(root)
+    judged = filed_day(filed) or today
+    return day is not None and judged is not None and judged >= str(day)
+
+
+def practice_result(
+    body: str, root: Path, today: str | None, filed: object = None
+) -> tuple[list[str], list[str]]:
+    """(failures, warnings) of the practice, as `study_result` gives the study lines."""
+    found = practice_problems(body)
+    return (found, []) if found and practice_enforced(root, today, filed) else ([], found)
+
+
 def held(body: str) -> tuple[bool, bool]:
     """(held to the study at all, held to Impact and Wiring too): a `Priority: 0` brief, the
     router's red-branch brief among them, only to `Class:` and `Prior:` (brief #1815 answer 5)."""
@@ -821,8 +925,9 @@ def study_problems(body: str, root: Path) -> list[str]:
 
 def study_failures(body: str, root: Path, filed: object, today: str | None) -> list[str]:
     """Brief #1815 answer 4: the failures alone, for the plan's brief shape; nothing before the
-    day or with none set."""
-    return study_problems(body, root) if enforced(root, today, filed) else []
+    day or with none set; the practice's from its own day (brief #2402 answer 5)."""
+    found = study_problems(body, root) if enforced(root, today, filed) else []
+    return found + practice_result(body, root, today, filed)[0]  # brief #2402
 
 
 def study_result(

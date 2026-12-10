@@ -77,8 +77,14 @@ BRIEF = """Sentence: "A customer can empty the cart."
 
 Existing: none: `grep -rn cart src/` gives 0 matches
 
+Evidence (traced on main 1a2b3c4d, read 2026-12-01):
+- `src/cart.py` empties nothing yet.
+
 Answers:
 1. The cart empties.
+2. **Settings.** none read.
+3. **Edge cases.** an empty cart stays empty.
+4. **Tests first.** one test file.
 
 Advances: {req}
 Size: S

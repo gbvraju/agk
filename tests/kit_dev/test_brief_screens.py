@@ -46,8 +46,13 @@ def brief(touches: str, screens: str | None = None) -> str:
         "",
         "Existing: none: `grep -rn books src/` gives 0 matches",  # brief #2065
         "",
+        "Evidence (traced on main 1a2b3c4d, read 2026-12-01):",  # brief #2402
+        "- `src/books.py` lists nothing yet.",
         "Answers:",
         "1. The list shows the books.",
+        "2. **Settings.** none read.",
+        "3. **Edge cases.** an empty list.",
+        "4. **Tests first.** one test file.",
         "",
         "Advances: REQ-001",
         f"Touches: {touches}",

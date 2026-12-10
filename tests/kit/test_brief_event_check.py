@@ -22,10 +22,13 @@ STUDY = (  # brief #1800: a passing --root brief shows its study (ADR-0752)
     "Cost: none: a test brief\nTests: none: a test brief\nWiring: none: a test brief\n"
     "Prior: none: a test brief\nClass: a test brief; seen 0 (searched nothing)\n"
 )
+# Brief #2402 (ADR-0993): a brief naming a requirement carries the Evidence line and three answers.
+EVIDENCE = "Evidence (traced on main 1a2b3c4d, read 2026-12-01):\n- `scripts/agk/tool.py` reads.\n"
 GOOD = (
     f'Sentence: "{WORDS}"\n'
     "Existing: none: `grep -rn thing scripts/` gives 0 matches\n"
-    "Answers:\n1. one\n2. two\n"
+    + EVIDENCE
+    + "Answers:\n1. one\n2. two\n3. **Settings.** x\n4. **Edge cases.** x\n5. **Tests first.** x\n"
     "Size: S\nAdvances: REQ-001\nTouches: docs/**\nPriority: 1\n"
     "Contexts: kit (x); github (x); local (x); personal (x); stacks (x)\n" + STUDY
 )
