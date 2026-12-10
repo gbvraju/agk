@@ -1473,10 +1473,10 @@ def record(
                 "refused: a Triage draft for the owner names a recorded Draft brief id"
                 " (setting: the kind Draft brief)"
             ]
-    late, said = clock_problem(root, text, now or datetime.now(UTC))  # brief #2445 answer 2
+    late, skew = clock_problem(root, text, now or datetime.now(UTC))  # brief #2445 answer 2
     if late:
-        return 2, [*said, late]
-    warnings += said
+        return 2, [*skew, late]
+    warnings += skew
     from guard import scan_text
 
     from config import guard_patterns
