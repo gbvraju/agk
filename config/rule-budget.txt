@@ -13,7 +13,7 @@ config/session-rules.md 3500 38
 .claude/agents/drift-auditor.md 151 4
 .claude/agents/personal-reviewer.md 484 0
 .claude/agents/reader.md 89 0
-.claude/agents/reviewer.md 579 12
+.claude/agents/reviewer.md 577 12
 .claude/agents/shadow.md 1094 15
 .claude/agents/steward.md 1067 0
 config/review-checklist.md 306 12

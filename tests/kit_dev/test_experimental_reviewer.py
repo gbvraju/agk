@@ -174,6 +174,15 @@ def test_ac3_review_skill_says_experimental_and_stops_when_the_agent_is_absent()
     assert body.index("check that the project has") < body.index("review_context.py")
 
 
+def test_ac6_review_skill_shows_two_axes_and_stays_experimental():
+    """REQ-080 AC6 (SPEC-0073 rule 8; brief #2400): axes only for a reviewer that writes them."""
+    text = (KIT_ROOT / "skills" / "review" / "SKILL.md").read_text(encoding="utf-8")
+    assert "experimental" in text.lower() and "never a gate" in text
+    assert "--axes" in text and "`Standards:`" in text and "`Spec:`" in text
+    out = text.rsplit("\n5. ", 1)[1]
+    assert out.index("Standards") < out.index("Spec")
+
+
 def test_ac3_readme_has_the_experimental_heading_the_result_and_the_link():
     """REQ-013 AC3: ADR-0020 decision 6."""
     readme = (KIT_ROOT / "docs" / "guides" / "reference.md").read_text(encoding="utf-8")

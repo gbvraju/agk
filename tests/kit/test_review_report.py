@@ -220,3 +220,156 @@ def test_ac2_validator_uses_only_the_standard_library_and_no_network():
             names.add(node.module.split(".")[0])
     assert not names & {"subprocess", "socket", "urllib", "http", "requests", "ssl"}
     assert names <= set(sys.stdlib_module_names) | {"common"}
+
+
+# --- two axes: the spec and the standards (SPEC-0073 rule 8; brief #2400, ADR-0991) -------------
+
+AXES_CONTEXT = """# Review context
+
+Truncated: no
+
+## Diff
+
+### scripts/agk/tool.py:H1 (old 1,1 new 1,1)
+
+## Referenced specs and ADRs
+
+### docs/adr/0001-demo.md
+
+~~~~markdown
+1. Decision one.
+~~~~
+
+## Standards
+
+### docs/standards.md
+
+~~~~markdown
+# Coding standards
+## Naming
+Names are plain words.
+~~~~
+"""
+
+TOML_STANDARDS = """## Standards
+
+### config/standards.toml
+
+~~~~toml
+[[standards]]
+stack = "python-pip"
+lint = "python-lint"
+~~~~
+"""
+
+
+def axes(spec=None, standards=None, verdict="fix list", order=("Standards", "Spec")):
+    """A two-axis report: each heading, then its own numbered findings or `none`."""
+    parts = {"Spec": spec, "Standards": standards}
+    out = [f"Verdict: {verdict}", "Context truncated: no", ""]
+    for name in order:
+        items = parts[name]
+        out.append(f"{name}:" if items else f"{name}: none")
+        out += [finding(n=i + 1, **kw) for i, kw in enumerate(items or [])]
+        out.append("")
+    return "\n".join(out)
+
+
+def validate_axes(tmp_path, text, context_text=AXES_CONTEXT, *flags):
+    ctx_path = tmp_path / "axes-context.md"
+    ctx_path.write_text(context_text, encoding="utf-8")
+    rep = tmp_path / "report.md"
+    rep.write_text(text, encoding="utf-8")
+    return subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(VALIDATOR), *flags, "--context", str(ctx_path), "--report", str(rep)],
+        capture_output=True, text=True, env=clean_env(),
+    )  # fmt: skip
+
+
+def test_ac6_a_two_axis_report_passes_and_counts_both_axes(tmp_path):
+    """REQ-080 AC6: the review output reads the spec and the standards as two axes."""
+    text = axes(spec=[{"rule": "ADR-0001 decision 1"}],
+                standards=[{"rule": "docs/standards.md section Naming"}])  # fmt: skip
+    proc = validate_axes(tmp_path, text, AXES_CONTEXT, "--axes")
+    assert proc.returncode == 0, proc.stdout
+    assert "<!-- agk-review: verdict=fix list findings=2 truncated=false -->" in proc.stdout
+
+
+def test_ac6_either_heading_order_and_both_none_with_cleared(tmp_path):
+    """REQ-080 AC6: `none` when an axis is empty; the order of the two headings is free."""
+    text = axes(verdict="cleared", order=("Spec", "Standards"))
+    proc = validate_axes(tmp_path, text, AXES_CONTEXT, "--axes")
+    assert proc.returncode == 0, proc.stdout
+    assert "findings=0" in proc.stdout
+
+
+def test_ac6_a_standards_finding_cites_a_key_of_config_standards_toml(tmp_path):
+    """REQ-080 AC6: the composed stack table is the standards file when the product has none."""
+    context_text = AXES_CONTEXT.split("## Standards", 1)[0] + TOML_STANDARDS
+    good = axes(standards=[{"rule": "config/standards.toml key lint"}])
+    assert validate_axes(tmp_path, good, context_text, "--axes").returncode == 0
+    bad = axes(standards=[{"rule": "config/standards.toml key format"}])
+    proc = validate_axes(tmp_path, bad, context_text, "--axes")
+    assert "FAIL review-report: Standards finding 1 field Rule:" in proc.stdout
+
+
+@pytest.mark.parametrize("rule", ["docs/standards.md section Spacing", "docs/standards.md",
+                                  "ADR-0001 decision 1", "style"])  # fmt: skip
+def test_ac6_a_standards_finding_that_cites_no_standard_is_refused(tmp_path, rule):
+    """REQ-080 AC6: a standards finding cites the standards file, never a spec rule or nothing."""
+    proc = validate_axes(tmp_path, axes(standards=[{"rule": rule}]), AXES_CONTEXT, "--axes")
+    assert proc.returncode == 1
+    assert (
+        "Standards finding 1 field Rule: does not resolve to a standard in the context"
+        in proc.stdout
+    )
+    assert CONTENT_MARK not in proc.stdout
+
+
+def test_ac6_a_spec_finding_cannot_cite_the_standards_file(tmp_path):
+    """REQ-080 AC6: the two lists are never mixed."""
+    text = axes(spec=[{"rule": "docs/standards.md section Naming"}])
+    proc = validate_axes(tmp_path, text, AXES_CONTEXT, "--axes")
+    assert proc.returncode == 1
+    assert "Spec finding 1 field Rule: does not resolve to a rule in the context" in proc.stdout
+
+
+@pytest.mark.parametrize("missing", ["Spec", "Standards"])
+def test_ac6_a_report_missing_a_heading_is_refused_naming_it(tmp_path, missing):
+    """REQ-080 AC6: a refusal names the heading, never a value."""
+    keep = "Standards" if missing == "Spec" else "Spec"
+    text = axes(
+        order=(keep,),
+        **{
+            keep.lower(): [
+                {
+                    "rule": "ADR-0001 decision 1"
+                    if keep == "Spec"
+                    else "docs/standards.md section Naming"
+                }
+            ]
+        },
+    )
+    proc = validate_axes(tmp_path, text, AXES_CONTEXT, "--axes")
+    assert proc.returncode == 1
+    assert f"FAIL review-report: axes: the '{missing}:' heading is missing" in proc.stdout
+    assert CONTENT_MARK not in proc.stdout
+
+
+def test_ac6_a_one_list_report_is_refused_only_when_axes_are_asked(tmp_path):
+    """REQ-080 AC6: a pinned reviewer that writes one list still passes without `--axes`."""
+    old = report()
+    assert validate_axes(tmp_path, old).returncode == 0
+    proc = validate_axes(tmp_path, old, AXES_CONTEXT, "--axes")
+    assert proc.returncode == 1
+    assert "axes: the 'Spec:' heading is missing" in proc.stdout
+
+
+def test_ac6_a_heading_twice_or_a_finding_before_the_headings_is_refused(tmp_path):
+    """REQ-080 AC6: each axis is one list."""
+    twice = axes(spec=[{"rule": "ADR-0001 decision 1"}]) + "Spec: none\n"
+    proc = validate_axes(tmp_path, twice, AXES_CONTEXT, "--axes")
+    assert "axes: the 'Spec:' heading appears twice" in proc.stdout
+    before = report() + "\nSpec: none\nStandards: none\n"
+    proc = validate_axes(tmp_path, before, AXES_CONTEXT, "--axes")
+    assert "axes: a finding comes before the 'Spec:' and 'Standards:' headings" in proc.stdout
