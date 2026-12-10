@@ -6,7 +6,7 @@
 - Related: ADR-0314, ADR-0531, ADR-0596, ADR-0611, ADR-0186, ADR-0505, SPEC-0048, SPEC-0071, brief #2427, brief #687, plan #661
 - Requirements: REQ-055
 
-Protected classes: `agk.mk`, `agk.toml`, `scripts/agk/`, `.claude/`, `tests/kit/`, `.github/`
+Protected classes: `agk.mk`, `agk.toml`, `scripts/agk/`, `.claude/`, `tests/kit/`, `tests/kit_dev/`, `.github/`
 
 ## Context
 
@@ -38,7 +38,11 @@ change has its own ADR.
    `.agk/workflow-proposals/governance.yml` and the owner applies it with `/agk:workflow-apply` (ADR-0505).
 5. **The test map.** The kit's `agk.toml` `[[testing.map]]` entries of `governance_map.py` and `kit_root.py` gain the
    test files that now exercise them, and the stop hook gets its own entry; nothing else in `agk.toml` changes.
-6. **The class stays closed.** A kit test holds that every `front_door.py` subcommand that takes only files and a date
+6. **The workflow's own tests.** `tests/kit/test_workflow.py`, `tests/kit/test_ci_saving.py` and
+   `tests/kit_dev/test_init.py`, which read the governance workflow's steps, count the three new steps. `test_init.py`
+   runs each step without a shell, so it puts the run's UTC date where the step has `"$(date -u +%F)"`, as the
+   runner's shell does (the conductor's fix list on #2442).
+7. **The class stays closed.** A kit test holds that every `front_door.py` subcommand that takes only files and a date
    (`check-discovery`, `check-research`, `check-design`) is in `CHECKS`.
 
 No new setting. `paused`, `[flow] stop_check`, `[kit] layout`, `execution`, `[personal]`, `[quality]` and
