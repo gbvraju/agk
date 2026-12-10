@@ -53,6 +53,7 @@ def state(comments: list[dict], on: bool | None, settles: dict | None = None) ->
 
 
 def test_req066_a_settled_line_closes_the_ask_with_the_setting_on():
+    """REQ-066 (brief #1957, ADR-0813): with the setting on a settled line closes the ask."""
     assert state([asked(), cleared(), settled()], True) == "agk:merge-ready"
 
 

@@ -32,7 +32,8 @@ def stray(root) -> list[str]:
 def requirements(*criteria: str) -> str:
     """A requirements file of one requirement, number 001, with CRITERIA."""
     acceptance = "; ".join(f"{ac} holds" for ac in criteria)
-    return f"# Requirements\n\n### {REQ}001 — One\n\n- Acceptance: {acceptance}\n- Status: planned\n"
+    head = f"# Requirements\n\n### {REQ}001 — One\n\n"
+    return f"{head}- Acceptance: {acceptance}\n- Status: planned\n"
 
 
 def test_the_guard_finds_a_stray_marker_and_an_untagged_file(tmp_path):
@@ -40,7 +41,8 @@ def test_the_guard_finds_a_stray_marker_and_an_untagged_file(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "requirements.md").write_text(requirements("AC1"), encoding="utf-8")
     (tmp_path / "tests").mkdir()
-    tagged = f'def test_a():\n    """{REQ}001 AC1: kept."""\n\n\ndef test_b():\n    """{REQ}001 AC7"""\n'
+    first = f'def test_a():\n    """{REQ}001 AC1: kept."""\n\n\n'
+    tagged = f'{first}def test_b():\n    """{REQ}001 AC7"""\n'
     (tmp_path / "tests" / "test_tagged.py").write_text(tagged, encoding="utf-8")
     (tmp_path / "tests" / "test_bare.py").write_text("def test_c():\n    pass\n", encoding="utf-8")
     assert stray(tmp_path) == ["tests/test_tagged.py:6"]

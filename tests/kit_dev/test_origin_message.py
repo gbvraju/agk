@@ -28,7 +28,7 @@ def started(request):
 
 
 def test_fix5_intake_ids_without_origin_says_the_remote_cannot_be_read(repo):
-    """Issue #156 fix 5: no `origin` (the default ref is `origin/main`)."""
+    """REQ-009 (ADR-0092), issue #156 fix 5: no `origin` (the default ref is `origin/main`)."""
     proc = intake_run(repo, "ids", "--sentence", SENTENCE)
     assert proc.returncode == 1
     assert proc.stdout == f"FAIL intake: origin/main {TAIL}\n", proc.stdout

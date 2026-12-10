@@ -24,6 +24,8 @@ sys.path.insert(0, str(SCRIPTS))
 import personal  # noqa: E402
 import personal_state as ps  # noqa: E402
 
+# A fixture marker is built from parts, so no test file holds a stray marker (brief #2441).
+REQ = "REQ-"
 PERSON = "member-example-1"
 SHA = "a" * 40
 AT = "2026-11-18T04:00:00Z"
@@ -105,7 +107,7 @@ def sidecar(path: Path, note: str = NOTE) -> Path:
     (path / "records/notes").mkdir(parents=True, exist_ok=True)
     (path / "records/notes/monday.md").write_text(note, encoding="utf-8")
     (path / "test-map.toml").write_text(
-        '"REQ-101 AC1" = ["tests/test_cart.py::test_empty", "tests/test_gone.py::test_x"]\n',
+        f'"{REQ}101 AC1" = ["tests/test_cart.py::test_empty", "tests/test_gone.py::test_x"]\n',
         encoding="utf-8",
     )
     comments = [confirmation("SPEC-0001", "Approve"), confirmation("ADR-0001", "Accept")]
@@ -234,7 +236,7 @@ def test_req_048_ac7_export_proposes_test_markers_on_a_second_branch(tmp_path, m
     code, out = export(side, target, "--write", monkeypatch=monkeypatch)
     assert code == 0, out
     tests = at(target, personal.EXPORT_BRANCH + "-tests", "tests/test_cart.py")
-    assert tests.splitlines()[0] == "# REQ-102 AC1"
+    assert tests.splitlines()[0] == f"# {REQ}102 AC1"
     assert tests.splitlines()[1] == "def test_empty():"
     assert at(target, "main", "tests/test_cart.py") == TEST_FILE.rstrip("\n")
     mapping = json.loads(at(target, personal.EXPORT_BRANCH, "docs/runs/export-map.json"))

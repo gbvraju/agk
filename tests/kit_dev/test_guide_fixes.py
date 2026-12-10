@@ -20,7 +20,8 @@ def part(text: str, start: str, end: str) -> str:
 
 
 def test_fix1_before_you_start_says_which_steps_need_gh_logged_in():
-    """Issue #156 fix 1: steps 5 and 11 and the doctor's remote checks, not 3, 4, 6 and 7."""
+    """REQ-009 (ADR-0092), issue #156 fix 1: steps 5 and 11 and the doctor's remote checks, not 3,
+    4, 6 and 7."""
     text = part(guide(), "## Before you start", "## Step 1.")
     assert "Steps 5 and 11 and the remote checks of the doctor need `gh` logged in" in text
     assert "steps 3, 4, 6 and 7 do not" in text
