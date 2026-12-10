@@ -7,11 +7,13 @@
 Standard library only; no network, no `gh`, no writes. The document goes to stdout: the PR body,
 the numbered hunks of the diff from the merge base to the work tree, the full current text of every
 changed file, the advanced requirements, the protected classes touched, the referenced specs and
-ADRs, the principles and the operating rules of CLAUDE.md. The same inputs give the same bytes.
+ADRs, the principles, the operating rules of CLAUDE.md and the product's coding standards (SPEC-0073
+rule 8, ADR-0991). The same inputs give the same bytes.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tomllib
@@ -45,6 +47,7 @@ PROTECTED = "config/protected-paths.txt"
 REQUIREMENTS = "docs/requirements.md"
 PRINCIPLES = "constitution/principles.md"
 OPERATING_RULES = "CLAUDE.md"
+PRODUCT_STANDARDS = "docs/standards.md"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 DIFF_HEADER = re.compile(r"^diff --git a/(.*) b/(.*)$")
 SPEC_ID = re.compile(r"SPEC-(\d{4})")
@@ -338,6 +341,44 @@ def text_section(text: str | None, limit: int) -> tuple[list[str], bool]:
     return [*fenced(shown), *budget.marker()], bool(budget.omitted)
 
 
+def stack_standards(root: Path) -> tuple[str, list[dict]]:
+    """The stack table's path and the chosen stack's entries (`check_playbooks`, ADR-0817); none
+    when no stack is chosen or the table cannot be read (the review is advisory, never refused)."""
+    try:
+        import check_playbooks  # noqa: PLC0415 - only when the product has no standards file
+
+        return check_playbooks.STANDARDS, check_playbooks.stack_entries(root)
+    except Exception:  # noqa: BLE001 - a missing or refused table reads as no standard
+        return "", []
+
+
+def toml_lines(entries: list[dict]) -> list[str]:
+    """Each entry as a `[[standards]]` table, one `key = value` line per key, in sorted order."""
+    out: list[str] = []
+    for entry in entries:
+        out += [
+            "[[standards]]",
+            *(f"{k} = {json.dumps(entry[k], sort_keys=True)}" for k in sorted(entry)),
+        ]
+    return out
+
+
+def standards_section(root: Path, limit: int) -> tuple[list[str], bool]:
+    """SPEC-0073 rule 8 (ADR-0991 decision 1): the first of the product's own `docs/standards.md`
+    and the chosen stack's entries of the stack table, cut to the budget; else `none yet`."""
+    text = read_text(root, PRODUCT_STANDARDS)
+    if text is not None:
+        path, lines, info = PRODUCT_STANDARDS, text.splitlines(), "markdown"
+    else:
+        path, entries = stack_standards(root)
+        lines, info = toml_lines(entries), "toml"
+        if not lines:
+            return ["none yet"], False
+    budget = Budget(limit)
+    shown = budget.take(lines)
+    return [f"### {path}", "", *fenced(shown, info), *budget.marker()], bool(budget.omitted)
+
+
 # --- main -------------------------------------------------------------------------------------
 
 
@@ -389,8 +430,19 @@ def assemble(root: Path, cli_base: str | None, body: str) -> str:
     rule_lines, cut_rules = text_section(rules, other)
     files_lines, cut_files = changed_files_section(root, changed, other)
     body_lines, cut_body = text_section(body, other)
+    standard_lines, cut_standards = standards_section(root, other)
 
-    truncated = any((cut_diff, cut_files, cut_reqs, cut_docs, cut_principles, cut_rules, cut_body))
+    cuts = (
+        cut_diff,
+        cut_files,
+        cut_reqs,
+        cut_docs,
+        cut_principles,
+        cut_rules,
+        cut_body,
+        cut_standards,
+    )
+    truncated = any(cuts)
     out = ["# Review context", "", f"Truncated: {'yes' if truncated else 'no'}", ""]
     for title, lines in (
         ("Context problems", [f"- {p}" for p in problems] or ["- none"]),
@@ -402,6 +454,7 @@ def assemble(root: Path, cli_base: str | None, body: str) -> str:
         ("Referenced specs and ADRs", docs_lines),
         ("Principles", principle_lines),
         ("Operating rules", rule_lines),
+        ("Standards", standard_lines),
     ):
         out += [f"## {title}", "", *lines, ""]
     return "\n".join(out)

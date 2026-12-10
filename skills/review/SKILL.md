@@ -32,7 +32,11 @@ Before anything else, check that the project has `.claude/agents/reviewer.md`. I
 4. Validate the report:
 
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/check_review_report.py" --context review-context.md --report report.md
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/check_review_report.py" --axes --context review-context.md --report report.md
    ```
 
-5. Show the verdict and the findings. Do not post them anywhere and do not act on them.
+   Leave out `--axes` when the project's `.claude/agents/reviewer.md` has no `Standards:` line (an older reviewer that
+   writes one list).
+5. Show the verdict, then the two axes as the report names them: the `Standards:` findings, against the product's
+   coding standards, then the `Spec:` findings, against the Approved text. Do not post them anywhere and do not act on
+   them.

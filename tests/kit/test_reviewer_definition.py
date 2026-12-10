@@ -70,3 +70,13 @@ def test_ac3_reviewer_scope_stays_with_approved_text():
     assert "only rules stated in approved text" in low
     assert "no style opinions and no speculation about intent" in low
     assert "claude.md is context, not a source of rules to cite" in low
+
+
+def test_ac6_reviewer_reports_two_axes_the_standards_first():
+    """REQ-080 AC6 (SPEC-0073 rule 8; brief #2400): two named axes, the standards first."""
+    _, body = frontmatter_and_body()
+    block = body.split("```", 2)[1]
+    assert block.index("Standards:") < block.index("Spec:")
+    low = " ".join(body.lower().split())
+    assert "standards section" in low and "`Standards: none` or `Spec: none`" in body
+    assert "docs/standards.md section" in body and "config/standards.toml key" in body
