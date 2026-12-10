@@ -210,6 +210,7 @@ import config
 
 BUILDS_LINE = re.compile(r"Builds: (.+)")
 BUILD_ITEM = re.compile(r"\(([A-Za-z0-9._-]+)\)\s*(.*)")
+BUILD_BODY_LINE = re.compile(r"Build: \(([A-Za-z0-9._-]+)\)")  # brief #2448 answer 1
 KIND_LINE = re.compile(r"Kind: (.+)")  # SPEC-0038 rule 8, Q-S0038-8: one kind of `brief_order`
 HEAVY_LOCK = "a builder runs each under lock.py run --name heavy"
 INDEPENDENT = "independent:"
@@ -1011,15 +1012,45 @@ def builds_of(body: str) -> list[tuple[str, bool]]:
     return []
 
 
-def names_build(pr: dict, number: int, name: str) -> bool:
-    """A pull request whose title says `brief #<n> build (<x>)`, as every builder title does.
-
-    The build a pull request delivers is read from its title only, never from free text: a body
-    that says "build (b) is not in this pull request" must not mark build (b) done."""
+def title_names(pr: dict, number: int, name: str) -> bool:
+    """A title that says `brief #<n> build (<x>)`, as every builder title does."""
     title = str(pr.get("title") or "")
     return (
         re.search(rf"brief #{number} build \({re.escape(name)}\)", title, re.IGNORECASE) is not None
     )
+
+
+def title_names_any(pr: dict, number: int) -> bool:
+    """A title that says `brief #<n> build <x>` or `build (<x>)` for some build."""
+    title = str(pr.get("title") or "")
+    return re.search(rf"brief #{number} build \(?[A-Za-z0-9._-]+\)?", title, re.I) is not None
+
+
+def line_build(pr: dict, number: int) -> str | None:
+    """The `<x>` of the one body line `Build: (<x>)` of a pull request with `Brief: #<number>`,
+    read outside fenced code (brief #2448 answer 1); two `Build:` lines, or one of another form,
+    name none. Free text is never read."""
+    if brief_number(pr) != number:
+        return None
+    fenced, found = False, []
+    for line in str(pr.get("body") or "").splitlines():
+        text = line.strip()
+        if text.startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and line.startswith("Build:"):
+            found.append(BUILD_BODY_LINE.fullmatch(line.rstrip()))
+    return found[0].group(1) if len(found) == 1 and found[0] else None
+
+
+def names_build(pr: dict, number: int, name: str) -> bool:
+    """A pull request whose title says `brief #<n> build (<x>)`, or, when its title names no
+    build, whose one body line `Build: (<x>)` names it (brief #2448): the title wins.
+
+    Never read from free text: a body that says "build (b) is not in this pull request" must not
+    mark build (b) done."""
+    if title_names_any(pr, number):
+        return title_names(pr, number, name)
+    return line_build(pr, number) == name
 
 
 def moved_on(s: Survey, number: int, take: tuple) -> bool:
@@ -1034,23 +1065,36 @@ def moved_on(s: Survey, number: int, take: tuple) -> bool:
 
 
 def names_any_build(pr: dict, number: int) -> bool:
-    """A title that says `brief #<n> build <x>` or `build (<x>)` for some build."""
-    title = str(pr.get("title") or "")
-    return re.search(rf"brief #{number} build \(?[A-Za-z0-9._-]+\)?", title, re.I) is not None
+    """A title that names some build of brief `<n>`, or one body line `Build: (<x>)`."""
+    return title_names_any(pr, number) or line_build(pr, number) is not None
 
 
 def fits(pr: dict, number: int, take: tuple) -> bool:
     """A pull request that may be the work of a take: it has `Brief: #<n>`, and the take is of the
-    whole brief, or its title names the take's build, with or without the brackets, or no build.
-    A title that names another build is another session's work (brief #330 answer 2)."""
+    whole brief, or its title (else its line `Build: (<x>)`) names the take's build, with or
+    without the brackets, or no build. A pull request that names another build is another
+    session's work (brief #330 answer 2)."""
     if brief_number(pr) != number:
         return False
     build = take[6] if len(take) > 6 else take[5]
     if build is None or not names_any_build(pr, number):
         return True
+    if not title_names_any(pr, number):
+        return line_build(pr, number) == build
     title = str(pr.get("title") or "")
     pattern = rf"brief #{number} build \(?{re.escape(build)}\)?(?![A-Za-z0-9._-])"
     return re.search(pattern, title, re.I) is not None
+
+
+def unnamed_build(pr: dict, number: int, builds: list[tuple[str, bool]]) -> bool:
+    """A merged pull request of brief `<n>` that names none of its builds, or whose title and
+    line `Build: (<x>)` name different builds (brief #2448 answers 3 and 6)."""
+    if brief_number(pr) != number or not pr.get("merged_at"):
+        return False
+    if not any(names_build(pr, number, n) for n, _ in builds):
+        return True
+    line = line_build(pr, number)
+    return line is not None and title_names_any(pr, number) and not title_names(pr, number, line)
 
 
 POST_LINE = re.compile(r"(?:Progress|Report|Request):")
@@ -1213,13 +1257,23 @@ def next_build(s: Survey, brief: dict) -> tuple[str | None, list[dict], str | No
     merged = {
         n for n, _ in builds if any(p.get("merged_at") and names_build(p, number, n) for p in s.prs)
     }
+    seen = list(s.prs)
     if s.recent and len(merged) < len(builds) and all_takes(s.comments.get(number) or []):
         older = history_of(s, number)  # ADR-0529 decision 4: a build merged before the window
+        seen += older
         merged |= {
             n
             for n, _ in builds
             if any(p.get("merged_at") and names_build(p, number, n) for p in older)
         }
+    pending = [n for n, _ in builds if n not in merged]
+    if pending and (odd := next((p for p in seen if unnamed_build(p, number, builds)), None)):
+        text = (  # brief #2448 answer 3: said, never counted on a guess
+            f"#{odd.get('number')} merged for brief #{number} names no build; add Build: (<x>) "
+            "to its body or its title (setting: Build:)"
+        )
+        wait = {"brief": number, "build": pending[0], "unnamed_build": odd.get("number")}
+        return None, [{**wait, "why": text}], None
     if whole := next((t for t in takes if t[5] is None), None):
         pending = [n for n, _ in builds if n not in merged]
         if not pending:
@@ -1324,7 +1378,7 @@ def read_gone(root, s: Survey, now: datetime | None = None) -> None:
 
 def wait_text(w: dict) -> str:
     """Why a brief waits, in the words of the plan and of the skips of `next` (brief #345)."""
-    if "held_by" in w or "waits_for_build" in w or "fixed_by" in w or "cycle" in w:
+    if any(k in w for k in ("held_by", "waits_for_build", "unnamed_build", "fixed_by", "cycle")):
         return str(w["why"])
     if "question" in w:  # brief #1196 answer 3
         why = "" if w["why"] == QUESTION_OPEN else f" ({w['why']})"
