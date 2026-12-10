@@ -132,7 +132,8 @@ def test_req066_the_refusal_names_the_pull_request_that_adds_the_file(root):
 def test_req066_an_amendment_asked_where_the_file_is_carried_stands(root, status):
     """REQ-066 AC1: answer 1, the target adds or changes the amendment file."""
     base, gh, _ = root
-    gh.files = [{"filename": "README.md", "status": "modified"}, {"filename": FILE, "status": status}]
+    gh.files = [{"filename": "README.md", "status": "modified"}]
+    gh.files.append({"filename": FILE, "status": status})
     code, lines = ask(base, AMEND)
     assert code == 0 and "asked on #7" in lines, lines
 
@@ -196,20 +197,22 @@ def test_req066_a_spec_approval_under_an_open_fix_list_is_refused(root):
 
 
 @pytest.mark.parametrize(
-    "body,login",
+    "comments",
     [
-        (f"Verdict: cleared {HEAD[:12]}\n\nAll good.", "boss"),
-        (f"Verdict: fix list {'b' * 12}\n\n1. An older head.", "boss"),
-        (f"Verdict: fix list {HEAD[:12]}\n\n1. Not a listed author.", "stranger"),
-        (f"Verdict: fix list {HEAD[:12]}\n\nNothing numbered.", "boss"),
+        [  # the fix list answered by a newer cleared verdict
+            comment(f"Verdict: fix list {HEAD[:12]}\n\n1. Fixed later."),
+            comment(f"Verdict: cleared {HEAD[:12]}\n\nAll good.", cid=2),
+        ],
+        [comment(f"Verdict: fix list {'b' * 12}\n\n1. An older head.")],
+        [comment(f"Verdict: fix list {HEAD[:12]}\n\n1. Not a listed author.", "stranger")],
+        [comment(f"Verdict: fix list {HEAD[:12]}\n\nNothing numbered.")],
+        [],
     ],
 )
-def test_req066_a_spec_approval_stands_without_an_open_fix_list(root, body, login):
-    """REQ-066 AC1: answer 3, a cleared verdict, an older head, an unlisted author, no items."""
+def test_req066_a_spec_approval_stands_without_an_open_fix_list(root, comments):
+    """REQ-066 AC1: answer 3, a cleared verdict, an older head, unlisted author, no item or none."""
     base, gh, _ = root
-    gh.comments = [comment(f"Verdict: fix list {HEAD[:12]}\n\n1. Fixed later."), comment(body, login, 2)]
-    if login == "stranger" or "Nothing" in body:
-        gh.comments = gh.comments[1:]
+    gh.comments = comments
     code, lines = ask(base, SPEC)
     assert code == 0, lines
 
@@ -253,7 +256,8 @@ def test_req066_personal_mode_reads_nothing(root, monkeypatch):
     )
     assert code == 0, lines
     assert gh.calls == []
-    assert lines.count("note: the place of the line is not read here (setting: personal.forge)") == 1
+    note = "note: the place of the line is not read here (setting: personal.forge)"
+    assert lines.count(note) == 1
 
 
 def test_req066_every_line_form_names_its_place_rule():
@@ -261,3 +265,28 @@ def test_req066_every_line_form_names_its_place_rule():
     forms = {form for form, _ in (*steward_owner.POSTED, *steward_owner.PRINTED)}
     assert forms <= set(steward_owner.PLACE)
     assert all(isinstance(v, str) and v for v in steward_owner.PLACE.values())
+
+
+def test_req066_the_duplicate_check_reads_local_git_only(tmp_path):
+    """REQ-066 AC1: answer 2, a fetched head's added files from its merge base; an unfetched head
+    is None (a temporary repository, no network)."""
+    def git(*args: str) -> str:
+        who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+        done = steward_owner.git_out(tmp_path, *who, *args)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "README.md").write_text("x\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    git("update-ref", "refs/remotes/origin/main", git("rev-parse", "HEAD"))
+    (tmp_path / "docs" / "runs").mkdir(parents=True)
+    (tmp_path / FILE).write_text("1. x\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("y\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "amendment")
+    pull = {"head": {"sha": git("rev-parse", "HEAD")}, "base": {"ref": "main"}}
+    assert steward_owner.head_adds(tmp_path, pull) == [FILE]
+    unfetched = {"head": {"sha": "e" * 40}, "base": {"ref": "main"}}
+    assert steward_owner.head_adds(tmp_path, unfetched) is None
