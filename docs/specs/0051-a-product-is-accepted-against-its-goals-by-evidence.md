@@ -86,7 +86,7 @@ Each is a point the brief leaves open; the reading after it is the most conserva
 
 ## Contexts
 
-- kit: `scripts/agk/check_acceptance.py` checks each `docs/acceptance/<slug>.md`, prints `status` and `draft` and reads the yes through `reviewers.py`; the `accept` skill writes a record from `draft` (rules 3 to 7)
+- kit: `scripts/agk/check_acceptance.py` checks each `docs/acceptance/<slug>.md`, prints `status` and `draft` and reads the yes through `reviewers.py`, and the `accept` skill writes a record from `draft` (rules 3 to 7)
 - github: the owner's `Approve: acceptance <slug> <head>` is a comment on the record's pull request, and in solo mode with one person the steward's post of the person's recorded chat yes counts as that line (rule 6)
 - local: the same commands run in `make governance` and `prepush.py`, files and git only, with the saved comments passed by `--comments` (rules 5 and 6)
 - personal: the record and the check work on the sidecar, the yes is printed for the person and never posted, and no forge call is made (rules 6 and 10)

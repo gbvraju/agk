@@ -6,7 +6,7 @@
 - Related: ADR-0340, ADR-0908, ADR-0703, SPEC-0051, SPEC-0062, SPEC-0032, REQ-058, brief #2420, brief #903, plan #661
 - Requirements: REQ-058
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `skills/`, `.claude/`, `agk.toml`, `docs/specs/`, `docs/runs/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `tests/kit_dev/`, `skills/`, `.claude/`, `agk.toml`, `docs/specs/`, `docs/runs/`
 
 ## Context
 

@@ -7,6 +7,14 @@ ADR-1005 (brief #2420), which stays `Proposed` for the maintainers' decision. Th
 
 The sentence (brief #2420), quoted as data: "A builder writes a problem's acceptance record with the `accept` skill from `check_acceptance.py draft`, and the steward asks the owner the one plain question and, on a recorded yes in solo mode, posts `Approve: acceptance <slug> <head>`, which the check then counts."
 
+## Approach
+
+Follows: ADR-0908 and session rule 29's aside (the solo steward's post of a recorded chat yes counts for every other
+approval), SPEC-0062 rule 13 and SPEC-0051 rules 3 and 6.
+Lasting because: a solo project then has one approval path for every line, and an accepted record's yes is read once,
+on the pull request that accepted it, not again on every later run.
+Rejected: a second, acceptance-only confirmation for solo projects (two paths for one person's yes)
+
 ## Items
 
 1. **SPEC-0051 rule 6, the check on later runs.** After "passes an `accepted` record only when a yes names a head at
