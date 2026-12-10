@@ -152,12 +152,13 @@ def test_req039_the_workflow_reads_the_issues_endpoint_for_each_named_number():
     )[0]
     fetch = [
         c
-        for c in re.findall(r"gh api [^\n]*", step)
+        for c in re.findall(r"scripts/agk/gh_get\.py [^\n]*", step)
         if "--list-depends" not in c and "/issues/$n" in c
     ]
     assert len(fetch) == 1, step
     call = fetch[0]
-    assert '"repos/${{ github.repository }}/issues/$n"' in call and "--method GET" in call
+    # The helper reads with `gh api --method GET` (brief #2436, tests/kit/test_gh_get.py).
+    assert '"repos/${{ github.repository }}/issues/$n"' in call
     for field in (
         "number: .number",
         "pull_request: (.pull_request != null)",
