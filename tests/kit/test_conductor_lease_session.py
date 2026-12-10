@@ -68,7 +68,7 @@ def take(proj, stub, name: str = "c1", env: dict | None = None):
 def written(stub) -> str:
     made = posts(stub)
     assert len(made) == 1, made
-    return made[0][2][made[0][2].index("-f") + 1]
+    return made[0][2][made[0][2].index("-f") + 1].splitlines()[0]  # the marker's first line
 
 
 def test_a_second_session_under_the_held_name_is_refused(proj, stub):
@@ -247,16 +247,48 @@ def test_the_role_file_takes_the_lease_first():
     assert CLOSE.format(name="<name>") in text
 
 
+def functions(path: Path) -> dict[str, str]:
+    text = path.read_text(encoding="utf-8")
+    return {
+        node.name: ast.get_source_segment(text, node) or ""
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.FunctionDef)
+    }
+
+
 def test_each_launch_function_that_starts_a_conductor_reads_the_holder():
-    """REQ-071: answer 8: the class stays closed: a start function of `launch.py` that names the
-    conductor role and calls an adapter also reads `lease_holder`."""
-    tree = ast.parse((SCRIPTS / "launch.py").read_text(encoding="utf-8"))
-    starters = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.FunctionDef):
-            continue
-        source = ast.get_source_segment((SCRIPTS / "launch.py").read_text(encoding="utf-8"), node) or ""
-        if "CONDUCTOR_NOTE" in source and "subprocess.run(" in source:
-            starters.append(node.name)
-            assert "lease_holder" in source, node.name
+    """REQ-071: answer 8: the class stays closed: a start function of `launch.py` that gives the
+    conductor note to an adapter reads the holder (`conductor_lease_held`, which reads
+    `lease_holder`)."""
+    found = functions(SCRIPTS / "launch.py")
+    starters = [n for n, src in found.items() if "CONDUCTOR_NOTE" in src and "subprocess.run(" in src]
     assert starters == ["role_main"]
+    assert all("conductor_lease_held(" in found[n] for n in starters)
+    assert "lease_holder(" in functions(SCRIPTS / "common.py")["conductor_lease_held"]
+
+
+def test_role_start_goes_on_when_the_lease_cannot_be_read(monkeypatch, machine, capsys):
+    """REQ-071: answer 4: an unreadable lease stops no start; the conductor's first step takes it."""
+
+    def unreadable(repo, issue):
+        raise conductor.CheckError("the comments of #61 cannot be read")
+
+    monkeypatch.setattr(conductor, "plan_comments", unreadable)
+    monkeypatch.setattr(conductor.session, "repo_name", lambda root: REPO)
+    args = ["role", "--role", "conductor", "--session", "c1", "--adapter", "agk-start"]
+    assert launch.role_main(args, root=ROOT) == 0
+    assert len(machine) == 1
+
+
+def test_the_pass_gives_its_token_to_the_job_it_starts(monkeypatch):
+    """REQ-071: answer 4: the job runs in its own worktree, so the pass hands it the token."""
+    seen: list = []
+
+    def adapter(words, **kwargs):
+        seen.append(kwargs["env"])
+        return subprocess.CompletedProcess(words, 0, "", "")
+
+    monkeypatch.setattr(conductor.subprocess, "run", adapter)
+    monkeypatch.setattr(conductor, "own_token", lambda root: MINE)
+    assert conductor.start_job(ROOT, "agk-start", "c1", REPO, "the queue changed", ("mid", "medium")) == ""
+    assert seen[0]["AGK_LEASE_TOKEN"] == MINE

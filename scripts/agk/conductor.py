@@ -320,6 +320,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
@@ -2171,8 +2172,11 @@ WATCH_BOUND = 300  # seconds: `watch` returns by then with `tick` (ADR-0368, ADR
 RENEW_EVERY = 240  # seconds between renewals during one watch
 LEASE_LINE = re.compile(
     r"Conductor: (active|released) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) (\S+)"
-    r"(?: since (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z))?(; tools: gitleaks missing)?"
-)
+    r"(?: since (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z))?(?: token (?P<token>[0-9a-f]{16}))?"
+    r"(?P<tools>; tools: gitleaks missing)?"
+)  # brief #2439 answer 1 (ADR-1014): the token names the session; the old form has none
+TOKEN = re.compile(r"[0-9a-f]{16}")
+LEASE_TOKEN_ENV = "AGK_LEASE_TOKEN"  # the pass's token, given to the job it starts
 TOOLS_MARK = "; tools: gitleaks missing"  # brief #2006 answer 1 (ADR-0830)
 TOOLS_LINE = (
     "lease: tools: gitleaks is missing; a light re-prove asks the builder for its record "
@@ -3069,12 +3073,46 @@ def lease_mark(root) -> Path | None:
     return base / "agk" / "lease"
 
 
-def own_name(root) -> str | None:
+def mark_words(root) -> list[str]:
+    """The words of this checkout's lease mark: `<name> [<token>]`, empty when there is none."""
     mark = lease_mark(root)
     try:
-        return mark.read_text(encoding="utf-8").strip() or None if mark else None
+        return mark.read_text(encoding="utf-8").split() if mark else []
     except OSError:
-        return None
+        return []
+
+
+def own_name(root) -> str | None:
+    return (mark_words(root) or [None])[0]
+
+
+def own_token(root) -> str | None:
+    """Brief #2439 answer 1: this session's token: the one the supervisor's pass gave its job
+    (`AGK_LEASE_TOKEN`), else the mark's; None when this checkout never took the lease."""
+    given = os.environ.get(LEASE_TOKEN_ENV, "")
+    if TOKEN.fullmatch(given):
+        return given
+    words = mark_words(root)
+    return words[1] if len(words) > 1 and TOKEN.fullmatch(words[1]) else None
+
+
+def owns(found, name: str | None, root) -> bool:
+    """Brief #2439 answer 2: the marker is this session's: its name is NAME and its token is this
+    session's; an old marker without a token is this checkout's only when the mark names NAME."""
+    if found is None or name is None or found[1].group(3) != name:
+        return False
+    token = found[1].group("token")
+    return token == own_token(root) if token else own_name(root) == name
+
+
+def keep_mark(root, name: str) -> str:
+    """Write `<name> <token>` into the mark, the token made on the first take; return the token."""
+    token = own_token(root) or secrets.token_hex(8)
+    mark = lease_mark(root)
+    if mark is not None:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(f"{name} {token}\n", encoding="utf-8")
+    return token
 
 
 def write_marker(repo: str, issue: int, found, text: str) -> None:
@@ -3091,11 +3129,13 @@ def write_marker(repo: str, issue: int, found, text: str) -> None:
         )
 
 
-def fresh_own(holder, found, name: str | None, now: datetime) -> bool:
+def fresh_own(holder, found, name: str | None, now: datetime, root) -> bool:
     """NAME holds a valid lease whose own time is less than RENEW_EVERY seconds old (brief #1554
-    answer 1): a free, lapsed or stalled lease, or another holder's, is never fresh."""
+    answer 1): a free, lapsed or stalled lease, or another session's, is never fresh."""
     if not holder or found is None or holder[0] != name:
         return False
+    if not (found[1].group("token") and owns(found, name, root)):
+        return False  # brief #2439: an old marker is rewritten once, so it gains a token
     start = when(found[1].group(2))
     return start is not None and (now - start).total_seconds() < RENEW_EVERY
 
@@ -3129,37 +3169,35 @@ def lease(root, mode: str, name: str | None, takeover: bool = True) -> int:
         else:
             print("lease: free")
         return 0
-    if holder and holder[0] != name:
+    found = lease_comment(comments, authors)
+    if holder and not owns(found, name, root):
         relay = mode == "--take" and takeover
         stalled = lease_stall(root, repo, comments, authors, now) if relay else None
         if stalled is None:
-            print(f"lease: held by {holder[0]} until {stamp_of(holder[1])} {LEASE_SETTING}")
+            other = " in another session" if holder[0] == name else ""  # brief #2439 answer 2
+            print(f"lease: held by {holder[0]}{other} until {stamp_of(holder[1])} {LEASE_SETTING}")
             return merge_cleared.EXIT_HELD
         line = f"body=STALL conductor {stalled[0]} {stalled[1]} min"
         post(f"repos/{repo}/issues/{issue}/comments", "the stall line cannot be posted", "-f", line)
         holder = None
-    found = lease_comment(comments, authors)
     mark = lease_mark(root)
-    if mode == "--take" and holder and fresh_own(holder, found, name, now):
+    if mode == "--take" and holder and fresh_own(holder, found, name, now, root):
         # brief #1554 answer 1 (ADR-0654): the holder's take of a lease written less than
-        # RENEW_EVERY ago writes nothing, so a new `watch` start makes no edit event
-        if mark is not None:
-            mark.parent.mkdir(parents=True, exist_ok=True)
-            mark.write_text(f"{name}\n", encoding="utf-8")
+        # RENEW_EVERY ago writes nothing, so a new `watch` start makes no edit event; an old
+        # marker without a token is renewed below, so it gains one (brief #2439 answer 1)
+        keep_mark(root, name)
         print(f"lease: taken by {name} until {stamp_of(holder[1])}")
         return 0
     if mode == "--take":
         taken = found[1].group(4) or found[1].group(2) if holder and found else stamp_of(now)
         # brief #2006 answer 1: a fresh take says a missing scanner once; a renew of a marked lease
         # checks the tool again and keeps the mark only while it is still missing
-        kept = bool(holder and found and found[1].group(5))
+        kept = bool(holder and found and found[1].group("tools"))
         tools = lease_tools(root, repo) if kept or not holder else None
         suffix = TOOLS_MARK if tools == TOOLS_LINE else ""
-        text = f"body=Conductor: active {stamp_of(now)} {name} since {taken}{suffix}"
+        token = keep_mark(root, name)
+        text = f"body=Conductor: active {stamp_of(now)} {name} since {taken} token {token}{suffix}"
         write_marker(repo, issue, found, text)
-        if mark is not None:
-            mark.parent.mkdir(parents=True, exist_ok=True)
-            mark.write_text(f"{name}\n", encoding="utf-8")
         print(f"lease: taken by {name} until {stamp_of(now + timedelta(minutes=LEASE_MINUTES))}")
         if tools and not holder:
             print(tools)
@@ -3185,9 +3223,7 @@ WATCHDOG_PROMPT = (
     "(`python3 scripts/agk/conductor.py watchdog`) because no conductor held the lease. Your role "
     "is `.claude/agents/conductor.md` on the default branch: read it, `CLAUDE.md`, "
     "`constitution/principles.md` and `config/session-rules.md` first and follow them exactly. "
-    "Take the lease first with `python3 scripts/agk/conductor.py lease --take {name}`; when it "
-    "is refused another conductor holds it, so end at once. Renew it and release it as the role "
-    "says, and run `python3 scripts/agk/session.py queue --role conductor` before anything else "
+    "Renew the lease and release it as the role says, and run `python3 scripts/agk/session.py queue --role conductor` before anything else "
     "(session rule 11).\n" + launch.CONDUCTOR_NOTE
 )
 
@@ -3797,6 +3833,8 @@ def start_job(root, adapter: str, name: str, repo: str, why: str, tier: tuple) -
     env.update(launch.QUIET, **JOB_RECORD)
     env.update(AGK_SESSION=name, AGK_ROLE="conductor", AGK_AGENT="conductor")
     env.update(AGK_TIER=tier[0], AGK_EFFORT=tier[1])
+    if token := own_token(root):  # brief #2439 answer 4: the job renews the pass's own lease
+        env[LEASE_TOKEN_ENV] = token
     prompt = JOB_PROMPT.format(name=name, repo=repo, why=why)
     prompt += TIER_NOTE.format(tier=tier[0], effort=tier[1])
     prompt += MID_NOTE if tier[0] == "mid" else ""

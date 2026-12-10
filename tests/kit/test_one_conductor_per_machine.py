@@ -297,7 +297,7 @@ def test_the_job_prompts_tell_a_conductor_to_end_when_it_is_not_the_holder():
     import launch
 
     for text in (conductor.WATCHDOG_PROMPT, conductor.JOB_PROMPT, launch.CONDUCTOR_NOTE):
-        assert "close-tab:" in text and "lease --show" in text and "lease --release" in text
+        assert "close-tab:" in text and "lease --take" in text and "lease --release" in text
     assert "do not release it" in conductor.JOB_PROMPT
 
 

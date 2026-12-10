@@ -851,6 +851,7 @@ def test_lease_take_edits_the_marker_in_place_when_it_is_free(proj, stub):
 
 
 def test_lease_take_by_the_holder_renews_it(proj, stub):
+    mine(proj)  # brief #2439: the holder is this checkout, whose mark names it
     with_plan(proj, stub, [active(5)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     out = run(proj, stub, "lease", "--take", "c1")
@@ -859,26 +860,31 @@ def test_lease_take_by_the_holder_renews_it(proj, stub):
     assert [c[:2] for c in posts(stub)] == [["PATCH", f"repos/{REPO}/issues/comments/5"]]
 
 
+HELD_BY = "ab" * 8  # brief #2439: an invented session token of this checkout
+
+
 def fresh(seconds: int, who: str = "c1") -> dict:
-    """A marker written SECONDS ago (brief #1554 answer 1)."""
+    """A marker written SECONDS ago (brief #1554 answer 1) by this checkout's session."""
     stamp = iso(timedelta(seconds=-seconds))
-    return comment(5, "boss", f"Conductor: active {stamp} {who} since {stamp}", stamp)
+    return comment(5, "boss", f"Conductor: active {stamp} {who} since {stamp} token {HELD_BY}", stamp)
 
 
 def test_1554_a_take_by_the_holder_of_a_fresh_lease_writes_nothing(proj, stub):
     """REQ-041: brief #1554 answer 1 (30 s after its last write the holder's take makes no
     request that writes, prints the same line with the lease's current end and keeps the mark)."""
     marker = fresh(30)
+    mine(proj, f"c1 {HELD_BY}")
     with_plan(proj, stub, [marker])
     out = run(proj, stub, "lease", "--take", "c1")
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == f"lease: taken by c1 until {until(marker)}"
     assert posts(stub) == []
-    assert (proj.root / ".git" / "agk" / "lease").read_text(encoding="utf-8").strip() == "c1"
+    assert (proj.root / ".git" / "agk" / "lease").read_text(encoding="utf-8").split() == ["c1", HELD_BY]
 
 
 def test_1554_a_take_by_the_holder_at_240_seconds_writes_once(proj, stub):
     """REQ-041: brief #1554 answer 1 (`RENEW_EVERY` old or older: renewed as before)."""
+    mine(proj, f"c1 {HELD_BY}")
     with_plan(proj, stub, [fresh(240)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     out = run(proj, stub, "lease", "--take", "c1")
@@ -898,6 +904,7 @@ def test_1554_another_names_take_reads_the_lease_as_before(proj, stub, minutes, 
 
 def test_1554_a_release_of_a_fresh_lease_always_writes(proj, stub):
     """REQ-041: brief #1554 answer 1 (`--release` is never skipped)."""
+    mine(proj, f"c1 {HELD_BY}")
     with_plan(proj, stub, [fresh(10)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     out = run(proj, stub, "lease", "--release", "c1")
@@ -918,6 +925,7 @@ def test_lease_take_is_refused_while_another_name_holds_a_valid_lease(proj, stub
 
 
 def test_lease_release_by_the_holder_marks_the_comment_released(proj, stub):
+    mine(proj)
     with_plan(proj, stub, [active(5)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     out = run(proj, stub, "lease", "--release", "c1")
@@ -1006,7 +1014,8 @@ def test_the_lease_take_leaves_a_local_mark_that_release_removes(proj, stub):
     with_plan(proj, stub, [])
     assert run(proj, stub, "lease", "--take", "c2").returncode == 0
     mark = proj.root / ".git" / "agk" / "lease"
-    assert mark.read_text(encoding="utf-8").strip() == "c2"
+    name, token = mark.read_text(encoding="utf-8").split()  # brief #2439: `<name> <token>`
+    assert name == "c2" and len(token) == 16
     with_plan(proj, stub, [active(1, who="c2")])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     assert run(proj, stub, "lease", "--release", "c2").returncode == 0
