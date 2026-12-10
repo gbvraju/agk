@@ -187,6 +187,7 @@ whole_tests = [
   "tests/kit/test_steward_times.py",  # whole: the steward's note writer and posted-body guard read its times
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
+  "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -573,6 +574,7 @@ tests = [
   "tests/kit/test_light_reprove.py",
   "tests/kit/test_conductor_tells.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_plan_body.py",
 ]
 [[testing.map]]
 code = "scripts/agk/config.py"
@@ -1424,6 +1426,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_session_blocked_take.py",  # brief #2337 (ADR-0968)
