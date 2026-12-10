@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
 import shallow
 
 TODAY = date(2026, 12, 10)
@@ -20,10 +21,13 @@ ONE_USE = "from helper import alpha, beta\n\n\ndef main():\n    return beta(alph
 
 
 def dated(repo, files: dict[str, str], day: str = RECENT) -> None:
+    """One commit whose author and committer dates are DAY (`git log --since` reads the latter)."""
     for rel, text in files.items():
         repo.write(rel, text)
     repo.git("add", "-A")
-    repo.git("commit", "-q", "-m", "change", "--date", day)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GIT_COMMITTER_DATE", day)
+        repo.git("commit", "-q", "-m", "change", "--date", day)
 
 
 def base(repo, toml: str = TOML) -> None:
@@ -31,7 +35,7 @@ def base(repo, toml: str = TOML) -> None:
 
 
 def test_a_one_caller_one_use_module_is_shallow(repo):
-    """REQ-080 AC6: each public name used once, by one importer: the module fails the deletion test."""
+    """REQ-080 AC6: each public name used once, by one importer, fails the deletion test."""
     base(repo)
     dated(repo, {"src/helper.py": HELPER, "src/app.py": ONE_USE})
     value, found = shallow.survey(repo.root, TODAY, entries=[])
@@ -71,8 +75,8 @@ def test_a_reexport_module_and_a_deleted_file_are_skipped(repo):
             "src/gone.py": HELPER,
         },
     )
-    repo.git("rm", "-q", "src/gone.py")
-    repo.git("commit", "-q", "-m", "drop", "--date", RECENT)
+    (repo.root / "src/gone.py").unlink()
+    dated(repo, {})
     assert shallow.survey(repo.root, TODAY, entries=[]) == ("0", [])
 
 
@@ -108,7 +112,7 @@ def test_a_refused_survey_days_or_a_shallow_clone_reads_unknown(repo, tmp_path):
 
 
 def test_a_rejected_path_is_left_out(repo):
-    """REQ-080 AC6: a `Decision:` memory entry `shallow rejected: <path>` is never offered again."""
+    """REQ-080 AC6: a `Decision:` entry `shallow rejected: <path>` is never offered again."""
     base(repo)
     dated(repo, {"src/helper.py": HELPER, "src/app.py": ONE_USE})
     entries = [{"id": 1, "body": "Decision: shallow rejected: `src/helper.py` (kept apart)\n"}]

@@ -239,6 +239,7 @@
     "scripts/agk/session.py",
     "scripts/agk/session_plan.py",
     "scripts/agk/shadow_rate.py",
+    "scripts/agk/shallow.py",
     "scripts/agk/smoke.py",
     "scripts/agk/solution.py",
     "scripts/agk/stalls.py",

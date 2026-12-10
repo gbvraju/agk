@@ -1,0 +1,1 @@
+- Scorecard: a `shallow_files` row counts the files changed in the last `[quality] survey_days` days whose public names are each used once by their one importer, with up to five candidates for the steward's triage, `not run: off` at zero days and rejected candidates never offered again; `scripts/agk/shallow.py` prints the row alone (brief #2401, amendment 239)

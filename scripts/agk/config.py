@@ -499,6 +499,7 @@ SCORECARD_LINES: dict[str, float | None] = {
     "pins_oldest_gap_days": 180,
     "kit_releases_behind": 3,
     "stale_guides": 0,
+    "shallow_files": 0,  # amendment 239, brief #2401: a whole number (verify)
     "goals_not_met": 0,  # SPEC-0051 rule 9 (verify)
 }
 SCORECARD_WINDOWS = {"trend_weeks": 4, "close_weeks": 2}  # (verify)
@@ -527,6 +528,8 @@ def scorecard_settings(root: Path) -> dict:
         number = isinstance(value, int | float) and not isinstance(value, bool) and value >= 0
         if key in SCORECARD_WINDOWS:
             number = number and isinstance(value, int) and value >= 1
+        if key == "shallow_files":  # a count of files (brief #2401 answer 6)
+            number = number and isinstance(value, int)
         if not number:
             raise _refuse_scorecard(f"scorecard.{key}")
     lines = {k: table.get(k, v) for k, v in SCORECARD_LINES.items()}

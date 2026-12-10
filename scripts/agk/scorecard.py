@@ -22,7 +22,9 @@ of each upstream's releases (`releases-<owner>-<name>`, `kit-releases`).
 audit body (`--previous FILE`), prints the section of the last `trend_weeks` weeks and the
 findings, and writes nothing. `goals_not_met` and the `acceptance:` line (SPEC-0051 rule 9, brief
 #903) read the records of the default branch with `check_acceptance.py`'s reader, from a temporary
-copy of that branch, or the checkout when it has no default branch. `issues` (rule 5) then reads
+copy of that branch, or the checkout when it has no default branch. `shallow_files` and its
+`Shallow candidates:` note (amendment 239, brief #2401) come from `shallow.py`, git and files
+only. `issues` (rule 5) then reads
 the open `agk-scorecard` issues (`issues-scorecard`) and opens, comments on or closes one issue per
 metric with `gh api`; the weekly wiring is build (e).
 """
@@ -46,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import check_acceptance
 import metrics
+import shallow as shallow_reader
 from common import CheckError, git, installed_version, load_config, repo_root, run, utf8_output
 from doctor import kit_repo, version_numbers
 from drift_audit import d4_documents, d4_register
@@ -79,8 +82,9 @@ FRESH = (
     "verify_marks verify_oldest_days residuals_past_due pins_behind pins_oldest_gap_days "
     "kit_releases_behind stale_guides"
 ).split()
+SHALLOW = "shallow_files"  # SPEC-0047 rule 1 by amendment 239 (brief #2401, ADR-0992, `Q-H5-1`)
 GOALS = "goals_not_met"  # SPEC-0051 rule 9, by amendment 156
-METRICS = [*LEVEL, *FRESH, GOALS]
+METRICS = [*LEVEL, *FRESH, SHALLOW, GOALS]
 ACCEPTANCE_UNKNOWN = "acceptance: unknown"
 MARK = re.compile(r"\(verify[):]")
 APPROVED = re.compile(r"^- Status: Approved\s*$", re.MULTILINE)
@@ -580,8 +584,11 @@ def scorecard(root: Path, src: Any, today: date) -> tuple[list[tuple[str, str, s
     for key, total in zip(("rule_words", "rule_lines"), budget, strict=True):
         lines[key] = lines[key] if lines[key] is not None else total
     values.update(freshness(root, src, today, config))
+    values[SHALLOW], candidates = shallow_reader.survey(root, today)
     values[GOALS], information = acceptance(root, default_ref(root, config["default_branch"]))
-    notes = [f"pins unknown: {values['pins_unknown']}", information]
+    found = shallow_reader.note(candidates, shallow_reader.is_personal(root))
+    # the shallow note before the acceptance line, which `findings` reads as the last note
+    notes = [f"pins unknown: {values['pins_unknown']}", *([found] if found else []), information]
     note = evals_note(root)
     notes += [note] if note else []
     shown = [(m, values[m], "-" if lines[m] is None else f"{lines[m]:g}") for m in METRICS]
