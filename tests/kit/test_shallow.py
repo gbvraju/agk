@@ -7,10 +7,14 @@ network. The tests were written first (brief #2401 answer 10).
 
 from __future__ import annotations
 
+import shutil
 from datetime import date
+from pathlib import Path
 
 import pytest
 import shallow
+
+PLAYBOOKS = Path(__file__).resolve().parents[2] / "config" / "playbooks"
 
 TODAY = date(2026, 12, 10)
 RECENT = "2026-12-08T12:00:00Z"
@@ -134,3 +138,30 @@ def test_the_note_lists_five_with_the_triage_line_or_by_hand(repo):
     )
     assert shallow.note(found[:1], personal=True).splitlines()[1] == "- src/m0.py: review by hand"
     assert shallow.note([], personal=False) is None
+
+
+def test_a_file_outside_every_layer_is_not_offered(repo):
+    """REQ-080 AC6 (brief #2401 answers 1 and 6, fix list item 1): with no `project_lint_paths`,
+    the composed playbook's layers decide what is source; a file outside every layer is not
+    offered, one inside a layer is."""
+    shutil.copytree(PLAYBOOKS, repo.root / "config" / "playbooks")
+    base(repo, TOML + '\n[delivery]\nwork_type = "web-app"\n')
+    tools = ONE_USE.replace("helper", "tool_helper")
+    dated(
+        repo,
+        {
+            "backend/helper.py": HELPER,
+            "backend/app.py": ONE_USE,
+            "tools/tool_helper.py": HELPER,
+            "tools/run.py": tools,
+        },
+    )
+    assert shallow.survey(repo.root, TODAY, entries=[]) == ("1", ["backend/helper.py"])
+    dated(
+        repo,
+        {
+            "agk.toml": TOML
+            + 'project_lint_paths = ["tools/**"]\n[delivery]\nwork_type = "web-app"\n'
+        },
+    )
+    assert shallow.survey(repo.root, TODAY, entries=[]) == ("1", ["tools/tool_helper.py"])

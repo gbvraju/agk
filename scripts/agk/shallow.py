@@ -8,7 +8,8 @@ rule 9, brief #2401, ADR-0992).
     python3 scripts/agk/shallow.py [--today YYYY-MM-DD]
 
 The files changed on the default branch in the last `[quality] survey_days` days that fail the
-deletion test: a source file, not a test, whose public names are each used once, by its one
+deletion test: a source file, not a test, inside `project_lint_paths` or else the composed
+playbook's layers, whose public names are each used once, by its one
 importer. Python is read by name (AST), JS and TS by their `export` lines, Go by file only
 (`Q-H5-2`). It reads only `git` and the files, prints and writes nothing else, and posts nothing
 (SPEC-0047 rule 2). `survey_days = 0` reads `not run: off`; a refused setting, a shallow clone or
@@ -30,8 +31,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import playbook_format
 import test_map
-from common import CheckError, git, load_config, personal_table, repo_root, utf8_output
+from common import CheckError, git, load_config, personal_table, repo_root, utc_day, utf8_output
+from gates import layers
 from impact import is_test_file
 
 import config
@@ -132,6 +135,14 @@ def memory(root: Path) -> list[dict]:
         return []
 
 
+def covered(path: str, globs: list[str] | None, layered: list) -> bool:
+    """Brief #2401 answers 1 and 6: `project_lint_paths` when set, else the composed playbook's
+    layer globs (`layers.layer_of`); every source file only for a project with neither."""
+    if globs is not None:
+        return any(fnmatch.fnmatchcase(path, g) for g in globs)
+    return not layered or layers.layer_of(path, layered) is not None
+
+
 def changed(root: Path, ref: str, today: date, days: int) -> list[str] | None:
     since = today - timedelta(days=days)
     out = _git(
@@ -148,7 +159,8 @@ def survey(root: Path, today: date, entries: list[dict] | None = None) -> tuple[
         days = config.quality_settings(root)["survey_days"]
         settings = load_config(root)
         globs = config.project_lint_paths(root)
-    except (CheckError, OSError, ValueError):
+        layered = [] if globs is not None else layers.architecture(root)[0]
+    except (CheckError, OSError, ValueError, playbook_format.Refused):
         return UNKNOWN, []
     if days == 0:
         return OFF, []
@@ -171,7 +183,7 @@ def survey(root: Path, today: date, entries: list[dict] | None = None) -> tuple[
         and p.endswith(SOURCES)
         and posixpath.basename(p) not in REEXPORTS
         and not tests(p)
-        and (globs is None or any(fnmatch.fnmatchcase(p, g) for g in globs))
+        and covered(p, globs, layered)
     ]
     if not wanted:
         return "0", []
@@ -214,7 +226,7 @@ def is_personal(root: Path) -> bool:
 
 def main(argv: list[str]) -> int:
     utf8_output()
-    today = date.today()
+    today = date.fromisoformat(utc_day())  # the scorecard's clock (core rule 6)
     if argv[:1] == ["--today"] and len(argv) == 2:
         today = date.fromisoformat(argv[1])
     elif argv:
