@@ -183,6 +183,7 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
+  "tests/kit/test_steward_tells.py",  # whole: the steward role's start and refresh commands read its Tells
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
