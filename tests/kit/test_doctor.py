@@ -1278,3 +1278,65 @@ def test_req039_every_check_reading_the_ruleset_or_workflows_reads_the_mode():
         if '"execution"' not in src and n not in MODE_NEUTRAL_READERS
     ]
     assert not blind, f"reads the ruleset or the workflows without the mode: {blind}"
+
+
+# --- brief #2413 answer 6: no supervisor under events or off (REQ-039 AC5) ---------------------
+
+NO_SUPERVISOR = "nothing raises the red-branch issue or closes a brief after a person's merge"
+
+
+def _actions_row(tmp_path: Path, text: str):
+    import tomllib  # noqa: PLC0415
+
+    import doctor as doctor_module  # noqa: PLC0415
+
+    root = tmp_path / "root"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "agk.toml").write_text(text, encoding="utf-8")
+    api = tmp_path / "api"
+    api.mkdir(parents=True, exist_ok=True)
+    value = tomllib.loads(text).get("actions", "full")
+    kept = {"events": ("agk-route.yml", "merger.yml"), "off": ()}.get(value)
+    flows = [
+        {"name": n, "path": f".github/workflows/{n}", "state": "active"}
+        for n in ("agk-route.yml", "merger.yml", "governance.yml", "proof.yml")
+    ]
+    if kept is not None:
+        for w in flows:
+            w["state"] = "active" if w["name"] in kept else "disabled_manually"
+    data = {
+        "repo": {"default_branch": "main", "permissions": {"admin": True}},
+        "variable-agk-actions": {"name": "AGK_ACTIONS", "value": value},
+        "organization-variables": {"total_count": 0, "variables": []},
+        "workflows": {"workflows": flows},
+        "actions-permissions": {"enabled": True},
+        "rulesets": [],
+    }
+    for name, answer in data.items():
+        (api / f"{name}.json").write_text(json.dumps(answer), encoding="utf-8")
+    reads = doctor_module.Reads("example-owner/example-repo", api)
+    return doctor_module.actions_setting_result(root, reads, tomllib.loads(text))
+
+
+@pytest.mark.parametrize("value", ["events", "off"])
+@pytest.mark.parametrize("table", ["", '[autopilot]\nmode = "off"\n'])
+def test_req039_events_or_off_without_a_supervisor_warns(tmp_path, value, table):
+    """REQ-039 AC5: brief #2413 answer 6 (names the settings and the person's command)."""
+    res = _actions_row(tmp_path, f'execution = "local"\nactions = "{value}"\n{table}')
+    assert res.status == "fail"
+    assert NO_SUPERVISOR in res.message
+    assert "failures.py run --on default" in res.message
+    assert "setting: actions, autopilot" in res.message
+
+
+@pytest.mark.parametrize("mode", ["assist", "on"])
+def test_req039_events_with_a_supervisor_says_nothing_of_it(tmp_path, mode):
+    """REQ-039 AC5: brief #2413 answer 6 (the pass runs: no warning)."""
+    res = _actions_row(tmp_path, f'execution = "local"\nactions = "events"\n[autopilot]\nmode = "{mode}"\n')
+    assert NO_SUPERVISOR not in res.message
+
+
+def test_req039_full_without_a_supervisor_says_nothing_of_it(tmp_path):
+    """REQ-039 AC5: brief #2413 answer 6 (the router does it under full)."""
+    res = _actions_row(tmp_path, 'execution = "local"\nactions = "full"\n')
+    assert NO_SUPERVISOR not in res.message
