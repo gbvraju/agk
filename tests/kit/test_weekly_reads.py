@@ -1,8 +1,8 @@
-"""Tests of the weekly reader's reserve for governance and the class of a failed read (brief #2421, ADR-1009).
+"""Tests of the weekly reader's reserve and the class of a failed read (brief #2421, ADR-1009).
 
-`metrics.Gh` stops reading before the hourly allowance falls to `RESERVE`, re-reads `rate_limit` every
-`RESERVE_EVERY` calls, reads an unreadable `rate_limit` as unlimited, and classes both forms of `gh`'s
-403 rate-limit line `rate-limited` with the endpoint's kind. A `gh` stub only; no network.
+`metrics.Gh` stops reading before the hourly allowance falls to `RESERVE`, re-reads `rate_limit`
+every `RESERVE_EVERY` calls, reads an unreadable `rate_limit` as unlimited, and classes both forms
+of `gh`'s 403 rate-limit line `rate-limited` with the endpoint's kind. A `gh` stub; no network.
 """
 
 from __future__ import annotations
@@ -58,7 +58,9 @@ def test_the_reserve_stops_reads_and_classes_them_reserved(stub):
     gh = metrics_mod.Gh("example/repo")
     got = reads(gh, 6)
     assert got[:3] == [{}, {}, {}] and got[3:] == [None, None, None]
-    assert [c for c in s.calls if c != "rate_limit"] == [f"repos/example/repo/pulls/{n}" for n in range(3)]
+    assert [c for c in s.calls if c != "rate_limit"] == [
+        f"repos/example/repo/pulls/{n}" for n in range(3)
+    ]
     assert gh.why("pull-4") == "reserved other"
     assert gh.calls == 3 and gh.reserved_at == 3
 
@@ -72,7 +74,10 @@ def test_rate_limit_is_read_again_every_fifty_calls(stub):
     positions = [i for i, c in enumerate(s.calls) if c == "rate_limit"]
     assert positions == [0, 51, 102]  # before call 1, after 50 and after 100
     assert got.count(None) == 5 and gh.calls == 100
-    assert gh.reads_line() == f"reads: 100 made; reserved after 100 (rate_limit remaining {metrics_mod.RESERVE})"
+    assert (
+        gh.reads_line()
+        == f"reads: 100 made; reserved after 100 (rate_limit remaining {metrics_mod.RESERVE})"
+    )
 
 
 def test_an_unreadable_rate_limit_is_unlimited(stub):
@@ -86,18 +91,38 @@ def test_an_unreadable_rate_limit_is_unlimited(stub):
 @pytest.mark.parametrize(
     ("err", "endpoint", "expected"),
     [
-        ("gh: API rate limit exceeded for installation (HTTP 403)", "repos/{repo}/actions/jobs/7/logs", "rate-limited log"),
-        ("HTTP 403: API rate limit exceeded for installation ID 1.", "repos/{repo}/actions/jobs/7/logs", "rate-limited log"),
+        (
+            "gh: API rate limit exceeded for installation (HTTP 403)",
+            "repos/{repo}/actions/jobs/7/logs",
+            "rate-limited log",
+        ),
+        (
+            "HTTP 403: API rate limit exceeded for installation ID 1.",
+            "repos/{repo}/actions/jobs/7/logs",
+            "rate-limited log",
+        ),
         ("HTTP 429: Too Many Requests", "repos/{repo}/actions/runs/9/jobs", "rate-limited jobs"),
-        ("HTTP 403: API rate limit exceeded", "repos/{repo}/actions/runs?head_sha=ab", "rate-limited runs"),
-        ("HTTP 403: API rate limit exceeded", "repos/{repo}/issues/5/comments", "rate-limited comments"),
-        ("HTTP 403: API rate limit exceeded", "repos/{repo}/pulls/5/commits", "rate-limited commits"),
+        (
+            "HTTP 403: API rate limit exceeded",
+            "repos/{repo}/actions/runs?head_sha=ab",
+            "rate-limited runs",
+        ),
+        (
+            "HTTP 403: API rate limit exceeded",
+            "repos/{repo}/issues/5/comments",
+            "rate-limited comments",
+        ),
+        (
+            "HTTP 403: API rate limit exceeded",
+            "repos/{repo}/pulls/5/commits",
+            "rate-limited commits",
+        ),
         ("HTTP 404: Not Found", "repos/{repo}/pulls/5", "refused other"),
         ("error connecting to api.github.com", "repos/{repo}/pulls/5", "failed other"),
     ],
 )
 def test_both_403_forms_are_rate_limited_with_the_endpoint_kind(stub, err, endpoint, expected):
-    """REQ-012 AC1: brief #2421 answer 3 (`HTTP <nnn>:` at a line's start as well as `(HTTP <nnn>)`)."""
+    """REQ-012 AC1: brief #2421 answer 3 (`HTTP <nnn>:` at a line's start, and `(HTTP <nnn>)`)."""
     stub([limit(5000)], Proc(1, "", err))
     gh = metrics_mod.Gh("example/repo")
     assert gh.get("x", endpoint) is None
@@ -111,16 +136,21 @@ def test_the_reads_line_shows_only_when_the_reserve_stopped(stub):
     reads(gh, 3)
     assert gh.reads_line() is None
     plain = metrics_mod.render("2026-W49", date(2026, 11, 30), date(2026, 12, 6), [], 0, [])
-    assert metrics_mod.render("2026-W49", date(2026, 11, 30), date(2026, 12, 6), [], 0, [], (), None) == plain
+    assert (
+        metrics_mod.render("2026-W49", date(2026, 11, 30), date(2026, 12, 6), [], 0, [], (), None)
+        == plain
+    )
     line = "reads: 9 made; reserved after 9 (rate_limit remaining 300)"
-    body = metrics_mod.render("2026-W49", date(2026, 11, 30), date(2026, 12, 6), [], 0, [], (), line)
+    body = metrics_mod.render(
+        "2026-W49", date(2026, 11, 30), date(2026, 12, 6), [], 0, [], (), line
+    )
     lines = body.splitlines()
     assert lines[lines.index(metrics_mod.NOTE) - 2] == line
     assert body.replace(line + "\n", "") == plain
 
 
 def test_the_section_budget_reads_the_same_remaining_figure(stub):
-    """REQ-012 AC1: brief #2421 answer 2 (`Metered` reads the shared figure; `rate_limit` costs no call)."""
+    """REQ-012 AC1: brief #2421 answer 2 (`Metered` reads the same figure; no call counted)."""
     s = stub([limit(1234)])
     gh = metrics_mod.Gh("example/repo")
     assert metrics_mod.hourly_room(gh) == 1234
