@@ -77,3 +77,55 @@ def test_1112c_waiting_on_still_ignores_an_answer_and_an_approve():
     assert conductor.waiting_on(said, {"boss"}) == asked
     assert conductor.TRIGGERS == ("Question:", "Report:")
     assert conductor.WAKES[:2] == conductor.TRIGGERS
+
+
+# --- brief #2418 answer 3: watch wakes on the owner's lines on a problem issue ---------------------
+
+
+def problem(n: int) -> dict:
+    return {
+        "number": n, "labels": [{"name": "agk-problem"}], "title": "Orders are lost",
+        "body": "Problem: Orders at example.com are lost when payment times out.",
+    }  # fmt: skip
+
+
+def via_app(item: dict) -> dict:
+    return {**item, "performed_via_github_app": {"slug": "claude"}}
+
+
+def test_2418_watch_wakes_on_the_owners_lines_on_a_problem_issue(proj, stub):  # noqa: F811
+    """REQ-055 AC7: brief #2418 answer 3 and test 9 (`Auto-pilot: on` and an answer, by a listed
+    approver only; never a stranger, the conductor's round or an agent app)."""
+    proj.write("agk.toml", 'agent_apps = ["claude"]\n[flow]\nconductor_poll_seconds = 1\n')
+    stub.serve(f"repos/{REPO}/issues", [problem(12)])
+    stub.serve(
+        f"repos/{REPO}/issues/12/comments",
+        [
+            comment(1, "owner", "Auto-pilot: on", ago(30)),
+            comment(2, "boss", "Discovery: round 1\n- users: who?", ago(25)),
+            comment(3, "owner", "The shop's buyers, at example.com.", ago(20)),
+            comment(4, "stranger", "an answer from someone else", ago(15)),
+            via_app(comment(5, "owner", "an answer through an app", ago(10))),
+            comment(6, "owner", "Approve: SPEC-0001", ago(8)),
+            comment(7, "owner", "an old answer", ago(120)),
+        ],
+    )
+    assert watch_once(proj, stub) == [
+        "12 Auto-pilot: on",
+        "12 The shop's buyers, at example.com.",
+    ]
+
+
+def test_2418_wakes_reads_a_problem_issue_by_its_own_rule():
+    """REQ-055 AC7: brief #2418 answer 3 (`wakes` with `problem=True`)."""
+    owner = {"owner"}
+    on = comment(1, "owner", "Auto-pilot: on")
+    answer = comment(2, "owner", "Buyers at example.com.")
+    assert conductor.wakes(on, owner, problem=True)
+    assert conductor.wakes(answer, owner, problem=True)
+    assert not conductor.wakes(answer, owner)  # on a brief, an answer needs a `Q-` id
+    assert not conductor.wakes(comment(3, "stranger", "Buyers."), owner, problem=True)
+    assert not conductor.wakes(via_app(answer), owner, problem=True, apps={"claude"})
+    for line in ("Discovery: round 1", "Verdict: cleared", "Confirmed: yes", "Auto-pilot: off"):
+        assert not conductor.wakes(comment(4, "owner", line), owner, problem=True), line
+    assert not conductor.wakes(comment(5, "owner", ""), owner, problem=True)

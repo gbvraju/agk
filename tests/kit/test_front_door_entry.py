@@ -510,3 +510,55 @@ def test_ac4_rule_9_judges_the_go_on_the_file_the_written_answer_names(
     (api / "pr-9-comments.json").write_text("[]", encoding="utf-8")
     monkeypatch.setattr(front_door, "go_lines", lambda *_a: ["Approve: SPEC-0099"])
     assert front_door.go_given(api, "9", doc.stem, tmp_path, None) is given
+
+
+# --- brief #2418: one reader, two callers; the class guard -----------------------------------------
+
+
+@pytest.mark.parametrize("case", ["entry fails", "no line", "round 1", "answered"])
+def test_ac7_issue_line_equals_status_issue_on_the_same_data(tmp_path, capsys, case):
+    """REQ-055 AC7: brief #2418 answer 1 (`issue_line` is `status --issue`'s line, from objects)."""
+    import datetime
+
+    import front_door
+    from test_front_door_autopilot import ISSUE, NUMBER, OWNER, PILOT, TODAY, configure, round_of
+    from test_front_door_autopilot import comment as said
+    from test_front_door_autopilot import line_of, save
+
+    configure(tmp_path)
+    issue_data = {**ISSUE, "labels": []} if case == "entry fails" else ISSUE
+    comments = {
+        "entry fails": [PILOT],
+        "no line": [],
+        "round 1": [PILOT, round_of(1)],
+        "answered": [PILOT, round_of(1), said(OWNER, "the answers")],
+    }[case]
+    save(tmp_path, comments, issue_data)
+    printed = line_of(tmp_path, capsys)
+    day = datetime.date.fromisoformat(TODAY)
+    assert front_door.issue_line(str(NUMBER), issue_data, comments, tmp_path, day) == printed
+
+
+# The forms a person files for a person to read; any other shipped form needs a reader.
+HUMAN_FORMS = {"proposal", "question", "report", "agk-stuck"}
+
+
+def test_every_label_a_shipped_issue_form_sets_has_a_reader():
+    """REQ-055 AC7: brief #2418 answer 8 (the class: a label shipped with no reader)."""
+    readers = "".join(
+        (KIT_ROOT / "scripts/agk" / name).read_text(encoding="utf-8")
+        for name in ("conductor.py", "session.py")
+    )
+    import front_door
+
+    readers += front_door.LABEL if "front_door.LABEL" in readers else ""
+    forms = sorted((KIT_ROOT / ".github/ISSUE_TEMPLATE").glob("*.md"))
+    assert forms
+    unread = []
+    for form in forms:
+        for line in form.read_text(encoding="utf-8").splitlines():
+            if line.startswith("labels:"):
+                for label in (x.strip(" '\"") for x in line[len("labels:") :].split(",")):
+                    if label and label not in HUMAN_FORMS and label not in readers:
+                        unread.append(f"{form.name}: {label}")
+    assert unread == []
