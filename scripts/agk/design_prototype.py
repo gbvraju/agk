@@ -16,9 +16,10 @@ ADR-0905). For `mobile` and `web-app` (`SCREEN_FORMS`; brief #2279, ADR-0944, am
 `index.html` is the page of the first screen of the first flow, and every page sits beside a
 presenter panel (`data-presenter`: the state bar, the demo step and every flow folded) outside the
 app's screen, which for `mobile` is drawn in the standard's phone frame. Since brief #2296
-(ADR-0951) every work type whose inventory lists screens is written so, with `icons.svg`; any other
-work type than `mobile` is drawn in the browser frame, with the width switch (desktop 1280, tablet
-834, phone 390 px) in the panel; an inventory with no screens writes no version (rule 4).
+(ADR-0951) every work type whose inventory lists screens is written so, with `icons.svg`, each page
+carrying inline a copy of each icon symbol it uses (`inline_icons`; brief #2415, ADR-0996); any
+other work type than `mobile` is drawn in the browser frame, with the width switch (desktop 1280,
+tablet 834, phone 390 px) in the panel; an inventory with no screens writes no version (rule 4).
 `theme.css` loads the catalogue fonts its stacks name by `@font-face`, copied from the kit's
 `design-fonts/`, and the chosen logo of the brand kit is copied as `logo.svg`. A page is the
 pattern's block of `kit/templates/design-patterns.md` for its state (a state the standard does not
@@ -92,9 +93,13 @@ COPIED = {
 }
 SCREEN_FORMS = ("mobile", "web-app")  # the work types whose first view is a screen (brief #2279)
 ICONS = ("icons.svg", TEMPLATES / "design-icons.svg")  # the kit's icon set (brief #2280, ADR-0945)
-ICON_MARKUP = re.compile(
-    r'<svg class="icon" aria-hidden="true"><use href="icons\.svg#[a-z0-9-]+"></use></svg>'
+ICON_MARKUP = re.compile(  # both forms: the file's and the page's (brief #2415 answer 2)
+    r'<svg class="icon" aria-hidden="true">'
+    r'<use href="(?:icons\.svg#|#icon-)[a-z0-9-]+"></use></svg>'
 )
+ICON_REF = re.compile(r'(<use href=")(?:icons\.svg#|#icon-)([a-z][a-z0-9-]*)(")')
+ICON_PREFIX = "icon-"  # an inline symbol's id: `filter`, `mail`, `message` are field ids too
+OWN_ICON_ID = re.compile(r'\bid="icon-')
 REFUSAL = "rule 3: the inventory has no inventory row in docs/design/signoffs.md for its digest"
 SCREENS = design_prototype_check.SCREENS
 BANNED_TAGS = frozenset("script style link iframe frame object embed base portal meta".split())
@@ -679,6 +684,43 @@ def next_version(root: Path) -> str:
     return f"v{max(numbers, default=0) + 1}"
 
 
+def icon_symbols() -> dict[str, str]:
+    """{name: the `<symbol>` element, as written} of the kit's icon set."""
+    text = ICONS[1].read_text(encoding="utf-8")
+    return {
+        m.group(1): m.group(0)
+        for m in re.finditer(r'<symbol id="([a-z][a-z0-9-]*)"[^>]*>.*?</symbol>', text, re.S)
+    }
+
+
+def inline_icons(text: str, name: str, symbols: dict[str, str] | None = None) -> str:
+    """Brief #2415 answers 1, 2 and 8 (amendment 307): TEXT with each icon named `#icon-<name>`
+    and, right after the opening of its body, one hidden block holding a copy of each symbol it
+    uses, its id prefixed `icon-`; a page with no icon is unchanged. Refused, naming the screen
+    NAME: an id of the page's own markup that starts `icon-`, an icon the set lacks."""
+    symbols = icon_symbols() if symbols is None else symbols
+    if OWN_ICON_ID.search(text):
+        raise CheckError(f"rule 4: {name}: an id is also an icon's")
+    used: list[str] = []
+
+    def swap(match: re.Match[str]) -> str:
+        icon = match.group(2)
+        if icon not in symbols:
+            raise CheckError(f"rule 4: {name}: an icon is not in the icon set")
+        if icon not in used:
+            used.append(icon)
+        return f"{match.group(1)}#{ICON_PREFIX}{icon}{match.group(3)}"
+
+    text = ICON_REF.sub(swap, text)
+    if not used:
+        return text
+    copies = [
+        symbols[i].replace(f'<symbol id="{i}"', f'<symbol id="{ICON_PREFIX}{i}"', 1) for i in used
+    ]
+    block = '<svg aria-hidden="true" hidden>\n' + "\n".join(copies) + "\n</svg>\n"
+    return re.sub(r"(<body\b[^>]*>\n?)", lambda m: m.group(1) + block, text, count=1)
+
+
 def agreed(root: Path) -> None:
     """Refuse an inventory that is missing, fails its check, or has no `inventory` row."""
     if not (root / INVENTORY).is_file():
@@ -730,6 +772,7 @@ def build(
     out: dict[str, str] = {}
     page_shell = shell("page.html")
     panel = flow_panel(paths) if declared and paths else None  # every work type (brief #2296)
+    symbols = icon_symbols()
     for screen in all_screens:
         for state in screen["states"]:
             name = page_name(screen["id"], state)
@@ -746,6 +789,8 @@ def build(
                 (bodies or {}).get(name),
                 state if state in spoken else None,
             )
+            if declared:  # each icon inline, drawn from the files (brief #2415, ADR-0996)
+                out[name] = inline_icons(out[name], name[:-5], symbols)
     if panel is None:
         out["index.html"] = index(paths, shell("index.html"), version)
     else:  # the first screen of the first flow (brief #2279 answer 2)

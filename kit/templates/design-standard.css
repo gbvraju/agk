@@ -182,8 +182,10 @@ a {
   --radius-3: 1.25rem;
 }
 
-/* Icons (amendment 287): <svg class="icon" aria-hidden="true"><use href="icons.svg#name"></use></svg>,
-   drawn in the text colour, so their contrast follows the tokens. */
+/* Icons (amendments 287 and 307): <svg class="icon" aria-hidden="true"><use href="#icon-name"></use></svg>,
+   whose symbol the page carries inline, copied from the version's icons.svg with its id prefixed
+   icon-, so a page opened from its folder draws it; drawn in the text colour, so their contrast
+   follows the tokens. */
 .icon {
   inline-size: 1.25rem;
   block-size: 1.25rem;
