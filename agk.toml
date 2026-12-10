@@ -1419,6 +1419,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_session_blocked_take.py",  # brief #2337 (ADR-0968)
   "tests/kit/test_session_record_only.py",  # brief #2330 (ADR-0964)
@@ -1516,7 +1517,8 @@ tests = ["tests/kit/test_ci_saving.py", "tests/kit/test_status_only.py", "tests/
 [[testing.map]]
 code = "scripts/agk/steward.py"
 tests = ["tests/kit/test_usage_split.py", "tests/kit/test_day_zero.py", "tests/kit/test_steward_memory.py", "tests/kit/test_steward_person.py", "tests/kit/test_steward_setup.py", "tests/kit/test_steward_agent.py", "tests/kit/test_steward_evidence.py", "tests/kit/test_steward_daily.py", "tests/kit/test_steward_onboarding.py", "tests/kit/test_steward_memory_digest.py",
-  "tests/kit/test_steward_resume.py", "tests/kit/test_first_run_start.py", "tests/kit/test_first_open.py"]
+  "tests/kit/test_steward_resume.py", "tests/kit/test_first_run_start.py", "tests/kit/test_first_open.py",
+  "tests/kit/test_steward_tells.py"]
 [[testing.map]]
 code = "scripts/agk/day_zero.py"
 tests = ["tests/kit/test_day_zero.py", "tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py",
