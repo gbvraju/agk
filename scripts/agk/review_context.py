@@ -48,7 +48,6 @@ REQUIREMENTS = "docs/requirements.md"
 PRINCIPLES = "constitution/principles.md"
 OPERATING_RULES = "CLAUDE.md"
 PRODUCT_STANDARDS = "docs/standards.md"
-STACK_STANDARDS = "config/standards.toml"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 DIFF_HEADER = re.compile(r"^diff --git a/(.*) b/(.*)$")
 SPEC_ID = re.compile(r"SPEC-(\d{4})")
@@ -342,15 +341,15 @@ def text_section(text: str | None, limit: int) -> tuple[list[str], bool]:
     return [*fenced(shown), *budget.marker()], bool(budget.omitted)
 
 
-def stack_standards(root: Path) -> list[dict]:
-    """The chosen stack's entries of `config/standards.toml` (ADR-0817); none when no stack is
-    chosen or the table cannot be read (the review is advisory and never refuses on it)."""
+def stack_standards(root: Path) -> tuple[str, list[dict]]:
+    """The stack table's path and the chosen stack's entries (`check_playbooks`, ADR-0817); none
+    when no stack is chosen or the table cannot be read (the review is advisory, never refused)."""
     try:
         import check_playbooks  # noqa: PLC0415 - only when the product has no standards file
 
-        return check_playbooks.stack_entries(root)
+        return check_playbooks.STANDARDS, check_playbooks.stack_entries(root)
     except Exception:  # noqa: BLE001 - a missing or refused table reads as no standard
-        return []
+        return "", []
 
 
 def toml_lines(entries: list[dict]) -> list[str]:
@@ -366,12 +365,13 @@ def toml_lines(entries: list[dict]) -> list[str]:
 
 def standards_section(root: Path, limit: int) -> tuple[list[str], bool]:
     """SPEC-0073 rule 8 (ADR-0991 decision 1): the first of the product's own `docs/standards.md`
-    and the chosen stack's `config/standards.toml` entries, cut to the budget; else `none yet`."""
+    and the chosen stack's entries of the stack table, cut to the budget; else `none yet`."""
     text = read_text(root, PRODUCT_STANDARDS)
     if text is not None:
         path, lines, info = PRODUCT_STANDARDS, text.splitlines(), "markdown"
     else:
-        path, lines, info = STACK_STANDARDS, toml_lines(stack_standards(root)), "toml"
+        path, entries = stack_standards(root)
+        lines, info = toml_lines(entries), "toml"
         if not lines:
             return ["none yet"], False
     budget = Budget(limit)

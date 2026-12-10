@@ -42,8 +42,7 @@ CITE_PRINCIPLE = re.compile(r"principle (\d+)")
 CITE_REQ = re.compile(r"REQ-(\d{3}) AC(\d+)")
 AXES = ("Spec", "Standards")
 AXIS_HEADING = re.compile(r"^(Spec|Standards):\s*(none)?\s*$")
-CITE_SECTION = re.compile(r"docs/standards\.md section (\S.*)")
-CITE_KEY = re.compile(r"config/standards\.toml key ([\w.-]+)")
+CITE_STANDARD = re.compile(r"(\S+) (section|key) (\S.*)")
 
 
 class Context:
@@ -111,17 +110,15 @@ class Context:
         return False
 
     def cites_standard(self, rule: str) -> bool:
-        """A heading of `docs/standards.md` or a key of `config/standards.toml` in the context."""
-        heading = CITE_SECTION.fullmatch(rule.strip())
-        if heading:
-            name = re.escape(heading.group(1).strip())
-            lines = self.standards.get("docs/standards.md", [])
+        """`<path> section <heading>` or `<path> key <key>`: a file of the context's Standards
+        section, and a Markdown heading or a `key =` line that the file shows (ADR-0991)."""
+        cite = CITE_STANDARD.fullmatch(rule.strip())
+        if not cite or cite.group(1) not in self.standards:
+            return False
+        lines, name = self.standards[cite.group(1)], re.escape(cite.group(3).strip())
+        if cite.group(2) == "section":
             return any(re.fullmatch(rf"#+\s+{name}\s*", ln) for ln in lines)
-        key = CITE_KEY.fullmatch(rule.strip())
-        if key:
-            lines = self.standards.get("config/standards.toml", [])
-            return any(re.match(rf"\s*{re.escape(key.group(1))}\s*=", ln) for ln in lines)
-        return False
+        return any(re.match(rf"\s*{name}\s*=", ln) for ln in lines)
 
 
 @dataclass

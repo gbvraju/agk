@@ -461,13 +461,14 @@ def test_ac6_without_the_products_file_the_chosen_stacks_entries_are_the_standar
     import review_context  # noqa: PLC0415 - the module under test
 
     entry = {"stack": "python-pip", "lint": "python-lint", "rules": {"codes": ["E"]}}
-    monkeypatch.setattr(review_context, "stack_standards", lambda root: [entry])
+    table = "config/standards.toml"
+    monkeypatch.setattr(review_context, "stack_standards", lambda root: (table, [entry]))
     lines, cut = review_context.standards_section(tmp_path, 100)
     assert lines[0] == "### config/standards.toml" and not cut
     assert 'lint = "python-lint"' in lines and lines[2] == "~~~~toml"
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "standards.md").write_text("# Ours\n", encoding="utf-8")
     assert review_context.standards_section(tmp_path, 100)[0][0] == "### docs/standards.md"
-    monkeypatch.setattr(review_context, "stack_standards", lambda root: [])
+    monkeypatch.setattr(review_context, "stack_standards", lambda root: ("", []))
     (tmp_path / "docs" / "standards.md").unlink()
     assert review_context.standards_section(tmp_path, 100) == (["none yet"], False)
