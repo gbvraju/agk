@@ -1318,7 +1318,8 @@ def test_2418_sweep_without_auto_pilot_prints_the_plain_phase_and_needs_nobody(p
     """REQ-055 AC7: brief #2418 answer 5 (any other `assign`: the plain phase, no drive)."""
     said = [comment(1, "owner", "Auto-pilot: on", ago(30))]
     assert problem_sweep(proj, stub, said) == [
-        "PROBLEM #12 orders-are-lost: phase 2 discovery; waits for docs/discovery/orders-are-lost.md"
+        "PROBLEM #12 orders-are-lost: phase 2 discovery;"
+        " waits for docs/discovery/orders-are-lost.md"
     ]
 
 

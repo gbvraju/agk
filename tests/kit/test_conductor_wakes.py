@@ -79,7 +79,7 @@ def test_1112c_waiting_on_still_ignores_an_answer_and_an_approve():
     assert conductor.WAKES[:2] == conductor.TRIGGERS
 
 
-# --- brief #2418 answer 3: watch wakes on the owner's lines on a problem issue ---------------------
+# --- brief #2418 answer 3: watch wakes on the owner's lines on a problem issue ---------------
 
 
 def problem(n: int) -> dict:

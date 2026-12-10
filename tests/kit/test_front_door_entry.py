@@ -512,7 +512,7 @@ def test_ac4_rule_9_judges_the_go_on_the_file_the_written_answer_names(
     assert front_door.go_given(api, "9", doc.stem, tmp_path, None) is given
 
 
-# --- brief #2418: one reader, two callers; the class guard -----------------------------------------
+# --- brief #2418: one reader, two callers; the class guard -------------------------------------
 
 
 @pytest.mark.parametrize("case", ["entry fails", "no line", "round 1", "answered"])
@@ -521,9 +521,18 @@ def test_ac7_issue_line_equals_status_issue_on_the_same_data(tmp_path, capsys, c
     import datetime
 
     import front_door
-    from test_front_door_autopilot import ISSUE, NUMBER, OWNER, PILOT, TODAY, configure, round_of
+    from test_front_door_autopilot import (
+        ISSUE,
+        NUMBER,
+        OWNER,
+        PILOT,
+        TODAY,
+        configure,
+        line_of,
+        round_of,
+        save,
+    )
     from test_front_door_autopilot import comment as said
-    from test_front_door_autopilot import line_of, save
 
     configure(tmp_path)
     issue_data = {**ISSUE, "labels": []} if case == "entry fails" else ISSUE
