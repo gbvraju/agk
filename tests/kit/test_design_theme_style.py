@@ -2,8 +2,8 @@
 
 The kit ships one open-licence outline icon set (`kit/templates/design-icons.svg`, its licence
 beside it), copied unchanged as `icons.svg` into a version folder of a `mobile` or `web-app` project
-and used only by `<use href="icons.svg#name">`; the tab bar and the primary actions of the patterns
-carry an icon. With no brand colour the kit offers two or three accessible palettes, uses the
+and used by `<use href="#icon-name">` of a symbol copied inline into the page (amendment 307); the
+tab bar and the primary actions of the patterns carry an icon. With no brand colour the kit offers two or three accessible palettes, uses the
 recommended one at risk until the person chooses, and writes the person's choice with its source
 line. The inspiration record maps to one of three style presets (`ride`, `office`, `calm`) of the
 theme's layout block, which set only the standard's shape tokens. `check_design.py` fails a changed
@@ -38,7 +38,7 @@ NEEDED = (
     "check", "alert", "offline", "sync", "calendar", "receipt", "chart", "phone", "message",
     "search",
 )  # fmt: skip
-USE = re.compile(r'<use href="icons\.svg#([a-z][a-z0-9-]*)"></use>')
+USE = re.compile(r'<use href="#icon-([a-z][a-z0-9-]*)"></use>')
 HEX = re.compile(r"#[0-9a-fA-F]{3,6}\b")
 RIDE = """# Inspirations
 
@@ -213,7 +213,10 @@ def test_req044_a_mobile_prototype_carries_the_icon_set_tabs_with_icons_and_its_
     assert used and used <= symbols()
     for page in pages:
         text = page.read_text(encoding="utf-8")
-        assert "<path" not in text and "<symbol" not in text  # icons only by `use`
+        assert "icons.svg#" not in text  # amendment 307: each icon by its inline symbol
+        held = re.findall(r'<symbol id="icon-([a-z][a-z0-9-]*)"', text)
+        assert sorted(held) == sorted(set(USE.findall(text)))  # one symbol per icon used
+        assert "<path" not in re.sub(r"<symbol\b.*?</symbol>", "", text, flags=re.S)
         assert '<html data-style="ride" ' in text or 'data-style="ride"' in text.split(">", 2)[1]
         for tab in re.findall(r'<a class="tab"[^>]*>(.*?)</a>', text, re.S):
             assert USE.search(tab)
@@ -260,6 +263,6 @@ def test_req044_a_tab_naming_an_icon_the_file_lacks_fails_naming_the_screen(tmp_
     folder = prototype(root)
     page = next(p for p in sorted(folder.glob("*.html")) if 'class="tab"' in p.read_text())
     text = page.read_text(encoding="utf-8")
-    page.write_text(text.replace('icons.svg#home"', 'icons.svg#no-such-icon"'), encoding="utf-8")
+    page.write_text(text.replace('#icon-home"', '#icon-no-such-icon"'), encoding="utf-8")
     found = fails(check(root))
     assert any(page.stem in f and "rule 1" in f and "icon" in f for f in found), found
