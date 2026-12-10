@@ -1163,13 +1163,16 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
         if why and why != "unset":
             return Result("cannot-check", why)
         if not isinstance(data, dict):
-            return Result("ok", message=" (not set: every kit workflow runs)")
-        if data.get("value") != "full":
-            return Result(
-                "fail",
-                message=f" (the setting actions is unset, so full; the variable {name} differs)",
+            return Result("ok", message=" (neither the setting nor the variable is set)")
+        raw = data.get("value")
+        parts = []
+        if raw not in models.ACTIONS_VALUES:
+            parts.append(
+                f"the variable {name} is not one of full, events or off, so it reads as full"
             )
-        return Result("ok")
+        if (raw if raw in models.ACTIONS_VALUES else "full") != value:
+            parts.append(f"the setting actions is unset and the variable {name} differs from it")
+        return Result("fail", message=f" ({'; '.join(parts)})") if parts else Result("ok")
     variable, from_org, why = _actions_variable(reads)
     if why:
         return Result("cannot-check", why)

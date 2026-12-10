@@ -225,7 +225,7 @@ def test_without_the_key_and_the_variable_only_the_variable_is_read(tmp_path):
     assert [k[0] for k in reads.seen] == ["variable-agk-actions"]
 
 
-@pytest.mark.parametrize("value", ["events", "off", "evnts"])
+@pytest.mark.parametrize("value", ["events", "off"])
 def test_without_the_key_a_variable_other_than_full_differs(tmp_path, value):
     """REQ-039 AC1: brief #2410 answer 3 (absent reads full; naming both, never a value)."""
     root = project(tmp_path, 'execution = "local"\n')
@@ -235,6 +235,28 @@ def test_without_the_key_a_variable_other_than_full_differs(tmp_path, value):
     assert res.status == "fail"
     assert "setting actions" in res.message and "variable AGK_ACTIONS" in res.message
     assert value not in res.message
+
+
+def test_without_the_key_a_variable_outside_the_three_is_named(tmp_path):
+    """REQ-039 AC1: brief #2410 answer 9 (a typo reads as full, which the absent key also is)."""
+    root = project(tmp_path, 'execution = "local"\n')
+    reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "evnts"}})
+    res = doctor.actions_setting_result(root, reads, {"execution": "local"})
+    assert res.status == "fail" and "not one of full, events or off" in res.message
+    assert "evnts" not in res.message and "differs" not in res.message
+
+
+@pytest.mark.parametrize(("value", "status"), [("off", "ok"), ("full", "fail"), ("events", "fail")])
+def test_without_the_key_a_clean_layout_compares_with_off(tmp_path, value, status):
+    """REQ-039 AC1: brief #2410 Q-1555a-1 (absent reads off in a clean-layout project)."""
+    text = 'execution = "local"\n[kit]\nlayout = "plugin"\n'
+    root = project(tmp_path, text)
+    reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": value}})
+    res = doctor.actions_setting_result(root, reads, tomllib.loads(text))
+    assert res.status == status
+    if status == "fail":
+        assert "setting actions" in res.message and "variable AGK_ACTIONS" in res.message
+        assert value not in res.message
 
 
 def test_without_the_key_the_variable_full_agrees(tmp_path):
