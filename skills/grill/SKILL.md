@@ -34,7 +34,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" questions --answers ANSWERS
    For a choice, replace the printed `Recommended:` placeholder with two or three options, each with its plain trade-off
    (cost, time, risk, what the user feels), and one recommended, in the form the `scale` question takes: "Recommended:
    ..., or tell me other ...". Cite a source as the reason for a recommendation, never as the answer. In auto-pilot the conductor's
-   `Discovery: round <n>` carries the items `front_door.py status --issue N` names, each with its recommendation.
+   `Discovery: round <n>` is the draft `front_door.py round` prints, each recommendation filled, passed by `check-round`.
 4. Push back once. A vague answer (no person, number or date where the item asks for one) gets one follow-up with a
    concrete recommendation; a second vague answer is recorded as given and marked an assumption, with how it will be
    tested (usually by the first slice). An answer that contradicts an earlier one, a source or the repository is shown

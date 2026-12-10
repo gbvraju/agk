@@ -549,3 +549,31 @@ def test_full_mode_reads_no_delta_and_keeps_no_store(proj, double):
         assert not any(c[1].startswith(f"{ISSUES}/comments") for c in double.calls())
     assert not store_file(double).exists()
     assert run(proj, double, *COMMANDS["watch"]).stderr.splitlines().count("reads: full") == 1
+
+
+# --- brief #2418: the problem issues the sweep reads ------------------------------------------
+
+
+def test_2418_an_unchanged_problem_issue_costs_no_comment_call(proj, double):
+    """REQ-055 AC7: brief #2418 answer 2 and test 9 (the store answers it, as for briefs)."""
+    world = World(count=5)
+    world.serve(double)
+    n = max(world.numbers) + 1
+    said = [world.comment(n, {"id": 9001, "login": "owner", "body": "Auto-pilot: on", "ago": 90})]
+    item = {
+        "number": n, "title": "Orders are lost", "labels": [{"name": "agk-problem"}],
+        "body": "Problem: Orders at example.com are lost when payment times out.",
+        "user": {"login": "owner"}, "comments": len(said), "created_at": OLD,
+        "updated_at": said[0]["updated_at"],
+    }  # fmt: skip
+    double.serve(ISSUES, [world.listing(k) for k in world.numbers] + [item])
+    double.serve(f"{ISSUES}/{n}/comments", said)
+    every = [c for k in world.numbers for c in world.comments[k]] + said
+    double.serve(f"{ISSUES}/comments", sorted(every, key=lambda c: c["updated_at"]))
+    first = run(proj, double, *COMMANDS["sweep"])
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert f"PROBLEM #{n} orders-are-lost: phase 2 discovery" in first.stdout
+    second = run(proj, double, *COMMANDS["sweep"])
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert f"PROBLEM #{n} orders-are-lost" in second.stdout
+    assert n not in comment_reads(double)

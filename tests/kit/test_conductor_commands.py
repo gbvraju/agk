@@ -1270,3 +1270,96 @@ def test_req066_2002_in_team_mode_only_the_approvers_own_answer_counts(filed):
     (root / "agk.toml").write_text('review_mode = "team"\n', encoding="utf-8")
     state["comments"] = [filing_approval(form="own")]
     assert conductor.filed_problem(REPO, 16, ASK_254, root) == FILED_REFUSED
+
+
+# --- sweep: the PROBLEM lines of the open problem issues (brief #2418 answer 2) -----------------
+
+PROBLEM_BODY = "Problem: Orders at example.com are lost when payment times out."
+ENTRY_WAIT = "a problem issue that passes check-issue"
+
+
+def problem(n: int = 12, body: str = PROBLEM_BODY) -> dict:
+    return {
+        "number": n, "labels": [{"name": "agk-problem"}], "title": "Orders are lost",
+        "body": body, "user": {"login": "owner"}, "comments": 0,
+    }  # fmt: skip
+
+
+def problem_sweep(proj, stub, comments, item: dict | None = None) -> list[str]:
+    stub.serve(f"repos/{REPO}/issues", [item or problem()])
+    stub.serve(f"repos/{REPO}/issues/12/comments", comments)
+    return [x for x in sweep(proj, stub) if "problem" in x.lower() or x.startswith("PROBLEM")]
+
+
+def test_2418_sweep_prints_phase_1_and_needs_you_for_an_entry_that_fails(proj, stub):
+    """REQ-055 AC7: brief #2418 answers 2 and 7 (phase 1 names the rule, never the words)."""
+    lines = problem_sweep(proj, stub, [], problem(body="no problem line here"))
+    assert lines == [
+        f"PROBLEM #12: phase 1 the entry; waits for {ENTRY_WAIT}",
+        f"NEEDS-YOU: problem #12 {ENTRY_WAIT}",
+    ]
+
+
+def test_2418_sweep_names_a_round_that_waits_for_the_person(proj, stub):
+    """REQ-055 AC7: brief #2418 answers 2 and 5 (auto-pilot on: the round, and the person)."""
+    proj.write("agk.toml", '[flow]\nconductor_poll_seconds = 1\nassign = "conductor"\n')
+    said = [
+        comment(1, "owner", "Auto-pilot: on", ago(30)),
+        comment(2, "boss", "Discovery: round 1\n- users: who buys?", ago(20)),
+    ]
+    assert problem_sweep(proj, stub, said) == [
+        "PROBLEM #12 orders-are-lost: phase 2 discovery; auto-pilot on; waits for the person's"
+        " answer to round 1",
+        "NEEDS-YOU: problem #12 the person's answer to round 1",
+    ]
+
+
+def test_2418_sweep_without_auto_pilot_prints_the_plain_phase_and_needs_nobody(proj, stub):
+    """REQ-055 AC7: brief #2418 answer 5 (any other `assign`: the plain phase, no drive)."""
+    said = [comment(1, "owner", "Auto-pilot: on", ago(30))]
+    assert problem_sweep(proj, stub, said) == [
+        "PROBLEM #12 orders-are-lost: phase 2 discovery;"
+        " waits for docs/discovery/orders-are-lost.md"
+    ]
+
+
+def test_2418_sweep_names_a_design_that_waits_for_the_go(proj, stub):
+    """REQ-055 AC7: brief #2418 answer 2 (phase 5: the go is the person's)."""
+    from test_front_door_design import DEMO, demo, discovery, record
+    from test_front_door_design import design as architecture
+
+    root = proj.root
+    discovery(root, "no")
+    record(root, accessed=datetime.now().strftime("%Y-%m-%d"))
+    architecture(root, f"Demo: {DEMO}")
+    demo(root)
+    assert problem_sweep(proj, stub, []) == [
+        "PROBLEM #12 orders-are-lost: phase 5 the go; waits for the go",
+        "NEEDS-YOU: problem #12 the go",
+    ]
+
+
+def test_2418_sweep_prints_unknown_on_a_failed_read_and_every_other_line(proj, stub):
+    """REQ-055 AC7: brief #2418 answer 2 (a read that fails is `unknown`, never quiet)."""
+    stub.serve(f"repos/{REPO}/issues", [problem()])
+    stub.serve(f"repos/{REPO}/issues/12/comments", "FAIL")
+    lines = sweep(proj, stub)
+    assert "PROBLEM #12 unknown (cannot be read)" in lines
+    assert lines[0] == "no open pull request"
+
+
+def test_2418_sweep_prints_no_problem_line_in_personal_mode_or_for_a_closed_issue(proj, stub):
+    """REQ-055 AC7: brief #2418 answers 5 and 7 (rule 13: the vision door only; closed: none)."""
+    proj.write("agk.toml", '[flow]\nconductor_poll_seconds = 1\n\n[personal]\nforge = "files"\n')
+    assert problem_sweep(proj, stub, []) == []
+    proj.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n")
+    stub.serve(f"repos/{REPO}/issues", [])
+    assert [x for x in sweep(proj, stub) if x.startswith("PROBLEM")] == []
+
+
+def test_2418_a_problem_that_is_also_a_brief_gets_its_line_and_no_builder_offer(proj, stub):
+    """REQ-055 AC7: brief #2418 answer 7 (both labels: a PROBLEM line from its body)."""
+    item = problem()
+    item["labels"].append({"name": "agk-brief"})
+    lines = problem_sweep(proj, stub, [], item)
+    assert lines[0].startswith("PROBLEM #12 orders-are-lost: phase 2 discovery")

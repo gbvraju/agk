@@ -733,8 +733,10 @@ def acceptance_heads(
 ) -> set[str]:
     """The full head IDs at which an account of `approvers` accepted the record `slug` (SPEC-0051
     rule 6). The first line `Approve: acceptance <slug> <full head ID>` of a comment counts, never
-    one posted through an app of `agent_apps`. With `solo` the line counts only inside a whole
-    `Confirmed:` comment of `person`, naming the confirmed head; without a person nothing does."""
+    one posted through an app of `agent_apps`. With `solo` the line counts inside a whole
+    `Confirmed:` comment of `person`, naming the confirmed head, or as the first line of the solo
+    steward's post of the person's recorded chat yes (`chat_yes`, whose `Asked` line names the
+    same head; amendment 312 item 2, brief #2420, ADR-1005); without a person nothing does."""
     allowed = {a.lstrip("@").lower() for a in approvers}
     found: set[str] = set()
     if not solo:
@@ -746,6 +748,13 @@ def acceptance_heads(
         return found
     if not person:
         return found
+    for item in comments:
+        posted = as_posted(item, True)
+        if not isinstance(posted, dict) or posted is item:
+            continue
+        named = APPROVE_ACCEPTANCE.fullmatch(first_line(posted))
+        if named and named[1] == slug and chat_yes(item, True, approvers):
+            found.add(named[2])
     own = {id(c) for c in comments}
     for item in confirmed_comments(comments, agent_apps, person):
         confirmed = CONFIRMED_VERDICT.fullmatch(first_line(item))
