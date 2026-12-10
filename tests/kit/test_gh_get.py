@@ -19,11 +19,18 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "governance.yml"
+# The proposal is the workflow read until /agk:workflow-apply applies it (ADR-0505, Q-2436-1).
+PROPOSAL = ROOT / ".agk" / "workflow-proposals" / "governance.yml"
+
 NOW = 1_800_000_000.0
 LIMIT_403 = "gh: API rate limit exceeded for installation ID 1. (HTTP 403)"
 LIMIT_403_COLON = "HTTP 403: API rate limit exceeded for installation ID 1."
 LIMIT_429 = "gh: Too Many Requests (HTTP 429)"
 SECONDARY = "gh: You have exceeded a secondary rate limit. (HTTP 403)"
+
+
+def governance_text() -> str:
+    return (PROPOSAL if PROPOSAL.is_file() else WORKFLOW).read_text(encoding="utf-8")
 
 
 class Stub:
@@ -184,7 +191,7 @@ def test_the_cause_reads_every_class():
 
 
 def step(name: str) -> str:
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = governance_text()
     return text.split(f"      - name: {name}\n", 1)[1].split("      - name:", 1)[0]
 
 
@@ -206,7 +213,7 @@ def test_the_workflow_fetch_steps_call_the_helper(name):
 
 def test_no_workflow_read_writes_a_value_on_failure():
     """REQ-041 AC1: answer 8 (a failed read is never a value; `Record comments` is unchanged)."""
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = governance_text()
     records = step("Record comments")
     bare = [
         ln.strip()
