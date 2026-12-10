@@ -152,7 +152,7 @@ def test_req066_ac1_personal_mode_refuses_the_same(memory):
     steward.start(memory, "s1", gh, NOW)
     path = memory / steward.PERSONAL_FILE
     before = path.read_text(encoding="utf-8") if path.is_file() else ""
-    code, lines = steward.record(memory, "Lesson", f"typed {at(3)} Prevent: none", gh, now=CLOCK)
+    code, lines = steward.record(memory, "Decision", f"typed at {at(3)}", gh, now=CLOCK)
     assert (code, lines) == (2, [REFUSAL])
     assert (path.read_text(encoding="utf-8") if path.is_file() else "") == before
     assert gh.calls == []
@@ -196,5 +196,21 @@ def test_req066_ac1_every_steward_write_path_calls_the_time_check():
     sys.path.insert(0, str(HOOK.parent))
     import steward_guard
 
-    assert "time_problem" in inspect.getsource(steward.record)
-    assert "time_problem" in inspect.getsource(steward_guard.body_problem)
+    for module in (steward, steward_guard):  # each writer calls its clock_problem, which reads
+        assert "time_problem(" in inspect.getsource(module.clock_problem)  # the one reader
+    assert "clock_problem(" in inspect.getsource(steward.record)
+    assert inspect.getsource(steward_guard.body_problem).count("clock_problem(") == 2
+
+
+def test_req066_ac1_a_refused_offset_reads_utc_only_and_says_so(memory):
+    """REQ-066 AC1: answer 5, another offset form names `flow.owner_utc_offset`, reads UTC only."""
+    (memory / "agk.toml").write_text(
+        'review_mode = "solo"\n[flow]\nowner_utc_offset = "IST"\n', encoding="utf-8"
+    )
+    gh = GitHub()
+    code, lines = steward.record(memory, "Decision", f"read at {at(6)}", gh, now=CLOCK)
+    assert code == 2 and lines[-1] == REFUSAL
+    assert "flow.owner_utc_offset" in lines[0] and '"IST"' not in lines[0]
+    local = (CLOCK + timedelta(minutes=IST + 4)).strftime("%H:%M")
+    found = steward.clock_problem(memory, f"said {local} IST", CLOCK)
+    assert found[0] is None and "flow.owner_utc_offset" in found[1][0]
