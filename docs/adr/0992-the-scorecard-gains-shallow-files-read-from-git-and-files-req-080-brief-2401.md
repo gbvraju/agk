@@ -18,8 +18,9 @@ changed in the last `survey_days` days that fail the deletion test, read by thei
 
 1. **The reader.** `scripts/agk/shallow.py` (installed) reads `git log <default branch> --since --until --name-only`
    for the window ending at the run date, keeps the source files (`.py`, `.go`, JS and TS) that still exist, are not
-   tests (`test_dirs`, `test_patterns`), are not a re-export module (`__init__.py`, `index.*`) and, when
-   `project_lint_paths` is set, match it. A file fails the deletion test when exactly one non-test file imports it
+   tests (`test_dirs`, `test_patterns`), are not a re-export module (`__init__.py`, `index.*`) and lie inside
+   `project_lint_paths` when it is set, else inside the composed playbook's layer globs (`gates.layers.architecture`,
+   matched by `layers.layer_of`); a project with neither counts every source file. The run date is the UTC day. A file fails the deletion test when exactly one non-test file imports it
    (`test_map.importers_of`) and that importer uses each of its public names exactly once: Python by AST (module-level
    names not starting `_`), JS and TS by their `export` lines, Go by file only (`Q-H5-2`). A file with no public
    name, or no importer, is not a candidate.
