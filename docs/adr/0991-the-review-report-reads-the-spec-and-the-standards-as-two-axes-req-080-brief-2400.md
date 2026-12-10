@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-10
 - Deciders: maintainers (the owner's yes on brief #2400, 2026-12-09T19:26Z)
-- Related: ADR-0020, ADR-0817, SPEC-0003, SPEC-0073, REQ-013, REQ-080, brief #2400, backlog #1915 item 5, plan #661
+- Related: ADR-0020, ADR-0817, SPEC-0003, SPEC-0073, amendment 306, REQ-013, REQ-080, brief #2400, backlog #1915 item 5, plan #661
 - Requirements: REQ-080
 
 Protected classes: `.claude/`, `skills/`, `scripts/agk/`, `tests/kit/`, `tests/kit_dev/`
@@ -47,9 +47,9 @@ before. A pinned old reviewer passes unchanged. The context grows by one section
 
 ## Residual
 
-- `Q-H4-1` (asked as `Q-2400-1`): whether `docs/standards.md` is the product's coding-standards file; SPEC-0073 names no
-  path.
-- `Q-2400-2`: SPEC-0003 rules 9 to 11 name only spec, ADR, principle and AC citations and "only rules stated in Approved
-  text"; the standards axis needs an amendment of those rules, which needs a reserved amendment number.
+- `Q-H4-1` (asked as `Q-2400-1`): answered by the maintainers on #2407 (2026-12-10T05:35Z): `docs/standards.md` first,
+  then the stack's `config/standards.toml` entries, as decision 1 reads.
+- `Q-2400-2`: answered by the maintainers on #2407 (2026-12-10T05:37Z): the pull request carries amendment 306, which
+  proposes the standards axis in SPEC-0003 rules 9 to 11.
 - `Q-2400-3`: the brief's "the skill's version line" names a line the skill does not have; read as `--axes`, passed
   when the installed reviewer writes the axes.
