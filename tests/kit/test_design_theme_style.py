@@ -3,12 +3,13 @@
 The kit ships one open-licence outline icon set (`kit/templates/design-icons.svg`, its licence
 beside it), copied unchanged as `icons.svg` into a version folder of a `mobile` or `web-app` project
 and used by `<use href="#icon-name">` of a symbol copied inline into the page (amendment 307); the
-tab bar and the primary actions of the patterns carry an icon. With no brand colour the kit offers two or three accessible palettes, uses the
-recommended one at risk until the person chooses, and writes the person's choice with its source
-line. The inspiration record maps to one of three style presets (`ride`, `office`, `calm`) of the
-theme's layout block, which set only the standard's shape tokens. `check_design.py` fails a changed
-icon file by hash and a phone tab or primary action without an icon. Other work types keep today's
-theme and pages. Invented data only, in `tmp_path`; files only, no network.
+tab bar and the primary actions of the patterns carry an icon. With no brand colour the kit offers
+two or three accessible palettes, uses the recommended one at risk until the person chooses, and
+writes the person's choice with its source line. The inspiration record maps to one of three
+style presets (`ride`, `office`, `calm`) of the theme's layout block, which set only the
+standard's shape tokens. `check_design.py` fails a changed icon file by hash and a phone tab or
+primary action without an icon. Other work types keep today's theme and pages. Invented data only,
+in `tmp_path`; files only, no network.
 """
 
 from __future__ import annotations

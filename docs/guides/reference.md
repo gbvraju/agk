@@ -1579,7 +1579,7 @@ For `[delivery] work_type` `mobile` and `web-app` (brief #2280, ADR-0945): with 
 (name, words, light and dark accent; the first recommended) and the `ask the person:` line for the swatches; until the person chooses, the new
 theme uses the recommended palette and its primary line stays a placeholder (at risk). `--palette NAME` on `theme` or `prototype` writes that
 palette, with the source `the person's choice, <date>`; an unknown name is refused naming the setting `--palette`. The layout block gains
-`- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set.
+`- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set, of which each page carries inline a copy of each symbol it uses (`#icon-<name>`), so a page opened from its folder draws its icons (brief #2415).
 
 The brand step (brief #2296, ADR-0951; SPEC-0037 rule 2 by amendment 290): `brand` writes `docs/design/brand.md` and, under
 `docs/design/brand/`, three logo concepts (`logo-wordmark.svg`, `logo-monogram.svg`, `logo-icon.svg`, each at most 2 KB, made only

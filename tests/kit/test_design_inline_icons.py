@@ -38,7 +38,8 @@ BLOCK = re.compile(r'<body>\n<svg aria-hidden="true" hidden>\n(.*?)\n</svg>\n', 
 def kit_symbols() -> dict[str, str]:
     """{name: the symbol's line} of the kit's icon set."""
     text = ICONS.read_text(encoding="utf-8")
-    return {m.group(1): m.group(0) for m in re.finditer(r'<symbol id="([a-z0-9-]+)".*?</symbol>', text)}
+    found = re.finditer(r'<symbol id="([a-z0-9-]+)".*?</symbol>', text)
+    return {m.group(1): m.group(0) for m in found}
 
 
 def inline(text: str) -> dict[str, list[str]]:
@@ -102,7 +103,12 @@ def test_req044_a_page_with_no_icon_has_no_block(tmp_path):
     folder = prototype(root)
     page = with_icon(folder)
     plain = design_prototype.inline_icons(
-        re.sub(r'<svg class="icon".*?</svg>', "", page.read_text(encoding="utf-8"), flags=re.S),
+        re.sub(
+            r'<svg class="icon".*?</svg>',
+            "",
+            BLOCK.sub("<body>\n", page.read_text(encoding="utf-8"), count=1),
+            flags=re.S,
+        ),
         "plain--default",
     )
     assert "<symbol" not in plain and "hidden>" not in plain
