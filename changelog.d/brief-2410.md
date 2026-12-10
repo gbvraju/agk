@@ -1,0 +1,1 @@
+- Which kit GitHub jobs run is one top-level setting, `actions = "full" | "events" | "off"`, read and refused by name; `agk doctor`'s new `actions-setting` line compares it with the repository variable `AGK_ACTIONS` and the kit's workflows; absent, nothing changes (brief #2410)
