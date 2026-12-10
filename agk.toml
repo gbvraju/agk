@@ -548,6 +548,7 @@ tests = ["tests/kit/test_ci_tools.py", "tests/kit/test_scanner_hygiene.py"]
 [[testing.map]]
 code = "scripts/agk/conductor.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_reprove_by_script.py",
@@ -872,6 +873,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_agent_named.py",
@@ -1424,6 +1426,7 @@ tests = ["tests/kit/test_shallow.py", "tests/kit/test_scorecard.py", "tests/kit_
 [[testing.map]]
 code = "scripts/agk/common.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_device_run.py",
   "tests/kit/test_reprove_accept_carry.py",
   "tests/kit/test_verdict_form_cleared.py",

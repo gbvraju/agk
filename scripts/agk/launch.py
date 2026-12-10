@@ -98,7 +98,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
-from common import CheckError, available_memory, conductor_refusal, option_pairs, utf8_output
+from common import (
+    CheckError,
+    available_memory,
+    conductor_lease_held,
+    conductor_refusal,
+    option_pairs,
+    utf8_output,
+)
 
 import config
 
@@ -827,12 +834,13 @@ ROLE_PROMPT = (
 )
 
 
-CONDUCTOR_NOTE = (  # brief #1409 answer 3: a conductor that is not the lease holder ends itself
-    "One conductor per machine: at each turn run `python3 scripts/agk/conductor.py lease "
-    "--show`; when it names a holder other than {name}, release nothing, print "
-    "`close-tab: {name} is not the lease holder; this session ends` and end. When your pass "
-    "finds nothing to do, run `python3 scripts/agk/conductor.py lease --release {name}` and "
-    "end.\n"
+CONDUCTOR_NOTE = (  # brief #2439 answer 3 (ADR-1014): every conductor takes the lease first
+    "One conductor at a time: first run `python3 scripts/agk/conductor.py lease --take {name}`, "
+    "before any other step, and again at each turn; when it is refused, another conductor holds "
+    "the lease: release nothing, print "
+    "`close-tab: {name}: another conductor holds the lease; this session ends` and end. When "
+    "your pass finds nothing to do, run `python3 scripts/agk/conductor.py lease --release {name}` "
+    "and end.\n"
 )
 
 
@@ -885,6 +893,9 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
             return 1
         if refused := conductor_refusal(here):  # brief #1449: a verdict author's machine only
             print(f"{stuck} ({refused})")
+            return 1
+        if held := conductor_lease_held(here, session):  # brief #2439 answer 4: any machine
+            print(f"{stuck} ({held})")
             return 1
     try:
         shown = "true" if show_jobs(here) else "false"

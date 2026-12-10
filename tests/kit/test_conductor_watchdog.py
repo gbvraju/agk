@@ -565,8 +565,12 @@ def test_1554_a_watchdog_take_of_its_own_fresh_lease_writes_nothing(world):
     import conductor
 
     stamp = iso(timedelta(seconds=-20))
-    own = comment(5, "boss", f"Conductor: active {stamp} conductor-local since {stamp}", stamp)
-    world["stub"].serve(PLAN, [own])
+    token = "ab" * 8  # brief #2439: this checkout's session token, invented
+    text = f"Conductor: active {stamp} conductor-local since {stamp} token {token}"
+    world["stub"].serve(PLAN, [comment(5, "boss", text, stamp)])
+    mark = conductor.lease_mark(world["repo"].root)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(f"conductor-local {token}\n", encoding="utf-8")
     code, said = conductor.session.quietly(
         conductor.lease, world["repo"].root, "--take", "conductor-local", False
     )
@@ -601,6 +605,9 @@ def test_1554_ten_watch_starts_within_240_seconds_write_the_lease_once(world, mo
     monkeypatch.setattr(conductor, "plan_comments", lambda repo, issue: list(store))
     monkeypatch.setattr(conductor, "write_marker", write_marker)
     root = world["repo"].root
+    mark = conductor.lease_mark(root)  # brief #2439: the old marker is this checkout's
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text("c1\n", encoding="utf-8")
     for step in range(10):
         clock["now"] = start + timedelta(seconds=24 * step)  # 0 s to 216 s
         assert conductor.lease(root, "--take", "c1", takeover=False) == 0
