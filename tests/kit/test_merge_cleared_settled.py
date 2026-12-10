@@ -67,6 +67,7 @@ def held(root: Path | None, comments: list[dict], sha: str = "") -> bool:
 
 
 def test_req066_the_merger_holds_without_the_setting_and_merges_with_it(tmp_path):
+    """REQ-066 (brief #1957, ADR-0813): with the setting off the merger holds; on, it merges."""
     root, sha = checkout(tmp_path, on=False)
     assert held(root, [asked(), settled()], sha)
     assert held(None, [asked(), settled()], sha)
