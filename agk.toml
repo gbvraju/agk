@@ -185,6 +185,7 @@ whole_tests = [
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
+  "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -570,6 +571,7 @@ tests = [
   "tests/kit/test_light_reprove.py",
   "tests/kit/test_conductor_tells.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_plan_body.py",
 ]
 [[testing.map]]
 code = "scripts/agk/config.py"

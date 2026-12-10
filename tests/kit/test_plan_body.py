@@ -228,10 +228,13 @@ def test_one_hand_edited_marker_writes_nothing(tmp_path, fake, capsys):
 def test_the_length_limit_folds_complete_milestones_then_refuses(tmp_path, fake, capsys):
     """REQ-037 AC1 (answer 8): near the limit a complete milestone's lines fold into a count;
     above it nothing is written."""
-    fake.body = "x" * (conductor.PLAN_LIMIT - 400)
+    fake.closed = CLOSED + [brief(200 + i, "Wave 1") for i in range(30)]
+    fake.pulls = PULLS + [pull(300 + i, 200 + i) for i in range(30)]
+    fake.body = "x" * (conductor.PLAN_LIMIT - 600)
     assert run(project(tmp_path), write=True) == 0
     body = written(fake)
-    assert "  - 2 merged (listed in the closed milestone)" in body
+    assert "  - 32 merged (listed in the closed milestone)" in body
+    assert "  - #13 not planned" in body and "#200 merged" not in body
     assert "  - #31 merged #103" in body  # an open milestone keeps its lines
     assert len(body) <= conductor.PLAN_LIMIT
     fake.writes, fake.body = [], "x" * conductor.PLAN_LIMIT

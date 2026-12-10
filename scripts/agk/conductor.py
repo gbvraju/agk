@@ -288,6 +288,27 @@ and a prompt naming only the slot, the pull request and the head. With slots cou
 `check-verdict --pr N` refuses a verdict without the slot's marker lines (`agent:`, `tier:`,
 `session:`) unless it ends `(conductor fallback)`, and a fallback while a slot has the head, after
 its verdict, or with no `Review:` line for the head.
+
+Brief #2444 (ADR-1019): the plan issue's tracker is one marked block of its body.
+
+    python3 conductor.py plan-body [--write] [--since-start] | --close-complete | --why NAME FILE
+
+`plan-body` builds the block between `<!-- agk-plan-tracker -->` and `<!-- /agk-plan-tracker -->`
+of the `[flow] plan_issue` body: a heading with its UTC time, then per milestone (due-date order,
+undated last, then number) `- <title>: <closed> of <total> closed; due <date>` or `no due date`,
+one `  - #<brief> merged #<pr>` line per merged pull request whose `Brief: #n` names an issue of
+the milestone, `  - #<n> not planned`, `  - slipped: <n> open since <due>; why: <text>` (past due
+with open issues; a new one says `not stated`, the owner's text is kept word for word) and `  -
+complete: ready to close`. It reads the milestones, the closed pull requests since the block's
+time (every page on a first run or with `--since-start`, shown as `reads: <n>`) and the issues of
+the milestones, and keeps every earlier line of the block. Without `--write` it prints the block;
+`--write` edits the body only when the block changed (the time line aside), keeps the text outside
+the markers byte for byte (no markers: appended after a blank line), leaves a body changed between
+two reads for the next pass, folds a complete milestone's lines into a count near the 65536
+character limit and writes nothing above it or with one marker edited by hand. `--close-complete`
+closes each complete milestone (a person's command); `--why NAME FILE` sets that milestone's slip
+reason. The supervisor's pass runs `--write` at most once an hour while it holds the lease.
+`[flow] plan_issue` unset or `[personal] forge = "files"`: nothing is read, the setting named.
 """
 
 from __future__ import annotations
@@ -350,7 +371,8 @@ USAGE = (
     "conductor.py lease (--show | --take NAME | --release NAME) | conductor.py over --pr N | "
     "conductor.py reprove --pr N [--apply | --record [--apply]] | "
     "conductor.py watchdog [--session NAME] [--install] [--pass] [--conductor-only] | "
-    "conductor.py review --pr N [--start]"
+    "conductor.py review --pr N [--start] | "
+    "conductor.py plan-body [--write] [--since-start] | --close-complete | --why NAME FILE"
 )
 REPROVE_REPORT = "merge of main (light re-prove, SPEC-0050 amendment 171)"
 REPROVE_WAITS = 10  # reads of the pull request for the new head after update-branch
@@ -3170,6 +3192,258 @@ WATCHDOG_PROMPT = (
 )
 
 
+# --- plan-body (brief #2444, ADR-1019) --------------------------------------------------------
+
+PLAN_OPEN = "<!-- agk-plan-tracker -->"
+PLAN_CLOSE = "<!-- /agk-plan-tracker -->"
+PLAN_HEAD = re.compile(r"## Tracker \(kept by conductor\.py plan-body, (\S+)\)")
+PLAN_MILESTONE = re.compile(r"- (.+): \d+ of \d+ closed; (?:due \d{4}-\d{2}-\d{2}|no due date)")
+PLAN_KEPT = re.compile(r"  - (#[1-9]\d* (?:merged #[1-9]\d*|not planned))")
+PLAN_FOLDED = re.compile(r"  - ([1-9]\d*) merged \(listed in the closed milestone\)")
+PLAN_WHY = re.compile(r"  - slipped: .*?; why: (.*)")
+PLAN_LIMIT = 65536  # GitHub's limit on an issue body, in characters
+PLAN_EVERY = timedelta(hours=1)
+PLAN_OFF = "plan-body: no plan issue (setting: flow.plan_issue)"
+
+
+def plan_args(args: list[str]) -> tuple[bool, bool, bool, tuple[str, str] | None] | None:
+    """(`--write`, `--since-start`, `--close-complete`, (`--why` NAME, FILE)); None otherwise."""
+    rest = args[1:]
+    if rest == ["--close-complete"]:
+        return False, False, True, None
+    if len(rest) == 3 and rest[0] == "--why" and rest[1].strip() and rest[2]:
+        return False, False, False, (rest[1], rest[2])
+    if len(set(rest)) == len(rest) and set(rest) <= {"--write", "--since-start"}:
+        return "--write" in rest, "--since-start" in rest, False, None
+    return None
+
+
+def plan_split(body: str) -> tuple[str, str, str] | None:
+    """(before, block, after) of the marked block; None with no marker at all."""
+    opens, closes = body.count(PLAN_OPEN), body.count(PLAN_CLOSE)
+    if opens == closes == 0:
+        return None
+    start, end = body.find(PLAN_OPEN), body.find(PLAN_CLOSE)
+    if opens != 1 or closes != 1 or end < start:
+        raise CheckError("the tracker markers were edited by hand; nothing written")
+    end += len(PLAN_CLOSE)
+    return body[:start], body[start:end], body[end:]
+
+
+def plan_kept(block: str) -> tuple[datetime | None, dict, dict, dict]:
+    """The block's time and, per milestone title, its kept lines, folded count and slip reason."""
+    since, title = None, None
+    lines: dict[str, set[str]] = {}
+    folded: dict[str, int] = {}
+    whys: dict[str, str] = {}
+    for line in block.splitlines():
+        if found := PLAN_HEAD.fullmatch(line):
+            since = when(found.group(1))
+        elif found := PLAN_MILESTONE.fullmatch(line):
+            title = found.group(1)
+        elif title is not None and (found := PLAN_KEPT.fullmatch(line)):
+            lines.setdefault(title, set()).add(found.group(1))
+        elif title is not None and (found := PLAN_FOLDED.fullmatch(line)):
+            folded[title] = int(found.group(1))
+        elif title is not None and (found := PLAN_WHY.fullmatch(line)):
+            whys[title] = found.group(1)
+    return since, lines, folded, whys
+
+
+def plan_pulls(repo: str, since: datetime | None) -> tuple[list, int]:
+    """The merged pull requests updated since SINCE (every closed page with None), and the pages
+    read: newest updated first, stopping at the first older one."""
+    found, page = [], 0
+    while True:
+        page += 1
+        chunk = session.gh(
+            f"repos/{repo}/pulls?state=closed&sort=updated&direction=desc"
+            f"&per_page={session.PAGE}&page={page}"
+        )
+        if not isinstance(chunk, list):
+            raise CheckError("the closed pull requests cannot be read")
+        for item in chunk:
+            seen = when(str(item.get("updated_at") or ""))
+            if since is not None and seen is not None and seen < since:
+                return found, page
+            if item.get("merged_at"):
+                found.append(item)
+        if len(chunk) < session.PAGE:
+            return found, page
+
+
+def plan_briefs(repo: str, since: datetime | None) -> dict[int, tuple[str, str | None]]:
+    """Issue number -> (milestone title, state reason) of the open issues of a milestone and the
+    closed ones updated since SINCE; pull requests are left out."""
+    stamp = "" if since is None else f"&since={stamp_of(since)}"
+    found: dict[int, tuple[str, str | None]] = {}
+    for state, extra in (("open", ""), ("closed", stamp)):
+        query = f"repos/{repo}/issues?state={state}&milestone=*&sort=updated{extra}"
+        for item in read(query, f"the {state} issues"):
+            mark = item.get("milestone")
+            if "pull_request" in item or not isinstance(mark, dict) or not mark.get("title"):
+                continue
+            reason = item.get("state_reason") if state == "closed" else None
+            found[int(item["number"])] = (str(mark["title"]), reason)
+    return found
+
+
+def plan_order(line: str) -> tuple[int, str]:
+    return int(re.match(r"#(\d+)", line).group(1)), line  # type: ignore[union-attr]
+
+
+def plan_done(item: dict) -> bool:
+    return not item.get("open_issues") and bool(item.get("closed_issues"))
+
+
+def plan_block(milestones: list, kept: tuple, stamp: str, fold: bool) -> str:
+    """The block of answers 1, 3, 4 and 8 from the milestones and the kept lines."""
+    lines, folded, whys = kept
+
+    def order(item: dict) -> tuple:
+        due = str(item.get("due_on") or "")
+        return (not due, due, int(item.get("number") or 0))
+
+    out = [PLAN_OPEN, f"## Tracker (kept by conductor.py plan-body, {stamp})", ""]
+    for item in sorted(milestones, key=order):
+        title = str(item.get("title") or "")
+        shut, still = int(item.get("closed_issues") or 0), int(item.get("open_issues") or 0)
+        due = str(item.get("due_on") or "")[:10]
+        out.append(f"- {title}: {shut} of {shut + still} closed; " + (f"due {due}" if due else "no due date"))
+        own = sorted(lines.get(title, ()), key=plan_order)
+        done = plan_done(item) or item.get("state") == "closed"
+        if (fold and done) or title in folded:
+            merged = folded.get(title, 0) + sum(" merged " in line for line in own)
+            own = [line for line in own if " merged " not in line]
+            out.append(f"  - {merged} merged (listed in the closed milestone)")
+        out += [f"  - {line}" for line in own]
+        if due and due < stamp[:10] and still:
+            why = whys.get(title, "not stated")
+            out.append(f"  - slipped: {still} open since {due}; why: {why}")
+        if plan_done(item) and item.get("state") != "closed":
+            out.append("  - complete: ready to close")
+    return "\n".join([*out, PLAN_CLOSE])
+
+
+def plan_same(old: str, new: str) -> bool:
+    """The two blocks are equal, their time lines aside."""
+    def strip(text: str) -> list[str]:
+        return [line for line in text.splitlines() if not PLAN_HEAD.fullmatch(line)]
+
+    return strip(old) == strip(new)
+
+
+def plan_why(path: str) -> str:
+    try:
+        text = Path(path).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CheckError(f"plan-body: the why file cannot be read ({exc.__class__.__name__})")
+    if not text or "\n" in text or len(text) > 300:
+        raise CheckError("plan-body: the why file must hold one line of 1 to 300 characters")
+    return text
+
+
+def close_complete(repo: str, milestones: list) -> int:
+    """Answer 4 (Q-B32-1): a person's command closes each open milestone with nothing open."""
+    done = [m for m in milestones if m.get("state") == "open" and plan_done(m)]
+    for item in done:
+        post(
+            f"repos/{repo}/milestones/{item['number']}",
+            f"milestone {item.get('title')} cannot be closed",
+            "-f",
+            "state=closed",
+            method="PATCH",
+        )
+        print(f"plan-body: closed milestone {item.get('title')}")
+    if not done:
+        print("plan-body: no complete milestone")
+    return 0
+
+
+def plan_body(
+    root,
+    write: bool = False,
+    since_start: bool = False,
+    close: bool = False,
+    why: tuple[str, str] | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Brief #2444 answers 1 to 8: print the tracker block, or write it with `--write`."""
+    if personal_forge(root):
+        print("plan-body: not run (setting: personal.forge)")
+        return 0
+    issue = plan_issue(root)
+    if issue is None:
+        print(PLAN_OFF)
+        return 0
+    repo, now = session.repo_name(root), now or datetime.now(UTC)
+    milestones = read(f"repos/{repo}/milestones?state=all", "the milestones")
+    if close:
+        return close_complete(repo, milestones)
+    plan = read_one(f"repos/{repo}/issues/{issue}", f"the plan issue #{issue}")
+    body = str(plan.get("body") or "")
+    try:
+        parts = plan_split(body)
+    except CheckError as exc:
+        print(f"plan-body: {exc}")
+        return 1
+    since, lines, folded, whys = plan_kept(parts[1] if parts else "")
+    if why is not None:
+        if why[0] not in {str(m.get("title")) for m in milestones}:
+            raise CheckError("plan-body: --why names no milestone of the repository")
+        whys[why[0]], write = plan_why(why[1]), True
+    since = None if since_start or since is None else since
+    pulls, pages = plan_pulls(repo, since)
+    briefs = plan_briefs(repo, since)
+    for item in pulls:
+        number = session.brief_number(item)
+        if number in briefs:
+            lines.setdefault(briefs[number][0], set()).add(f"#{number} merged #{item['number']}")
+    for number, (title, reason) in briefs.items():
+        if reason == "not_planned":
+            lines.setdefault(title, set()).add(f"#{number} not planned")
+    gap = "" if not body else "\n" if body.endswith("\n") else "\n\n"  # a blank line before it
+    before, after = (parts[0], parts[2]) if parts else (body + gap, "")
+    for fold in (False, True):
+        block = plan_block(milestones, (lines, folded, whys), stamp_of(now), fold)
+        new = before + block + after
+        if len(new) <= PLAN_LIMIT:
+            break
+    else:
+        print("plan-body: the body would pass the limit")
+        return 1
+    if since is None:
+        print(f"reads: {pages}")
+    if not write:
+        print(block)
+        return 0
+    if parts is not None and plan_same(parts[1], block):
+        print(f"plan-body: unchanged; nothing written to #{issue}")
+        return 0
+    again = read_one(f"repos/{repo}/issues/{issue}", f"the plan issue #{issue}")
+    if again.get("updated_at") != plan.get("updated_at"):
+        print(f"plan-body: #{issue} changed while it was read; left for the next pass")
+        return 0
+    post(f"repos/{repo}/issues/{issue}", "the plan body cannot be written", "-f", f"body={new}",
+         method="PATCH")  # fmt: skip
+    print(f"plan-body: written to #{issue}")
+    return 0
+
+
+def plan_pass(root, state: dict, now: datetime) -> None:
+    """Answer 5: the lease holder's pass runs `plan-body --write` at most once an hour."""
+    last = when(str(state.get("plan_at") or ""))
+    if plan_issue(root) is None or (last is not None and now - last < PLAN_EVERY):
+        return
+    state["plan_at"] = stamp_of(now)
+    try:
+        code, said = session.quietly(plan_body, root, True)
+    except (CheckError, merge_cleared.Unreadable) as exc:
+        code, said = 1, f"plan-body: {exc}"
+    last_line = said.splitlines()[-1] if said else f"plan-body: exit {code}"
+    print(f"watchdog: {last_line}")
+
+
 def watchdog_args(args: list[str]) -> tuple[str, bool, bool, bool] | None:
     """(NAME, `--install` given, `--pass` given, `--conductor-only` given) for `watchdog
     [--session NAME] [--install] [--pass] [--conductor-only]`; None otherwise."""
@@ -3751,6 +4025,8 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
         else lease_holder(plan_comments(repo, issue), verdict_authors(root), now)
     )
     state["own_until"] = stamp_of(holder[1]) if holder else None  # the script's own take
+    if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
+        plan_pass(root, state, now)
     keep_state(root, state)
     try:
         fingerprint, starts, swept, sweep_text = pass_facts(root)
@@ -4711,7 +4987,17 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     plain = args in (["sweep"], ["watch"], ["watch", "--once"])
     guard = watchdog_args(args) if args[:1] == ["watchdog"] else None
     gate = review_args(args)
+    tracker = plan_args(args) if args[:1] == ["plan-body"] else None
     if queue is None and routine is None and guard is None and gate is None and not plain:
+        if tracker is not None:
+            try:
+                return plan_body(repo_root() if root is None else root, *tracker)
+            except merge_cleared.Unreadable as exc:
+                print(f"FAIL conductor: GitHub cannot be read ({exc})", file=sys.stderr)
+                return merge_cleared.EXIT_UNREADABLE
+            except CheckError as exc:
+                print(f"FAIL conductor: {exc}", file=sys.stderr)
+                return 1
         print(USAGE, file=sys.stderr)
         return 2
     if routine is not None and routine[0] == "check-verdict" and routine[3]:
