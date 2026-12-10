@@ -163,10 +163,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.parametrize("name", ["metrics", "product-report"])
 def test_both_weekly_workflows_share_one_group(name):
-    """REQ-012 AC1: brief #2421 answers 1 and 8 (one group, never cancelled; the proposal of
-    ADR-0505 while it waits to be applied, the workflow once it is)."""
-    proposal = ROOT / ".agk" / "workflow-proposals" / f"{name}.yml"
-    path = proposal if proposal.is_file() else ROOT / ".github" / "workflows" / f"{name}.yml"
+    """REQ-012 AC1: brief #2421 answers 1 and 9 (one group, never cancelled; applied by the
+    owner's hand, ADR-0505)."""
+    path = ROOT / ".github" / "workflows" / f"{name}.yml"
     text = path.read_text(encoding="utf-8")
     block = "\nconcurrency:\n  group: agk-weekly-reads\n  cancel-in-progress: false\n"
     assert text.count(block) == 1, path
