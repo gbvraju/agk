@@ -719,7 +719,9 @@ def test_a_build_named_only_in_the_body_of_a_pull_request_is_not_taken_as_delive
     }
     stub.serve(PULLS, [loose])
     free(stub, 5)
-    assert [s["build"] for s in data(proj, stub)["start"]] == ["a"]
+    got = data(proj, stub)  # brief #2448 answer 3: nothing counted on a guess, the wait is said
+    assert got["start"] == []
+    assert [w.get("unnamed_build") for w in got["waits"]] == [100]
 
 
 def test_the_title_of_another_brief_with_the_same_build_does_not_count(proj, stub):
