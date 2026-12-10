@@ -8,6 +8,7 @@ Saved answers, invented names, no network.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -532,8 +533,9 @@ def test_a_renewal_keeps_the_time_of_the_take(monkeypatch, tmp_path):
     answers = holder(monkeypatch, tmp_path, [], marker=held(renewed=4, taken=20))
     written = taking(monkeypatch, answers)
     since = answers.table[f"repos/{REPO}/issues/61/comments"][0]["body"].split(" since ")[1]
+    monkeypatch.setattr(conductor, "own_name", lambda root: "c1")  # brief #2439: this checkout's
     assert conductor.lease(answers.root, "--take", "c1") == 0
-    assert written[0].endswith(f" c1 since {since}")
+    assert re.search(f" c1 since {re.escape(since)} token [0-9a-f]{{16}}$", written[0])
 
 
 # --- main green (addition of 13:25Z, rule 3) ------------------------------------------------------
