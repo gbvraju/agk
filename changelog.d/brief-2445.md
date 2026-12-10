@@ -1,0 +1,1 @@
+- Steward: `steward.py record` and the steward guard refuse a note or a posted comment that names a time more than one minute later than the clock (`HH:MMZ`, `HH:MM:SSZ`, `YYYY-MM-DDTHH:MM[:SS]Z`, `HH:MM UTC`, and a local `HH:MM <zone>` at a non-zero `[flow] owner_utc_offset`), naming `date -u` and never the time; quoted, fenced and dated planned times stay (brief #2445)
