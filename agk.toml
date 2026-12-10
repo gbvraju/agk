@@ -857,7 +857,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
-  "tests/kit/test_role_commands.py",
+  "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_agent_named.py",
   "tests/kit/test_autopilot_adapter.py",
@@ -1495,6 +1495,7 @@ tests = [
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
   "tests/kit/test_owner_wait.py", "tests/kit/test_plan_names.py",
+  "tests/kit/test_plan_build_line.py",
 ]
 [[testing.map]]
 code = "scripts/agk/shadow_count.py"
