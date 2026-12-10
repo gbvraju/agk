@@ -28,6 +28,8 @@ import personal  # noqa: E402
 import personal_state as ps  # noqa: E402
 import reviewers  # noqa: E402
 
+# A fixture marker is built from parts, so no test file holds a stray marker (brief #2441).
+REQ = "REQ-"
 PERSON = "member-example-1"
 OTHER = "member-example-2"
 AT = "2026-11-18T04:00:00Z"
@@ -106,7 +108,7 @@ def holding(path: Path, toml_extra: str = "") -> Path:
     req.write_text(req.read_text(encoding="utf-8") + REQ_101, encoding="utf-8")
     (path / SPEC_PATH).write_text(SPEC, encoding="utf-8")
     (path / ADR_PATH).write_text(ADR, encoding="utf-8")
-    (path / "test-map.toml").write_text('"REQ-101 AC1" = ["tests/test_cart.py::t"]\n', "utf-8")
+    (path / "test-map.toml").write_text(f'"{REQ}101 AC1" = ["tests/test_cart.py::t"]\n', "utf-8")
     if toml_extra:
         toml = path / "agk.toml"
         toml.write_text(toml.read_text(encoding="utf-8") + toml_extra, encoding="utf-8")
@@ -126,7 +128,7 @@ def team_repo(path: Path) -> Path:
     (path / ADR_PATH).write_text(ADR, encoding="utf-8")
     (path / "tests").mkdir()
     (path / "tests" / "test_cart.py").write_text(
-        "def test_t():  # REQ-101 AC1\n    pass\n", "utf-8"
+        f"def test_t():  # {REQ}101 AC1\n    pass\n", "utf-8"
     )
     commit(path, "records")
     return path
