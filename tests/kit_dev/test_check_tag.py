@@ -60,7 +60,7 @@ def check(root: Path, tag="v1.1.0", out: Path | None = None):
 
 
 def test_ac1_a_release_commit_passes(tmp_path):
-    """Brief #212 (b) 5: the tagged commit is a release."""
+    """REQ-035 (ADR-0133), brief #212 (b) 5: the tagged commit is a release."""
     proc = check(release(tmp_path))
     assert (proc.returncode, proc.stdout) == (0, "ok tag\n"), proc.stdout
 

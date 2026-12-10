@@ -33,7 +33,8 @@ def installed_files() -> list[str]:
 
 
 def test_the_scan_finds_a_literal_date_and_not_a_placeholder_or_a_week(tmp_path):
-    """ADR-0112: the scan itself (a date, but not `{{date}}`, `YYYY-MM-DD`, a week or a version)."""
+    """REQ-009 (ADR-0112): the scan itself (a date, but not `{{date}}`, `YYYY-MM-DD`, a week or a
+    version)."""
     (tmp_path / "a.md").write_text("read on 2026-10-25\n", encoding="utf-8")
     (tmp_path / "b.md").write_text(
         "on {{date}}, as YYYY-MM-DD, week 2026-W41, v1.2.3-4\n", encoding="utf-8"
