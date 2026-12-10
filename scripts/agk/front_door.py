@@ -1587,14 +1587,20 @@ def go_given(api: Path, pr: str, name: str, root: Path, people: People) -> bool:
     return not with_screens or any(DESIGN_GO.match(x) for x in lines)
 
 
-def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
-    """One line for one problem issue, from saved responses and the files; writes nothing."""
+def issue_line(
+    number: str,
+    issue: dict,
+    comments: list[dict],
+    root: Path,
+    today: datetime.date,
+    pr: str | None = None,
+    api: Path | None = None,
+) -> str:
+    """The one line of one problem issue from its issue and comment objects (brief #2418 answer
+    1): `status --issue` prints it from saved files, the conductor's sweep from its reads. The go
+    of rule 9 is read only with a saved pull request (`pr` and `api`); writes nothing."""
     from common import CheckError
 
-    refuse_issue_door(root)
-    number, api = opts["--issue"], Path(opts["--api-dir"])
-    issue = saved(api, f"issue-{number}", dict, 1)
-    comments = saved_comments(api, f"issue-{number}-comments", 1)
     title = one_line(str(issue.get("title") or ""))
     name = slug(title)
     if (
@@ -1602,15 +1608,14 @@ def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
         or issue_problems(Path(f"issue-{number}.json"), issue)
         or guard_problems(3, f"issue-{number}.json", title)
     ):
-        print(f"#{number}: phase 1 the entry; waits for a problem issue that passes check-issue")
-        return 0
+        return f"#{number}: phase 1 the entry; waits for a problem issue that passes check-issue"
     try:
         people = People(root)
         line = phase_of(root, name, today)
         doc = f"{DIR}/{name}.md"
         wait = auto_pilot_wait(comments, root, people, doc)
-        if line.endswith("waits for the go") and "--pr" in opts:
-            if go_given(api, opts["--pr"], name, root, people):
+        if line.endswith("waits for the go") and pr is not None and api is not None:
+            if go_given(api, pr, name, root, people):
                 line = (
                     "phase 6 milestones and the stack; waits for the plan (rule 10),"
                     " then the existing path (rule 11)"
@@ -1621,7 +1626,16 @@ def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
         if not (root / doc).is_file():
             line = f"phase 2 discovery; waits for {wait}"
         line = line.replace("; waits for", "; auto-pilot on; waits for", 1)
-    print(f"#{number} {name}: {line}")
+    return f"#{number} {name}: {line}"
+
+
+def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
+    """One line for one problem issue, from saved responses and the files; writes nothing."""
+    refuse_issue_door(root)
+    number, api = opts["--issue"], Path(opts["--api-dir"])
+    issue = saved(api, f"issue-{number}", dict, 1)
+    comments = saved_comments(api, f"issue-{number}-comments", 1)
+    print(issue_line(number, issue, comments, root, today, opts.get("--pr"), api))
     return 0
 
 
