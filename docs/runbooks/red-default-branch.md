@@ -39,4 +39,7 @@ The router has closed the issue, and `session.py next` no longer prints `default
 
 - GitHub: as above.
 - Local: there is no router, so a person holds the merges, and the one run that stands in for CI (SPEC-0046 rule 12), once built, reports the head in place of CI.
+- `actions = "full"` (or absent): the router raises the issue and closes the brief after every merge.
+- `actions = "events"`: the supervisor's pass (`conductor.py watchdog --pass`, with `[autopilot]` on) raises or closes the issue and closes the brief after a person's merge; without a supervisor, run `python3 scripts/agk/failures.py run --on default` after each merge.
+- `actions = "off"`: the same as `events`: the supervisor's pass raises or closes the issue and closes the brief; without a supervisor, run `python3 scripts/agk/failures.py run --on default` after each merge.
 - Personal: red is the failed floor run on the clone. There is no issue and no router, and a session pushes nothing.

@@ -1332,7 +1332,9 @@ def test_req039_events_or_off_without_a_supervisor_warns(tmp_path, value, table)
 @pytest.mark.parametrize("mode", ["assist", "on"])
 def test_req039_events_with_a_supervisor_says_nothing_of_it(tmp_path, mode):
     """REQ-039 AC5: brief #2413 answer 6 (the pass runs: no warning)."""
-    res = _actions_row(tmp_path, f'execution = "local"\nactions = "events"\n[autopilot]\nmode = "{mode}"\n')
+    res = _actions_row(
+        tmp_path, f'execution = "local"\nactions = "events"\n[autopilot]\nmode = "{mode}"\n'
+    )
     assert NO_SUPERVISOR not in res.message
 
 

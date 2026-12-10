@@ -1,4 +1,4 @@
-"""Under `actions = "events"` or `"off"` the supervisor's pass checks a person's merge (REQ-039 AC5).
+"""Under `actions = "events"` or `"off"` the supervisor's pass checks a person's merge (REQ-039).
 
 Brief #2413 (ADR-0653 decision 5, amendment 190 item 2, build (d) of #1555): on the lease, the
 pass reads the default branch's fetched tip against the tip it kept, lists the first-parent commits
@@ -96,8 +96,12 @@ def world(tmp_path, monkeypatch):
 
     monkeypatch.setattr(merge_cleared, "governance", governance)
     monkeypatch.setattr(merge_cleared, "merge_lock", lock)
-    monkeypatch.setattr(merge_cleared, "file_red", lambda r, s, m: calls["red"].append((s, m)) or True)
-    monkeypatch.setattr(merge_cleared, "write_once", lambda a, env=None: calls["writes"].append(a) or (0, "", ""))
+    monkeypatch.setattr(
+        merge_cleared, "file_red", lambda r, s, m: calls["red"].append((s, m)) or True
+    )
+    monkeypatch.setattr(
+        merge_cleared, "write_once", lambda a, env=None: calls["writes"].append(a) or (0, "", "")
+    )
     monkeypatch.setattr(session, "gh", gh)
     monkeypatch.setattr(session, "pages", pages)
     monkeypatch.setattr(route, "route_health", health)
@@ -115,7 +119,9 @@ def guarded(root: Path, n: int) -> str:
 
 
 def pull(n: int, body: str = "") -> list[dict]:
-    return [{"number": n, "merged_at": "2026-12-10T10:00:00Z", "body": body, "base": {"ref": "main"}}]
+    return [
+        {"number": n, "merged_at": "2026-12-10T10:00:00Z", "body": body, "base": {"ref": "main"}}
+    ]
 
 
 def run(world, state: dict) -> None:
