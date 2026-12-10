@@ -5,7 +5,7 @@
 - Deciders: maintainers (the owner's word on brief #2415, 2026-12-10T09:38Z: "Yes, file the prototype icons brief with amendment 307"; the maintainer's answer to `Q-2280-3` on #2284)
 - Related: brief #2415, ADR-0945, ADR-0951, ADR-0946, SPEC-0037 rules 1, 4 and 7, amendments 287 and 307, `Q-2280-3`, plan #661
 - Requirements: REQ-044
-- Amends: ADR-0945 (decisions 1 and 5)
+- Amends: ADR-0945 (decision 1), ADR-0945 (decision 5)
 
 Protected classes: `kit/`, `scripts/agk/`, `tests/kit/`, `agk.toml`
 
