@@ -630,6 +630,7 @@ def test_req066_no_kit_script_but_steward_writes_the_memory_body():
         "steward.py": "the memory issue's body and its close",
         "steward_owner.py": "fix-brief: an open, untaken `agk-brief` issue's body only",
         "common.py": "the comment writer: a PATCH of `issues/comments/<id>` only",
+        "conductor.py": "plan-body: the plan issue's marked block, a milestone's state (ADR-1019)",
     }
     found = set()
     for path in sorted((KIT / "scripts" / "agk").rglob("*.py")):

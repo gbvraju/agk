@@ -47,6 +47,8 @@ The plan says, from merged evidence, which builds landed, which milestone slippe
 milestones read, two issue-list reads, one to two closed pull request pages, two reads of the plan issue and at most one
 body edit per hour from the lease holder. No new comment, label, workflow or billed job; the owner's text outside the
 markers is never touched. `tests/kit/test_plan_body.py` is a whole test that pins the pass's call, the class guard.
+`tests/kit/test_steward_memory_digest.py`'s guard of the scripts that reach the steward's memory issue names `conductor.py`
+with what it edits (the plan issue's marked block and a milestone's state); every other script stays as it was.
 
 ## Residual
 
