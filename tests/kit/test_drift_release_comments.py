@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from common import MERGED_BY  # the record's trailer, as the merger writes it
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts" / "agk"
@@ -27,11 +28,13 @@ WORKFLOW = PROPOSAL if PROPOSAL.is_file() else ROOT / ".github" / "workflows" / 
 TODAY = "2026-10-15"
 ADR = "docs/adr/0001-x.md"
 COMMENT_ID = 4242
-RECORD = f"Example (#7)\n\nADR-0001 Accepted (Final {COMMENT_ID})\nMerged-by: merge_cleared.py\n"
+RECORD = f"Example (#7)\n\nADR-0001 Accepted (Final {COMMENT_ID})\n{MERGED_BY}\n"
 PROTECTED = "config/\nagk.toml\nkit/\n.claude-plugin/\nscripts/agk/\n"
 RELEASE_CLASSES = [".claude-plugin/", "agk.toml", "kit/"]
 FINDING = re.compile(r"^- D1 (\S+) \| [^|]+ \| protected class `([^`]+)`")
-CHANGELOG_OLD = "# Changelog\n\n## Unreleased\n\n- #5 the first change\n\n## 1.0.0 (2026-01-01)\n\n- #1 x\n"
+CHANGELOG_OLD = (
+    "# Changelog\n\n## Unreleased\n\n- #5 the first change\n\n## 1.0.0 (2026-01-01)\n\n- #1 x\n"
+)
 CHANGELOG_NEW = (
     "# Changelog\n\n## Unreleased\n\n## 1.1.0 (2026-10-13)\n\n- #5 the first change\n\n"
     "## 1.0.0 (2026-01-01)\n\n- #1 x\n"
@@ -50,7 +53,10 @@ def env() -> dict[str, str]:
 
 
 def git(root: Path, *args: str, day: str | None = None) -> str:
-    extra = {"GIT_AUTHOR_DATE": f"{day}T12:00:00+0000", "GIT_COMMITTER_DATE": f"{day}T12:00:00+0000"}
+    extra = {
+        "GIT_AUTHOR_DATE": f"{day}T12:00:00+0000",
+        "GIT_COMMITTER_DATE": f"{day}T12:00:00+0000",
+    }
     proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
         ["git", *args],
         cwd=root,
@@ -187,7 +193,9 @@ def test_ac2_print_record_ids_takes_no_other_mode():
 
 
 def steps() -> list[str]:
-    report = re.search(r"^  report:\s*\n((?:    .*\n|\n)*)", WORKFLOW.read_text(encoding="utf-8"), re.M)
+    report = re.search(
+        r"^  report:\s*\n((?:    .*\n|\n)*)", WORKFLOW.read_text(encoding="utf-8"), re.M
+    )
     assert report
     return re.split(r"\n      - ", report.group(1))
 

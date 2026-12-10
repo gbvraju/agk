@@ -74,7 +74,9 @@ def test_ac3_only_the_allowed_gh_verbs_are_used():
     """REQ-011 AC3: rule 21 (amendments 8 adds the read-only `issue list`; amendment 324 the GET
     of record comments, read apart here)."""
     body = RECORD_GET.sub("", text())
-    verbs = set(re.findall(r"\bgh ((?:issue|label|pr|api|repo|run|workflow|release) [a-z-]+)", body))
+    verbs = set(
+        re.findall(r"\bgh ((?:issue|label|pr|api|repo|run|workflow|release) [a-z-]+)", body)
+    )
     assert verbs
     assert verbs <= ALLOWED_GH, verbs - ALLOWED_GH
 
