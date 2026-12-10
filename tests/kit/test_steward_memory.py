@@ -488,6 +488,7 @@ def test_req066_brief_1741_record_and_end_need_a_live_start_in_this_clone(root, 
     number = gh.add_issue()
     monkeypatch.setattr(steward, "gh_api", gh)
     monkeypatch.setattr(steward, "repo_root", lambda: root)
+    monkeypatch.setattr(steward, "tell_lines", lambda root, me: [])  # test_steward_tells.py
     record = ["record", "--kind", "Note", "--text", "the export runs on Fridays."]
     assert steward.main(record) == 2 and gh.calls == []
     assert steward.main(["end", "--session", "s1"]) == 2 and gh.calls == []
