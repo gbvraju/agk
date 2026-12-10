@@ -866,7 +866,9 @@ HELD_BY = "ab" * 8  # brief #2439: an invented session token of this checkout
 def fresh(seconds: int, who: str = "c1") -> dict:
     """A marker written SECONDS ago (brief #1554 answer 1) by this checkout's session."""
     stamp = iso(timedelta(seconds=-seconds))
-    return comment(5, "boss", f"Conductor: active {stamp} {who} since {stamp} token {HELD_BY}", stamp)
+    return comment(
+        5, "boss", f"Conductor: active {stamp} {who} since {stamp} token {HELD_BY}", stamp
+    )
 
 
 def test_1554_a_take_by_the_holder_of_a_fresh_lease_writes_nothing(proj, stub):
@@ -879,7 +881,10 @@ def test_1554_a_take_by_the_holder_of_a_fresh_lease_writes_nothing(proj, stub):
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == f"lease: taken by c1 until {until(marker)}"
     assert posts(stub) == []
-    assert (proj.root / ".git" / "agk" / "lease").read_text(encoding="utf-8").split() == ["c1", HELD_BY]
+    assert (proj.root / ".git" / "agk" / "lease").read_text(encoding="utf-8").split() == [
+        "c1",
+        HELD_BY,
+    ]
 
 
 def test_1554_a_take_by_the_holder_at_240_seconds_writes_once(proj, stub):

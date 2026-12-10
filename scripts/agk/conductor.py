@@ -3223,7 +3223,8 @@ WATCHDOG_PROMPT = (
     "(`python3 scripts/agk/conductor.py watchdog`) because no conductor held the lease. Your role "
     "is `.claude/agents/conductor.md` on the default branch: read it, `CLAUDE.md`, "
     "`constitution/principles.md` and `config/session-rules.md` first and follow them exactly. "
-    "Renew the lease and release it as the role says, and run `python3 scripts/agk/session.py queue --role conductor` before anything else "
+    "Renew the lease and release it as the role says; after the take, run "
+    "`python3 scripts/agk/session.py queue --role conductor` before anything else "
     "(session rule 11).\n" + launch.CONDUCTOR_NOTE
 )
 

@@ -46,17 +46,17 @@ def held(minutes: int, who: str = "c1", token: str | None = THEIRS) -> dict:
     return comment(5, "boss", f"Conductor: active {stamp} {who} since {stamp}{tail}", stamp)
 
 
-def mark_of(proj) -> Path:
+def mark_of(proj) -> Path:  # noqa: F811
     return proj.root / ".git" / "agk" / "lease"
 
 
-def marked(proj, text: str) -> None:
+def marked(proj, text: str) -> None:  # noqa: F811
     mark = mark_of(proj)
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(f"{text}\n", encoding="utf-8")
 
 
-def take(proj, stub, name: str = "c1", env: dict | None = None):
+def take(proj, stub, name: str = "c1", env: dict | None = None):  # noqa: F811
     run_env = clean_env()
     run_env.update(PATH=f"{stub.bin}:{run_env['PATH']}", GH_STUB_DIR=str(stub.dir), **(env or {}))
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
@@ -65,13 +65,13 @@ def take(proj, stub, name: str = "c1", env: dict | None = None):
     )  # fmt: skip
 
 
-def written(stub) -> str:
+def written(stub) -> str:  # noqa: F811
     made = posts(stub)
     assert len(made) == 1, made
     return made[0][2][made[0][2].index("-f") + 1].splitlines()[0]  # the marker's first line
 
 
-def test_a_second_session_under_the_held_name_is_refused(proj, stub):
+def test_a_second_session_under_the_held_name_is_refused(proj, stub):  # noqa: F811
     """REQ-071: answer 2: the same name in another checkout takes nothing."""
     marker = held(3)
     with_plan(proj, stub, [marker])
@@ -80,11 +80,14 @@ def test_a_second_session_under_the_held_name_is_refused(proj, stub):
             marked(proj, mark)
         out = take(proj, stub)
         assert out.returncode == 3, out.stdout + out.stderr
-        assert out.stdout.strip() == f"lease: held by c1 in another session until {until(marker)} {SETTING}"
+        assert (
+            out.stdout.strip()
+            == f"lease: held by c1 in another session until {until(marker)} {SETTING}"
+        )
     assert posts(stub) == []
 
 
-def test_the_holder_renews_with_its_own_token(proj, stub):
+def test_the_holder_renews_with_its_own_token(proj, stub):  # noqa: F811
     """REQ-071: answer 2: the mark's token matches the marker's, so the take renews it."""
     marked(proj, f"c1 {THEIRS}")
     with_plan(proj, stub, [held(5)])
@@ -97,7 +100,7 @@ def test_the_holder_renews_with_its_own_token(proj, stub):
     assert mark_of(proj).read_text(encoding="utf-8").split() == ["c1", THEIRS]
 
 
-def test_a_job_with_the_supervisors_token_renews_from_another_worktree(proj, stub):
+def test_a_job_with_the_supervisors_token_renews_from_another_worktree(proj, stub):  # noqa: F811
     """REQ-071: answer 4: a job the pass starts carries the pass's token (AGK_LEASE_TOKEN)."""
     with_plan(proj, stub, [held(5)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
@@ -107,7 +110,7 @@ def test_a_job_with_the_supervisors_token_renews_from_another_worktree(proj, stu
     assert mark_of(proj).read_text(encoding="utf-8").split() == ["c1", THEIRS]
 
 
-def test_an_old_marker_is_kept_by_its_marked_name_and_refused_to_another(proj, stub):
+def test_an_old_marker_is_kept_by_its_marked_name_and_refused_to_another(proj, stub):  # noqa: F811
     """REQ-071: answer 2: the old form without a token counts as this checkout's only when the
     mark names NAME; the renew then writes a token, made once and kept in the mark."""
     marker = held(4, token=None)
@@ -119,12 +122,14 @@ def test_an_old_marker_is_kept_by_its_marked_name_and_refused_to_another(proj, s
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
     out = take(proj, stub)
     assert out.returncode == 0, out.stdout + out.stderr
-    made = re.fullmatch(r"body=Conductor: active \S+ c1 since \S+ token ([0-9a-f]{16})", written(stub))
+    made = re.fullmatch(
+        r"body=Conductor: active \S+ c1 since \S+ token ([0-9a-f]{16})", written(stub)
+    )
     assert made, written(stub)
     assert mark_of(proj).read_text(encoding="utf-8").split() == ["c1", made.group(1)]
 
 
-def test_a_lapsed_lease_of_another_session_is_taken(proj, stub):
+def test_a_lapsed_lease_of_another_session_is_taken(proj, stub):  # noqa: F811
     """REQ-071: answer 2: the 10-minute lapse is unchanged."""
     with_plan(proj, stub, [held(11)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
@@ -135,7 +140,7 @@ def test_a_lapsed_lease_of_another_session_is_taken(proj, stub):
     assert mark_of(proj).read_text(encoding="utf-8").split() == ["c1", token]
 
 
-def test_a_first_take_posts_a_marker_with_a_token_and_keeps_it(proj, stub):
+def test_a_first_take_posts_a_marker_with_a_token_and_keeps_it(proj, stub):  # noqa: F811
     """REQ-071: answer 1: a fresh take writes the token; a second fresh take reuses it."""
     with_plan(proj, stub, [])
     assert take(proj, stub, "c2").returncode == 0
@@ -146,7 +151,9 @@ def test_a_first_take_posts_a_marker_with_a_token_and_keeps_it(proj, stub):
 
 def test_the_lease_line_reads_both_forms():
     """REQ-071: answer 1: the old line still parses; the token is its own group."""
-    old = conductor.LEASE_LINE.fullmatch("Conductor: active 2026-12-10T05:13:00Z c1 since 2026-12-10T05:00:00Z")
+    old = conductor.LEASE_LINE.fullmatch(
+        "Conductor: active 2026-12-10T05:13:00Z c1 since 2026-12-10T05:00:00Z"
+    )
     new = conductor.LEASE_LINE.fullmatch(
         f"Conductor: active 2026-12-10T05:13:00Z c1 since 2026-12-10T05:00:00Z token {MINE}"
         "; tools: gitleaks missing"
@@ -193,7 +200,9 @@ def lease_text(who: str, token: str | None, minutes: int = 2) -> dict:
 
 
 @pytest.mark.parametrize("who", ["conductor-long", "conductor-other"])
-def test_role_start_is_stuck_while_another_session_holds_the_lease(monkeypatch, machine, capsys, who):
+def test_role_start_is_stuck_while_another_session_holds_the_lease(
+    monkeypatch, machine, capsys, who
+):
     """REQ-071: answer 4: any name, the same name included, starts nothing."""
     marker = lease_text(who, THEIRS)
     assert start(monkeypatch, [marker]) == 1
@@ -204,8 +213,12 @@ def test_role_start_is_stuck_while_another_session_holds_the_lease(monkeypatch, 
     assert machine == []
 
 
-@pytest.mark.parametrize("comments", [[], [lease_text("conductor-long", MINE)], [lease_text("c9", THEIRS, 11)]])
-def test_role_start_goes_on_when_the_lease_is_free_or_its_own(monkeypatch, machine, capsys, comments):
+@pytest.mark.parametrize(
+    "comments", [[], [lease_text("conductor-long", MINE)], [lease_text("c9", THEIRS, 11)]]
+)
+def test_role_start_goes_on_when_the_lease_is_free_or_its_own(
+    monkeypatch, machine, capsys, comments
+):
     """REQ-071: answer 4: a free, lapsed or own lease starts the conductor as before."""
     assert start(monkeypatch, comments) == 0
     assert capsys.readouterr().out.strip() == "started conductor conductor-long"
@@ -242,7 +255,9 @@ def test_each_conductor_prompt_takes_the_lease_first_and_ends_on_a_refusal(promp
 
 def test_the_role_file_takes_the_lease_first():
     """REQ-071: answer 3: a conductor started outside the kit refuses too."""
-    text = " ".join((ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8").split())
+    text = " ".join(
+        (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8").split()
+    )
     assert TAKE_FIRST.format(name="<name>") in text
     assert CLOSE.format(name="<name>") in text
 
@@ -261,14 +276,16 @@ def test_each_launch_function_that_starts_a_conductor_reads_the_holder():
     conductor note to an adapter reads the holder (`conductor_lease_held`, which reads
     `lease_holder`)."""
     found = functions(SCRIPTS / "launch.py")
-    starters = [n for n, src in found.items() if "CONDUCTOR_NOTE" in src and "subprocess.run(" in src]
+    starters = [
+        n for n, src in found.items() if "CONDUCTOR_NOTE" in src and "subprocess.run(" in src
+    ]
     assert starters == ["role_main"]
     assert all("conductor_lease_held(" in found[n] for n in starters)
     assert "lease_holder(" in functions(SCRIPTS / "common.py")["conductor_lease_held"]
 
 
 def test_role_start_goes_on_when_the_lease_cannot_be_read(monkeypatch, machine, capsys):
-    """REQ-071: answer 4: an unreadable lease stops no start; the conductor's first step takes it."""
+    """REQ-071: answer 4: an unreadable lease stops no start; the first step takes it."""
 
     def unreadable(repo, issue):
         raise conductor.CheckError("the comments of #61 cannot be read")
@@ -290,5 +307,8 @@ def test_the_pass_gives_its_token_to_the_job_it_starts(monkeypatch):
 
     monkeypatch.setattr(conductor.subprocess, "run", adapter)
     monkeypatch.setattr(conductor, "own_token", lambda root: MINE)
-    assert conductor.start_job(ROOT, "agk-start", "c1", REPO, "the queue changed", ("mid", "medium")) == ""
+    assert (
+        conductor.start_job(ROOT, "agk-start", "c1", REPO, "the queue changed", ("mid", "medium"))
+        == ""
+    )
     assert seen[0]["AGK_LEASE_TOKEN"] == MINE
