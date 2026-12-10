@@ -2176,7 +2176,7 @@ LEASE_LINE = re.compile(
     r"(?P<tools>; tools: gitleaks missing)?"
 )  # brief #2439 answer 1 (ADR-1014): the token names the session; the old form has none
 TOKEN = re.compile(r"[0-9a-f]{16}")
-LEASE_TOKEN_ENV = "AGK_LEASE_TOKEN"  # the pass's token, given to the job it starts
+LEASE_ENV = "AGK_LEASE_SESSION"  # the pass's token, given to the job it starts
 TOOLS_MARK = "; tools: gitleaks missing"  # brief #2006 answer 1 (ADR-0830)
 TOOLS_LINE = (
     "lease: tools: gitleaks is missing; a light re-prove asks the builder for its record "
@@ -3083,13 +3083,14 @@ def mark_words(root) -> list[str]:
 
 
 def own_name(root) -> str | None:
-    return (mark_words(root) or [None])[0]
+    words = mark_words(root)
+    return words[0] if words else None
 
 
 def own_token(root) -> str | None:
     """Brief #2439 answer 1: this session's token: the one the supervisor's pass gave its job
-    (`AGK_LEASE_TOKEN`), else the mark's; None when this checkout never took the lease."""
-    given = os.environ.get(LEASE_TOKEN_ENV, "")
+    (`AGK_LEASE_SESSION`), else the mark's; None when this checkout never took the lease."""
+    given = os.environ.get(LEASE_ENV, "")
     if TOKEN.fullmatch(given):
         return given
     words = mark_words(root)
@@ -3105,7 +3106,7 @@ def owns(found, name: str | None, root) -> bool:
     return token == own_token(root) if token else own_name(root) == name
 
 
-def keep_mark(root, name: str) -> str:
+def keep_mark(root, name: str | None) -> str:
     """Write `<name> <token>` into the mark, the token made on the first take; return the token."""
     token = own_token(root) or secrets.token_hex(8)
     mark = lease_mark(root)
@@ -3835,7 +3836,7 @@ def start_job(root, adapter: str, name: str, repo: str, why: str, tier: tuple) -
     env.update(AGK_SESSION=name, AGK_ROLE="conductor", AGK_AGENT="conductor")
     env.update(AGK_TIER=tier[0], AGK_EFFORT=tier[1])
     if token := own_token(root):  # brief #2439 answer 4: the job renews the pass's own lease
-        env[LEASE_TOKEN_ENV] = token
+        env[LEASE_ENV] = token
     prompt = JOB_PROMPT.format(name=name, repo=repo, why=why)
     prompt += TIER_NOTE.format(tier=tier[0], effort=tier[1])
     prompt += MID_NOTE if tier[0] == "mid" else ""

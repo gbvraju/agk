@@ -20,7 +20,7 @@ short-job cadence (ADR-0585) only the supervisor's pass took it, the role prompt
 1. **The token.** A take writes a session token, 16 hex characters from `secrets.token_hex(8)`, made on the
    checkout's first take and kept in the lease mark as `<name> <token>`. The marker's first line becomes
    `Conductor: active <time> <name> since <time> token <token>`; the old line without a token still parses. A job that
-   the supervisor's pass starts gets the pass's token in `AGK_LEASE_TOKEN`, because it runs in its own worktree.
+   the supervisor's pass starts gets the pass's token in `AGK_LEASE_SESSION`, because it runs in its own worktree.
 2. **The take.** While the lease is valid, `--take NAME` and `--release NAME` succeed only when the marker names NAME and
    carries this session's token; a marker without a token is this checkout's only when its mark names NAME, and the
    next renew writes the token. Otherwise exit 3 with `lease: held by <holder> in another session until <time>` (same

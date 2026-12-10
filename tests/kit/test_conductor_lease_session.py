@@ -101,10 +101,10 @@ def test_the_holder_renews_with_its_own_token(proj, stub):  # noqa: F811
 
 
 def test_a_job_with_the_supervisors_token_renews_from_another_worktree(proj, stub):  # noqa: F811
-    """REQ-071: answer 4: a job the pass starts carries the pass's token (AGK_LEASE_TOKEN)."""
+    """REQ-071: answer 4: a job the pass starts carries the pass's token (AGK_LEASE_SESSION)."""
     with_plan(proj, stub, [held(5)])
     stub.serve(f"repos/{REPO}/issues/comments/5", {}, method="PATCH")
-    out = take(proj, stub, env={"AGK_LEASE_TOKEN": THEIRS})
+    out = take(proj, stub, env={"AGK_LEASE_SESSION": THEIRS})
     assert out.returncode == 0, out.stdout + out.stderr
     assert written(stub).endswith(f"token {THEIRS}")
     assert mark_of(proj).read_text(encoding="utf-8").split() == ["c1", THEIRS]
@@ -311,4 +311,4 @@ def test_the_pass_gives_its_token_to_the_job_it_starts(monkeypatch):
         conductor.start_job(ROOT, "agk-start", "c1", REPO, "the queue changed", ("mid", "medium"))
         == ""
     )
-    assert seen[0]["AGK_LEASE_TOKEN"] == MINE
+    assert seen[0]["AGK_LEASE_SESSION"] == MINE
