@@ -29,7 +29,8 @@ table nothing is capped, and the kit ships no numbers") is what keeps every cap 
 4. **The template.** `kit/templates/agk.toml` gains a commented `[caps]` paragraph with the default values and the
    `enabled = false` line; nothing is uncommented, and this repository's `agk.toml` sets no table.
 5. **The spec.** Amendment 316 is applied word for word to SPEC-0049 rules 2, 13 and 14, `Q-S0049-1`, `Q-S0049-2` and
-   the Tests section. Decision 2 of ADR-0324 is superseded in part by decisions 1 and 2 here; the rest of ADR-0324
+   the Tests section, and SPEC-0049 gains a `## Contexts` section that restates its rules (amendment 142). Decision 2
+   of ADR-0324 is superseded in part by decisions 1 and 2 here; the rest of ADR-0324
    stands.
 
 ## Consequences

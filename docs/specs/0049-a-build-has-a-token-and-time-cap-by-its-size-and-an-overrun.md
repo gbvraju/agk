@@ -62,6 +62,14 @@ Written by the intake of one sentence (SPEC-0012), brief #671: "Every brief decl
     - (d) The conductor's side (rules 8, 10 to 12): the lines of `.claude/agents/conductor.md` (send the stop on an `OVER` line, no clearing verdict while parked, the lesson row) within its budget; `conductor.py over --pr N`; the guard's allowance for it in `.claude/hooks/conductor_guard.py`; the `over-cap` kind in `tests/kit_dev/test_conductor_catches.py`; `tests/kit/`. `Depends-on` (c).
     - (e) The caps by evidence (rules 13 and 14): the `Caps-evidence:` rule in `scripts/agk/check_protected_changes.py`, the token and hours figures per size beside SPEC-0045 build (d)'s sum by kind, this repository's `[caps]` table in `agk.toml`, `tests/kit/`. `Depends-on` (d), SPEC-0045 build (d) and SPEC-0047 build (b) (`Q-S0049-17`).
 
+## Contexts
+
+- kit: `config.caps_settings` reads the `[caps]` table, the kit's default caps without it and no cap for an `enabled = false` table, `caps.py` and `conductor.py sweep` and `over` print the lines, and `check_protected_changes.py` asks the `Caps-evidence:` line for a table with numbers (rules 2, 3, 5 to 7, 12 and 13)
+- github: the sweep and `over` read pull requests, briefs and comments with GET calls only and the conductor's stop is a `Tell:` comment on the `agk-conductor` issue (rules 7 to 9)
+- local: the same sweep in local execution mode, still reading GitHub with GET calls, and the evidence check runs in `make governance` and `prepush.py` on files and git only (rules 7, 13 and 16, `Q-S0049-19`)
+- personal: a personal-mode sidecar runs no sweep, so no cap is read and nothing is marked (`Q-S0049-19`)
+- stacks: a cap is read from the brief's `Size:` line and the comments, whatever the project's stack (rule 3)
+
 ## Tests
 
 Fixtures in `tmp_path`, saved GitHub responses and a `gh` stub only: no network, no install, no model, invented data (`example.com`), and each test carries the marker `REQ-056` with its criterion. Rule 18's order is checked by review.
