@@ -1115,7 +1115,7 @@ def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[
     return 0, [*shown(root, text, head), *first_question(root, memory)]
 
 
-# --- the session's Tells at start and refresh (brief #2447, ADR-0953) ------------------------------
+# --- the session's Tells at start and refresh (brief #2447, ADR-0953) -----------------------------
 
 TELL_UNKNOWN = "tell: unknown (the conductor issue cannot be read)"
 TELL_PERSONAL = "tell: none (setting: personal.forge)"
