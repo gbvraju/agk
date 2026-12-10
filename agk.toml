@@ -1603,6 +1603,7 @@ tests = [
   "tests/kit/test_steward_fix_brief.py", "tests/kit/test_layers_draft.py", "tests/kit/test_domain_grill.py",
   "tests/kit/test_packs_mcp.py", "tests/kit/test_root_cause.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_steward_owner_place.py",
 ]
 [[testing.map]]
 code = "scripts/agk/steward_voice.py"
