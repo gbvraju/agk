@@ -1127,6 +1127,7 @@ tests = [
   "tests/kit/test_prepush_lock_inherited.py", "tests/kit/test_prepush_proof_timeout_warning.py",
   "tests/kit/test_prepush_queue.py", "tests/kit/test_prepush_quick_selection.py", "tests/kit/test_prepush_quick_whole.py", "tests/kit/test_prepush_record.py", "tests/kit/test_prepush_regression.py",
   "tests/kit/test_project_test_selection.py", "tests/kit/test_protected_changes_covered_by.py",
+  "tests/kit/test_refactor_commit.py",
   "tests/kit/test_run_folders.py", "tests/kit/test_test_timing.py", "tests/kit_dev/test_init.py",
   "tests/kit_dev/test_intelligent_testing.py", "tests/kit_dev/test_make_once.py",
 ]
@@ -1155,7 +1156,8 @@ tests = [
   "tests/kit/test_architect_guard.py", "tests/kit/test_conductor_playbook_evidence.py", "tests/kit/test_lock.py",
   "tests/kit/test_long_temp_dir.py", "tests/kit/test_prepush_queue.py", "tests/kit/test_proof.py",
   "tests/kit/test_proof_areas.py", "tests/kit/test_proof_manifest.py", "tests/kit/test_proof_regression.py",
-  "tests/kit/test_proof_timeout.py", "tests/kit/test_run_folders.py", "tests/kit/test_test_plan.py",
+  "tests/kit/test_proof_timeout.py", "tests/kit/test_refactor_commit.py", "tests/kit/test_run_folders.py",
+  "tests/kit/test_test_plan.py",
   "tests/kit/test_test_timing.py", "tests/kit/test_workflow.py", "tests/kit_dev/test_end_to_end.py",
   "tests/kit_dev/test_local_mode_guide.py",
 ]
@@ -1213,6 +1215,9 @@ tests = ["tests/kit/test_gate_secrets_settings.py", "tests/kit/test_run_gates.py
 code = "scripts/agk/gates/environment_settings.py"
 tests = ["tests/kit/test_gate_secrets_settings.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
+code = "scripts/agk/gates/designs.py"
+tests = ["tests/kit/test_gate_designs.py", "tests/kit/test_stack_designs.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/gates/glossary.py"
 tests = ["tests/kit/test_glossary_step.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
@@ -1246,7 +1251,7 @@ tests = [
   "tests/kit/test_gate_injection_set.py", "tests/kit/test_gate_secrets_settings.py", "tests/kit/test_layers_step.py",
   "tests/kit/test_playbook_plugin.py", "tests/kit/test_product_deps.py", "tests/kit/test_python_pack.py",
   "tests/kit/test_node_pack.py", "tests/kit/test_pins.py", "tests/kit/test_adopt_first_run.py",
-  "tests/kit/test_kit_step_governance.py", "tests/kit/test_glossary_step.py",
+  "tests/kit/test_kit_step_governance.py", "tests/kit/test_glossary_step.py", "tests/kit/test_gate_designs.py",
   "tests/kit/test_stack_choice.py", "tests/kit/test_layers_draft.py", "tests/kit/test_run_gates_touched.py",
   "tests/kit/test_standards_stack.py", "tests/kit/test_mobile_gates.py",
   "tests/kit/test_run_gates.py", "tests/kit/test_skeleton_basics.py", "tests/kit/test_tests_floor.py",

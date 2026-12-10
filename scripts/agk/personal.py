@@ -565,11 +565,14 @@ def failed(step: str, why: str) -> tuple[bool, str]:
 
 def proof_step(command: str, clone: Path, sidecar: Path, base: str, runs: dict, head: str):
     """`tests-first`: the branch's test files on the base tree, then `proof.decide` (SPEC-0010)."""
-    from proof import decide, place_tests  # noqa: PLC0415 - the `tests-first` level only
+    from proof import decide, place_tests, refactor_problems  # noqa: PLC0415 - `tests-first` only
 
     listed = _git(clone, "diff", "-z", "--name-status", "--no-renames", base, head)
     tokens = listed.stdout.decode("utf-8", "surrogateescape").split("\0")
     changed = {tokens[i + 1]: tokens[i][:1] for i in range(0, len(tokens) - 1, 2)}
+    refused = refactor_problems(clone, base, head, lambda p: bool(detect_test_files({p: "M"})))
+    if refused:  # SPEC-0073 rule 8 (brief #2398): a refactor commit changes no test
+        return failed("tests-first", refused[0])
     tests = {row["path"] for row in detect_test_files(changed)}
     files = {path: status for path, status in changed.items() if path in tests}
     if not any(status != "D" for status in files.values()):

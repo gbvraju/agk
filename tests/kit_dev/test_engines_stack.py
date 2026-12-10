@@ -59,6 +59,11 @@ OPTION_B = (
 )
 # brief #2264 (ADR-0934): each option carries its reasoned Domain fit line (SPEC-0074 rule 8)
 FIT = "     Domain fit: meets because a laptop and one reader are all the list needs\n"
+# brief #2399 (ADR-0990): a multi-layer record names a chosen and a rejected design per layer
+DESIGNS = "## Designs compared\n\n" + "".join(
+    f"- {x} layer: chosen: one module per screen; rejected: one shared module (harder to test)\n"
+    for x in ("contracts", "mocks", "frontend", "backend")  # web-app's layers
+)
 GOOD_STACK = f"""# ADR-0002: stack options
 
 - Status: Proposed
@@ -334,6 +339,8 @@ def declared(root, work_type=True):
         "Parts: a 1.0 MIT. Practices: pinned actions, least",
         "Parts: Node 22.11.0 MIT, a 1.0 MIT. Practices: pinned actions, least",
     )
+    if work_type:  # brief #2399: web-app's four layers each name a design compared
+        text = text.replace("\n## Consequences", f"\n{DESIGNS}\n## Consequences", 1)
     return stack_root(root, text)
 
 

@@ -187,7 +187,7 @@ def test_the_runner_runs_the_step_after_the_product_steps_only_where_the_file_ex
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """REQ-080 AC5: `QUALITY_STEPS` after `PRODUCT_STEPS`; a failure names the row."""
-    assert run_gates.QUALITY_STEPS == ("glossary",)
+    assert run_gates.QUALITY_STEPS == ("glossary", "designs")  # brief #2399 adds designs
     shutil.copytree(KIT_ROOT / "config" / "playbooks", tmp_path / "config" / "playbooks")
     root = _root(tmp_path, None)
     assert run_gates.main(["--root", str(root)]) == 0

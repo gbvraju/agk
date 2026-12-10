@@ -336,3 +336,15 @@ def test_the_session_rules_ask_for_prepush_before_each_push():
     text = proposal.read_text(encoding="utf-8")
     assert "SPEC-0033 rule 1" in text and "Session rule 7" in text
     assert "always before it pauses, ends or asks a question" in text
+
+
+def test_a_refactor_commit_that_changes_a_test_fails_the_tests_step(repo, tmp_path):
+    """REQ-080: brief #2398 answer 2 (refused before the selected run, naming the path class)."""
+    project(repo)
+    repo.commit({"tests/test_new.py": "# tidied\n"}, "refactor: tidy the new test")
+    proc = prepush(repo, scan=scanner(tmp_path / "bin", 0))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert steps(proc.stdout)["tests"] == "FAIL"
+    refused = "SPEC-0073 rule 8: a refactor commit changes a test file (path class: tests)"
+    assert refused in proc.stdout
+    assert "RAN_PROJECT_TESTS" not in proc.stdout  # nothing ran after the refusal
