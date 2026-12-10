@@ -697,7 +697,7 @@ def test_ac7_check_round_passes_a_filled_draft(tmp_path, capsys):
 
 
 GOOD = "- users: Who uses it?\n  Recommended: shoppers\n"
-SECRET_WORDS = "shoppers at 10.1.2.3"  # an invented private address the guard finds (kind IP)
+PLANTED_WORDS = "shoppers at 10.1.2.3"  # an invented private address the guard finds (kind IP)
 
 
 @pytest.mark.parametrize(
@@ -714,7 +714,7 @@ SECRET_WORDS = "shoppers at 10.1.2.3"  # an invented private address the guard f
         ("Discovery: round 1\n" + GOOD + GOOD, "rule 13"),
         ("Discovery: round 1\n- users: q?\n  Recommended: <conductor fills>\n", "rule 13"),
         ("Discovery: round 1\n- users: q?\n- runs: q?\n  Ask open: words\n", "rule 13"),
-        (f"Discovery: round 1\n- users: q?\n  Recommended: {SECRET_WORDS}\n", "rule 14"),
+        (f"Discovery: round 1\n- users: q?\n  Recommended: {PLANTED_WORDS}\n", "rule 14"),
     ],
 )
 def test_ac7_check_round_refuses_each_case_naming_the_rule_never_a_value(
