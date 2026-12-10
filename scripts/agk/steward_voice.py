@@ -32,7 +32,9 @@ daily list counts. Rule 8 also reads the planted kit terms of the guide's `Kit t
 the sentence that first names it, and not again once the memory holds its `Term: kit:` entry,
 which `explained` records once. `playback` lets a stage go on (exit 0) only when the play-back is
 three sentences or fewer and the reply is a plain yes (SPEC-0062 rules 4 and 14), else says to play
-back again (exit 1); `offtopic` prints rule 10's one line. No network but the posts of
+back again (exit 1); `offtopic` prints rule 10's one line. `time_problem` (brief #2445) refuses a
+text that names a time more than one minute later than the clock, naming `date -u`; the steward's
+note writer and its guard call it. No network but the posts of
 `shortened` and `explained`, no model.
 """
 
@@ -42,6 +44,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -78,6 +81,20 @@ YES = re.compile(
     re.IGNORECASE,
 )
 SETTING = "setting: the kit terms of docs/guides/steward-voice.md, SPEC-0062 rule 5"
+# Brief #2445 (Covered-by ADR-0908): a time the steward types is read against the clock. Each form
+# is bounded by non-word characters, so a time in a URL or an id is not read; a date before it,
+# `YYYY-MM-DD` and `T` or a space, makes it a dated time compared as written.
+CLOCK_TIME = re.compile(
+    r"(?<![\w:/.-])(?:(\d{4}-\d{2}-\d{2})[T ])?([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?"
+    r"(?:(Z)|\s(UTC)|\s([A-Z]{2,5}))(?![\w:])"
+)
+NOT_LOCAL = ("Z", "UTC", "GMT")
+COPIED = ("Owner said (", "Asked (", "> ", "Evidence record:")  # copied lines, not typed
+PLANNED = re.compile(r"\b(?:due|until|from|ends|by)\b", re.IGNORECASE)
+CLOCK_SKEW, NO_DATE_AHEAD = timedelta(minutes=1), timedelta(hours=6)
+CLOCK_REFUSAL = (
+    "refused: a time later than the clock (setting: date -u; read the clock before writing a time)"
+)
 
 
 def planted_terms(guide: Path = GUIDE) -> dict[str, str]:
@@ -182,6 +199,51 @@ def outside_blocks(text: str) -> tuple[str, bool]:
         if not (inside and why):
             kept.append(line)
     return "\n".join(kept), bare
+
+
+def typed_lines(text: str) -> list[str]:
+    """Brief #2445 answer 4: the lines the steward typed, without fenced blocks and copied lines."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if FENCE.match(line):
+            inside = not inside
+        elif not inside and not line.lstrip().startswith(COPIED):
+            out.append(line)
+    return out
+
+
+def named_time(found: re.Match, now: datetime, offset: int) -> datetime | None:
+    """The UTC moment one match names; None for a form not read (a local zone at `+00:00`)."""
+    date, hour, minute, second, _, _, zone = found.groups()
+    shift = timedelta(minutes=offset) if zone else timedelta(0)
+    if zone and (zone in NOT_LOCAL or not offset):
+        return None
+    clock = timedelta(hours=int(hour), minutes=int(minute), seconds=int(second or 0))
+    if date:
+        try:
+            day = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=UTC)
+        except ValueError:
+            return None
+        return day + clock - shift
+    local = now + shift
+    when = local.replace(hour=0, minute=0, second=0, microsecond=0) + clock - shift
+    return when - timedelta(days=1) if when - now > NO_DATE_AHEAD else when
+
+
+def time_problem(text: str, now: datetime, offset: int = 0) -> str | None:
+    """Brief #2445 answer 1: the refusal when TEXT names a time more than one minute later than
+    NOW, naming the setting and neither the time nor the text; else None. OFFSET is the owner's
+    `[flow] owner_utc_offset` in minutes: a local form (`HH:MM IST`) is read only when it is not 0.
+    A dated future time is allowed after `due`, `until`, `from`, `ends` or `by` on its line."""
+    for line in typed_lines(text):
+        for found in CLOCK_TIME.finditer(line):
+            when = named_time(found, now, offset)
+            if when is None or when - now <= CLOCK_SKEW:
+                continue
+            if found.group(1) and PLANNED.search(line[: found.start()]):
+                continue
+            return CLOCK_REFUSAL
+    return None
 
 
 def raw_problems(text: str) -> list[str]:

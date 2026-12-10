@@ -988,9 +988,11 @@ POSTED = (  # (form, pattern): the Maintainer answer forms, which count by login
     ("accept", re.compile(r"Maintainer answer: accept ([0-9a-f]{40})")),
     ("amendment", re.compile(r"Maintainer answer: amendment \d+ approved")),
 )
+# brief #2420 answer 4 (ADR-1005): SPEC-0051 rule 6's acceptance line asks as a sign-off
+SIGNOFF = r"Approve: (?:acceptance|design|inventory|plan|scope) .*\b([0-9a-f]{40})"
 PRINTED = (  # the approvals: posted in solo mode with one person, a chat yes (ADR-0908)
     ("spec", re.compile(r"Approve: ([0-9a-f]{40}) SPEC-\d{4}")),
-    ("signoff", re.compile(r"Approve: (?:design|inventory|plan|scope) .*\b([0-9a-f]{40})")),
+    ("signoff", re.compile(SIGNOFF)),
     ("lift", re.compile(r"Owner lift: #\d+ ([0-9a-f]{40})")),  # brief #2186 answer 3
     ("eval", re.compile(r"Accept: eval-record \d{4}-\d{2}-\d{2} ([0-9a-f]{40})")),  # brief #2347
 )

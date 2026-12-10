@@ -525,9 +525,18 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/conductor.py lease (--show | --take NAME | --release NAME)
     python3 scripts/agk/conductor.py watchdog [--session NAME] [--install] [--pass] [--conductor-only]
     python3 scripts/agk/conductor.py review --pr N [--start]
+    python3 scripts/agk/conductor.py plan-body [--write] [--since-start] | --close-complete | --why NAME FILE
     python3 scripts/agk/session.py prompt --brief N [--session ID] [--follow-up TEXT]
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
+
+The plan's tracker (brief #2444, ADR-1019). `plan-body` prints the block between `<!-- agk-plan-tracker -->` and
+`<!-- /agk-plan-tracker -->` of the `[flow] plan_issue` body: each milestone's counts and due date, one `#<brief> merged
+#<pr>` line per merged pull request whose `Brief: #n` names an issue of it, `slipped:` with the owner's `why:` (else `not
+stated`) for one past due with work open, and `complete: ready to close`. `--write` edits only that block, when it changed;
+the supervisor's pass runs it at most once an hour while it holds the lease. `--close-complete` closes the complete
+milestones and `--why NAME FILE` sets one slip's reason: both are a person's commands. Unset `plan_issue` or personal mode
+reads nothing and names the setting.
 
 Problem issues (brief #2418, SPEC-0048 rules 1, 3 and 13). `sweep` prints `PROBLEM #<n> <line>` for each open
 `agk-problem` issue, the line `front_door.py status --issue` prints, and `NEEDS-YOU: problem #<n> <what>` when it waits
@@ -2070,6 +2079,7 @@ The workflow commands are also a Claude Code plugin; this repository is its mark
 | `/agk:review` | `review_context.py`, the project's `reviewer` subagent, `check_review_report.py` | local files, never committed |
 | `/agk:board` | `scripts/agk/board.py` (a dry run; `--yes` after you say yes), your own `gh project` | the plan's GitHub Project board: copied once from your template board (or created), linked, its fields, and each open brief issue added with its size, hours, persona, requirement, screens and Sign-off Pending (add-only, ADR-0506, ADR-0507) |
 | `/agk:scope-lock` | `scripts/agk/check_plan.py` | `docs/plan/scope-lock.md`, the plan's scope lock in plain business words (each milestone's screens, dates and hours, go-live, after go-live, not included, decisions, questions with their dates, risks); it prints the text of a scope lock issue and creates no issue (ADR-0518) |
+| `/agk:accept` | `scripts/agk/check_acceptance.py draft`, then the check | `docs/acceptance/<slug>.md`, a problem's acceptance record against its discovery goals, at `- Status: proposed`; the owner's `Approve: acceptance` line is asked by the steward and never posted by the session (ADR-1005) |
 | `/agk:workflow-apply` | `scripts/agk/workflow_apply.py --pr <n>` (a dry run; `--yes --head <sha>` of that dry run after you say yes) | the pull request's branch: each `.agk/workflow-proposals/<name>.yml` moved to `.github/workflows/<name>.yml` in one commit, pushed (never forced, never to the default branch), and one `Answer:` comment (ADR-0505) |
 
 No command merges, and none commits or pushes but `/agk:workflow-apply`, which, only after you say yes, commits a builder's proposed workflow file to its pull request's branch and pushes that branch with your own credentials (`/agk:ruleset` and `/agk:issue` write to GitHub only after you say yes, and `/agk:review-pass` writes only `Verdict:` comments, from a conductor session), and none sets a spec `Approved` or an ADR `Accepted`. `/agk:review` is advisory.
