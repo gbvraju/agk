@@ -794,7 +794,10 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/governance_map.py"
-tests = ["tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py"]
+tests = [
+  "tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py",
+  "tests/kit/test_kit_root.py", "tests/kit/test_front_door_research.py",
+]
 [[testing.map]]
 code = "scripts/agk/guard.py"
 tests = [
@@ -1112,7 +1115,7 @@ code = "scripts/agk/pr_state.py"
 tests = ["tests/kit/test_pr_state.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/kit_root.py"
-tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py"]
+tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py", "tests/kit/test_stop_check_changed.py"]
 [[testing.map]]
 code = "scripts/agk/prepush.py"
 tests = [
@@ -1557,6 +1560,9 @@ tests = [
   "tests/kit/test_conductor_guard_tell.py", "tests/kit/test_conductor_guard_verdict.py",
   "tests/kit/test_guard_plugin_forms.py",
 ]
+[[testing.map]]
+code = ".claude/hooks/stop_check.py"
+tests = ["tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py"]
 [[testing.map]]
 code = ".claude/hooks/branch_check.py"
 tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]

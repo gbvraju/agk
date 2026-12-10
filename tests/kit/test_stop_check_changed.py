@@ -268,7 +268,12 @@ def test_2427_recipe_equals_the_map_with_the_date_read_as_a_placeholder():
     assert names[at + 1 : at + 5] == ["discovery", "research", "solution-design", "plan"]
     commands = dict(governance_map.CHECKS)
     assert commands["discovery"] == ("scripts/agk/front_door.py", "check-discovery")
-    assert commands["research"] == ("scripts/agk/front_door.py", "check-research", "--date", "{date}")
+    assert commands["research"] == (
+        "scripts/agk/front_door.py",
+        "check-research",
+        "--date",
+        "{date}",
+    )
     assert commands["solution-design"] == (
         "scripts/agk/front_door.py",
         "check-design",

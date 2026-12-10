@@ -1372,6 +1372,12 @@ sources again and changing their access dates makes it fresh. `check-design` che
 `Research: docs/research/<slug>.md` naming a record of the same slug that passes and is fresh. See SPEC-0048 rules 6
 and 7.
 
+`check-discovery`, `check-research` and `check-design` run over their whole folders in every governance run: the
+`agk-governance` recipe of `agk.mk` (the dated two with `$$(date -u +%F)`), the stop hook and the clean-layout gate
+(`kit_root.py governance`, which fill `{date}` in `governance_map.CHECKS` with the run's UTC date) and, once the owner
+applies it, the governance workflow. A project with none of the three folders prints three `ok front-door: no ...` lines
+and passes. See ADR-0997 (brief #2427).
+
 `check-design` also checks the design's one review artifact, chosen by the `- Screens:` line of
 `docs/discovery/<slug>.md` (SPEC-0048 rule 8). With `no` (a pipeline, a migration, an agent, a service) the design has
 exactly one line `Demo: docs/runs/<file>` naming the run record of a demo or a dry run on invented data; the check reads

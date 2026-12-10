@@ -162,7 +162,9 @@ def governance_or_proposal() -> str:
     """The proposed governance workflow while a pull request carries one (ADR-0505), else the
     workflow itself (brief #2427, ADR-0997)."""
     proposal = ROOT / ".agk" / "workflow-proposals" / "governance.yml"
-    return proposal.read_text(encoding="utf-8") if proposal.is_file() else workflow("governance.yml")
+    if proposal.is_file():
+        return proposal.read_text(encoding="utf-8")
+    return workflow("governance.yml")
 
 
 def test_governance_still_runs_every_step_on_a_commit():
@@ -182,7 +184,8 @@ def test_2427_the_front_door_steps_follow_acceptance_and_skip_an_edited_descript
     at = names.index("check_acceptance")
     expected = ["front_door_discovery", "front_door_research", "front_door_design"]
     assert names[at + 1 : at + 4] == expected
-    for name, sub in zip(expected, ("check-discovery", "check-research", "check-design")):
+    subs = ("check-discovery", "check-research", "check-design")
+    for name, sub in zip(expected, subs, strict=True):
         block = found[name]
         assert "github.event.action != 'edited'" in block, name
         assert f"python scripts/agk/front_door.py {sub}" in block, name
