@@ -909,6 +909,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/merge_cleared.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_merge_setup.py",
   "tests/kit/test_merge_planning.py",
@@ -1369,6 +1370,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/route.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_route_not_blocking.py",
@@ -1433,6 +1435,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
