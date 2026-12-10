@@ -256,3 +256,4 @@ def test_req066_the_steward_holds_the_brief_rule_within_its_budget():
     assert counts(text) <= (1067, 0)
     filing = next(x for x in text.splitlines() if "Before filing" in x)
     assert "trace the code for every setting's impact (`check_brief.py`)" in filing
+    assert "| acceptance of a product | `accept` |" in text.splitlines()  # brief #2420 answer 4

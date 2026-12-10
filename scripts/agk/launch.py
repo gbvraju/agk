@@ -144,7 +144,8 @@ Your work is {work}: take it with
     python3 scripts/agk/session.py claim --session {session} --brief {brief}{flag}
 If that prints a skip, stop and say why. Otherwise read the brief on GitHub (its issue), build it
 from a fresh origin/<default branch> on its own branch, and open one pull request. Its body names
-the brief with `Brief: #{brief}`; the pull request that finishes the brief (its only one, or the one
+the brief with `Brief: #{brief}`{build_line};
+the pull request that finishes the brief (its only one, or the one
 of its last build) also carries `Finishes: #{brief}`, so the brief closes when it merges. When your
 work is done, run
     python3 scripts/agk/session.py after --session {session}
@@ -197,8 +198,9 @@ def job_text(prompt: str, kind: str, item: int) -> str:
 CARRY_TAKE = (
     "the brief is already yours, so do not take it again; read it on GitHub, build it from a "
     "fresh origin/<default branch> on its own branch and open one pull request that names it "
-    "with `Brief: #{brief}`."
+    "with `Brief: #{brief}`{build_line}."
 )
+BUILD_LINE = " and the build with one line `Build: ({build})`"  # brief #2448 answer 2
 
 
 def read_plan(source: str) -> dict:
@@ -466,7 +468,8 @@ def resume_for(
     """The one-line prompt that resumes a running session from GitHub alone (brief 402)."""
     work = f"build ({build}) of brief #{brief}" if build else f"brief #{brief}"
     where = f"pull request #{pr}" if pr else "no pull request yet"
-    carry = CARRY_PR.format(pr=pr) if pr else CARRY_TAKE.format(brief=brief)
+    line = BUILD_LINE.format(build=build) if build else ""
+    carry = CARRY_PR.format(pr=pr) if pr else CARRY_TAKE.format(brief=brief, build_line=line)
     return RESUME.format(
         session=session,
         work=work,
@@ -486,6 +489,7 @@ def prompt_for(session: str, brief: int, build: str | None = None, run: Run = DE
         brief=brief,
         work=work,
         flag=flag,
+        build_line=BUILD_LINE.format(build=build) if build else "",
         reading=reading_of(run),
         kind_line=kind_line(run),
     )

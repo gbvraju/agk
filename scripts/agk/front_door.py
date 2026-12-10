@@ -48,6 +48,16 @@ repository's head commit by `git`.
         state (rule 13: `[flow] assign = "conductor"` and the first line `Auto-pilot: on` by a
         listed approver) and its `Discovery: round <n>` rounds, and, with `--pr K`, the go of rule
         9 from `pr-<K>-comments.json` when `pr-<K>-files.json` shows K carries the artifact
+    front_door.py round --date YYYY-MM-DD --issue N --api-dir DIR [--root DIR]
+        with auto-pilot on and a round due, prints the draft of the next `Discovery: round <n>`:
+        at most three `- <id>: <question>` bullets, each with its hint line, the ids in order the
+        grill's items, the ten common topics, then the declared playbook's `[[discovery]]`
+        (undeclared: the five fixed ids), never one an earlier round named; otherwise one line
+        `no round: <why>`. Writes and posts nothing (brief #2425)
+    front_door.py check-round --date YYYY-MM-DD --issue N --api-dir DIR --file FILE [--root DIR]
+        refuses a round not fit to post: the first line not the next round, no bullet or more
+        than three, an id that is no question or was named before, a `<... fills>` placeholder,
+        a question with no `Recommended:` or `Ask open:` line, a data guard finding (rules 13, 14)
     front_door.py check-signals
         checks the form of the signal table `config/stack-signals.toml` against `config/playbooks/`,
         both read from this script's own root and never from a repository (SPEC-0057 rule 5)
@@ -111,6 +121,8 @@ USAGE = (
     " | derive-write --slug SLUG [--modules NAME,NAME] [--layers FILE] [--root DIR]"
     " | check-playbook --date YYYY-MM-DD [FILE ...] [--root DIR]"
     " | detect [--root DIR] [--json]"
+    " | round --date YYYY-MM-DD --issue N --api-dir DIR [--root DIR]"
+    " | check-round --date YYYY-MM-DD --issue N --api-dir DIR --file FILE [--root DIR]"
 )
 LABEL = "agk-problem"
 PREFIX = "Problem: "
@@ -1485,8 +1497,10 @@ class People:
         return login_of(item) in self.approvers and not via_agent(item, self.apps)
 
 
-def auto_pilot_wait(comments: list[dict], root: Path, people: People, doc: str) -> str | None:
-    """What auto-pilot's discovery waits for; None when auto-pilot is off (rules 3 and 13)."""
+def round_state(comments: list[dict], root: Path, people: People) -> dict | None:
+    """The rounds of auto-pilot's discovery (rule 13): None when auto-pilot is off; else the rounds
+    in form, whether a later one is out of form, the ids they named as `- <id>:` and whether a
+    listed person answered after the last one."""
     from common import config_source
     from reviewers import first_line, login_of
 
@@ -1509,8 +1523,6 @@ def auto_pilot_wait(comments: list[dict], root: Path, people: People, doc: str) 
             rounds, last, out_of_form = rounds + 1, n, False
         else:
             out_of_form = True
-    if out_of_form:
-        return f"the conductor to post round {rounds + 1} with one to three questions"
     named = {
         m.group(1)
         for c in comments[start + 1 : last + 1]
@@ -1518,34 +1530,118 @@ def auto_pilot_wait(comments: list[dict], root: Path, people: People, doc: str) 
         for m in map(NAMED.match, str(c.get("body")).splitlines()[1:])
         if m
     }
-    if not rounds:
-        return "the conductor's `Discovery: round 1`" + grill_next(root, named)
-    if any(
+    answered = any(
         people.person(c) and first_line(c) and not first_line(c).startswith(NOT_ANSWERS)
         for c in comments[last + 1 :]
-    ):
-        return f"the conductor's round {rounds + 1} or the brief of {doc}" + grill_next(root, named)
+    )
+    return {"rounds": rounds, "out_of_form": out_of_form, "named": named, "answered": answered}
+
+
+def auto_pilot_wait(comments: list[dict], root: Path, people: People, doc: str) -> str | None:
+    """What auto-pilot's discovery waits for; None when auto-pilot is off (rules 3 and 13). After
+    an answer: the next round while an id is left, else the brief (brief #2425 answer 3)."""
+    state = round_state(comments, root, people)
+    if state is None:
+        return None
+    rounds, named = state["rounds"], state["named"]
+    if state["out_of_form"]:
+        return f"the conductor to post round {rounds + 1} with one to three questions"
+    if not rounds:
+        return "the conductor's `Discovery: round 1`" + grill_next(root, named)
+    if state["answered"]:
+        if not round_items(root, named):
+            return f"the brief of {doc}"
+        return f"the conductor's round {rounds + 1}" + grill_next(root, named)
     return f"the person's answer to round {rounds}"
 
 
-def grill_next(root: Path, named: set[str]) -> str:
-    """SPEC-0073 rule 2: the next grill items for a round, never one a round named as `- <id>:`;
-    nothing without a default playbook, so a project without one reads as before."""
-    import playbook_format
+GRILL_LINE = re.compile(r"^([a-z0-9][a-z0-9-]*) (?:\(critical\)|-) (.+)$")
+FILLS = "<conductor fills>"  # brief #2425 answer 1: the conductor writes it before check-round
+PLACEHOLDER_FILLS = re.compile(r"<[^<>\n]*\bfills>")
+HINTS = ("Recommended:", "Ask open:")
+
+
+def grill_left(root: Path, named: set[str]) -> tuple[list[tuple[str, str, str]], str]:
+    """SPEC-0073 rule 2: the next grill items `(id, question, hint)` within the budget, never one a
+    round named as `- <id>:`, and the `CHECKPOINT:` line when the budget is spent (amendment 278);
+    none without a default playbook, so a project without one reads as before."""
     from common import CheckError
     from grill import grill_ids, questions
 
     if playbook_format.default_playbook(root) is None:
-        return ""
+        return [], ""
     try:
         lines = questions(root, None, None, None)
     except CheckError as err:
         raise Refusal([f"rule 13: {err}"]) from None
-    ids = [ln.split(" ", 1)[0] for ln in lines[:-1:2]]
+    items, note = [], ""
+    for n, line in enumerate(lines[:-1]):
+        match = GRILL_LINE.match(line)
+        if line.startswith("CHECKPOINT:"):
+            note = line
+        elif match and n + 1 < len(lines) - 1 and lines[n + 1].startswith(HINTS):
+            items.append((match.group(1), match.group(2), lines[n + 1]))
     budget = int(lines[-1].rsplit(" ", 1)[1])
     room = min(MAX_ROUND, budget - len(named & grill_ids(root)))
-    left = [i for i in ids if i not in named][: max(0, room)]
+    return [i for i in items if i[0] not in named][: max(0, room)], note
+
+
+def grill_next(root: Path, named: set[str]) -> str:
+    """The wait line's `; grill items: <ids>` for the next round (SPEC-0073 rule 2)."""
+    left = [item[0] for item in grill_left(root, named)[0]]
     return f"; grill items: {', '.join(left)}" if left else ""
+
+
+def discovery_questions(root: Path) -> list[tuple[str, str]]:
+    """SPEC-0048 rule 4 in its order after the grill: the ten common topics, then the declared work
+    type's `[[discovery]]` (undeclared: the five fixed ids of the default playbook). The questions'
+    words come from `engines.py` and the playbooks; where an installed copy has neither, the
+    conductor writes the question (`FILLS`). A refused work type names `work-type`."""
+    from grill import _work_type
+
+    try:
+        import engines  # kit-only: guarded; an installed project has no engines.py
+
+        words = {topic: text for topic, text in engines.QUESTIONS}
+        words["scale"] = engines.needs_question(playbook_format.declaration(root)[0])
+    except ImportError:
+        words = {}
+    pairs = [(topic, words.get(topic) or FILLS) for topic in TOPICS]
+    own = _work_type(root, None)
+    base = own or playbook_format.default_playbook(root)
+    found = dict(playbook_format.discovery(base)) if base is not None else {}
+    ids = [qid for qid in found if qid not in TOPICS] if own else list(FIXED)
+    return pairs + [(qid, found.get(qid) or FILLS) for qid in ids]
+
+
+def round_items(root: Path, named: set[str]) -> list[tuple[str, str, str]]:
+    """Every id a round may still ask, in order (Q-B3-2): the grill's within its budget, then the
+    common topics, then the playbook's; each once, never one a round named."""
+    from common import CheckError
+
+    grill, _ = grill_left(root, named)
+    try:
+        rest = discovery_questions(root)
+    except CheckError as err:
+        raise Refusal([f"rule 13: {err}"]) from None
+    seen = {item[0] for item in grill} | named
+    items = list(grill)
+    for qid, text in rest:
+        if qid not in seen:
+            items.append((qid, text, f"Recommended: {FILLS}"))
+            seen.add(qid)
+    return items
+
+
+def known_ids(root: Path) -> set[str]:
+    """Every id a round may name: a grill item, a common topic or a playbook id."""
+    from common import CheckError
+    from grill import grill_ids
+
+    try:
+        return grill_ids(root) | {qid for qid, _ in discovery_questions(root)}
+    except CheckError as err:
+        raise Refusal([f"rule 13: {err}"]) from None
 
 
 def go_lines(comments: list[dict], root: Path, people: People) -> list[str]:
@@ -1587,14 +1683,8 @@ def go_given(api: Path, pr: str, name: str, root: Path, people: People) -> bool:
     return not with_screens or any(DESIGN_GO.match(x) for x in lines)
 
 
-def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
-    """One line for one problem issue, from saved responses and the files; writes nothing."""
-    from common import CheckError
-
-    refuse_issue_door(root)
-    number, api = opts["--issue"], Path(opts["--api-dir"])
-    issue = saved(api, f"issue-{number}", dict, 1)
-    comments = saved_comments(api, f"issue-{number}-comments", 1)
+def entry_name(number: str, issue: dict) -> str | None:
+    """The problem's slug when the saved issue passes check-issue (rule 3), else None."""
     title = one_line(str(issue.get("title") or ""))
     name = slug(title)
     if (
@@ -1602,15 +1692,40 @@ def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
         or issue_problems(Path(f"issue-{number}.json"), issue)
         or guard_problems(3, f"issue-{number}.json", title)
     ):
-        print(f"#{number}: phase 1 the entry; waits for a problem issue that passes check-issue")
-        return 0
+        return None
+    return name
+
+
+# brief #2425 answer 4: a round due names the command that drafts it
+ROUND_RUN = (
+    "; run: python3 scripts/agk/front_door.py round --date <today> --issue {number} --api-dir <dir>"
+)
+
+
+def issue_line(
+    number: str,
+    issue: dict,
+    comments: list[dict],
+    root: Path,
+    today: datetime.date,
+    pr: str | None = None,
+    api: Path | None = None,
+) -> str:
+    """The one line of one problem issue from its issue and comment objects (brief #2418 answer
+    1): `status --issue` prints it from saved files, the conductor's sweep from its reads. The go
+    of rule 9 is read only with a saved pull request (`pr` and `api`); writes nothing."""
+    from common import CheckError
+
+    name = entry_name(number, issue)
+    if name is None:
+        return f"#{number}: phase 1 the entry; waits for a problem issue that passes check-issue"
     try:
         people = People(root)
         line = phase_of(root, name, today)
         doc = f"{DIR}/{name}.md"
         wait = auto_pilot_wait(comments, root, people, doc)
-        if line.endswith("waits for the go") and "--pr" in opts:
-            if go_given(api, opts["--pr"], name, root, people):
+        if line.endswith("waits for the go") and pr is not None and api is not None:
+            if go_given(api, pr, name, root, people):
                 line = (
                     "phase 6 milestones and the stack; waits for the plan (rule 10),"
                     " then the existing path (rule 11)"
@@ -1619,9 +1734,113 @@ def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
         raise Refusal([f"rule 13: {err}"]) from None
     if wait is not None:
         if not (root / doc).is_file():
-            line = f"phase 2 discovery; waits for {wait}"
+            run = ROUND_RUN.format(number=number) if wait.startswith("the conductor") else ""
+            line = f"phase 2 discovery; waits for {wait}{run}"
         line = line.replace("; waits for", "; auto-pilot on; waits for", 1)
-    print(f"#{number} {name}: {line}")
+    return f"#{number} {name}: {line}"
+
+
+def status_issue(opts: dict[str, str], root: Path, today: datetime.date) -> int:
+    """One line for one problem issue, from saved responses and the files; writes nothing."""
+    refuse_issue_door(root)
+    number, api = opts["--issue"], Path(opts["--api-dir"])
+    issue = saved(api, f"issue-{number}", dict, 1)
+    comments = saved_comments(api, f"issue-{number}-comments", 1)
+    print(issue_line(number, issue, comments, root, today, opts.get("--pr"), api))
+    return 0
+
+
+def saved_issue(opts: dict[str, str]) -> tuple[str, dict, list[dict]]:
+    number, api = opts["--issue"], Path(opts["--api-dir"])
+    return (
+        number,
+        saved(api, f"issue-{number}", dict, 1),
+        saved_comments(api, f"issue-{number}-comments", 1),
+    )
+
+
+def draft_round(opts: dict[str, str], root: Path) -> int:
+    """Brief #2425 answer 1: the next `Discovery: round <n>` with at most three `- <id>:` questions,
+    each with its hint line, or one `no round:` line; from saved GETs, writes and posts nothing."""
+    from common import CheckError
+
+    refuse_issue_door(root)
+    number, issue, comments = saved_issue(opts)
+    name = entry_name(number, issue)
+    if name is None:
+        print("no round: the entry fails check-issue")
+        return 0
+    try:
+        state = round_state(comments, root, People(root))
+    except CheckError as err:
+        raise Refusal([f"rule 13: {err}"]) from None
+    if state is None:
+        print("no round: auto-pilot off")
+        return 0
+    if state["rounds"] and not state["out_of_form"] and not state["answered"]:
+        print(f"no round: waits for the person's answer to round {state['rounds']}")
+        return 0
+    items = round_items(root, state["named"])[:MAX_ROUND]
+    if not items:
+        print(f"no round: every question asked; next: the brief of {DIR}/{name}.md")
+        return 0
+    lines = [f"Discovery: round {state['rounds'] + 1}"]
+    note = grill_left(root, state["named"])[1]
+    for qid, text, hint in items:
+        lines += [f"- {qid}: {text}", f"  {hint}"]
+        if note:  # amendment 278: a checkpoint is the first question's note, never an end
+            lines, note = [*lines, f"  {note}"], ""
+    print("\n".join(lines))
+    return 0
+
+
+def check_round(opts: dict[str, str], root: Path) -> int:
+    """Brief #2425 answer 2: refuses a round not fit to post, naming the rule and the file, never
+    a value (rules 13 and 14)."""
+    from common import CheckError
+
+    refuse_issue_door(root)
+    path = Path(opts["--file"])
+    try:
+        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    except (OSError, UnicodeDecodeError):
+        raise Refusal([f"rule 13: {path.name}: cannot be read"]) from None
+    where = f"rule 13: {path.name}:"
+    _, _, comments = saved_issue(opts)
+    try:
+        state = round_state(comments, root, People(root))
+    except CheckError as err:
+        raise Refusal([f"rule 13: {err}"]) from None
+    if state is None:
+        raise Refusal([f"{where} auto-pilot is off (setting: assign)"])
+    lines = text.splitlines()
+    found = []
+    if not lines or lines[0] != f"Discovery: round {state['rounds'] + 1}":
+        found.append(f"{where} the first line is not `Discovery: round <n>` with the next n")
+    starts = [n for n, ln in enumerate(lines) if n and QUESTION.match(ln)]
+    if not 1 <= len(starts) <= MAX_ROUND:
+        found.append(f"{where} a round holds one to three bulleted questions")
+    known, seen = known_ids(root), set(state["named"])
+    for k, start in enumerate(starts, 1):
+        match = NAMED.match(lines[start])
+        if not match or match.group(1) not in known:
+            found.append(f"{where} question {k} names no grill item, common topic or playbook id")
+        elif match.group(1) in seen:
+            found.append(f"{where} question {k} names an id a round already named")
+        if match:
+            seen.add(match.group(1))
+        end = next((n for n in starts if n > start), len(lines))
+        if not any(ln.strip().startswith(HINTS) for ln in lines[start + 1 : end]):
+            found.append(f"{where} question {k} has no `Recommended:` or `Ask open:` line under it")
+    if PLACEHOLDER_FILLS.search(text):
+        found.append(f"{where} a `<... fills>` placeholder is left in")
+    found += [
+        f"rule 14: {path.name}: the data guard finds {f.kind} at line {f.line}, column {f.column}"
+        for f in scan_text(text)
+    ]
+    if found:
+        raise Refusal(found)
+    print(f"ok {NAME}: check-round")
     return 0
 
 
@@ -1936,6 +2155,8 @@ COMMANDS = (
     "derive-write",
     "check-playbook",
     "detect",
+    "round",
+    "check-round",
 )
 MAX_READ = 1024 * 1024  # rule 7: a larger file gets a note and is not read
 MAX_FILES = 200  # rule 7: at most this many files are read, in path order
@@ -2379,6 +2600,7 @@ def parse(argv: list[str]) -> tuple[str, dict[str, str], list[str]] | None:
             "--layers",
             "--api-dir",
             "--pr",
+            "--file",
         ):
             if i + 1 >= len(argv) or argv[i] in opts:
                 return None
@@ -2422,7 +2644,13 @@ def main(argv: list[str] | None = None) -> int:
         ok = set(opts) <= {"--issue", "--root"} and "--issue" in opts and not rest
     elif cmd == "discovery-write":
         doors = ("--issue" in opts) + ("--vision" in opts)
-        ok = "--answers" in opts and doors == 1 and not rest and "--date" not in opts
+        ok = (
+            "--answers" in opts and doors == 1 and not rest and not {"--date", "--file"} & set(opts)
+        )
+    elif cmd in ("round", "check-round"):
+        need = {"--date", "--issue", "--api-dir"} | ({"--file"} if cmd == "check-round" else set())
+        ok = need <= set(opts) <= need | {"--root"} and not rest
+        ok = ok and iso_date(opts["--date"]) is not None and bool(NUMBER.match(opts["--issue"]))
     elif cmd == "check-discovery":
         ok = set(opts) <= {"--root"}
     elif cmd == "check-signals":
@@ -2467,6 +2695,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         if cmd == "derive-write":
             return derive_write(opts, root)
+        if cmd == "round":
+            return draft_round(opts, root)
+        if cmd == "check-round":
+            return check_round(opts, root)
         if cmd == "check-playbook":
             return check_playbook(rest, root, today)
         return check_design(rest, root, today)

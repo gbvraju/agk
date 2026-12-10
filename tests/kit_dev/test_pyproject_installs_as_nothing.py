@@ -56,6 +56,7 @@ def flat_layout(root: Path) -> None:
 
 @needs_setuptools
 def test_the_old_file_fails_the_way_the_build_log_showed(tmp_path):
+    """REQ-039 (brief 236, ADR-0147): the old root file fails as the build log showed."""
     (tmp_path / "pyproject.toml").write_text(OLD_FILE, encoding="utf-8")
     flat_layout(tmp_path)
     proc = builds(tmp_path)

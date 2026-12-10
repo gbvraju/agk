@@ -1,0 +1,1 @@
+- Steward: `steward.py start` and `steward.py refresh` list each unread `Tell: <session> ...` line by a listed author on the open `agk-conductor` issue as `tell: comment <id>: <line>`, oldest first, and move the inbox mark only after printing; an unreadable issue prints `tell: unknown`, personal mode reads nothing (brief #2447)
