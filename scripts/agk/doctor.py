@@ -604,6 +604,15 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
         "the owner runs the one printed command (repository variable AGK_MERGER); a session "
         "never runs it (session rule 30, brief #1554, ADR-0654)",
     ),
+    "actions-setting": (  # brief #2410 answer 3 (ADR-0653, SPEC-0032 rule 15)
+        "warn",
+        "the setting actions, the variable AGK_ACTIONS and the kit's workflows agree",
+        "actions-setting: ",
+        "the owner runs `python3 scripts/agk/local_mode.py actions <value>`, which prints the "
+        "variable's call and each kit workflow's enable or disable (build (c) of brief #1555); a "
+        "session never runs it (session rule 30, brief #2410, ADR-0653). Nothing switches on its "
+        "own when the repository's visibility changes",
+    ),
     "local-mode-switch": (
         "warn",
         "the local-mode switch-over is consistent",
@@ -1029,10 +1038,16 @@ def local_switch_result(reads: Reads, config: dict) -> Result:
     }
     required = config.get("required_checks", DEFAULT_REQUIRED)
     still = len(contexts & {x.strip() for x in required if isinstance(x, str)})
+    # brief #2410 answer 4: with `actions` set, a kit workflow the value keeps is expected active
+    kept = (
+        models.actions_kept(config["actions"])
+        if config.get("actions") in models.ACTIONS_VALUES
+        else ()
+    )
     running = sum(
         1
         for w in flows.get("workflows") or []
-        if isinstance(w, dict) and w.get("state") == "active"
+        if isinstance(w, dict) and w.get("state") == "active" and workflow_file(w) not in kept
     )
     parts = [f"{running} workflow{'s' if running != 1 else ''} still active"] if running else []
     if not merge_cleared.titled(
@@ -1074,6 +1089,131 @@ def merger_variable_result(root: Path, reads: Reads, config: dict) -> Result:
     if found is None:
         return Result("ok")
     return Result("fail", message=found[1])
+
+
+def workflow_file(entry: dict) -> str:
+    """The file name of a workflow entry of `/actions/workflows` (empty when it has no path)."""
+    path = entry.get("path")
+    return path.rsplit("/", 1)[-1] if isinstance(path, str) else ""
+
+
+def _ruleset_holds(reads: Reads, config: dict) -> tuple[bool | None, str]:
+    """Whether an active ruleset of the default branch requires a check of required_checks that
+    never reports: only in local execution, where no value but `full` runs the checks."""
+    if config.get("execution") != "local":
+        return False, ""
+    repo_data, why = reads.get("repo", "", raw=True)
+    listing, why_rules = reads.get("rulesets", "/rulesets", raw=True)
+    if not isinstance(repo_data, dict) or not isinstance(listing, list):
+        return None, why or why_rules or "bad-response"
+    branch = repo_data.get("default_branch") or config.get("default_branch", "main")
+    contexts = set()
+    for entry in listing:
+        if not isinstance(entry, dict) or entry.get("target") != "branch":
+            continue
+        data, why = reads.get(
+            f"ruleset-{entry.get('id')}", f"/rulesets/{entry.get('id')}", raw=True
+        )
+        if not isinstance(data, dict):
+            return None, why or "bad-response"
+        if targets_default(data, branch) and data.get("enforcement") == "active":
+            contexts |= {
+                c.get("context")
+                for p in rule_params([data], "required_status_checks")
+                for c in (p.get("required_status_checks") or [])
+                if isinstance(c, dict)
+            }
+    required = config.get("required_checks", DEFAULT_REQUIRED)
+    return bool(contexts & {x.strip() for x in required if isinstance(x, str)}), ""
+
+
+def _actions_variable(reads: Reads) -> tuple[str | None, bool, str]:
+    """(the value of AGK_ACTIONS or None, whether the organisation's applies, reason class). The
+    repository's variable wins; only where it is unset does an organisation variable of the same
+    name apply (verify: GitHub's precedence, brief #2410 answer 6)."""
+    name = models.ACTIONS_VARIABLE
+    data, why = reads.get("variable-agk-actions", f"/actions/variables/{name}", "unset")
+    if why and why != "unset":
+        return None, False, why
+    if isinstance(data, dict):
+        return str(data.get("value")), False, ""
+    org, why = reads.get("organization-variables", "/actions/organization-variables?per_page=30")
+    if not isinstance(org, dict):
+        return None, False, why or "bad-response"
+    for entry in org.get("variables") or []:
+        if isinstance(entry, dict) and entry.get("name") == name:
+            return str(entry.get("value")), True, ""
+    return None, False, ""
+
+
+def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
+    """`actions-setting` (brief #2410 answer 3, ADR-0653, SPEC-0032 rule 15): compares the setting
+    `actions`, the repository variable AGK_ACTIONS and the state of each kit workflow, and says
+    where a value holds each guarded merge or no value runs a job. GET only; counts and names,
+    never a value. Without the key it reads only the variable."""
+    if isinstance(config.get("personal"), dict) and "actions" not in config:
+        return Result("ok", message=" (not applicable: personal mode installs no workflow)")
+    try:
+        value = models.actions_mode(root)
+    except CheckError as exc:
+        return Result("fail", message=f" ({exc})")
+    name = models.ACTIONS_VARIABLE
+    if "actions" not in config:  # absent reads full: only the variable is read (answer 3)
+        data, why = reads.get("variable-agk-actions", f"/actions/variables/{name}", "unset")
+        if why and why != "unset":
+            return Result("cannot-check", why)
+        if not isinstance(data, dict):
+            return Result("ok", message=" (neither the setting nor the variable is set)")
+        raw = data.get("value")
+        parts = []
+        if raw not in models.ACTIONS_VALUES:
+            parts.append(
+                f"the variable {name} is not one of full, events or off, so it reads as full"
+            )
+        if (raw if raw in models.ACTIONS_VALUES else "full") != value:
+            parts.append(f"the setting actions is unset and the variable {name} differs from it")
+        return Result("fail", message=f" ({'; '.join(parts)})") if parts else Result("ok")
+    variable, from_org, why = _actions_variable(reads)
+    if why:
+        return Result("cannot-check", why)
+    flows, why = reads.get("workflows", "/actions/workflows?per_page=100")
+    allowed, why_allowed = reads.get("actions-permissions", "/actions/permissions")
+    if not isinstance(flows, dict) or not isinstance(allowed, dict):
+        return Result("cannot-check", why or why_allowed or "bad-response")
+    parts = []
+    if variable is not None and variable not in models.ACTIONS_VALUES:
+        parts.append(f"the variable {name} is not one of full, events or off, so it reads as full")
+    read_as = variable if variable in models.ACTIONS_VALUES else "full"
+    if read_as != value:
+        parts.append(f"the setting actions and the variable {name} differ")
+    kept = models.actions_kept(value)
+    ours = [w for w in flows.get("workflows") or [] if isinstance(w, dict)]
+    ours = [w for w in ours if workflow_file(w) in models.KIT_WORKFLOWS]
+    on = sum(1 for w in ours if w.get("state") == "active" and workflow_file(w) not in kept)
+    off = sum(1 for w in ours if w.get("state") != "active" and workflow_file(w) in kept)
+    for count, words in (
+        (on, "active that the setting turns off"),
+        (off, "disabled that the setting keeps"),
+    ):
+        if count:
+            parts.append(f"{count} kit workflow{'s' if count != 1 else ''} {words}")
+    flow = config.get("flow")
+    flow = flow if isinstance(flow, dict) else {}
+    if value != "full" and config.get("execution") == "local" and flow.get("auto_merge") is True:
+        holds, why = _ruleset_holds(reads, config)
+        if holds is None:
+            return Result("cannot-check", why)
+        if holds:
+            parts.append(
+                "every guarded merge is held by the ruleset until the owner changes it "
+                "(setting: auto_merge)"
+            )
+    if allowed.get("enabled") is False:
+        parts.append("Actions is disabled for the repository, so no value runs a job")
+    org = f"; an organisation variable {name} applies" if from_org else ""
+    if parts:
+        return Result("fail", message=f" ({'; '.join(parts)}{org})")
+    return Result("ok", message=f" ({org[2:]})" if org else "")
 
 
 def issues_result(repo_data: Any, reason: str, writers: list[str]) -> Result:
@@ -2872,6 +3012,7 @@ def run_checks(
     results["parts-settings"] = parts_settings_result(root)
     results["local-mode-switch"] = local_switch_result(reads, config)
     results["merger-variable"] = merger_variable_result(root, reads, config)
+    results["actions-setting"] = actions_setting_result(root, reads, config)
     report = []
     for check, (severity, ok_text, fail_text, fix) in CHECKS.items():
         res = results[check]
