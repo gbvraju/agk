@@ -1371,12 +1371,21 @@ with its line number. Exit 0 when nothing is listed, 1 otherwise. It is not a go
     python3 scripts/agk/front_door.py check-research --date YYYY-MM-DD [FILE ...] [--root DIR]
     python3 scripts/agk/front_door.py check-design --date YYYY-MM-DD [FILE ...] [--root DIR]
     python3 scripts/agk/front_door.py status --date YYYY-MM-DD [SLUG ...] [--root DIR]
+    python3 scripts/agk/front_door.py round --date YYYY-MM-DD --issue N --api-dir DIR [--root DIR]
+    python3 scripts/agk/front_door.py check-round --date YYYY-MM-DD --issue N --api-dir DIR --file FILE [--root DIR]
 
 `check-issue` reads a saved problem issue (the JSON of one GET) and refuses one without the `agk-problem` label, without a
 first line `Problem: <words>`, with an empty problem or one over 1,500 characters, or with anything the data guard finds.
 `discovery-write` writes `docs/discovery/<slug>.md` from the problem and a JSON file of the person's answers, never over an
 existing one; `check-discovery` checks each such document. Files only, no network; every refusal names the rule and the
 file, never a value. See SPEC-0048 rules 3 and 5.
+
+In auto-pilot, `round` prints the draft of the next `Discovery: round <n>` from the saved issue and its comments: at most
+three `- <id>: <question>` bullets, each with its hint line, the grill's items first, then the ten common topics, then the
+declared playbook's discovery questions, never an id an earlier round named; otherwise one `no round: <why>` line.
+`check-round` refuses a filled draft whose first line is not the next round, with no question or more than three, an id
+that is no question or was asked before, a `<... fills>` placeholder, a question without its `Recommended:` or `Ask open:`
+line, or anything the data guard finds. Neither writes nor posts; the conductor posts the checked file. See brief #2425.
 
 `check-research` checks each `docs/research/<slug>.md`: at least two `## Option: <name>` sections, each with a source line
 `- Source: <URL> (accessed YYYY-MM-DD)`, a `## Criteria` table with a row for capability fit, cost, licence, data handling
