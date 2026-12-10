@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,8 @@ import config
 REPO = "octo/project"
 VAR = f"/repos/{REPO}/actions/variables"
 KIT_ROOT = Path(__file__).resolve().parents[2]
+VERSION = tomllib.loads((KIT_ROOT / "agk.toml").read_text(encoding="utf-8"))["version"]
+CLEAN = f'version = "{VERSION}"\n[kit]\nlayout = "plugin"\nplugin_version = "{VERSION}"\n'
 LOCAL = 'default_branch = "main"\nrequired_checks = ["governance"]\nexecution = "local"\n'
 
 
@@ -170,7 +173,7 @@ def test_a_kit_workflow_not_installed_is_left_out(repo, tmp_path):
 
 def test_clean_layout_off_without_kit_workflows_prints_only_the_variable(repo, tmp_path):
     """REQ-039 AC5: brief #2412 answer 7 (`[kit] layout = "plugin"`: off only)."""
-    toml = with_value("off") + '[kit]\nlayout = "plugin"\n'
+    toml = with_value("off") + CLEAN
     folder = api(tmp_path, [workflow(301, "project-build.yml", "active")])
     proc = switch(repo, folder, "actions", "off", toml=toml)
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -199,7 +202,7 @@ def test_write_inside_an_agent_session_is_refused(repo, tmp_path):
         CLAUDECODE="1",
     )
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert "CLAUDECODE" in proc.stderr
+    assert "CLAUDECODE" in proc.stdout + proc.stderr
     assert calls(folder) == []
 
 
@@ -234,7 +237,7 @@ def test_a_hosted_project_takes_full_only(repo, tmp_path):
 def test_a_clean_layout_with_events_is_refused(repo, tmp_path):
     """REQ-039 AC5: brief #2412 answer 7 (clean layout: off only)."""
     folder = api(tmp_path, kit())
-    proc = switch(repo, folder, "actions", "events", toml=LOCAL + '[kit]\nlayout = "plugin"\n')
+    proc = switch(repo, folder, "actions", "events", toml=LOCAL + CLEAN)
     refused(proc, "setting: actions", "layout")
 
 

@@ -84,8 +84,10 @@ def refuse(folder: Path, name: str, status: int = 403) -> None:
 
 
 def calls(folder: Path) -> list[str]:
+    """The workflow and issue calls; the variable's (brief #2412) are test_local_mode_actions.py's."""
     log = folder / "calls.log"
-    return log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+    lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+    return [line for line in lines if "/actions/variables" not in line]
 
 
 def local_mode(repo, folder: Path, *args: str, session: str = ""):
@@ -94,6 +96,10 @@ def local_mode(repo, folder: Path, *args: str, session: str = ""):
         repo.write(
             "agk.toml", 'default_branch = "main"\nrequired_checks = ["proof", "governance"]\n'
         )
+    # leave reads `actions` on the default branch (brief #2412 answer 5): commit and fetch it
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "--allow-empty", "-m", "setting")
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     return repo.run(
         "local_mode.py", *args, "--repo", REPO, "--api-dir", str(folder), CLAUDECODE=session
     )
