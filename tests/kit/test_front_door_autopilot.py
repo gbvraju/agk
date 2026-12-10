@@ -49,6 +49,11 @@ ISSUE = {
     "labels": [{"name": "agk-problem"}],
 }
 THREE = "\n- users: who?\n- existing: what exists?\n- runs: where does it run?"
+# brief #2425 answer 4: a round due ends with the command that drafts it
+RUN = (
+    "; run: python3 scripts/agk/front_door.py round --date <today>"
+    f" --issue {NUMBER} --api-dir <dir>"
+)
 
 
 def comment(login: str, body: str, app: str | None = None) -> dict:
@@ -221,12 +226,12 @@ def test_ac7_the_rounds_go_question_answer_question(tmp_path, capsys):
     configure(tmp_path)
     head = f"{PHASE_2}; auto-pilot on; waits for"
     save(tmp_path, [PILOT])
-    assert line_of(tmp_path, capsys) == f"{head} the conductor's `Discovery: round 1`"
+    assert line_of(tmp_path, capsys) == f"{head} the conductor's `Discovery: round 1`{RUN}"
     save(tmp_path, [PILOT, round_of(1)])
     assert line_of(tmp_path, capsys) == f"{head} the person's answer to round 1"
     save(tmp_path, [PILOT, round_of(1), comment(OWNER, PRIVATE_WORDS)])
     line = line_of(tmp_path, capsys)
-    assert line == f"{head} the conductor's round 2 or the brief of docs/discovery/{SLUG}.md"
+    assert line == f"{head} the conductor's round 2{RUN}"
     save(tmp_path, [PILOT, round_of(1), comment(OWNER, "words"), round_of(2)])
     assert line_of(tmp_path, capsys) == f"{head} the person's answer to round 2"
 
@@ -245,14 +250,12 @@ def test_ac3_the_round_wait_line_names_the_next_grill_items(tmp_path, capsys):
     save(tmp_path, [PILOT])
     assert line_of(tmp_path, capsys) == (
         f"{head} the conductor's `Discovery: round 1`; grill items: problem, who-hurts, non-goals"
+        f"{RUN}"
     )
     asked = "\n- problem: what hurts?\n- who-hurts: who?\n- non-goals: what not?"
     save(tmp_path, [PILOT, round_of(1, asked), comment(OWNER, "words")])
     line = line_of(tmp_path, capsys)
-    assert line == (
-        f"{head} the conductor's round 2 or the brief of docs/discovery/{SLUG}.md"
-        "; grill items: riskiest, success"
-    )
+    assert line == (f"{head} the conductor's round 2; grill items: riskiest, success{RUN}")
     save(tmp_path, [PILOT, round_of(1, asked)])
     assert line_of(tmp_path, capsys) == f"{head} the person's answer to round 1"
 
@@ -299,7 +302,7 @@ def test_ac7_a_round_out_of_form_is_posted_again(tmp_path, capsys, items, again)
     configure(tmp_path)
     save(tmp_path, [PILOT, *items])
     expected = f"waits for the conductor to post round {again} with one to three questions"
-    assert line_of(tmp_path, capsys).endswith(expected)
+    assert line_of(tmp_path, capsys).endswith(expected + RUN)
 
 
 def test_ac7_a_repost_in_form_clears_the_round_out_of_form(tmp_path, capsys):
@@ -321,7 +324,7 @@ def test_ac7_a_round_counts_only_from_the_conductor_after_the_line(tmp_path, cap
     """REQ-055 AC7: SPEC-0048 rule 13 (the conductor posts the rounds, once it is turned on)."""
     configure(tmp_path)
     save(tmp_path, items)
-    assert line_of(tmp_path, capsys).endswith("the conductor's `Discovery: round 1`")
+    assert line_of(tmp_path, capsys).endswith(f"the conductor's `Discovery: round 1`{RUN}")
 
 
 def test_ac7_once_the_document_is_there_the_files_say_the_phase(tmp_path, capsys):
@@ -552,3 +555,211 @@ def test_ac7_the_session_rules_place_the_two_lines():
     rule = next(ln for ln in text.splitlines() if ln.startswith("17. "))
     assert "On problem issues: only an approver posts `Auto-pilot: on`" in rule
     assert "the conductor posts `Discovery: round <n>`" in rule
+
+
+# --- brief #2425: the round drafted and checked by script (SPEC-0048 rules 4, 13 and 14) --------
+
+COMMON = ("users", "existing", "runs", "data", "scale", "compliance", "devices")
+EVERY = (*COMMON, "accessibility", "languages", "brand", "constraints", "success", "data-rules")
+EVERY += ("environments", "non-functional")
+FILLS = "Recommended: <conductor fills>"
+
+
+def drafted(tmp_path: Path, capsys, command: str = "round", *extra: str) -> tuple[int, str]:
+    capsys.readouterr()
+    args = [command, "--date", TODAY, "--issue", str(NUMBER), "--api-dir", str(tmp_path / "api")]
+    code = front_door.main([*args, "--root", str(tmp_path), *extra])
+    out = capsys.readouterr()
+    return code, out.out + out.err
+
+
+def asked_rounds(ids: tuple[str, ...]) -> list[dict]:
+    """Rounds of at most three, each answered, naming IDS in order."""
+    items: list[dict] = []
+    for n, start in enumerate(range(0, len(ids), 3), 1):
+        bullets = "".join(f"\n- {i}: a question?" for i in ids[start : start + 3])
+        items += [round_of(n, bullets), comment(OWNER, "words")]
+    return items
+
+
+def bullets_of(draft: str) -> list[str]:
+    return [ln.split(":", 1)[0][2:] for ln in draft.splitlines() if ln.startswith("- ")]
+
+
+def test_ac7_round_drafts_round_1_with_three_ids_in_order(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 1 (the common topics in order, each with its hint)."""
+    configure(tmp_path)
+    save(tmp_path, [PILOT])
+    code, out = drafted(tmp_path, capsys)
+    assert code == 0, out
+    lines = out.splitlines()
+    assert lines[0] == "Discovery: round 1"
+    assert bullets_of(out) == ["users", "existing", "runs"]
+    assert lines[1] == "- users: Who are the users, and who pays for it?"
+    assert lines[2] == f"  {FILLS}"
+    assert len(lines) == 7
+
+
+def test_ac7_round_skips_every_id_an_earlier_round_named(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 1 (an id a round named is never drafted again)."""
+    configure(tmp_path)
+    asked = "\n- users: who?\n- runs: where?"
+    save(tmp_path, [PILOT, round_of(1, asked), comment(OWNER, "words")])
+    code, out = drafted(tmp_path, capsys)
+    assert code == 0 and out.splitlines()[0] == "Discovery: round 2"
+    assert bullets_of(out) == ["existing", "data", "scale"]
+
+
+def test_ac3_round_puts_the_grill_items_first_with_their_hints(tmp_path, capsys):
+    """REQ-080 AC3: brief #2425 answer 1 and Q-B3-2 (the grill's items, then the topics)."""
+    configure(tmp_path)
+    write(
+        tmp_path,
+        "config/playbooks/default.toml",
+        (KIT_ROOT / "config/playbooks/default.toml").read_text(encoding="utf-8"),
+    )
+    write(tmp_path, "agk.toml", '[flow]\nassign = "conductor"\n\n[quality]\ngrill = "light"\n')
+    asked = "\n- problem: what hurts?\n- who-hurts: who?\n- non-goals: what not?"
+    save(tmp_path, [PILOT, round_of(1, asked), comment(OWNER, "words")])
+    code, out = drafted(tmp_path, capsys)
+    assert code == 0, out
+    assert bullets_of(out) == ["riskiest", "success", "users"]
+    hints = [ln.strip() for ln in out.splitlines() if ln.startswith("  ")]
+    assert all(h.startswith(("Recommended:", "Ask open:")) for h in hints) and len(hints) == 3
+
+
+@pytest.mark.parametrize(
+    "items, assign, expected",
+    [
+        ([PILOT], "next", "no round: auto-pilot off"),
+        ([round_of(1)], "conductor", "no round: auto-pilot off"),
+        ([PILOT, round_of(1)], "conductor", "no round: waits for the person's answer to round 1"),
+        (
+            [PILOT, *asked_rounds(EVERY)],
+            "conductor",
+            f"no round: every question asked; next: the brief of docs/discovery/{SLUG}.md",
+        ),
+    ],
+)
+def test_ac7_round_prints_one_no_round_line(tmp_path, capsys, items, assign, expected):
+    """REQ-055 AC7: brief #2425 answer 1 (no draft: one line, exit 0, nothing written)."""
+    configure(tmp_path, assign=assign)
+    save(tmp_path, items)
+    before = sorted(tmp_path.rglob("*"))
+    code, out = drafted(tmp_path, capsys)
+    assert (code, out) == (0, expected + "\n")
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_ac7_round_on_an_entry_that_fails_check_issue(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 7 (no round for an entry that fails check-issue)."""
+    configure(tmp_path)
+    save(tmp_path, [PILOT], {**ISSUE, "labels": []})
+    assert drafted(tmp_path, capsys) == (0, "no round: the entry fails check-issue\n")
+
+
+def test_ac7_round_after_a_round_out_of_form_drafts_the_next_in_form(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 7 (the next number after the last round in form)."""
+    configure(tmp_path)
+    save(tmp_path, [PILOT, round_of(1), comment(OWNER, "words"), round_of(1)])
+    code, out = drafted(tmp_path, capsys)
+    assert code == 0 and out.splitlines()[0] == "Discovery: round 2"
+
+
+def test_ac7_status_says_the_round_or_the_brief_never_both(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 3 (the round while an id is left, the brief once all are)."""
+    configure(tmp_path)
+    head = f"{PHASE_2}; auto-pilot on; waits for"
+    save(tmp_path, [PILOT, *asked_rounds(EVERY[:3])])
+    assert line_of(tmp_path, capsys) == f"{head} the conductor's round 2{RUN}"
+    save(tmp_path, [PILOT, *asked_rounds(EVERY)])
+    assert line_of(tmp_path, capsys) == f"{head} the brief of docs/discovery/{SLUG}.md"
+
+
+def filled(tmp_path: Path, capsys, text: str | None = None) -> Path:
+    configure(tmp_path)
+    save(tmp_path, [PILOT])
+    code, out = drafted(tmp_path, capsys)
+    assert code == 0, out
+    path = tmp_path / "round.md"
+    body = out.replace("<conductor fills>", "yes, one shop at first") if text is None else text
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def test_ac7_check_round_passes_a_filled_draft(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 2 (a filled draft passes)."""
+    path = filled(tmp_path, capsys)
+    assert drafted(tmp_path, capsys, "check-round", "--file", str(path)) == (
+        0,
+        "ok front-door: check-round\n",
+    )
+
+
+GOOD = "- users: Who uses it?\n  Recommended: shoppers\n"
+SECRET_WORDS = "shoppers at 10.1.2.3"  # an invented private address the guard finds (kind IP)
+
+
+@pytest.mark.parametrize(
+    "text, rule",
+    [
+        ("Discovery: round 2\n" + GOOD, "rule 13"),
+        ("Round 1\n" + GOOD, "rule 13"),
+        ("Discovery: round 1\nno bullet here\n", "rule 13"),
+        (
+            "Discovery: round 1\n" + "".join(f"- {i}: q?\n  Ask open: r\n" for i in COMMON[:4]),
+            "rule 13",
+        ),
+        ("Discovery: round 1\n- spaceships: q?\n  Recommended: r\n", "rule 13"),
+        ("Discovery: round 1\n" + GOOD + GOOD, "rule 13"),
+        ("Discovery: round 1\n- users: q?\n  Recommended: <conductor fills>\n", "rule 13"),
+        ("Discovery: round 1\n- users: q?\n- runs: q?\n  Ask open: words\n", "rule 13"),
+        (f"Discovery: round 1\n- users: q?\n  Recommended: {SECRET_WORDS}\n", "rule 14"),
+    ],
+)
+def test_ac7_check_round_refuses_each_case_naming_the_rule_never_a_value(
+    tmp_path, capsys, text, rule
+):
+    """REQ-055 AC7: brief #2425 answer 2 (each refusal names the rule and the file)."""
+    path = filled(tmp_path, capsys, text)
+    code, out = drafted(tmp_path, capsys, "check-round", "--file", str(path))
+    assert code == 1, out
+    assert f"FAIL front-door: {rule}: round.md" in out
+    assert "10.1.2.3" not in out and "spaceships" not in out and "shoppers" not in out
+
+
+def test_ac7_check_round_refuses_an_id_an_earlier_round_named(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 2 (a repeated id), the gap the brief measured."""
+    configure(tmp_path)
+    save(tmp_path, [PILOT, round_of(1), comment(OWNER, "words")])
+    path = tmp_path / "round.md"
+    path.write_text("Discovery: round 2\n" + GOOD, encoding="utf-8")
+    code, out = drafted(tmp_path, capsys, "check-round", "--file", str(path))
+    assert code == 1 and "rule 13: round.md" in out
+
+
+def test_ac7_check_round_refuses_a_file_it_cannot_read(tmp_path, capsys):
+    """REQ-055 AC7: brief #2425 answer 2 (unreadable is refused, never read as empty)."""
+    configure(tmp_path)
+    save(tmp_path, [PILOT])
+    code, out = drafted(tmp_path, capsys, "check-round", "--file", str(tmp_path / "none.md"))
+    assert code == 1 and "rule 13: none.md" in out
+
+
+@pytest.mark.parametrize("command", ["round", "check-round"])
+def test_ac7_a_sidecar_refuses_round_and_check_round(tmp_path, capsys, command):
+    """REQ-055 AC7: brief #2425 answer 5 (personal mode: refused naming `forge`)."""
+    write(tmp_path, "agk.toml", PERSONAL)
+    save(tmp_path, [PILOT])
+    extra = ["--file", str(tmp_path / "x.md")] if command == "check-round" else []
+    code, out = drafted(tmp_path, capsys, command, *extra)
+    assert code == 1 and "rule 13" in out and "forge" in out
+
+
+def test_ac7_the_conductor_step_names_round_and_check_round():
+    """REQ-055 AC7: brief #2425 answer 8 (the class: a role-file step held only as prose)."""
+    text = (KIT_ROOT / ".claude/agents/conductor.md").read_text(encoding="utf-8")
+    start = text.index("Auto-pilot (REQ-055).")
+    step = text[start : text.index("\n", start)]
+    for needle in ("front_door.py round", "check-round", "-F body=@"):
+        assert needle in step, needle
