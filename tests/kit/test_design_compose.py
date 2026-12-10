@@ -163,6 +163,21 @@ def test_req044_a_body_outside_the_library_is_refused_naming_the_screen(tmp_path
     assert not (root / V1 / "index.html").exists()
 
 
+@pytest.mark.parametrize("form", ["icons.svg#plus", "#icon-plus"], ids=["file", "inline"])
+def test_req044_a_body_may_name_an_icon_in_either_form(tmp_path, form):
+    """REQ-044: brief #2415 answer 2: both forms are composed, into the page form."""
+    root = project(tmp_path)
+    fixtures(root)
+    folder = bodies(root)
+    for page in folder.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        page.write_text(text.replace("icons.svg#plus", form), encoding="utf-8")
+    out = composed(root)
+    text = (out / f"{screen_id('bottom tab bar')}--default.html").read_text(encoding="utf-8")
+    assert '<use href="#icon-plus">' in text and "icons.svg#" not in text
+    assert fails(check(root)) == []
+
+
 # --- answer 2: product content, still invented --------------------------------------------------
 
 

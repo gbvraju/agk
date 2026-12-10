@@ -1,0 +1,1 @@
+- Design prototype: each page carries inline a copy of every icon symbol it uses (`<use href="#icon-<name>">`), so a prototype opened from its folder draws its icons; `check_design.py` fails an inline icon with no symbol in its page or one that differs from the version's `icons.svg`, and versions written in the old form keep passing (brief #2415)
