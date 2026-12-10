@@ -525,9 +525,18 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/conductor.py lease (--show | --take NAME | --release NAME)
     python3 scripts/agk/conductor.py watchdog [--session NAME] [--install] [--pass] [--conductor-only]
     python3 scripts/agk/conductor.py review --pr N [--start]
+    python3 scripts/agk/conductor.py plan-body [--write] [--since-start] | --close-complete | --why NAME FILE
     python3 scripts/agk/session.py prompt --brief N [--session ID] [--follow-up TEXT]
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
+
+The plan's tracker (brief #2444, ADR-1019). `plan-body` prints the block between `<!-- agk-plan-tracker -->` and
+`<!-- /agk-plan-tracker -->` of the `[flow] plan_issue` body: each milestone's counts and due date, one `#<brief> merged
+#<pr>` line per merged pull request whose `Brief: #n` names an issue of it, `slipped:` with the owner's `why:` (else `not
+stated`) for one past due with work open, and `complete: ready to close`. `--write` edits only that block, when it changed;
+the supervisor's pass runs it at most once an hour while it holds the lease. `--close-complete` closes the complete
+milestones and `--why NAME FILE` sets one slip's reason: both are a person's commands. Unset `plan_issue` or personal mode
+reads nothing and names the setting.
 
 Problem issues (brief #2418, SPEC-0048 rules 1, 3 and 13). `sweep` prints `PROBLEM #<n> <line>` for each open
 `agk-problem` issue, the line `front_door.py status --issue` prints, and `NEEDS-YOU: problem #<n> <what>` when it waits
