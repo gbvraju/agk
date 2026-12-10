@@ -1427,6 +1427,13 @@ Prints one table of the week before the run date: each level metric of SPEC-0047
 `[scorecard]` table of `agk.toml`, else the kit default). A value that cannot be read is `unknown`, never 0. It reads
 with `gh api` GET only, or saved responses, and writes nothing; no check runs it. See SPEC-0047 rules 1 to 3 and ADR-0311.
 
+    python3 scripts/agk/shallow.py [--today YYYY-MM-DD]
+
+Prints the scorecard's `shallow_files` row alone: the files changed on the default branch in the last `[quality]
+survey_days` days that fail the deletion test (each public name used once, by one importer), with up to five
+`Shallow candidates:` for the steward's triage. Git and files only; `survey_days = 0` reads `not run: off`. See
+amendment 239 and ADR-0992.
+
 ## Parity
 
     python3 scripts/agk/parity.py report [--root DIR]

@@ -16,3 +16,6 @@ The sentence (brief #1918), quoted as data: "Intake for Day-1 quality: a grill i
    triage and a rejected one is not offered again (amendment 239)."
 
 No other rule changes.
+
+Applied: 2026-12-10, item 1 word for word to SPEC-0047 rule 1 by brief #2401 (ADR-0992), on "Maintainer answer:
+amendment 239 approved" by the owner on brief #2401 (2026-12-09T19:30Z).
