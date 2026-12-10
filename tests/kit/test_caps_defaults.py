@@ -97,6 +97,7 @@ def test_enabled_in_another_form_is_refused_naming_the_setting(tmp_path, text):
 
 def test_the_sweep_with_no_table_marks_a_build_past_the_default_hours(proj, stub):
     """REQ-056 AC1: answer 9, no table, a size M build 13 hours into its turn prints OVER."""
+    proj.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n")
     report = comment(2, "builder", "Progress: abc1234 done 1/4; next: 2; Usage: 10 tokens", ago(5))
     tc.open_build(stub, "Brief: #9\n", [report], [tc.take_hours_ago(13)])
     lines = sweep(proj, stub)

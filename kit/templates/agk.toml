@@ -206,6 +206,16 @@ brief_study_fails_from = "{{date}}"
 # high. `conductor = "strongest"` (the one value) pins every pass to strongest. A change needs an ADR.
 # [models]
 # conductor = "strongest"
+# The build caps (SPEC-0049 rule 2, amendment 316): without this table each builder pull request has the kit's default cap
+# by its brief's Size: line (the values below), and the conductor stops a build past it. A table with numbers replaces them
+# whole and needs an ADR and a Caps-evidence: line in the same pull request (rule 13); enabled = false alone turns caps off.
+# [caps]
+# S = { tokens = 50000000, hours = 4 }
+# M = { tokens = 150000000, hours = 12 }
+# L = { tokens = 300000000, hours = 24 }
+# To turn every cap off, the table holds this one line alone:
+# [caps]
+# enabled = false
 # The clean layout (SPEC-0071): only `/agk:upgrade --clean-repo` writes this table, last in the file. With
 # layout = "plugin" the kit runs from the plugin, and plugin_version pins it: equal to `version`, it must also be the running
 # plugin's version, or each kit script that imports common, and the resolver kit_root.py, refuses at start naming the setting
