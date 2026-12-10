@@ -16,6 +16,7 @@ from conftest import KIT_ROOT, clean_env, git, make_repo, manifest, run_init, se
 PLUGIN = KIT_ROOT / ".claude-plugin"
 SKILLS = KIT_ROOT / "skills"
 COMMANDS = [
+    "accept",
     "adopt",
     "architect",
     "board",
@@ -46,6 +47,7 @@ COMMANDS = [
     "wsl",
 ]
 USER_ONLY = [
+    "accept",
     "adopt",
     "board",
     "brief",

@@ -302,7 +302,8 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/check_acceptance.py"
-tests = ["tests/kit/test_agk_mk.py", "tests/kit/test_check_acceptance.py", "tests/kit_dev/test_kit_manifest.py"]
+tests = ["tests/kit/test_acceptance_loop.py", "tests/kit/test_agk_mk.py", "tests/kit/test_check_acceptance.py",
+  "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/check_adrs.py"
 tests = ["tests/kit/test_stage_pulls.py",
@@ -1347,6 +1348,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/reviewers.py"
 tests = [
+  "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_relay_guard.py",
   "tests/kit/test_steward_owner_chat_only.py",
   "tests/kit/test_verdict_form_cleared.py",
@@ -1595,6 +1597,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_solution_record.py",
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_found_bug_promote.py",
@@ -1813,6 +1816,9 @@ tests = ["tests/kit/test_wsl_setup.py", "tests/kit/test_wsl_docker.py", "tests/k
 [[testing.map]]
 code = "tests/kit/injection_fixtures.py"
 tests = ["tests/kit/test_injection_set.py"]
+[[testing.map]]
+code = "skills/accept/SKILL.md"
+tests = ["tests/kit/test_acceptance_loop.py", "tests/kit_dev/test_distribution.py"]
 [[testing.map]]
 code = "skills/stack/SKILL.md"
 tests = ["tests/kit/test_domain_fit_reason.py", "tests/kit/test_stack_choice.py"]

@@ -30,6 +30,7 @@ SKILLS = (
     "review",
     "doctor",
     "upgrade",
+    "accept",  # brief #2420 answer 4: the acceptance of a product
 )
 
 
