@@ -31,7 +31,7 @@ session rule 21); no workflow step did.
    the empty-fallback reads (`pull.json`, `runs.json`, `jobs.json`, `parent-runs.json`, `approval-runs.json`) with
    their fallback kept. `Record comments` is unchanged.
    The builder writes the changed workflow as `.agk/workflow-proposals/governance.yml` (ADR-0505 decision 1,
-   Q-2436-1); the owner applies it with `/agk:workflow-apply`, and the tests read the proposal until then.
+   Q-2436-1); the owner applied it by hand into `.github/workflows/governance.yml` (Q-2436-2), which the tests read.
 3. **The checks name the cause.** `check_pr_mode`: an `unread` state fails rule 5 as `state not read (<cause>);
    re-run governance`, and in strict mode an `unread` open pull requests file fails rule 6 the same way.
    `check_pr_body`: an `unread` briefs copy fails rule 9 as `the open briefs could not be read (<cause>); re-run

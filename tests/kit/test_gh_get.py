@@ -18,9 +18,8 @@ import gh_get
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+# The applied workflow (the owner applied the proposal by hand, Q-2436-2).
 WORKFLOW = ROOT / ".github" / "workflows" / "governance.yml"
-# The proposal is the workflow read until /agk:workflow-apply applies it (ADR-0505, Q-2436-1).
-PROPOSAL = ROOT / ".agk" / "workflow-proposals" / "governance.yml"
 
 NOW = 1_800_000_000.0
 LIMIT_403 = "gh: API rate limit exceeded for installation ID 1. (HTTP 403)"
@@ -30,7 +29,7 @@ SECONDARY = "gh: You have exceeded a secondary rate limit. (HTTP 403)"
 
 
 def governance_text() -> str:
-    return (PROPOSAL if PROPOSAL.is_file() else WORKFLOW).read_text(encoding="utf-8")
+    return WORKFLOW.read_text(encoding="utf-8")
 
 
 class Stub:
