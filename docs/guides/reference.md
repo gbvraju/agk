@@ -1805,7 +1805,9 @@ there`. A missing scope prints
 `## <screen>/<state>` heading per mapped row of an imported version and the page's visible text under it (SPEC-0043 rule
 2a); it refuses a version whose import or map check fails and an existing file. With `--version v<n>` it writes
 `docs/sources/<slug>-prototype-v<n>.md` from a kit version, one heading per page `<screen>--<state>.html`, and refuses a
-version that is not signed off with the digest its folder has now (brief #1216, ADR-0515). `plan_sources.py vision`
+version that is not signed off with the digest its folder has now (brief #1216, ADR-0515). The `source` and `components`
+writers live in the installed `scripts/agk/design_source.py`, which `design_import.py` runs (brief #2457).
+`plan_sources.py vision`
 writes once `docs/sources/vision.md` (`Kind: charter`) from `constitution/vision.md` and the Accepted charter ADR, and
 `plan_sources.py architecture` writes once `docs/sources/architecture.md` (`Kind: other`) from the Accepted stack ADR,
 each text unchanged; each refuses an ADR that is not Accepted, a missing file and an existing target. `plan_sources.py

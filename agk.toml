@@ -613,6 +613,12 @@ tests = [
   "tests/kit_dev/test_kit_manifest.py",
 ]
 [[testing.map]]
+code = "scripts/agk/design_source.py"
+tests = [
+  "tests/kit/test_design_import_source.py", "tests/kit/test_design_import_components.py",
+  "tests/kit_dev/test_kit_manifest.py",
+]
+[[testing.map]]
 code = "scripts/agk/design_compare.py"
 tests = [
   "tests/kit_dev/test_design_compare.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_design_browser_errors.py",
