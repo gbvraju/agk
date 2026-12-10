@@ -22,6 +22,7 @@ SECTIONS = [
     "Referenced specs and ADRs",
     "Principles",
     "Operating rules",
+    "Standards",
 ]
 
 
@@ -243,7 +244,8 @@ def test_ac1_script_has_no_network_or_write_calls():
     forbidden = {"subprocess", "socket", "urllib", "http", "ftplib", "smtplib", "requests", "ssl"}
     assert not names & forbidden
     # brief #1826 (ADR-0759): `kit_root`, standard library only, names the plugin's principles
-    assert names <= set(sys.stdlib_module_names) | {"common", "kit_root"}
+    # brief #2400 (ADR-0991): `check_playbooks`, the chosen stack's standards table (ADR-0817)
+    assert names <= set(sys.stdlib_module_names) | {"common", "kit_root", "check_playbooks"}
     assert not writes
 
 
@@ -412,3 +414,58 @@ def test_ac1_context_with_full_files_stays_deterministic(tmp_path):
     """REQ-013 AC1: rule 6."""
     fx = build("F12", tmp_path)
     assert context(fx).stdout == context(fx).stdout
+
+
+# --- the Standards section (SPEC-0073 rule 8; brief #2400, ADR-0991) -------------------------------
+
+
+def test_ac6_the_standards_section_comes_last_and_reads_none_yet_without_a_standard(tmp_path):
+    """REQ-080 AC6: no `docs/standards.md` and no stack chosen: `none yet`."""
+    out = context(build("F8", tmp_path)).stdout
+    assert top_headings(out)[-1] == "Standards"
+    assert section(out, "Standards").strip() == "none yet"
+
+
+def test_ac6_the_products_own_standards_file_is_shown_first(tmp_path):
+    """REQ-080 AC6: the product's own coding-standards file, `docs/standards.md`, is the standard."""
+    fx = build("F8", tmp_path)
+    (fx.repo / "docs" / "standards.md").write_text(
+        "# Coding standards\n\n## Naming\n\nNames are plain words.\n", encoding="utf-8"
+    )
+    out = context(fx).stdout
+    standards = section(out, "Standards")
+    assert "### docs/standards.md" in standards
+    assert "## Naming" in standards and "config/standards.toml" not in standards
+
+
+def test_ac6_a_standards_file_over_the_budget_is_cut_and_marked(tmp_path):
+    """REQ-080 AC6: cut to the existing context budget with `Truncated: yes`."""
+    fx = build("F8", tmp_path)
+    (fx.repo / "agk.toml").write_text(
+        'default_branch = "main"\ntest_dirs = ["tests"]\nreview_other_cap = 20\n', encoding="utf-8"
+    )
+    lines = "".join(f"- rule {n}\n" for n in range(200))
+    (fx.repo / "docs" / "standards.md").write_text("# Coding standards\n" + lines, encoding="utf-8")
+    out = context(fx).stdout
+    assert re.search(r"^Truncated: yes$", out, re.M)
+    standards = section(out, "Standards")
+    assert "- rule 199" not in standards
+    assert re.search(r"^\[truncated: \d+ lines omitted\]$", standards, re.M)
+
+
+def test_ac6_without_the_products_file_the_chosen_stacks_entries_are_the_standard(tmp_path, monkeypatch):
+    """REQ-080 AC6: the chosen stack's `config/standards.toml` entries, one `key = value` line each."""
+    sys.path.insert(0, str(CHECKS))
+    import review_context  # noqa: PLC0415 - the module under test
+
+    entry = {"stack": "python-pip", "lint": "python-lint", "rules": {"codes": ["E"]}}
+    monkeypatch.setattr(review_context, "stack_standards", lambda root: [entry])
+    lines, cut = review_context.standards_section(tmp_path, 100)
+    assert lines[0] == "### config/standards.toml" and not cut
+    assert 'lint = "python-lint"' in lines and lines[2] == "~~~~toml"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "standards.md").write_text("# Ours\n", encoding="utf-8")
+    assert review_context.standards_section(tmp_path, 100)[0][0] == "### docs/standards.md"
+    monkeypatch.setattr(review_context, "stack_standards", lambda root: [])
+    (tmp_path / "docs" / "standards.md").unlink()
+    assert review_context.standards_section(tmp_path, 100) == (["none yet"], False)

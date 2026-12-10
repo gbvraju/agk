@@ -1979,14 +1979,17 @@ too. This repository keeps its own copies for the experiment.
 
     python3 scripts/agk/review_context.py [--base REF] --body PR_BODY.md > review-context.md
     # ask the `reviewer` subagent (.claude/agents/reviewer.md) to review review-context.md, save its answer
-    python3 scripts/agk/check_review_report.py --context review-context.md --report report.md
+    python3 scripts/agk/check_review_report.py --axes --context review-context.md --report report.md
 
 The reviewer reads one pull request against its stated intent and the repository's Approved text, and returns a
 verdict (`cleared`, `fix list`, `rejected`) with cited findings. It is read-only (`Read`, `Grep`, `Glob`), advises
 and never approves or merges; the context and the report are local files and are never committed. The optional
 `agk.toml` keys `review_diff_cap` (default 4000) and `review_other_cap` (default 1500) set the line caps of the
 context. The context holds the full current text of every changed file and the operating rules of `CLAUDE.md`,
-so a rule next to a change is visible. See `docs/specs/0003-reviewer-agent.md`, ADR-0011 and `docs/runs/shadow-review-template.md`.
+so a rule next to a change is visible. Its last section, `Standards`, holds the product's own `docs/standards.md`, or
+else the chosen stack's `config/standards.toml` entries, or `none yet`; the report lists `Standards:` findings, which
+cite a heading or key of it, apart from `Spec:` findings (ADR-0991). `--axes` refuses a report missing either heading;
+leave it out for an older reviewer that writes one list. See `docs/specs/0003-reviewer-agent.md`, ADR-0011 and `docs/runs/shadow-review-template.md`.
 
 ## The kit resolver
 
