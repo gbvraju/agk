@@ -571,3 +571,43 @@ def test_every_label_a_shipped_issue_form_sets_has_a_reader():
                     if label and label not in HUMAN_FORMS and label not in readers:
                         unread.append(f"{form.name}: {label}")
     assert unread == []
+
+
+# --- brief #2425: the round's usage and one draft (so a selected run covers the new code) ------
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["round", "--issue", "7", "--api-dir", "api"],
+        ["round", "--date", "2026-12-10", "--api-dir", "api"],
+        ["round", "--date", "2026-12-10", "--issue", "7"],
+        ["check-round", "--date", "2026-12-10", "--issue", "7", "--api-dir", "api"],
+        ["round", "--date", "2026-12-10", "--issue", "7", "--api-dir", "api", "--file", "x"],
+    ],
+)
+def test_ac7_round_usage_refuses_a_missing_option(tmp_path, args):
+    """REQ-055 AC7: brief #2425 answers 1 and 2 (`--date`, `--issue` and `--api-dir` needed)."""
+    proc = run(tmp_path, *args)
+    assert proc.returncode == 2 and "usage:" in proc.stderr
+
+
+def test_ac7_round_drafts_from_a_saved_issue(tmp_path):
+    """REQ-055 AC7: brief #2425 answer 1 (one draft from saved GETs; nothing written)."""
+    (tmp_path / "agk.toml").write_text('[flow]\nassign = "conductor"\n', encoding="utf-8")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "reviewers.yaml").write_text(
+        "spec_approvers: [owner-example]\nverdict_authors: [conductor-example]\n", encoding="utf-8"
+    )
+    api = tmp_path / "api"
+    api.mkdir()
+    data = json.loads(issue(tmp_path, f"Problem: {WORDS}").read_text(encoding="utf-8"))
+    (api / "issue-7.json").write_text(json.dumps(data), encoding="utf-8")
+    on = [{"user": {"login": "owner-example"}, "body": "Auto-pilot: on"}]
+    (api / "issue-7-comments.json").write_text(json.dumps(on), encoding="utf-8")
+    proc = run(tmp_path, "round", "--date", "2026-12-10", "--issue", "7", "--api-dir", str(api))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.splitlines()[0] == "Discovery: round 1"
+    assert [ln[2:].split(":")[0] for ln in proc.stdout.splitlines() if ln.startswith("- ")] == (
+        COMMON[:3]
+    )
