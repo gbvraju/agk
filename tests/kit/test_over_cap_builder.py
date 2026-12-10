@@ -208,8 +208,8 @@ def over(cid: int = 8, line: str = "over cap 5200/5000 tokens", who: str = "buil
 
 
 def serve_parked(proj, stub, comments, size="M", table=True):
-    if table:
-        proj.write("agk.toml", CAPS)
+    # Without `table`, caps are off (amendment 316: no table now gives the kit's default caps).
+    proj.write("agk.toml", CAPS if table else "[caps]\nenabled = false\n")
     pr = pr_object(7, draft=True, body="Advances: REQ-056\nBrief: #5\n")
     serve_list(stub, [(pr, comments, OLD)])
     stub.serve(BRIEF, {"number": 5, "body": f"Sentence: x\nSize: {size}\n", "labels": label()})
@@ -232,8 +232,9 @@ def test_ac4_a_parked_pull_request_is_not_offered_without_the_take_either(proj, 
     assert "stalled #7" not in out.stdout and posts(stub) == []
 
 
-def test_ac4_a_parked_pull_request_stays_parked_without_a_caps_table(proj, stub):
-    """REQ-056 AC4: no cap can be read, so no ruling can be seen."""
+def test_ac4_a_parked_pull_request_stays_parked_with_caps_off(proj, stub):
+    """REQ-056 AC4: with caps off (`enabled = false`, amendment 316) no cap can be read, so no
+    ruling can be seen."""
     serve_parked(proj, stub, [over()], size="L", table=False)
     assert not offered(nxt(proj, stub))
 
