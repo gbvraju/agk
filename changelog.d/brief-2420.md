@@ -1,0 +1,1 @@
+- Acceptance: `check_acceptance.py draft <slug>` prints a problem's acceptance record from its discovery document, the new `accept` skill saves it and names the evidence, the steward asks and (solo, one person) posts `Approve: acceptance <slug> <head>`, and that recorded solo yes counts for the check; SPEC-0051 rule 6 amended (brief #2420, amendment 312, ADR-1005)
