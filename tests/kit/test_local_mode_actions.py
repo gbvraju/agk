@@ -34,7 +34,7 @@ def workflow(wid: int, name: str, state: str, updated: str = "2026-12-01T09:00:0
 
 
 def kit(state: str = "active", missing: tuple[str, ...] = ()) -> list[dict]:
-    """The kit's nine workflows (ids 201..209) in STATE, without MISSING, and one of the project's."""
+    """The nine kit workflows (ids 201 on) in STATE, without MISSING, and one of the project."""
     flows = [
         workflow(201 + i, name, state)
         for i, name in enumerate(config.KIT_WORKFLOWS)
@@ -74,9 +74,7 @@ def switch(repo, folder: Path, *args: str, toml: str = LOCAL, worktree: str | No
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     if worktree is not None:
         repo.write("agk.toml", worktree)
-    return repo.run(
-        "local_mode.py", *args, "--repo", REPO, "--api-dir", str(folder), CLAUDECODE=""
-    )
+    return repo.run("local_mode.py", *args, "--repo", REPO, "--api-dir", str(folder), CLAUDECODE="")
 
 
 def with_value(value: str, base: str = LOCAL) -> str:
@@ -198,7 +196,14 @@ def test_write_inside_an_agent_session_is_refused(repo, tmp_path):
     repo.commit({"agk.toml": with_value("off")}, "setting")
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     proc = repo.run(
-        "local_mode.py", "actions", "off", "--write", "--repo", REPO, "--api-dir", str(folder),
+        "local_mode.py",
+        "actions",
+        "off",
+        "--write",
+        "--repo",
+        REPO,
+        "--api-dir",
+        str(folder),
         CLAUDECODE="1",
     )
     assert proc.returncode == 1, proc.stdout + proc.stderr
@@ -210,7 +215,12 @@ def test_write_of_a_value_the_default_branch_does_not_hold_is_refused(repo, tmp_
     """REQ-039 AC5: brief #2412 answer 4 (the pull request first, then the switch)."""
     folder = api(tmp_path, kit())
     proc = switch(
-        repo, folder, "actions", "off", "--write", toml=with_value("events"),
+        repo,
+        folder,
+        "actions",
+        "off",
+        "--write",
+        toml=with_value("events"),
         worktree=with_value("off"),
     )
     refused(proc, "pull request", "setting: actions")
@@ -249,7 +259,9 @@ def test_personal_mode_is_refused_and_nothing_is_read(repo, tmp_path):
     refused(proc, "forge")
 
 
-@pytest.mark.parametrize("args", [["actions"], ["actions", "on"], ["actions", "off", "--since", "2026-12-01"]])
+@pytest.mark.parametrize(
+    "args", [["actions"], ["actions", "on"], ["actions", "off", "--since", "2026-12-01"]]
+)
 def test_a_value_outside_the_three_is_usage(repo, tmp_path, args):
     """REQ-039 AC5: brief #2412 answer 4 (usage, exit 2)."""
     repo.write("agk.toml", LOCAL)
@@ -304,7 +316,9 @@ def test_enter_dry_run_prints_the_variable_call(repo, tmp_path):
 
 
 LEAVE = {
-    "issues": [{"number": 9, "title": "Local mode since 2026-11-30", "created_at": "2026-11-30T08:00:00Z"}],
+    "issues": [
+        {"number": 9, "title": "Local mode since 2026-11-30", "created_at": "2026-11-30T08:00:00Z"}
+    ],
     "pulls": [],
     "commit": {"sha": "c" * 40},
     "check-runs": {"total_count": 0, "check_runs": []},
@@ -330,7 +344,13 @@ def test_leave_keeps_only_the_kit_workflows_the_value_keeps_and_restores_the_var
 def test_leave_without_the_key_enables_every_one_and_deletes_the_variable(repo, tmp_path):
     """REQ-039 AC5: brief #2412 answer 5 (`full` when absent)."""
     folder = api(tmp_path, kit("disabled_manually"), variable="off", **LEAVE)
-    proc = switch(repo, folder, "leave", "--write", toml='default_branch = "main"\nrequired_checks = ["governance"]\n')
+    proc = switch(
+        repo,
+        folder,
+        "leave",
+        "--write",
+        toml='default_branch = "main"\nrequired_checks = ["governance"]\n',
+    )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert len([c for c in calls(folder) if c.endswith("/enable")]) == 10
     assert f"DELETE {VAR}/AGK_ACTIONS" in calls(folder)
@@ -346,6 +366,13 @@ def test_the_guide_names_the_setting_the_order_and_the_tag_check():
     assert "gh workflow enable agk-tag.yml" in text
     assert "## Which kit jobs run: the `actions` setting" in text
     section = text.split("## Which kit jobs run: the `actions` setting", 1)[1].split("\n## ", 1)[0]
-    for word in ("full", "events", "off", "local_mode.py actions", "--write", "pull request",
-                 "organisation variable"):
+    for word in (
+        "full",
+        "events",
+        "off",
+        "local_mode.py actions",
+        "--write",
+        "pull request",
+        "organisation variable",
+    ):
         assert word in section, word

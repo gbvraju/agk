@@ -61,8 +61,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
-import config
 from common import CheckError, load_config, repo_root, required_checks, run, utf8_output
+
+import config
 
 NAME = "local-mode"
 USAGE = (
@@ -432,11 +433,16 @@ def variable_step(src: Any, repo: str, value: str, write: bool) -> tuple[list[st
     elif status == 404:
         current = None
     else:
-        return [
-            f"variable {VARIABLE}: unknown (it cannot be read: {reason_of(status)}); "
-            "nothing is changed"
-        ], 0, True
+        return (
+            [
+                f"variable {VARIABLE}: unknown (it cannot be read: {reason_of(status)}); "
+                "nothing is changed"
+            ],
+            0,
+            True,
+        )
     named = f"{VARIABLES}/{VARIABLE}"
+    fields: tuple[str, ...]
     if value == "full" and current is None:
         return [f"in step: variable {VARIABLE} (unset reads full)"], 0, False
     if value == "full":
@@ -450,7 +456,7 @@ def variable_step(src: Any, repo: str, value: str, write: bool) -> tuple[list[st
         name, method, endpoint, fields = "patch-variable", "PATCH", named, (f"value={value}",)
     shown = endpoint.replace("{repo}", repo).lstrip("/")
     line = " ".join(
-        ["gh api --method", method, shown, *[part for f in fields for part in ("-f", f)]]
+        ["gh api --method", method, shown, *[part for field in fields for part in ("-f", field)]]
     )
     if not write:
         return [f"  variable {VARIABLE}: {line}"], 0, False
@@ -458,10 +464,14 @@ def variable_step(src: Any, repo: str, value: str, write: bool) -> tuple[list[st
     if status in (200, 201, 204) or (method == "DELETE" and status == 404):
         return [f"{'deleted' if method == 'DELETE' else 'set'} variable {VARIABLE}"], 0, False
     answer = f"HTTP {status}" if status else "no answer"
-    return [
-        f"refused variable {VARIABLE}: {answer}; a person whose token may change variables "
-        f"runs: {line}"
-    ], 1, False
+    return (
+        [
+            f"refused variable {VARIABLE}: {answer}; a person whose token may change variables "
+            f"runs: {line}"
+        ],
+        1,
+        False,
+    )
 
 
 def switch_of(value: str, write: bool, repo: str, src: Any) -> int:
@@ -503,7 +513,9 @@ def switch_of(value: str, write: bool, repo: str, src: Any) -> int:
             "checks run"
         )
     if not write and (on or off or any(v.startswith("  ") for v in var_lines)):
-        out.append(f"a person whose token may change workflows and variables runs these; see {GUIDE}")
+        out.append(
+            f"a person whose token may change workflows and variables runs these; see {GUIDE}"
+        )
     sys.stdout.write("\n".join(out) + "\n")
     if refused or also or var_refused:
         return 3

@@ -84,7 +84,7 @@ def refuse(folder: Path, name: str, status: int = 403) -> None:
 
 
 def calls(folder: Path) -> list[str]:
-    """The workflow and issue calls; the variable's (brief #2412) are test_local_mode_actions.py's."""
+    """The workflow and issue calls; the variable's calls (brief #2412) are tested apart."""
     log = folder / "calls.log"
     lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
     return [line for line in lines if "/actions/variables" not in line]
@@ -491,7 +491,7 @@ def test_enter_with_every_workflow_off_prints_the_record_call_and_the_leave_comm
     assert "active workflows: 0" in out
     assert f"already off: 3 workflows disabled by hand, the earliest on {ALL_OFF_DAY}" in out
     assert any(
-        ln.startswith(f"record: gh api --method POST repos/{REPO}/issues -f title=\"{TITLE}\"")
+        ln.startswith(f'record: gh api --method POST repos/{REPO}/issues -f title="{TITLE}"')
         for ln in out
     ), out
     assert out[-1] == LEAVE
