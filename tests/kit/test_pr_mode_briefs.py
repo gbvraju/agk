@@ -176,3 +176,40 @@ def test_req039_the_session_rules_say_what_a_depends_on_line_names():
     assert "names what must merge first" in rule
     assert "already on the default branch needs no `Depends-on` line" in rule
     assert "closed as completed" in rule
+
+
+# --- an unread state names its cause (brief #2436, ADR-1011) ---------------------------------------
+
+
+def test_an_unread_state_fails_rule_5_naming_the_class_never_not_merged(repo, tmp_path):
+    """REQ-041 AC1: brief #2436 answer 3 (a rate-limited or refused read is named, still a failure)."""
+    flow(repo)
+    unread = [
+        {"number": 7, "unread": "rate-limited", "resets": "20:59 UTC"},
+        {"number": 8, "unread": "refused"},
+        issue(9, "closed", "completed"),
+    ]
+    proc = check(repo, tmp_path, [7, 8, 9], unread)
+    assert proc.returncode == 1
+    assert proc.stdout == (
+        "FAIL pr-mode: rule 5: #7 state not read (rate-limited, resets 20:59 UTC); re-run governance;"
+        " rule 5: #8 state not read (refused); re-run governance\n"
+    ), proc.stdout
+    assert "not merged" not in proc.stdout
+
+
+def test_an_unread_open_pull_requests_file_fails_rule_6_in_strict_mode(repo, tmp_path):
+    """REQ-041 AC1: brief #2436 answer 3 (strict reads the list; flow does not)."""
+    body = tmp_path / "body.md"
+    body.write_text("Advances: REQ-041\n", encoding="utf-8")
+    opened = tmp_path / "open.json"
+    opened.write_text('{"unread": "rate-limited", "resets": "20:59 UTC"}\n', encoding="utf-8")
+    args = ("--body", str(body), "--open", str(opened), "--number", "41")
+    repo.write("agk.toml", 'version = "0.0.1"\n')
+    proc = repo.run("check_pr_mode.py", *args)
+    assert proc.returncode == 1 and proc.stdout == (
+        "FAIL pr-mode: rule 6: the open pull requests could not be read"
+        " (rate-limited, resets 20:59 UTC); re-run governance\n"
+    ), proc.stdout
+    flow(repo)
+    assert repo.run("check_pr_mode.py", *args).returncode == 0
