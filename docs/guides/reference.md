@@ -529,6 +529,12 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
 
+Problem issues (brief #2418, SPEC-0048 rules 1, 3 and 13). `sweep` prints `PROBLEM #<n> <line>` for each open
+`agk-problem` issue, the line `front_door.py status --issue` prints, and `NEEDS-YOU: problem #<n> <what>` when it waits
+for the person (an entry that fails `check-issue`, the answer to a round, or the go); a read that fails prints `PROBLEM
+#<n> unknown (cannot be read)`, and personal mode prints none. `watch` also wakes on a listed approver's `Auto-pilot: on`
+or answer on an open problem issue, never on one posted through an agent app.
+
 Waits that cost no model turns (brief #1310, ADR-0554). `session.py watch --pr N` and `watch --assign ID` take
 `--until-event`: they return only on an event, printing every event line of one read, or after `[flow] wake_minutes` (110
 by default) with `renew: no event`, renewing a slot's lease every 240 s themselves. `session.py summary --pr N --file FILE`
@@ -1356,12 +1362,21 @@ with its line number. Exit 0 when nothing is listed, 1 otherwise. It is not a go
     python3 scripts/agk/front_door.py check-research --date YYYY-MM-DD [FILE ...] [--root DIR]
     python3 scripts/agk/front_door.py check-design --date YYYY-MM-DD [FILE ...] [--root DIR]
     python3 scripts/agk/front_door.py status --date YYYY-MM-DD [SLUG ...] [--root DIR]
+    python3 scripts/agk/front_door.py round --date YYYY-MM-DD --issue N --api-dir DIR [--root DIR]
+    python3 scripts/agk/front_door.py check-round --date YYYY-MM-DD --issue N --api-dir DIR --file FILE [--root DIR]
 
 `check-issue` reads a saved problem issue (the JSON of one GET) and refuses one without the `agk-problem` label, without a
 first line `Problem: <words>`, with an empty problem or one over 1,500 characters, or with anything the data guard finds.
 `discovery-write` writes `docs/discovery/<slug>.md` from the problem and a JSON file of the person's answers, never over an
 existing one; `check-discovery` checks each such document. Files only, no network; every refusal names the rule and the
 file, never a value. See SPEC-0048 rules 3 and 5.
+
+In auto-pilot, `round` prints the draft of the next `Discovery: round <n>` from the saved issue and its comments: at most
+three `- <id>: <question>` bullets, each with its hint line, the grill's items first, then the ten common topics, then the
+declared playbook's discovery questions, never an id an earlier round named; otherwise one `no round: <why>` line.
+`check-round` refuses a filled draft whose first line is not the next round, with no question or more than three, an id
+that is no question or was asked before, a `<... fills>` placeholder, a question without its `Recommended:` or `Ask open:`
+line, or anything the data guard finds. Neither writes nor posts; the conductor posts the checked file. See brief #2425.
 
 `check-research` checks each `docs/research/<slug>.md`: at least two `## Option: <name>` sections, each with a source line
 `- Source: <URL> (accessed YYYY-MM-DD)`, a `## Criteria` table with a row for capability fit, cost, licence, data handling
@@ -1579,7 +1594,7 @@ For `[delivery] work_type` `mobile` and `web-app` (brief #2280, ADR-0945): with 
 (name, words, light and dark accent; the first recommended) and the `ask the person:` line for the swatches; until the person chooses, the new
 theme uses the recommended palette and its primary line stays a placeholder (at risk). `--palette NAME` on `theme` or `prototype` writes that
 palette, with the source `the person's choice, <date>`; an unknown name is refused naming the setting `--palette`. The layout block gains
-`- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set.
+`- style: ride|office|calm` and its density from `docs/design/inspirations.md`, and a version folder gains `icons.svg`, the kit's icon set, of which each page carries inline a copy of each symbol it uses (`#icon-<name>`), so a page opened from its folder draws its icons (brief #2415).
 
 The brand step (brief #2296, ADR-0951; SPEC-0037 rule 2 by amendment 290): `brand` writes `docs/design/brand.md` and, under
 `docs/design/brand/`, three logo concepts (`logo-wordmark.svg`, `logo-monogram.svg`, `logo-icon.svg`, each at most 2 KB, made only
@@ -2040,6 +2055,7 @@ The workflow commands are also a Claude Code plugin; this repository is its mark
 | `/agk:review` | `review_context.py`, the project's `reviewer` subagent, `check_review_report.py` | local files, never committed |
 | `/agk:board` | `scripts/agk/board.py` (a dry run; `--yes` after you say yes), your own `gh project` | the plan's GitHub Project board: copied once from your template board (or created), linked, its fields, and each open brief issue added with its size, hours, persona, requirement, screens and Sign-off Pending (add-only, ADR-0506, ADR-0507) |
 | `/agk:scope-lock` | `scripts/agk/check_plan.py` | `docs/plan/scope-lock.md`, the plan's scope lock in plain business words (each milestone's screens, dates and hours, go-live, after go-live, not included, decisions, questions with their dates, risks); it prints the text of a scope lock issue and creates no issue (ADR-0518) |
+| `/agk:accept` | `scripts/agk/check_acceptance.py draft`, then the check | `docs/acceptance/<slug>.md`, a problem's acceptance record against its discovery goals, at `- Status: proposed`; the owner's `Approve: acceptance` line is asked by the steward and never posted by the session (ADR-1005) |
 | `/agk:workflow-apply` | `scripts/agk/workflow_apply.py --pr <n>` (a dry run; `--yes --head <sha>` of that dry run after you say yes) | the pull request's branch: each `.agk/workflow-proposals/<name>.yml` moved to `.github/workflows/<name>.yml` in one commit, pushed (never forced, never to the default branch), and one `Answer:` comment (ADR-0505) |
 
 No command merges, and none commits or pushes but `/agk:workflow-apply`, which, only after you say yes, commits a builder's proposed workflow file to its pull request's branch and pushes that branch with your own credentials (`/agk:ruleset` and `/agk:issue` write to GitHub only after you say yes, and `/agk:review-pass` writes only `Verdict:` comments, from a conductor session), and none sets a spec `Approved` or an ADR `Accepted`. `/agk:review` is advisory.

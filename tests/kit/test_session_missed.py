@@ -65,7 +65,8 @@ def run(proj, stub, *extra: str):
 
 
 def test_ac_a_verdict_naming_the_head_posted_before_the_watch_ends_it_at_once(proj, stub):
-    """Brief #210 (b): the verdict landed between the push and the start of the watch."""
+    """REQ-041 (ADR-0135), brief #210 (b): the verdict landed between the push and the start of the
+    watch."""
     start(stub, [report(), verdict(2)])
     out = run(proj, stub)
     assert out.returncode == 0, out.stdout + out.stderr
