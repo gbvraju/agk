@@ -1,4 +1,4 @@
-"""Tests of scripts/agk/gh_get.py, the governance workflow's one fetch helper (brief #2436, ADR-1011).
+"""Tests of scripts/agk/gh_get.py, the governance workflow's fetch helper (brief #2436, ADR-1011).
 
 A rate limit whose reset is near is waited out and the read retried; past the wait, or on another
 failure, the output file holds an `unread` record naming the class, never a wrong value. A `gh` stub
@@ -10,13 +10,12 @@ from __future__ import annotations
 import json
 import re
 import socket
-import subprocess
+import subprocess  # nosec B404 - CompletedProcess records for the gh stub only, nothing is run
 import time
 from pathlib import Path
 
-import pytest
-
 import gh_get
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "governance.yml"
@@ -28,7 +27,7 @@ SECONDARY = "gh: You have exceeded a secondary rate limit. (HTTP 403)"
 
 
 class Stub:
-    """`gh api` answers in order; `rate_limit` reads answer from `core`; the clock moves on sleep."""
+    """`gh api` answers in order; `rate_limit` answers from `core`; the clock moves on sleep."""
 
     def __init__(self, answers, core=(0, NOW + 120)):
         self.answers = list(answers)
@@ -181,7 +180,7 @@ def test_the_cause_reads_every_class():
     assert unread_cause({"number": 3}) is None
 
 
-# --- the workflow (answer 2 and answer 8) ----------------------------------------------------------
+# --- the workflow (answer 2 and answer 8) --------------------------------------------------
 
 
 def step(name: str) -> str:
@@ -206,7 +205,7 @@ def test_the_workflow_fetch_steps_call_the_helper(name):
 
 
 def test_no_workflow_read_writes_a_value_on_failure():
-    """REQ-041 AC1: answer 8 (a failed read is never a value: only the helper or `Record comments`)."""
+    """REQ-041 AC1: answer 8 (a failed read is never a value; `Record comments` is unchanged)."""
     text = WORKFLOW.read_text(encoding="utf-8")
     records = step("Record comments")
     bare = [
@@ -215,4 +214,4 @@ def test_no_workflow_read_writes_a_value_on_failure():
         if re.search(r"\bgh api\b", ln) and ln not in records.splitlines()
     ]
     assert bare == [], bare
-    assert "merged\\\": false" not in text and '"merged": false' not in text
+    assert 'merged\\": false' not in text and '"merged": false' not in text

@@ -1189,6 +1189,17 @@ With `pool` or `hybrid` set and no repository variable `AGK_HEAVY_RUNNER`, a sec
 [self-hosted-runner.md](self-hosted-runner.md). It reads through `minutes.py` (GET only), changes no workflow and writes
 nothing (ADR-0237).
 
+## A governance fetch step
+
+    python3 scripts/agk/gh_get.py ENDPOINT --out FILE [--paginate] [--jq EXPR] [--fallback TEXT] [--fail-unread]
+
+One `gh api --method GET` read of a governance workflow step, written to `FILE`. A rate limit whose reset is at most 10
+minutes away is waited out and the read retried (at most five times); past that, or on another failure, `FILE` holds
+`{"unread": "<class>"}` (`rate-limited` with its reset, `refused` or `failed`), never a partial list, and one line
+`unread: <class> <endpoint kind>` is printed. `--fallback TEXT` writes TEXT instead, for a step whose empty value is read
+as unknown; `--fail-unread` exits 1. `check_pr_mode` and `check_pr_body` fail on an `unread` record naming its cause. It
+is a workflow step, never a check. See ADR-1011.
+
 ## Draft state at run time
 
     python3 scripts/agk/pr_state.py --pull FILE [--event-draft true|false]

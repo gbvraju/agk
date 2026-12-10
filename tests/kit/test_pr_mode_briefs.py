@@ -178,11 +178,11 @@ def test_req039_the_session_rules_say_what_a_depends_on_line_names():
     assert "closed as completed" in rule
 
 
-# --- an unread state names its cause (brief #2436, ADR-1011) ---------------------------------------
+# --- an unread state names its cause (brief #2436, ADR-1011) ------------------------------
 
 
 def test_an_unread_state_fails_rule_5_naming_the_class_never_not_merged(repo, tmp_path):
-    """REQ-041 AC1: brief #2436 answer 3 (a rate-limited or refused read is named, still a failure)."""
+    """REQ-041 AC1: brief #2436 answer 3 (an unread state is named, still a failure)."""
     flow(repo)
     unread = [
         {"number": 7, "unread": "rate-limited", "resets": "20:59 UTC"},
@@ -192,8 +192,8 @@ def test_an_unread_state_fails_rule_5_naming_the_class_never_not_merged(repo, tm
     proc = check(repo, tmp_path, [7, 8, 9], unread)
     assert proc.returncode == 1
     assert proc.stdout == (
-        "FAIL pr-mode: rule 5: #7 state not read (rate-limited, resets 20:59 UTC); re-run governance;"
-        " rule 5: #8 state not read (refused); re-run governance\n"
+        "FAIL pr-mode: rule 5: #7 state not read (rate-limited, resets 20:59 UTC);"
+        " re-run governance; rule 5: #8 state not read (refused); re-run governance\n"
     ), proc.stdout
     assert "not merged" not in proc.stdout
 

@@ -470,6 +470,9 @@ tests = [
   "tests/kit_dev/test_pr_bodies_kit.py",
 ]
 [[testing.map]]
+code = "scripts/agk/gh_get.py"
+tests = ["tests/kit/test_gh_get.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
 code = "scripts/agk/check_pr_mode.py"
 tests = ["tests/kit/test_pr_mode.py", "tests/kit/test_pr_mode_briefs.py", "tests/kit/test_session_rules.py"]
 [[testing.map]]

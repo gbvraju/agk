@@ -551,7 +551,7 @@ def test_brief1540_every_path_the_kit_installs_or_hashes_checks_out_lf():
 
 
 def test_brief2436_the_fetch_helper_is_installed_with_the_workflow():
-    """REQ-041 AC1: brief #2436 (the governance workflow's fetch steps call gh_get.py in a target)."""
+    """REQ-041 AC1: brief #2436 (the workflow's fetch steps call it in a target)."""
     verbatim = manifest()["verbatim"]
     assert "scripts/agk/gh_get.py" in verbatim and ".github/workflows/governance.yml" in verbatim
     assert "scripts/agk/gh_get.py" not in KIT_ONLY
