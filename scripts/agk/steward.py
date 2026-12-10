@@ -1115,6 +1115,47 @@ def started(root: Path, session: str, gh: Gh, now: datetime) -> tuple[int, list[
     return 0, [*shown(root, text, head), *first_question(root, memory)]
 
 
+# --- the session's Tells at start and refresh (brief #2447, ADR-0953) ------------------------------
+
+TELL_UNKNOWN = "tell: unknown (the conductor issue cannot be read)"
+TELL_PERSONAL = "tell: none (setting: personal.forge)"
+TELL_MARK: list[tuple[str, int]] = []  # (session, newest id) read and not yet printed
+
+
+def tell_lines(root: Path, me: str) -> list[str]:
+    """The unread `Tell: <me> ...` lines by a listed author on the open `agk-conductor` issue,
+    oldest first, as `tell: comment <id>: <line>` (data, session rule 38). Nothing moves the
+    inbox mark here: `main` moves it only after it printed them (`tell_mark`)."""
+    TELL_MARK.clear()
+    if personal_table(root) is not None:
+        return [TELL_PERSONAL]  # no forge: nothing is read
+    import session as inbox  # the inbox of brief #327, read only by start and refresh
+
+    try:
+        repo = inbox.repo_name(root)
+        listed = inbox.pages(f"repos/{repo}/issues?state=open&labels={inbox.ASSIGN_LABEL}")
+        if listed is None:
+            return [TELL_UNKNOWN]
+        if not any("pull_request" not in i for i in listed):
+            return []  # no conductor issue open: no line
+        found = inbox.unread_comments(root, me)
+    except (CheckError, OSError):
+        return [TELL_UNKNOWN]
+    if found:
+        TELL_MARK.append((me, found[-1][0].get("id", 0)))
+    return [f"tell: comment {c.get('id', 0)}: {line}" for c, line in found]
+
+
+def tell_mark(root: Path) -> None:
+    """Move the inbox mark past the Tells `tell_lines` read, once they are printed."""
+    if TELL_MARK:
+        import session as inbox
+
+        for me, cid in TELL_MARK:
+            inbox.move_mark(root, me, cid)
+    TELL_MARK.clear()
+
+
 def personal_digest(root: Path, entries: list[dict], now: datetime) -> str:
     """Rule 14: the sidecar's digest file beside `memory.md`; nothing is posted."""
     text, _ = digest_text({"issue": 0, "comments": entries, "chain": []}, now)
@@ -1684,12 +1725,14 @@ def main(argv: list[str] | None = None) -> int:
                 save_cache(root, cache)
         elif opts.command == "start":
             code, lines = start(root, opts.session, gh_api, now, opts.wsl_state)
+            lines = [*lines, *(tell_lines(root, opts.session) if code == 0 else [])]
         elif opts.command == "show":
             code, lines = show(root, opts.id, gh_api)
         elif opts.command == "find":
             code, lines = find(root, opts.word)
         elif opts.command == "refresh":
             code, lines = refresh(root, opts.session, gh_api, now, opts.since)
+            lines = [*lines, *(tell_lines(root, opts.session) if code == 0 else [])]
         else:
             tokens = opts.tokens if opts.tokens is not None else tokens_figure(dict(os.environ))
             code, lines = end(root, opts.session, gh_api, now, opts.calls, tokens)
@@ -1700,6 +1743,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
     print("\n".join(lines))
+    tell_mark(root)  # brief #2447 answer 1: the mark moves only after the lines are printed
     return code
 
 
