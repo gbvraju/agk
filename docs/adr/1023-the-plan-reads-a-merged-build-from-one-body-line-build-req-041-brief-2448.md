@@ -36,3 +36,8 @@ to Q-2448-1 gave this number because the build changes `agk.toml`, which ADR-019
 A merged build with an odd title starts its next build on the next pass once it carries the line. A merged pull request
 that names no build is no longer a silent wait. A plan that would before have started build (a) again after such a
 merge now names the pull request instead.
+
+## Residual
+
+- 2026-12-10: Q-B34d-1, whether `check_pr_body.py` refuses a build brief's pull request that names no build, stays
+  unanswered; this build follows its recommendation (no), and the plan's wait of decision 2 is where the miss is seen.
