@@ -30,6 +30,7 @@ REMOTE = {
     "brief-broad-touches",
     "tier-use",
     "actions-minutes",
+    "actions-setting",  # the repository variable AGK_ACTIONS (brief #2410)
 }
 KIT_REMOTE = {"kit-behind"}  # read from the kit's own repository (brief #320), not the target's
 LOCAL = set(IDS) - REMOTE - KIT_REMOTE
@@ -125,7 +126,7 @@ def test_ac1_the_ok_case_reports_none_and_exits_0(tmp_path):
     assert proc.returncode == 0, proc.stdout
     assert "FAIL" not in proc.stdout and "??" not in proc.stdout
     assert proc.stdout.splitlines()[0] == "agk doctor 9.9.9"
-    assert proc.stdout.splitlines()[-1] == "summary: 61 ok, 0 fail, 0 cannot-check"
+    assert proc.stdout.splitlines()[-1] == "summary: 62 ok, 0 fail, 0 cannot-check"
 
 
 def test_ac1_stricter_than_the_minimum_is_ok(tmp_path):
@@ -195,7 +196,7 @@ def test_ac1_text_report_shape(tmp_path):
     assert lines[i + 1] == "  fix: run /agk:upgrade (SPEC-0008)"
     j = lines.index(next(ln for ln in lines if ln.startswith("?? vendored-missing error ")))
     assert lines[j + 1].startswith("  to check: ")
-    assert lines[-1] == "summary: 57 ok, 2 fail, 2 cannot-check"
+    assert lines[-1] == "summary: 58 ok, 2 fail, 2 cannot-check"
 
 
 def test_ac1_json_has_sorted_keys_the_summary_and_no_timestamp(tmp_path):
@@ -207,7 +208,7 @@ def test_ac1_json_has_sorted_keys_the_summary_and_no_timestamp(tmp_path):
     assert list(data) == sorted(data)
     keys = ["checks", "doctor", "knowledge", "licence", "secret_scan", "summary", "work_type"]
     assert list(data) == keys
-    assert data["summary"] == {"cannot-check": 0, "fail": 1, "ok": 60}
+    assert data["summary"] == {"cannot-check": 0, "fail": 1, "ok": 61}
     for check in data["checks"]:
         assert list(check) == sorted(check)
         assert (check["status"] == "cannot-check") == ("reason" in check)
@@ -405,6 +406,8 @@ def test_ac1_live_mode_makes_only_get_reads_on_the_seven_paths(tmp_path):
         f"  *rulesets/1) /bin/cat '{api}/ruleset-1.json';;\n"
         f"  *rulesets) /bin/cat '{api}/rulesets.json';;\n"
         f"  *workflows/drift-audit.yml) /bin/cat '{api}/workflow-drift-audit.json';;\n"
+        f"  *variables/AGK_ACTIONS) /bin/cat '{api}/variable-agk-actions.json'; "
+        'echo "gh: Not Found (HTTP 404)" >&2; exit 1;;\n'
         f"  *labels/agk-brief) /bin/cat '{api}/label-agk-brief.json';;\n"
         f"  */issues*) /bin/cat '{api}/briefs-open.json';;\n"
         f"  */pulls*) /bin/cat '{api}/pulls-all.json';;\n"
@@ -422,6 +425,7 @@ def test_ac1_live_mode_makes_only_get_reads_on_the_seven_paths(tmp_path):
             f"{base}/rulesets",
             f"{base}/rulesets/1",
             f"{base}/actions/workflows/drift-audit.yml",
+            f"{base}/actions/variables/AGK_ACTIONS",  # actions-setting (brief #2410)
             f"{base}/labels/agk-brief",
             f"{base}/issues?state=open&labels=agk-brief&per_page=100",
             f"{base}/pulls?state=all&per_page=100",
@@ -445,6 +449,8 @@ def test_ac1_an_installed_report_workflow_adds_the_eighth_read_to_the_one_check(
         f"  *rulesets) /bin/cat '{ok}/rulesets.json';;\n"
         f"  *workflows/drift-audit.yml) /bin/cat '{ok}/workflow-drift-audit.json';;\n"
         f"  *workflows/product-report.yml) /bin/cat '{api}/workflow-product-report.json';;\n"
+        f"  *variables/AGK_ACTIONS) /bin/cat '{ok}/variable-agk-actions.json'; "
+        'echo "gh: Not Found (HTTP 404)" >&2; exit 1;;\n'
         f"  *labels/agk-brief) /bin/cat '{ok}/label-agk-brief.json';;\n"
         f"  */issues*) /bin/cat '{ok}/briefs-open.json';;\n"
         f"  */pulls*) /bin/cat '{ok}/pulls-all.json';;\n"
@@ -461,7 +467,8 @@ def test_ac1_an_installed_report_workflow_adds_the_eighth_read_to_the_one_check(
     calls = log.read_text(encoding="utf-8").splitlines()
     base = "api --method GET repos/example-owner/example-repo"
     assert f"{base}/actions/workflows/product-report.yml" in calls
-    assert len(calls) == 10  # the eighth read, the kit's release (brief #320) and billing (#370)
+    # the eighth read, the kit's release (brief #320), billing (#370) and AGK_ACTIONS (#2410)
+    assert len(calls) == 11
     assert checks_of(proc.stdout)["drift-workflow-state"]["status"] == "ok"
 
 
@@ -559,8 +566,8 @@ def test_ac1_every_id_has_a_severity_and_a_printed_fix():
     # `local-mode-switch`, ADR-0626; `merger-variable`, ADR-0654;
     # `tier-use`, `review-ceiling`, `slot-use`, ADR-0686; `layout`, ADR-0695;
     # `quality-settings`, ADR-0801; `domain-settings`, ADR-0804; `packs-settings`, ADR-0838;
-    # `parts-settings`, ADR-0858
-    assert len(IDS) == 61
+    # `parts-settings`, ADR-0858; `actions-setting`, ADR-0653 (brief #2410)
+    assert len(IDS) == 62
     for severity, ok_text, fail_text, fix in CHECKS.values():
         assert severity in ("error", "warn") and ok_text and fail_text and fix
     assert CHECKS["ruleset-missing"][3].endswith("use a ruleset (ADR-0001 decision 3)")
@@ -1088,7 +1095,7 @@ def test_ac6_the_design_lines_change_no_check_and_no_exit_code(tmp_path):
     assert proc.returncode == 0, proc.stdout
     lines = proc.stdout.splitlines()
     assert "design import: i1 manifest matches the files; map absent (2 pages)" in lines
-    assert lines[-1] == "summary: 61 ok, 0 fail, 0 cannot-check"
+    assert lines[-1] == "summary: 62 ok, 0 fail, 0 cannot-check"
     data = json.loads(doctor(*args, "--json", str(dirs["root"]), path=path).stdout)
     assert data["design_import"] == [
         "design import: i1 manifest matches the files; map absent (2 pages)"

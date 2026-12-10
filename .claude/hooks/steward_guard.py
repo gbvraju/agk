@@ -14,7 +14,8 @@ Denies: a comment whose first line starts `Approve:`, `Confirmed:`, `Verdict:`, 
 ADR-0727), except, in solo mode with one person listed, an `Approve:`, `Confirmed:` or `Owner lift:`
 (brief #2186, ADR-0908) body read from a file that closes with the `Owner said`, `Asked` and `Who:
 ProductOwner` lines of `steward_owner.py approve` (SPEC-0062 rule 13, brief #1691, ADR-0704; never
-with `AGK_STEWARD_START=conductor`); a `Maintainer
+with `AGK_STEWARD_START=conductor`); a comment that names a time later than the clock (brief
+#2445, `steward_voice.time_problem`, at `[flow] owner_utc_offset`); a `Maintainer
 answer:` whose second line is not `Owner said (<UTC time>): "…"`; a merge, `merge_cleared.py`,
 auto-merge (but the exact setup form `merge_cleared.py --setup --pr <n> <sha>` in solo mode with
 `[steward] run_setup` on, brief #2269, ADR-0937; and the planning form `--planning` with `[steward]
@@ -406,9 +407,12 @@ def body_problem(text: str | None, inline: bool = False, project: Path | None = 
     text = ZERO_WIDTH.sub("", text).lstrip()  # brief #1732: a zero-width start reads as the line
     lines = text.splitlines() or [""]
     if lines[0].startswith(APPROVALS):
-        return approval_problem(text, inline, project)
+        return approval_problem(text, inline, project) or clock_problem(text, project)
     if lines[0].startswith(RESERVED):
         return reason("a reserved first line", "comment first line")
+    late = clock_problem(text, project)  # brief #2445 answer 3, after the reserved-line checks
+    if late:
+        return late
     if SETTLED_START.match(lines[0]):
         return settled_problem(text, project)
     if lines[0].startswith("Maintainer answer:"):
@@ -419,6 +423,28 @@ def body_problem(text: str | None, inline: bool = False, project: Path | None = 
     if lines[0].startswith(OWNER_LISTS):
         return offer_problem(text)
     return None
+
+
+def clock_problem(text: str, project: Path | None) -> str | None:
+    """Brief #2445 answer 3: a body naming a time later than the clock is denied with the
+    reason of `steward_voice.time_problem`, at `[flow] owner_utc_offset` (UTC only when the
+    setting is refused); a check that cannot run denies, as `packet_problem` does."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "agk"))
+    try:
+        from datetime import UTC, datetime
+
+        from steward_voice import time_problem
+
+        try:
+            from config import owner_wait_settings
+
+            offset = owner_wait_settings(project or Path("."))["offset"]
+        except Exception:  # noqa: BLE001 - answer 5: a refused offset reads UTC only
+            offset = 0
+        found = time_problem(FOOTER.sub("", text), datetime.now(UTC), offset)
+    except Exception:  # noqa: BLE001 - a check that cannot run denies
+        found = "the times of the body cannot be checked (setting: date -u)"
+    return f"steward guard: {RULE} denies a comment: {found}" if found else None
 
 
 def offer_problem(text: str) -> str | None:

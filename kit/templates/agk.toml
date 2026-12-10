@@ -60,6 +60,13 @@ governance = { level = "light" }
 # workflow: `python3 scripts/agk/execution.py` prints the setting in force and the profile the kit recommends for this repository
 # and why, in one line. A top-level line (not inside a [table]); a change needs an ADR (agk.toml is protected).
 # execution = "hosted"
+# Optional (brief #2410, SPEC-0032 rule 15): which kit GitHub jobs run: "full" (the default, also when unset: every kit
+# workflow), "events" (only the comment jobs of the router and the merger) or "off" (no kit workflow). "events" and "off"
+# are for execution = "local" only, and a clean-layout project ([kit] layout = "plugin") takes "off" only; any other value
+# is refused. The owner switches the repository variable AGK_ACTIONS and the workflows with
+# `python3 scripts/agk/local_mode.py actions <value>`, and `agk doctor` warns while they differ. A top-level line; a change
+# needs an ADR (agk.toml is protected).
+# actions = "full"
 # Optional: pause the kit (brief #348): while `paused = true` stands here, governance and proof report success with the one line
 # "agk paused", the router writes no label and no session acts; `agk doctor` reports `paused`. Removing the line resumes; nothing is
 # deleted. A top-level line (not inside a [table]); a change needs an ADR in the same pull request (agk.toml is a protected path).
