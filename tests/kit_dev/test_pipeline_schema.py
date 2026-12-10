@@ -24,6 +24,7 @@ GOOD = {
 
 
 def test_a_good_document_validates():
+    """REQ-043 AC4 (SPEC-0036 rule 2): a good pipeline document validates at schema 1."""
     assert errors(GOOD, SCHEMA) == []
 
 

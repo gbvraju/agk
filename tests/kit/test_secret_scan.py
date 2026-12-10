@@ -211,8 +211,8 @@ class Fetch:
 
 
 def test_the_step_fails_when_the_downloaded_archive_does_not_match_the_digest(tmp_path):
-    """Brief #258 answer 1: a mismatch fails the step and nothing is unpacked or run; brief #275
-    answer 1: nor is the archive left for the cache to save."""
+    """REQ-039 (ADR-0158), brief #258 answer 1: a mismatch fails the step and nothing is unpacked
+    or run; brief #275 answer 1: nor is the archive left for the cache to save."""
     fetch = Fetch(tmp_path)
     wrong = tmp_path / "wrong.tar.gz"
     wrong.write_bytes(b"not the archive")
