@@ -529,6 +529,12 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
 
+Problem issues (brief #2418, SPEC-0048 rules 1, 3 and 13). `sweep` prints `PROBLEM #<n> <line>` for each open
+`agk-problem` issue, the line `front_door.py status --issue` prints, and `NEEDS-YOU: problem #<n> <what>` when it waits
+for the person (an entry that fails `check-issue`, the answer to a round, or the go); a read that fails prints `PROBLEM
+#<n> unknown (cannot be read)`, and personal mode prints none. `watch` also wakes on a listed approver's `Auto-pilot: on`
+or answer on an open problem issue, never on one posted through an agent app.
+
 Waits that cost no model turns (brief #1310, ADR-0554). `session.py watch --pr N` and `watch --assign ID` take
 `--until-event`: they return only on an event, printing every event line of one read, or after `[flow] wake_minutes` (110
 by default) with `renew: no event`, renewing a slot's lease every 240 s themselves. `session.py summary --pr N --file FILE`

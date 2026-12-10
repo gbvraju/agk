@@ -418,10 +418,26 @@ def age(since: datetime, now: datetime) -> str:
 # --- watch (row 1) ----------------------------------------------------------------------------
 
 
-def wakes(comment: dict, approvers: AbstractSet[str]) -> bool:
+def wakes(
+    comment: dict,
+    approvers: AbstractSet[str],
+    problem: bool = False,
+    apps: AbstractSet[str] | list[str] = (),
+) -> bool:
     """Whether a comment's first line wakes `watch`: a `Question:` or `Report:`; an `Answer:` or
-    `Maintainer answer:` that names a `Q-` id; an `Approve:` by a spec approver (brief #1112)."""
+    `Maintainer answer:` that names a `Q-` id; an `Approve:` by a spec approver (brief #1112).
+    On a problem issue (brief #2418 answer 3) only a spec approver's comment, never through an
+    agent app, wakes: `Auto-pilot: on`, or an answer (a first line not in `NOT_ANSWERS`)."""
     first = session.first_line(comment)
+    if problem:
+        import front_door  # read only here: the problem issue's own lines (SPEC-0048 rule 13)
+        from reviewers import via_agent
+
+        if session.author_of(comment) not in approvers or via_agent(comment, list(apps)):
+            return False
+        return first == front_door.AUTO_PILOT or (
+            bool(first) and not first.startswith(front_door.NOT_ANSWERS)
+        )
     if not first.startswith(WAKES):
         return False
     if first.startswith(TRIGGERS):
@@ -435,18 +451,37 @@ READS = ["full"]  # `github_reads` of this run, set once by `watch` (brief #1314
 
 
 def new_lines(
-    repo: str, since: datetime, approvers: AbstractSet[str] = frozenset(), reads: str = ""
+    repo: str,
+    since: datetime,
+    approvers: AbstractSet[str] = frozenset(),
+    reads: str = "",
+    apps: AbstractSet[str] | list[str] = (),
 ) -> list[str]:
-    """The waking lines of the open briefs and pull requests since `since`. With `reads` delta
-    (brief #1314, ADR-0555 decision 2) one `changed_comments` read stands for every issue's pages:
-    a comment created after `since` was updated after it, so the lines are the same; a delta that
-    cannot be read reads every page as before."""
+    """The waking lines of the open briefs, problem issues and pull requests since `since`. With
+    `reads` delta (brief #1314, ADR-0555 decision 2) one `changed_comments` read stands for every
+    issue's pages: a comment created after `since` was updated after it, so the lines are the
+    same; a delta that cannot be read reads every page as before. A problem issue's comments wake
+    by `wakes(problem=True)` (brief #2418 answer 3)."""
+    import front_door  # read only here: the problem label (SPEC-0048 rule 3)
+
     briefs = session.labelled(
         read(f"repos/{repo}/issues?state=open&labels={session.LABEL}", "the open briefs"),
         session.LABEL,
     )
+    problems = {
+        i["number"]
+        for i in session.labelled(
+            read(
+                f"repos/{repo}/issues?state=open&labels={front_door.LABEL}",
+                "the open problem issues",
+            ),
+            front_door.LABEL,
+        )
+    }
     pulls = read(f"repos/{repo}/pulls?state=open", "the open pull requests")
-    numbers = sorted({i["number"] for i in briefs} | {p["number"] for p in pulls}, reverse=True)
+    numbers = sorted(
+        {i["number"] for i in briefs} | problems | {p["number"] for p in pulls}, reverse=True
+    )
     delta = None
     if (reads or READS[0]) == "delta":
         delta = session.changed_comments(repo, since.timestamp())
@@ -462,7 +497,8 @@ def new_lines(
         )
         for c in sorted(comments, key=lambda c: c.get("id") or 0):
             first = session.first_line(c)
-            if wakes(c, approvers) and session.moment(c.get("created_at")) > since:
+            woke = wakes(c, approvers, number in problems, apps)
+            if woke and session.moment(c.get("created_at")) > since:
                 lines.append(f"{number} {first}")
     if TELL_ROOT[0] is not None:  # brief #1970 answer 2: the Tells to the conductor, same delta
         lines += tell_lines(TELL_ROOT[0], repo, since, delta)
@@ -666,7 +702,8 @@ def watch_loop(root, since: datetime, once: bool) -> int:
                     return code
                 renewed = time.monotonic()
             approvers = {a.lstrip("@").lower() for a in spec_approvers(Path(root))}
-            lines = new_lines(repo, since, approvers) + green_lines(root, repo, since)
+            apps = common.agent_apps(Path(root))
+            lines = new_lines(repo, since, approvers, apps=apps) + green_lines(root, repo, since)
             lines = lines or held_lines(root, repo)
             lines = lines + start_lines(root, repo)  # with every return (brief #1179, ADR-0500)
         except CheckError as exc:
@@ -1458,6 +1495,7 @@ def sweep(root) -> int:
     lines += slot_lines(root, repo, issues, every, now)
     lines += stall_report(root, repo)
     lines += unacted_lines(root, repo, now, issues, pulls)
+    lines += problem_lines(root, repo, issues, now)  # brief #2418 answer 2
     try:  # a bad value is refused in one line naming the setting; every other line still prints
         waits = session.owner_wait_settings(Path(root))
     except CheckError as refused:
@@ -1474,6 +1512,44 @@ def sweep(root) -> int:
     print("\n".join(lines), flush=True)
     tell_mark(root)  # after the print: a sweep that ends early leaves its Tells unread
     return 0
+
+
+def problem_lines(root, repo: str, issues: list, now: datetime) -> list[str]:
+    """`PROBLEM #<n> <line>` for each open `agk-problem` issue, the line of
+    `front_door.issue_line` (SPEC-0048 rules 1, 3 and 13; brief #2418 answer 2), and
+    `NEEDS-YOU: problem #<n> <what>` when it waits on the person. None in personal mode (rule 13:
+    the vision door only). A read that fails is `unknown`; every other line still prints."""
+    import front_door  # read only here: the one reader of a problem issue's phase
+
+    problems = sorted(session.labelled(issues, front_door.LABEL), key=lambda i: i["number"])
+    if not problems:
+        return []
+    try:
+        if common.personal_table(Path(root)) is not None:
+            return []
+        broken = False
+    except CheckError:
+        broken = True
+    today, lines = now.date(), []
+    for issue in problems:
+        n = issue["number"]
+        comments = None if broken else session.pages(f"repos/{repo}/issues/{n}/comments")
+        try:
+            if comments is None:
+                raise CheckError("cannot be read")
+            line = front_door.issue_line(str(n), issue, comments, Path(root), today)
+        except (CheckError, front_door.Refusal):
+            lines.append(f"PROBLEM #{n} unknown (cannot be read)")
+            continue
+        lines.append(f"PROBLEM {line}")
+        wait = line.split("; waits for ", 1)[-1]
+        if (
+            ": phase 1 the entry;" in line
+            or wait.startswith("the person's answer to round")
+            or wait == "the go"
+        ):
+            lines.append(f"NEEDS-YOU: problem #{n} {wait}")
+    return lines
 
 
 # --- over: the counts of an overrun and its cause (brief #781, SPEC-0049 rule 12) ---------------

@@ -1,0 +1,1 @@
+- Conductor: `sweep` prints one `PROBLEM #<n>` line per open `agk-problem` issue (its phase and what it waits for, from `front_door.py`'s own reader) and a `NEEDS-YOU: problem` line when the person is awaited; `watch` wakes on a listed approver's `Auto-pilot: on` or answer there; a test keeps every shipped issue form's label read (brief #2418)
