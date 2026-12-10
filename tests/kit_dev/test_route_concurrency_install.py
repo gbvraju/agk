@@ -34,6 +34,7 @@ def project(tmp_path):
 
 
 def test_the_kit_router_has_the_per_pull_request_group():
+    """REQ-039 (brief 309, ADR-0174): the kit router has the per-pull-request group."""
     assert GROUP in ROUTER.read_text(encoding="utf-8").splitlines()
 
 

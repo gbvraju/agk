@@ -183,7 +183,10 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
+  "tests/kit/test_steward_tells.py",  # whole: the steward role's start and refresh commands read its Tells
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
+  "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
+  "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
   "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
@@ -301,7 +304,8 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/check_acceptance.py"
-tests = ["tests/kit/test_agk_mk.py", "tests/kit/test_check_acceptance.py", "tests/kit_dev/test_kit_manifest.py"]
+tests = ["tests/kit/test_acceptance_loop.py", "tests/kit/test_agk_mk.py", "tests/kit/test_check_acceptance.py",
+  "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/check_adrs.py"
 tests = ["tests/kit/test_stage_pulls.py",
@@ -570,6 +574,7 @@ tests = [
   "tests/kit/test_light_reprove.py",
   "tests/kit/test_conductor_tells.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_plan_body.py",
 ]
 [[testing.map]]
 code = "scripts/agk/config.py"
@@ -633,7 +638,7 @@ code = "scripts/agk/design_prototype.py"
 tests = [
   "tests/kit/test_check_design_prototype.py", "tests/kit_dev/test_design_inventory.py",
   "tests/kit_dev/test_design_prototype.py", "tests/kit_dev/test_design_write.py", "tests/kit_dev/test_kit_manifest.py",
-  "tests/kit_dev/test_pr_bodies_kit.py",
+  "tests/kit_dev/test_pr_bodies_kit.py", "tests/kit/test_design_inline_icons.py",
 ]
 [[testing.map]]
 code = "scripts/agk/design_prototype_check.py"
@@ -859,7 +864,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
-  "tests/kit/test_role_commands.py",
+  "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_agent_named.py",
   "tests/kit/test_autopilot_adapter.py",
@@ -1341,6 +1346,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/reviewers.py"
 tests = [
+  "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_relay_guard.py",
   "tests/kit/test_steward_owner_chat_only.py",
   "tests/kit/test_verdict_form_cleared.py",
@@ -1421,6 +1427,8 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_plan_body.py",
+  "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_session_blocked_take.py",  # brief #2337 (ADR-0968)
   "tests/kit/test_session_record_only.py",  # brief #2330 (ADR-0964)
@@ -1461,7 +1469,7 @@ tests = [
   "tests/kit/test_plan_holders.py", "tests/kit/test_plan_what_if.py", "tests/kit/test_pool_health.py",
   "tests/kit/test_route_red.py", "tests/kit/test_session.py", "tests/kit/test_session_flow.py",
   "tests/kit/test_session_kind.py", "tests/kit/test_session_next_plan.py", "tests/kit/test_session_parked.py",
-  "tests/kit/test_session_paused.py", "tests/kit/test_session_plan.py", "tests/kit/test_session_plan_lanes.py",
+  "tests/kit/test_session_paused.py", "tests/kit/test_session_plan.py", "tests/kit/test_plan_build_line.py", "tests/kit/test_session_plan_lanes.py",
   "tests/kit/test_session_plan_malformed.py", "tests/kit/test_session_plan_milestones.py",
   "tests/kit/test_session_plan_overlap.py", "tests/kit/test_session_plan_reads.py", "tests/kit/test_session_prompt.py", "tests/kit/test_session_resume.py", "tests/kit/test_session_review.py",
   "tests/kit/test_rule18_claim.py", "tests/kit/test_dependency_beats_overlap.py",
@@ -1497,6 +1505,7 @@ tests = [
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
   "tests/kit/test_owner_wait.py", "tests/kit/test_plan_names.py",
+  "tests/kit/test_plan_build_line.py",
 ]
 [[testing.map]]
 code = "scripts/agk/shadow_count.py"
@@ -1518,7 +1527,8 @@ tests = ["tests/kit/test_ci_saving.py", "tests/kit/test_status_only.py", "tests/
 [[testing.map]]
 code = "scripts/agk/steward.py"
 tests = ["tests/kit/test_usage_split.py", "tests/kit/test_day_zero.py", "tests/kit/test_steward_memory.py", "tests/kit/test_steward_person.py", "tests/kit/test_steward_setup.py", "tests/kit/test_steward_agent.py", "tests/kit/test_steward_evidence.py", "tests/kit/test_steward_daily.py", "tests/kit/test_steward_onboarding.py", "tests/kit/test_steward_memory_digest.py",
-  "tests/kit/test_steward_resume.py", "tests/kit/test_first_run_start.py", "tests/kit/test_first_open.py"]
+  "tests/kit/test_steward_resume.py", "tests/kit/test_first_run_start.py", "tests/kit/test_first_open.py",
+  "tests/kit/test_steward_tells.py"]
 [[testing.map]]
 code = "scripts/agk/day_zero.py"
 tests = ["tests/kit/test_day_zero.py", "tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py",
@@ -1586,6 +1596,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_solution_record.py",
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_found_bug_promote.py",
@@ -1804,6 +1815,9 @@ tests = ["tests/kit/test_wsl_setup.py", "tests/kit/test_wsl_docker.py", "tests/k
 [[testing.map]]
 code = "tests/kit/injection_fixtures.py"
 tests = ["tests/kit/test_injection_set.py"]
+[[testing.map]]
+code = "skills/accept/SKILL.md"
+tests = ["tests/kit/test_acceptance_loop.py", "tests/kit_dev/test_distribution.py"]
 [[testing.map]]
 code = "skills/stack/SKILL.md"
 tests = ["tests/kit/test_domain_fit_reason.py", "tests/kit/test_stack_choice.py"]

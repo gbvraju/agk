@@ -20,6 +20,7 @@ def skill() -> str:
 
 
 def test_the_skill_is_called_launch_and_the_vision_command_keeps_the_name_start():
+    """REQ-039 (brief 247, ADR-0154): the skill is `launch`; `start` keeps its own name."""
     head = skill().split("---")[1]
     assert re.search(r"(?m)^name: launch$", head)
     assert re.search(r"(?m)^disable-model-invocation: true$", head)

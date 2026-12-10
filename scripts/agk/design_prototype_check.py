@@ -100,7 +100,9 @@ FRAMED_FROM = 1  # the first runtime of the framed prototype; an older one keeps
 ICON_FILE = "icons.svg"  # the kit's icon set, copied unchanged (brief #2280, ADR-0945)
 # The SHA-256 of each released icon set of the kit (`design-icons.svg`), oldest first.
 ICON_HASHES = ("cf193c88367cec08be30b29dfef1f442279715cec3ca744e432fa78891b76def",)
-ICON_USE = re.compile(r"^icons\.svg#([a-z][a-z0-9-]*)$")
+ICON_USE = re.compile(r"^icons\.svg#([a-z][a-z0-9-]*)$")  # the file's form, passing (Q-2284-2)
+ICON_INLINE = re.compile(r"^#icon-([a-z][a-z0-9-]*)$")  # the page's form (brief #2415)
+ICON_ELEMENT = re.compile(r'<symbol id="(icon-)?([a-z][a-z0-9-]*)"[^>]*>.*?</symbol>', re.S)
 ICON_SYMBOL = re.compile(r'<symbol id="([a-z][a-z0-9-]*)"')
 # The values of the kit's fixture set, `fixtures.json` (a kit test keeps them equal).
 FIXTURE_EMAILS = ("ada.fenwick@example.com", "tomas.okafor@example.org")
@@ -890,7 +892,8 @@ class Icons(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         found = dict(attrs)
         classes = set(str(found.get("class") or "").split())
-        named = ICON_USE.match(str(found.get("href") or ""))
+        href = str(found.get("href") or "")
+        named = ICON_USE.match(href) or ICON_INLINE.match(href)
         if tag == "use" and named and named.group(1) in self.symbols:
             for item in self.open:
                 item[2] = True
@@ -907,10 +910,38 @@ class Icons(HTMLParser):
                 self.missing += 1
 
 
+def symbol_elements(text: str, inline: bool) -> dict[str, list[str]]:
+    """{name: [each `<symbol>` of that name, its id unprefixed, line ends normalised]} of TEXT:
+    with INLINE the page's `icon-` symbols, else the icon set's own."""
+    found: dict[str, list[str]] = {}
+    for m in ICON_ELEMENT.finditer(text.replace("\r\n", "\n")):
+        if bool(m.group(1)) == inline:
+            plain = m.group(0).replace(f'id="icon-{m.group(2)}"', f'id="{m.group(2)}"', 1)
+            found.setdefault(m.group(2), []).append(plain)
+    return found
+
+
+def inline_problems(where: str, text: str, kit: dict[str, list[str]]) -> list[str]:
+    """Brief #2415 answer 4 (amendment 307): each `#icon-<name>` of a page needs one inline symbol
+    `icon-<name>` equal, but for its id, to the symbol `<name>` of the version's `icons.svg`."""
+    used = set(re.findall(r'<use\b[^>]*\bhref="#icon-([a-z][a-z0-9-]*)"', text))
+    held = symbol_elements(text, inline=True)
+    out: list[str] = []
+    if any(name not in held for name in used):
+        out.append(f"rule 1: {where}: an icon has no symbol in the page")
+    if any(
+        len(copies) != 1 or copies[0] not in kit.get(name, []) for name, copies in held.items()
+    ):
+        out.append(f"rule 1: {where}: an icon is not the version's icon set")
+    return out
+
+
 def icon_problems(root: Path, version: str) -> list[str]:
     """Brief #2280 (ADR-0945, SPEC-0037 rule 1 by amendment 287): a version's `icons.svg` that is
     not a released icon set, and in a phone version holding it, a tab or primary action without an
-    icon whose name is a symbol of it, naming the screen. [] for a version with no `icons.svg`."""
+    icon whose name is a symbol of it, naming the screen. Brief #2415 (ADR-0996, amendment 307):
+    in any version holding it, an inline icon with no symbol in its page or one that differs from
+    the icon set (`inline_problems`). [] for a version with no `icons.svg`."""
     folder = root / PROTOTYPE / version
     icons = folder / ICON_FILE
     if not icons.is_file():
@@ -920,14 +951,17 @@ def icon_problems(root: Path, version: str) -> list[str]:
     data = committed_bytes(folder, {ICON_FILE: icons.read_bytes()})[ICON_FILE]
     if hashlib.sha256(data).hexdigest() not in ICON_HASHES:
         out.append(f"rule 1: {rel}/{ICON_FILE}: the icon file is not the kit's icon set")
-    if not phone_version(folder):
-        return out
+    kit = symbol_elements(data.decode("utf-8", errors="replace"), inline=False)
+    phone = phone_version(folder)
     symbols = set(ICON_SYMBOL.findall(data.decode("utf-8", errors="replace")))
     for path in sorted(folder.glob("*.html")):
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue  # version_problems names it
+        out += inline_problems(f"{rel}/{path.stem}", text, kit)
+        if not phone:
+            continue
         page = Icons(symbols)
         page.feed(text)
         page.close()
