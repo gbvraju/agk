@@ -559,8 +559,8 @@ def test_ac1_every_id_has_a_severity_and_a_printed_fix():
     # `local-mode-switch`, ADR-0626; `merger-variable`, ADR-0654;
     # `tier-use`, `review-ceiling`, `slot-use`, ADR-0686; `layout`, ADR-0695;
     # `quality-settings`, ADR-0801; `domain-settings`, ADR-0804; `packs-settings`, ADR-0838;
-    # `parts-settings`, ADR-0858
-    assert len(IDS) == 61
+    # `parts-settings`, ADR-0858; `actions-setting`, ADR-0653 (brief #2410)
+    assert len(IDS) == 62
     for severity, ok_text, fail_text, fix in CHECKS.values():
         assert severity in ("error", "warn") and ok_text and fail_text and fix
     assert CHECKS["ruleset-missing"][3].endswith("use a ruleset (ADR-0001 decision 3)")
