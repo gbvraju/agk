@@ -1150,7 +1150,7 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     """`actions-setting` (brief #2410 answer 3, ADR-0653, SPEC-0032 rule 15): compares the setting
     `actions`, the repository variable AGK_ACTIONS and the state of each kit workflow, and says
     where a value holds each guarded merge or no value runs a job. GET only; counts and names,
-    never a value. Without the key it reads nothing (Q-2410-1)."""
+    never a value. Without the key it reads only the variable."""
     if isinstance(config.get("personal"), dict) and "actions" not in config:
         return Result("ok", message=" (not applicable: personal mode installs no workflow)")
     try:
@@ -1158,8 +1158,18 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     except CheckError as exc:
         return Result("fail", message=f" ({exc})")
     name = models.ACTIONS_VARIABLE
-    if "actions" not in config:  # Q-2410-1: absent changes nothing and reads nothing
-        return Result("ok", message=" (not set: every kit workflow runs as today)")
+    if "actions" not in config:  # absent reads full: only the variable is read (answer 3)
+        data, why = reads.get("variable-agk-actions", f"/actions/variables/{name}", "unset")
+        if why and why != "unset":
+            return Result("cannot-check", why)
+        if not isinstance(data, dict):
+            return Result("ok", message=" (not set: every kit workflow runs)")
+        if data.get("value") != "full":
+            return Result(
+                "fail",
+                message=f" (the setting actions is unset, so full; the variable {name} differs)",
+            )
+        return Result("ok")
     variable, from_org, why = _actions_variable(reads)
     if why:
         return Result("cannot-check", why)

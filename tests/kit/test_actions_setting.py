@@ -217,12 +217,39 @@ def test_setting_variable_and_workflows_in_step_is_ok(tmp_path):
     assert row(tmp_path, EVENTS).status == "ok"
 
 
-def test_without_the_key_nothing_is_read(tmp_path):
-    """REQ-039 AC1: brief #2410 answers 3 and 7 (absent: no change anywhere; Q-2410-1)."""
+def test_without_the_key_and_the_variable_only_the_variable_is_read(tmp_path):
+    """REQ-039 AC1: brief #2410 answer 3 (unset: nothing reported; one GET)."""
     root = project(tmp_path, 'execution = "local"\n')
-    reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "off"}})
+    reads = answers(tmp_path, **{"variable-agk-actions": UNSET})
     assert doctor.actions_setting_result(root, reads, {"execution": "local"}).status == "ok"
-    assert reads.seen == {}
+    assert [k[0] for k in reads.seen] == ["variable-agk-actions"]
+
+
+@pytest.mark.parametrize("value", ["events", "off", "evnts"])
+def test_without_the_key_a_variable_other_than_full_differs(tmp_path, value):
+    """REQ-039 AC1: brief #2410 answer 3 (absent reads full; naming both, never a value)."""
+    root = project(tmp_path, 'execution = "local"\n')
+    variable = {"name": "AGK_ACTIONS", "value": value}
+    reads = answers(tmp_path, **{"variable-agk-actions": variable})
+    res = doctor.actions_setting_result(root, reads, {"execution": "local"})
+    assert res.status == "fail"
+    assert "setting actions" in res.message and "variable AGK_ACTIONS" in res.message
+    assert value not in res.message
+
+
+def test_without_the_key_the_variable_full_agrees(tmp_path):
+    """REQ-039 AC1: brief #2410 answer 9 (the variable full and the key absent agree)."""
+    root = project(tmp_path, 'execution = "local"\n')
+    reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": "full"}})
+    assert doctor.actions_setting_result(root, reads, {"execution": "local"}).status == "ok"
+
+
+def test_without_the_key_an_unreadable_variable_is_cannot_check(tmp_path):
+    """REQ-039 AC1: brief #2410 answer 9 (never ok on an unread answer)."""
+    root = project(tmp_path, 'execution = "local"\n')
+    reads = answers(tmp_path, **{"variable-agk-actions": None})
+    res = doctor.actions_setting_result(root, reads, {"execution": "local"})
+    assert res.status == "cannot-check" and res.reason == "bad-response"
 
 
 def test_the_setting_and_the_variable_differ(tmp_path):
