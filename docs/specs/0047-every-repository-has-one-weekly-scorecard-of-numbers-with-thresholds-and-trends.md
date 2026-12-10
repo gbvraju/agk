@@ -101,3 +101,11 @@ Each is a point the brief leaves open; the reading after it is the most conserva
 - Q-S0047-20: what may an issue hold? Reading: numbers, the metric name, the kind, the line and the setting; no text, login or path of a person, and the guard scan withholds anything it finds (rule 5).
 - Q-S0047-21: `session.py ids` printed higher numbers than the reserved ones. Reading: the brief reserves REQ-054, SPEC-0047, ADR-0311 and amendment 128, and they are used; the intake check runs with them (`--ids`).
 - Q-S0047-22: the brief says "one job and one issue a week" and "one issue per metric". Reading: one weekly job and one audit issue a week, plus at most one open issue per metric beside it (rules 5 and 6).
+
+## Contexts
+
+- kit: `scripts/agk/scorecard.py` prints one table of the level, freshness and `shallow_files` metrics with their lines, reading the readers that exist, git and the files, and `gh api` GET only, and `shallow.py` is the `shallow_files` reader, never `survey.py` (rules 1 to 3)
+- github: the weekly drift audit carries the scorecard as a section that never blocks, and the issue writer keeps one `agk-scorecard` issue per metric, opened, commented on or closed with numbers only (rules 5 and 6)
+- local: the scorecard runs when a person starts it, read-only, printing the table and writing nothing, and no governance check, `make governance` or `prepush.py` step runs it (rule 2)
+- personal: the rows read from git and the files, `shallow_files` among them, read the clone, a row whose GitHub inputs cannot be read is `unknown`, never 0, and no issue is written (rules 1, 2 and 5)
+- stacks: the metrics read the repository's own history, files and runs whatever its stack, and `shallow_files` reads Python, JS and TS by name and Go by file only (rule 1)
