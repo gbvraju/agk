@@ -3253,7 +3253,8 @@ def plan_kept(block: str) -> tuple[datetime | None, dict, dict, dict]:
 def plan_pulls(repo: str, since: datetime | None) -> tuple[list, int]:
     """The merged pull requests updated since SINCE (every closed page with None), and the pages
     read: newest updated first, stopping at the first older one."""
-    found, page = [], 0
+    found: list = []
+    page = 0
     while True:
         page += 1
         chunk = session.gh(
@@ -3289,7 +3290,8 @@ def plan_briefs(repo: str, since: datetime | None) -> dict[int, tuple[str, str |
 
 
 def plan_order(line: str) -> tuple[int, str]:
-    return int(re.match(r"#(\d+)", line).group(1)), line  # type: ignore[union-attr]
+    found = re.match(r"#(\d+)", line)
+    return (int(found.group(1)) if found else 0), line
 
 
 def plan_done(item: dict) -> bool:
