@@ -32,6 +32,10 @@ submit`, `--brief` from the body's `Brief: #n` line, the session from `AGK_SESSI
 `--queue` with `--body -`, a `--head` other than `HEAD`, a ROOT outside the current work tree, or
 the setting off exits 2 naming the option, the path class or the setting.
 
+Brief #2398 (SPEC-0073 rule 8, ADR-0989): before any run, and before `Behaviour: unchanged`, a
+`refactor:` or `refactor(<scope>):` commit of base..head that changes a test file makes the outcome
+`not-proven (refactor-test)` (`refactor_problems`; the message on stderr, naming the path class).
+
 Exit: 0 proven or skipped, 1 not-proven, 4 unknown, 2 usage or a refused setting, 3 I/O.
 """
 
@@ -41,6 +45,7 @@ import fnmatch
 import json
 import os
 import posixpath
+import re
 import shlex
 import shutil
 import signal
@@ -48,6 +53,7 @@ import subprocess  # nosec B404 - fixed argument lists, and the project's own te
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -249,6 +255,41 @@ def is_test_file(path: str, dirs: list[str], patterns: list[str]) -> bool:
     name = path.rsplit("/", 1)[-1]
     inside = any(d.strip("/") in ("", ".") or path.startswith(d.strip("/") + "/") for d in dirs)
     return inside and any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+
+
+REFACTOR = re.compile(r"\s*refactor(\([^()]*\))?:")
+REFACTOR_PROBLEM = "SPEC-0073 rule 8: a refactor commit changes a test file (path class: tests)"
+REFACTOR_REASON = "refactor-test"
+
+
+def test_classifier(root: Path) -> Callable[[str], bool]:
+    """A test file by `test_dirs`/`test_patterns` or by any `[proof]` area's own dirs/patterns."""
+    cfg = load_config(root)
+    pairs = [(list(cfg["test_dirs"]), list(cfg["test_patterns"]))]
+    pairs += [(a["dirs"], a["patterns"]) for a in proof_areas(root) or []]
+    return lambda path: any(is_test_file(path, dirs, pats) for dirs, pats in pairs)
+
+
+def refactor_problems(
+    root: Path, base: str, head: str, is_test: Callable[[str], bool] | None = None
+) -> list[str]:
+    """SPEC-0073 rule 8 (brief #2398, ADR-0989): a non-merge commit of base..head whose subject
+    starts `refactor:` or `refactor(<scope>):` changes no test file. One problem naming the rule
+    and the path class, never a file or a sha; a base that does not resolve is `not run`."""
+    if not git(root, "rev-parse", "--verify", "-q", f"{base}^{{commit}}", check=False).strip():
+        print("refactor: not run: no base")
+        return []
+    listed = git(root, "log", "--no-merges", "--format=%H%x00%s", f"{base}..{head}", check=False)
+    shas = [sha for sha, _, subject in (line.partition("\0") for line in listed.splitlines())
+            if REFACTOR.match(subject)]  # fmt: skip
+    if not shas:
+        return []
+    is_test = is_test or test_classifier(root)
+    for sha in shas:
+        changed = git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha)
+        if any(is_test(path) for path in changed.split("\0") if path):
+            return [REFACTOR_PROBLEM]
+    return []
 
 
 WINDOWS = os.name == "nt"
@@ -696,6 +737,14 @@ def prove(root: Path, base: str, head: str, body: str, not_run: str | None = Non
         return Result(
             "skipped", not_run, base, head, sorted(shown.files), shown=shown, regression=regression
         )
+    refused = refactor_problems(root, base, head)
+    if refused:  # before any run and before `Behaviour: unchanged` (brief #2398 answer 2)
+        print(refused[0], file=sys.stderr)
+        not_proven(regression)
+        return Result(
+            "not-proven", REFACTOR_REASON, base, head, sorted(shown.files), shown=shown,
+            regression=regression,
+        )  # fmt: skip
     if table:
         return prove_areas(root, base, head, body, shown, limit, regression)
     names = sorted(shown.files)
