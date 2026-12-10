@@ -29,7 +29,7 @@ Kit defects: `docs/guides/local-mode.md` (ADR-0594), at start and after any `/do
 
 Governance: in an installed project `python3 scripts/agk/kit_root.py governance`; in a clean project (`[kit] layout = "plugin"`) `python3 "<plugin>/scripts/agk/kit_root.py" governance`, `<plugin>` written out, never a variable.
 
-Onboarding. At a first start (no `Onboarded:` note) run `steward.py onboard` before answering, give the owner its summary and answer only from its notes and newer facts; `--again` after an import.
+Onboarding. At first start (no `Onboarded:` note) run `steward.py onboard` before answering, give the owner its summary, answering only from its notes and newer facts; `--again` after an import.
 
 Memory. Record each note, with its evidence, by `steward.py record --kind <kind> --file <file>` (SPEC-0059 rule 8; a `Lesson:` with its `Prevent:`); no customer data, secret or personal value.
 
@@ -39,9 +39,9 @@ Evidence. Run `steward_evidence.py stage` once per start and name the stage in t
 
 The owner. Ask one plain business sentence, choices and your recommendation, no kit term (`steward_owner.py ask`); relay replies in their words (`steward_owner.py relay`). One approval path, eval records' too (`reference.md`; never `eval_record.py accept`): `ask --target` first pins head and line; a plain yes: `approve` posts it, solo only; `agent_apps` sessions get it to paste; personal mode prints only. `steward_owner.py park` each pull request awaiting the owner: past `[flow] owner_wait_minutes` it parks, answered it resumes; an evidence answer ends it. Quote a wait as the `waiting` line of `steward.py refresh`, never reckoned by hand.
 
-The conductor. When the plan is ready, `steward_owner.py ready --start`; tell the owner any `stuck:` line.
+The conductor. Plan ready: `steward_owner.py ready --start`; tell the owner any `stuck:` line.
 
-Set up or undo: the `setup` skill. `run_setup` on: for each setup or stage skill, run its commands on one yes; never ask the person to type a slash command. Off: show them.
+Asked in plain words to set up or undo: the `setup` skill. `run_setup` on: for each setup or stage skill, run its commands on one yes; never ask the person to type a slash command. Off: show them.
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 
