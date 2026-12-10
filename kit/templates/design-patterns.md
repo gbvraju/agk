@@ -141,7 +141,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>No items yet</h2>
   <p>Add the first item, or clear the filter.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>Add an item</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add an item</a>
 </div>
 ```
 
@@ -202,7 +202,7 @@ screen's body from this markup and these classes only, with plain links where th
     <dt>Amount</dt><dd>{{amount.value}}</dd>
     <dt>Updated</dt><dd>{{item.date}}</dd>
   </dl>
-  <div class="cluster"><a class="button button-primary" href="{{link.edit}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#edit"></use></svg>Edit</a></div>
+  <div class="cluster"><a class="button button-primary" href="{{link.edit}}"><svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit</a></div>
 </article>
 ```
 
@@ -278,7 +278,7 @@ screen's body from this markup and these classes only, with plain links where th
     <label for="email">Email</label>
     <input class="input" id="email" name="email" type="email" autocomplete="email">
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -292,7 +292,7 @@ screen's body from this markup and these classes only, with plain links where th
     <label for="name">Name (required)</label>
     <input class="input" id="name" name="name" required>
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -302,7 +302,7 @@ screen's body from this markup and these classes only, with plain links where th
 <form class="stack" aria-busy="true">
   <h1>New item</h1>
   <p class="muted" role="status">Saving…</p>
-  <div class="cluster"><button type="submit" class="button button-primary" disabled><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary" disabled><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -317,7 +317,7 @@ screen's body from this markup and these classes only, with plain links where th
     <input class="input" id="email" name="email" type="email" aria-invalid="true" aria-describedby="email-error">
     <p class="field-error" id="email-error">Enter an email address such as {{person.email}}.</p>
   </div>
-  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Save</button></div>
 </form>
 ```
 
@@ -375,7 +375,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>No payments yet</h2>
   <p>Payments appear here once one is recorded.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#money"></use></svg>Record a payment</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-money"></use></svg>Record a payment</a>
 </div>
 ```
 
@@ -446,7 +446,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>No figures yet</h2>
   <p>Figures appear once there is data to count.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>Add data</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add data</a>
 </div>
 ```
 
@@ -509,7 +509,7 @@ screen's body from this markup and these classes only, with plain links where th
     <div class="field"><label for="org">Organisation</label><input class="input" id="org" name="org"></div>
     <div class="cluster">
       <a class="button" href="{{link.back}}">Back</a>
-      <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Next</button>
+      <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-forward"></use></svg>Next</button>
     </div>
   </form>
 </section>
@@ -521,7 +521,7 @@ screen's body from this markup and these classes only, with plain links where th
 <section class="stack">
   <h1>Set up</h1>
   <p class="empty">Nothing is filled in yet. Start with step 1.</p>
-  <a class="button button-primary" href="{{link.start}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Start</a>
+  <a class="button button-primary" href="{{link.start}}"><svg class="icon" aria-hidden="true"><use href="#icon-forward"></use></svg>Start</a>
 </section>
 ```
 
@@ -579,7 +579,7 @@ screen's body from this markup and these classes only, with plain links where th
   <h1>Search</h1>
   <form class="toolbar" role="search">
     <div class="field"><label for="q">Search for</label><input class="input" id="q" name="q" type="search"></div>
-    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#search"></use></svg>Search</button>
+    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>Search</button>
   </form>
   <p class="muted" role="status">2 results</p>
   <ul class="list">
@@ -656,7 +656,7 @@ screen's body from this markup and these classes only, with plain links where th
     <legend>Profile</legend>
     <div class="field"><label for="display">Display name</label><input class="input" id="display" name="display"></div>
   </fieldset>
-  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Save settings</button></div>
+  <div class="cluster"><button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Save settings</button></div>
 </form>
 ```
 
@@ -734,7 +734,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>No notifications yet</h2>
   <p>You are up to date.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"></use></svg>Open settings</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>Open settings</a>
 </div>
 ```
 
@@ -868,9 +868,9 @@ screen's body from this markup and these classes only, with plain links where th
   </ul>
 </section>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -882,9 +882,9 @@ screen's body from this markup and these classes only, with plain links where th
   <p>Your bookings show here.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -897,9 +897,9 @@ screen's body from this markup and these classes only, with plain links where th
   <div class="skeleton"></div>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -911,9 +911,9 @@ screen's body from this markup and these classes only, with plain links where th
   <button type="button" class="button">Try again</button>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -924,9 +924,9 @@ screen's body from this markup and these classes only, with plain links where th
   <p><strong>No access.</strong> This section is for members. Ask {{person.admin_name}} for access.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -938,9 +938,9 @@ screen's body from this markup and these classes only, with plain links where th
   <p class="long-text">{{text.long_paragraph}}</p>
 </article>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -951,9 +951,9 @@ screen's body from this markup and these classes only, with plain links where th
   <p><strong>Booked.</strong> {{item.title}} is in your bookings.</p>
 </div>
 <nav class="tab-bar" aria-label="Sections">
-  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#home"></use></svg>Home</a>
-  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Bookings</a>
-  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#person"></use></svg>Account</a>
+  <a class="tab" href="{{link.home}}" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Home</a>
+  <a class="tab" href="{{link.item}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Bookings</a>
+  <a class="tab" href="{{link.account}}"><svg class="icon" aria-hidden="true"><use href="#icon-person"></use></svg>Account</a>
 </nav>
 ```
 
@@ -963,7 +963,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>{{item.title}}</h1>
 </header>
 <dl class="detail-list">
@@ -976,7 +976,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="empty">
@@ -989,7 +989,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="stack" aria-busy="true">
@@ -1003,7 +1003,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-danger" role="alert">
@@ -1016,7 +1016,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-info" role="status">
@@ -1028,7 +1028,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1><span class="long-text">{{text.long_title}}</span></h1>
 </header>
 <p class="long-text">{{text.long_paragraph}}</p>
@@ -1038,7 +1038,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <header class="app-bar">
-  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#back"></use></svg>Back</a>
+  <a class="nav-link" href="{{link.back}}"><svg class="icon" aria-hidden="true"><use href="#icon-back"></use></svg>Back</a>
   <h1>Details</h1>
 </header>
 <div class="alert alert-success" role="status">
@@ -1058,7 +1058,7 @@ screen's body from this markup and these classes only, with plain links where th
     <li class="list-item">{{item.date}}</li>
     <li class="list-item">{{item.date_2}}</li>
   </ul>
-  <button type="button" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Book</button>
+  <button type="button" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Book</button>
   <a class="button" href="{{link.back}}">Close</a>
 </section>
 ```
@@ -1114,7 +1114,7 @@ screen's body from this markup and these classes only, with plain links where th
 <section class="sheet stack" aria-labelledby="sheet-title">
   <h2 id="sheet-title">Choose a time</h2>
   <p class="long-text">{{text.long_paragraph}}</p>
-  <button type="button" class="button button-primary long-text"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>{{text.long_label}}</button>
+  <button type="button" class="button button-primary long-text"><svg class="icon" aria-hidden="true"><use href="#icon-forward"></use></svg>{{text.long_label}}</button>
 </section>
 ```
 
@@ -1138,7 +1138,7 @@ screen's body from this markup and these classes only, with plain links where th
   <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
   <li class="list-item">{{item.title_2}} <span class="muted">{{item.date_2}}</span></li>
 </ul>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ### empty
@@ -1148,7 +1148,7 @@ screen's body from this markup and these classes only, with plain links where th
   <h2>No bookings yet</h2>
   <p>Use New booking to add one.</p>
 </div>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ### loading
@@ -1159,7 +1159,7 @@ screen's body from this markup and these classes only, with plain links where th
   <div class="skeleton"></div>
   <div class="skeleton"></div>
 </div>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ### error
@@ -1169,7 +1169,7 @@ screen's body from this markup and these classes only, with plain links where th
   <p><strong>Error.</strong> The bookings could not be loaded.</p>
   <button type="button" class="button">Try again</button>
 </div>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ### no-permission
@@ -1187,7 +1187,7 @@ screen's body from this markup and these classes only, with plain links where th
   <h2 class="long-text">{{text.long_title}}</h2>
   <p class="long-text">{{text.long_paragraph}}</p>
 </article>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ### success
@@ -1196,7 +1196,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="alert alert-success" role="status">
   <p><strong>Added.</strong> The booking is in your list.</p>
 </div>
-<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New booking</a>
+<a class="button button-primary fab" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>New booking</a>
 ```
 
 ## pull to refresh
@@ -1272,7 +1272,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <ul class="list" aria-label="Saved bookings">
   <li class="list-item">{{item.title}} <span class="muted">{{item.date}}</span></li>
@@ -1283,7 +1283,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <div class="empty">
   <h2>Nothing saved on this phone</h2>
@@ -1295,7 +1295,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <div class="stack" aria-busy="true">
   <p class="muted" role="status">Loading saved bookings…</p>
@@ -1325,7 +1325,7 @@ screen's body from this markup and these classes only, with plain links where th
 
 ```html
 <div class="alert alert-warning" role="status">
-  <p><svg class="icon" aria-hidden="true"><use href="icons.svg#offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
+  <p><svg class="icon" aria-hidden="true"><use href="#icon-offline"></use></svg><strong>Offline.</strong> You are offline. Changes are saved on this phone and sent when you are back online.</p>
 </div>
 <article class="card stack">
   <h2 class="long-text">{{text.long_title}}</h2>
@@ -1355,7 +1355,7 @@ screen's body from this markup and these classes only, with plain links where th
       <li class="list-item"><a href="{{link.item}}">{{item.title}}</a> <span class="muted">{{amount.value}}</span></li>
       <li class="list-item"><a href="{{link.item}}">{{item.title_2}}</a> <span class="muted">{{amount.value_2}}</span></li>
     </ul>
-    <a class="button button-primary" href="{{link.next}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"></use></svg>Confirm</a>
+    <a class="button button-primary" href="{{link.next}}"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Confirm</a>
   </section>
 </div>
 ```
@@ -1457,7 +1457,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>Nothing in progress</h2>
   <p>A booking shows its progress here.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#calendar"></use></svg>Book now</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Book now</a>
 </div>
 ```
 
@@ -1530,7 +1530,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>No items yet</h2>
   <p>An item shows its details here once it is added.</p>
-  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>Add an item</a>
+  <a class="button button-primary" href="{{link.create}}"><svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>Add an item</a>
 </div>
 ```
 
@@ -1593,7 +1593,7 @@ screen's body from this markup and these classes only, with plain links where th
   <div class="field"><label for="option">Option</label>
     <select class="input" id="option" name="option"><option>{{item.title}}</option><option>{{item.title_2}}</option></select></div>
   <div class="field"><label for="when">Date</label><input class="input" id="when" name="when" type="date"></div>
-  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#forward"></use></svg>Continue</button>
+  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-forward"></use></svg>Continue</button>
 </form>
 ```
 
@@ -1662,7 +1662,7 @@ screen's body from this markup and these classes only, with plain links where th
   </ul>
   <form class="toolbar" action="{{link.send}}">
     <div class="field"><label for="message">Message</label><input class="input" id="message" name="message" type="text"></div>
-    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#message"></use></svg>Send</button>
+    <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-message"></use></svg>Send</button>
   </form>
 </section>
 ```
@@ -1806,7 +1806,7 @@ screen's body from this markup and these classes only, with plain links where th
     <dt>Total</dt><dd><strong>{{amount.total}}</strong></dd>
   </dl>
   <div class="field"><label for="deliver">Deliver to</label><input class="input" id="deliver" name="deliver" type="text" value="{{address.line}}"></div>
-  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#card"></use></svg>Pay {{amount.total}}</button>
+  <button type="submit" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="#icon-card"></use></svg>Pay {{amount.total}}</button>
 </form>
 ```
 
@@ -1816,7 +1816,7 @@ screen's body from this markup and these classes only, with plain links where th
 <div class="empty">
   <h2>Your basket is empty</h2>
   <p>Add an item to check out.</p>
-  <a class="button button-primary" href="{{link.list}}"><svg class="icon" aria-hidden="true"><use href="icons.svg#list"></use></svg>See items</a>
+  <a class="button button-primary" href="{{link.list}}"><svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>See items</a>
 </div>
 ```
 

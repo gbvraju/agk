@@ -33,3 +33,5 @@ Rejected: text glyphs or emoji as icons (they differ per device and carry no con
    Class: behaviour
 
 No other rule changes.
+
+Item 1 replaced by amendment 307 (2026-12-10, from `date -u`, brief #2415, `Q-2284-1`): it is never applied.
