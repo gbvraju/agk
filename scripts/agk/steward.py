@@ -1414,6 +1414,18 @@ def lesson(
     return text, said, after
 
 
+def clock_problem(root: Path, text: str, now: datetime) -> tuple[str | None, list[str]]:
+    """Brief #2445 answers 2 and 5: `steward_voice.time_problem` at the owner's offset; a refused
+    `[flow]` offset reads UTC only (its refusal names `flow.owner_utc_offset` where it is read)."""
+    from steward_voice import time_problem
+
+    try:
+        offset = owner_wait_settings(root)["offset"]
+    except OwnerWaitSettingError as exc:
+        return time_problem(text, now, 0), [f"warning: {exc}; times are read as UTC only"]
+    return time_problem(text, now, offset), []
+
+
 def record(
     root: Path,
     kind: str,
@@ -1421,6 +1433,7 @@ def record(
     gh: Gh,
     repeat: int | None = None,
     prevent_of: int | None = None,
+    now: datetime | None = None,
 ) -> tuple[int, list[str]]:
     warnings: list[str] = []
     after = None
@@ -1442,8 +1455,9 @@ def record(
             "refused: a Setup entry is `<setting or matter>: <choice> because <reason>`"
             " (SPEC-0062 rule 9)"
         ]
-    if kind == "Owner question" and not ASKED_ID.search(text.strip().splitlines()[0] if text.strip()
-                                                         else ""):
+    if kind == "Owner question" and not ASKED_ID.search(
+        text.strip().splitlines()[0] if text.strip() else ""
+    ):
         return 2, ["refused: an Owner question names its Q id first, Q-<n>-<k> or Q-S<spec>-<k>"
                    " (SPEC-0059 rule 8)"]  # fmt: skip
     if kind == "Decision":  # brief #2298 answer 7: a Closes: line on no owner question is ignored
@@ -1459,6 +1473,10 @@ def record(
                 "refused: a Triage draft for the owner names a recorded Draft brief id"
                 " (setting: the kind Draft brief)"
             ]
+    late, skew = clock_problem(root, text, now or datetime.now(UTC))  # brief #2445 answer 2
+    if late:
+        return 2, [*skew, late]
+    warnings += skew
     from guard import scan_text
 
     from config import guard_patterns

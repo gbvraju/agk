@@ -209,3 +209,7 @@ only the repository's, and the guide says so. No project file is rewritten by an
 - Q-1555-8: priority. Reading: 2.
 - Q-1555-9: a clean-layout project. The owner's answer (quoted above): `off`, whatever its visibility; `events` and `full`
   are refused there, and no workflow file is added to a clean project.
+
+Applied: 2026-12-10, items 1 to 6 word for word to SPEC-0032 rules 1, 7, 8 and 15, its Tests and Contexts sections by brief
+#2410 (build (a), Covered-by: ADR-0653), on "Maintainer answer: amendment 190 approved" by the owner on #1565 (comment
+7030298350, recorded in ADR-0660).
