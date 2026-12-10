@@ -1,0 +1,118 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# Weekly drift audit of the default branch (SPEC-0004). It runs on a schedule and by hand (workflow_dispatch).
+# GitHub may disable scheduled workflows after a period of repository inactivity (the period is (verify) against
+# current GitHub documentation). If scheduled runs stop, start this workflow by hand with workflow_dispatch.
+# Its only writes: creating or updating the one open issue labelled agk-drift-audit, and creating that label.
+# Its one other read: the Final record comments of the window's release commits, one GET each, which D1 needs to exempt a
+# valid release (SPEC-0004 rule 6 as amendment 324 changes it, brief #2450, ADR-1017).
+# The report job runs the project's own optional commands (unused_code, coverage in agk.toml), so no writing token is
+# reachable there: its checkout keeps no credentials and the report step has no GH_TOKEN. The file job, which runs no
+# project command and checks nothing out, does the issue writes from the report handed on as a job output.
+name: drift-audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 6"
+  workflow_dispatch:
+
+# Each job holds only what it needs: the report job, which runs project code, can write nothing.
+permissions:
+  contents: read
+
+# Fast CI (brief #283): a weekly schedule has no draft and no superseded run, so neither a draft rule nor a concurrency group
+# applies; it caches nothing (one run a week), audits documentation as well, and uploads nothing, so no retention applies.
+jobs:
+  report:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      title: ${{ steps.audit.outputs.title }}
+      action: ${{ steps.audit.outputs.action }}
+      report: ${{ steps.audit.outputs.report }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Name the record comments of the window's releases (no token in this step)
+        # The ids of the Final record comments that D1's release exemption reads (amendment 324): git and files only, and
+        # nothing in an installed copy (no release check there), so the next step then reads nothing.
+        shell: bash
+        run: |
+          date -u +%F > "$RUNNER_TEMP/today.txt"
+          python3 scripts/agk/drift_audit.py --today "$(cat "$RUNNER_TEMP/today.txt")" --print-record-ids > "$RUNNER_TEMP/record-ids.txt" || : > "$RUNNER_TEMP/record-ids.txt"
+      - name: Read the record comments (no project command runs in this step)
+        # One GET of issues/comments/<id> each, at most 8 at a time and joined in id order, as the governance workflow reads
+        # them (ADR-0480). A comment that cannot be read is left out, so its release stays a finding (fail closed).
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          : > "$RUNNER_TEMP/record-comments.json"
+          mkdir -p "$RUNNER_TEMP/records"
+          xargs -r -P 8 -I '{}' sh -c 'id="$1"; gh api --method GET "repos/$REPO/issues/comments/$id" > "$2/$id.json" || { rm -f "$2/$id.json"; echo "Record comments: comment $id could not be read"; }' _ '{}' "$RUNNER_TEMP/records" < "$RUNNER_TEMP/record-ids.txt"
+          while read -r id; do
+            if [ -f "$RUNNER_TEMP/records/$id.json" ]; then cat "$RUNNER_TEMP/records/$id.json" >> "$RUNNER_TEMP/record-comments.json"; fi
+          done < "$RUNNER_TEMP/record-ids.txt"
+      - name: Read the open audit issues (no project command runs in this step)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue list --label agk-drift-audit --state open --json number --jq '.[].number' | tr '\n' ' ' > "$RUNNER_TEMP/open.txt"
+          # The body of the lowest-numbered open audit issue: the previous report, for the coverage change (SPEC-0004 rule 25).
+          gh issue list --label agk-drift-audit --state open --json number,body --jq 'sort_by(.number) | .[0].body // ""' > "$RUNNER_TEMP/previous.md"
+      - name: Audit (no token in this step)
+        id: audit
+        shell: bash
+        run: |
+          today=$(cat "$RUNNER_TEMP/today.txt")
+          open=$(cat "$RUNNER_TEMP/open.txt")
+          comments="$RUNNER_TEMP/record-comments.json"
+          title=$(python3 scripts/agk/drift_audit.py --today "$today" --print-title)
+          action=$(python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --comments "$comments" --print-action)
+          python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --previous "$RUNNER_TEMP/previous.md" --comments "$RUNNER_TEMP/record-comments.json" > "$RUNNER_TEMP/report.md"
+          head -n 1 "$RUNNER_TEMP/report.md"
+          {
+            echo "title=$title"
+            echo "action=$action"
+            echo "report=$(base64 -w0 "$RUNNER_TEMP/report.md")"
+          } >> "$GITHUB_OUTPUT"
+
+  file:
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: File at most one issue (no checkout, no project command)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ needs.report.outputs.title }}
+          ACTION: ${{ needs.report.outputs.action }}
+          REPORT: ${{ needs.report.outputs.report }}
+        run: |
+          printf '%s' "$REPORT" | base64 -d > "$RUNNER_TEMP/report.md"
+          case "$ACTION" in
+            create)
+              gh label create agk-drift-audit --description "Weekly drift audit" --color d93f0b || true
+              gh issue create --title "$TITLE" --label agk-drift-audit --body-file "$RUNNER_TEMP/report.md"
+              ;;
+            update\ *)
+              number="${ACTION#update }"
+              case "$number" in ''|*[!0-9]*) echo "unexpected action"; exit 1;; esac
+              gh issue edit "$number" --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+              ;;
+            *)
+              echo "no findings; nothing written"
+              ;;
+          esac

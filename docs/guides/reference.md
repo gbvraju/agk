@@ -92,6 +92,11 @@ a clean run writes nothing. GitHub may disable scheduled workflows after a perio
 scheduled runs stop, start the workflow by hand (`workflow_dispatch`). See `docs/specs/0004-drift-audit.md` and
 ADR-0012.
 
+    python3 scripts/agk/drift_audit.py [--today YYYY-MM-DD] [--branch NAME] --print-record-ids
+
+prints, one a line, the Final record comment ids of the window's release commits; the workflow reads each one and passes
+them with `--comments FILE`, so a valid release is no finding. An installed copy prints none (amendment 324, ADR-1017).
+
 ## Per-PR metrics
 
     python3 scripts/agk/metrics.py [--today YYYY-MM-DD] [--repo OWNER/REPO]
