@@ -3309,7 +3309,10 @@ def plan_block(milestones: list, kept: tuple, stamp: str, fold: bool) -> str:
         title = str(item.get("title") or "")
         shut, still = int(item.get("closed_issues") or 0), int(item.get("open_issues") or 0)
         due = str(item.get("due_on") or "")[:10]
-        out.append(f"- {title}: {shut} of {shut + still} closed; " + (f"due {due}" if due else "no due date"))
+        out.append(
+            f"- {title}: {shut} of {shut + still} closed; "
+            + (f"due {due}" if due else "no due date")
+        )
         own = sorted(lines.get(title, ()), key=plan_order)
         done = plan_done(item) or item.get("state") == "closed"
         if (fold and done) or title in folded:
@@ -3327,6 +3330,7 @@ def plan_block(milestones: list, kept: tuple, stamp: str, fold: bool) -> str:
 
 def plan_same(old: str, new: str) -> bool:
     """The two blocks are equal, their time lines aside."""
+
     def strip(text: str) -> list[str]:
         return [line for line in text.splitlines() if not PLAN_HEAD.fullmatch(line)]
 
@@ -3337,7 +3341,9 @@ def plan_why(path: str) -> str:
     try:
         text = Path(path).read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError) as exc:
-        raise CheckError(f"plan-body: the why file cannot be read ({exc.__class__.__name__})")
+        raise CheckError(
+            f"plan-body: the why file cannot be read ({exc.__class__.__name__})"
+        ) from None
     if not text or "\n" in text or len(text) > 300:
         raise CheckError("plan-body: the why file must hold one line of 1 to 300 characters")
     return text

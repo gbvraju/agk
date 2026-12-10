@@ -57,7 +57,10 @@ MILESTONES = [
 ]
 CLOSED = [brief(11, "Wave 1"), brief(12, "Wave 1"), brief(13, "Wave 1", reason="not_planned"),
           brief(31, "Wave 5"), brief(32, "Wave 5")]  # fmt: skip
-OPEN = [brief(21, "v1 acceptance run", state="open", reason=None), brief(33, "Wave 5", "open", None)]
+OPEN = [
+    brief(21, "v1 acceptance run", state="open", reason=None),
+    brief(33, "Wave 5", "open", None),
+]
 PULLS = [pull(101, 11), pull(102, 12), pull(103, 31), pull(104, 32), pull(105, 99),
          pull(106, 12, merged=False)]  # fmt: skip
 
@@ -115,14 +118,10 @@ def run(root, *flags, now=NOW, **kw):
 
 
 def written(fake) -> str:
-    (method, endpoint, extra), = fake.writes
+    ((method, endpoint, extra),) = fake.writes
     assert (method, endpoint) == ("PATCH", f"repos/{REPO}/issues/661")
     assert extra[0] == "-f" and extra[1].startswith("body=")
-    return extra[1][len("body="):]
-
-
-def block_of(body: str) -> str:
-    return body[body.index(conductor.PLAN_OPEN):]
+    return extra[1][len("body=") :]
 
 
 # --- answers 1 to 4: the block ----------------------------------------------------------------
