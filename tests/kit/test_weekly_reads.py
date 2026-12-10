@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 
 import metrics as metrics_mod
 import pytest
@@ -155,3 +156,18 @@ def test_the_section_budget_reads_the_same_remaining_figure(stub):
     gh = metrics_mod.Gh("example/repo")
     assert metrics_mod.hourly_room(gh) == 1234
     assert gh.calls == 0 and s.calls == ["rate_limit"]
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("name", ["metrics", "product-report"])
+def test_both_weekly_workflows_share_one_group(name):
+    """REQ-012 AC1: brief #2421 answers 1 and 8 (one group, never cancelled; the proposal of
+    ADR-0505 while it waits to be applied, the workflow once it is)."""
+    proposal = ROOT / ".agk" / "workflow-proposals" / f"{name}.yml"
+    path = proposal if proposal.is_file() else ROOT / ".github" / "workflows" / f"{name}.yml"
+    text = path.read_text(encoding="utf-8")
+    block = "\nconcurrency:\n  group: agk-weekly-reads\n  cancel-in-progress: false\n"
+    assert text.count(block) == 1, path
+    assert text.index(block) < text.index("\njobs:\n")

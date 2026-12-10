@@ -20,7 +20,8 @@ the same limit inside the window. `failure_class` read the status only in the fo
 
 1. **One at a time.** Both weekly workflows join one concurrency group, `agk-weekly-reads`, with
    `cancel-in-progress: false`, so the second waits for the first. The crons stay as SPEC-0007 and SPEC-0011 rule 15
-   set them (`Q-B26a-2`). A session never changes a workflow file, so the maintainers apply these lines (Q-2421-1).
+   set them (`Q-B26a-2`). The builder commits both whole files as proposals under `.agk/workflow-proposals/` and the
+   owner applies them with `/agk:workflow-apply <pr>` (ADR-0505 decisions 1 and 2; Q-2421-1).
 2. **A reserve for governance.** `metrics.Gh` reads `GET rate_limit` (which GitHub does not count) before its first
    call and again every `RESERVE_EVERY` (50) calls, and counts down the core `remaining` between reads. At or below
    `RESERVE` (300, `Q-B26a-1`) it makes no further call: each read is None with the class `reserved`, unknown and
@@ -43,7 +44,7 @@ failed and why. One free `rate_limit` GET per 50 calls. The goldens, read from s
 
 ## Residual
 
-- Q-2421-1 (2026-12-10): decision 1's two `concurrency:` blocks are the maintainers' to apply to
-  `.github/workflows/metrics.yml` and `.github/workflows/product-report.yml`.
+- Q-2421-1 (2026-12-10): decision 1's two workflow files wait as proposals for the owner's
+  `/agk:workflow-apply`, which moves them into `.github/workflows/` before the merge (ADR-0505 decision 4).
 - Q-B26a-1 (2026-12-10): the reserve of 300 follows the brief's recommendation; the workflow token's hourly allowance
   is `(verify)`.
