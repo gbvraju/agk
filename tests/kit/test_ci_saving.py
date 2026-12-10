@@ -158,11 +158,35 @@ def test_governance_runs_only_the_steps_that_read_the_body_when_the_description_
     assert "github.event.action != 'edited'" in steps(workflow("governance.yml"))["Secret scan"]
 
 
+def governance_or_proposal() -> str:
+    """The proposed governance workflow while a pull request carries one (ADR-0505), else the
+    workflow itself (brief #2427, ADR-0997)."""
+    proposal = ROOT / ".agk" / "workflow-proposals" / "governance.yml"
+    return proposal.read_text(encoding="utf-8") if proposal.is_file() else workflow("governance.yml")
+
+
 def test_governance_still_runs_every_step_on_a_commit():
     """Brief #216 principle: no check that runs today is lost on a commit that can change it."""
-    full = [n for n in steps(workflow("governance.yml")) if n.startswith(("check_", "reviewers"))]
-    assert len(full) == 18  # check_licence_notice: brief #1419, ADR-0596
-    assert types_of(workflow("governance.yml")) >= {"opened", "synchronize", "reopened", "edited"}
+    prefixes = ("check_", "reviewers", "front_door_")
+    full = [n for n in steps(governance_or_proposal()) if n.startswith(prefixes)]
+    # check_licence_notice: brief #1419, ADR-0596; the three front-door steps: brief #2427
+    assert len(full) == 21
+    assert types_of(governance_or_proposal()) >= {"opened", "synchronize", "reopened", "edited"}
+
+
+def test_2427_the_front_door_steps_follow_acceptance_and_skip_an_edited_description():
+    """REQ-055 AC3 (brief #2427 answer 4): three steps after check_acceptance, each skipped on an
+    edited description, the dated two passing the run's `date -u`."""
+    found = steps(governance_or_proposal())
+    names = list(found)
+    at = names.index("check_acceptance")
+    expected = ["front_door_discovery", "front_door_research", "front_door_design"]
+    assert names[at + 1 : at + 4] == expected
+    for name, sub in zip(expected, ("check-discovery", "check-research", "check-design")):
+        block = found[name]
+        assert "github.event.action != 'edited'" in block, name
+        assert f"python scripts/agk/front_door.py {sub}" in block, name
+        assert ('--date "$(date -u +%F)"' in block) == (sub != "check-discovery"), name
 
 
 def test_the_checks_that_take_the_body_are_in_the_kept_set():
