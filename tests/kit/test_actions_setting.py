@@ -23,7 +23,12 @@ from common import CheckError
 import config
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
-SPEC = next((KIT_ROOT / "docs" / "specs").glob("0032-*.md"))
+SPEC = (
+    KIT_ROOT
+    / "docs"
+    / "specs"
+    / "0032-github-events-label-each-pr-people-approve-specs-a-red-branch-stops-work.md"
+)
 AMENDMENT = KIT_ROOT / "docs" / "runs" / "proposed-spec-amendments-190.md"
 TEMPLATE = KIT_ROOT / "kit" / "templates" / "agk.toml"
 VALUES = ("full", "events", "off")
