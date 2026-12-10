@@ -111,7 +111,7 @@ class Context:
         return False
 
     def cites_standard(self, rule: str) -> bool:
-        """A heading of `docs/standards.md` or a key of `config/standards.toml` the context shows."""
+        """A heading of `docs/standards.md` or a key of `config/standards.toml` in the context."""
         heading = CITE_SECTION.fullmatch(rule.strip())
         if heading:
             name = re.escape(heading.group(1).strip())
@@ -222,7 +222,9 @@ def validate(context: Context, report: dict, axes: bool = False) -> list[str]:
     for finding in findings:
         key = finding.axis if two else None
         positions[key] = position = positions.get(key, 0) + 1
-        label = f"{finding.axis} finding {position}" if two and finding.axis else f"finding {position}"
+        label = (
+            f"{finding.axis} finding {position}" if two and finding.axis else f"finding {position}"
+        )
         if finding.number != position:
             problems.append(f"{label} field number: expected {position}")
         fields = finding.fields
@@ -243,7 +245,9 @@ def validate(context: Context, report: dict, axes: bool = False) -> list[str]:
         rule = fields.get("Rule")
         if rule and two and finding.axis == "Standards":
             if not context.cites_standard(rule):
-                problems.append(f"{label} field Rule: does not resolve to a standard in the context")
+                problems.append(
+                    f"{label} field Rule: does not resolve to a standard in the context"
+                )
         elif rule and not context.cites(rule):
             problems.append(f"{label} field Rule: does not resolve to a rule in the context")
 

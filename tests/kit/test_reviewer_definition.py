@@ -73,7 +73,7 @@ def test_ac3_reviewer_scope_stays_with_approved_text():
 
 
 def test_ac6_reviewer_reports_two_axes_the_standards_first():
-    """REQ-080 AC6 (SPEC-0073 rule 8; brief #2400): two named axes, the product's standards first."""
+    """REQ-080 AC6 (SPEC-0073 rule 8; brief #2400): two named axes, the standards first."""
     _, body = frontmatter_and_body()
     block = body.split("```", 2)[1]
     assert block.index("Standards:") < block.index("Spec:")

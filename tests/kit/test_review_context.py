@@ -416,7 +416,7 @@ def test_ac1_context_with_full_files_stays_deterministic(tmp_path):
     assert context(fx).stdout == context(fx).stdout
 
 
-# --- the Standards section (SPEC-0073 rule 8; brief #2400, ADR-0991) -------------------------------
+# --- the Standards section (SPEC-0073 rule 8; brief #2400, ADR-0991) ----------------------------
 
 
 def test_ac6_the_standards_section_comes_last_and_reads_none_yet_without_a_standard(tmp_path):
@@ -427,7 +427,7 @@ def test_ac6_the_standards_section_comes_last_and_reads_none_yet_without_a_stand
 
 
 def test_ac6_the_products_own_standards_file_is_shown_first(tmp_path):
-    """REQ-080 AC6: the product's own coding-standards file, `docs/standards.md`, is the standard."""
+    """REQ-080 AC6: the product's own coding-standards file, `docs/standards.md`, is shown."""
     fx = build("F8", tmp_path)
     (fx.repo / "docs" / "standards.md").write_text(
         "# Coding standards\n\n## Naming\n\nNames are plain words.\n", encoding="utf-8"
@@ -453,8 +453,10 @@ def test_ac6_a_standards_file_over_the_budget_is_cut_and_marked(tmp_path):
     assert re.search(r"^\[truncated: \d+ lines omitted\]$", standards, re.M)
 
 
-def test_ac6_without_the_products_file_the_chosen_stacks_entries_are_the_standard(tmp_path, monkeypatch):
-    """REQ-080 AC6: the chosen stack's `config/standards.toml` entries, one `key = value` line each."""
+def test_ac6_without_the_products_file_the_chosen_stacks_entries_are_the_standard(
+    tmp_path, monkeypatch
+):
+    """REQ-080 AC6: the chosen stack's `config/standards.toml` entries, a `key = value` each."""
     sys.path.insert(0, str(CHECKS))
     import review_context  # noqa: PLC0415 - the module under test
 

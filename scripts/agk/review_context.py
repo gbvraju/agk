@@ -357,7 +357,10 @@ def toml_lines(entries: list[dict]) -> list[str]:
     """Each entry as a `[[standards]]` table, one `key = value` line per key, in sorted order."""
     out: list[str] = []
     for entry in entries:
-        out += ["[[standards]]", *(f"{k} = {json.dumps(entry[k], sort_keys=True)}" for k in sorted(entry))]
+        out += [
+            "[[standards]]",
+            *(f"{k} = {json.dumps(entry[k], sort_keys=True)}" for k in sorted(entry)),
+        ]
     return out
 
 
@@ -429,7 +432,16 @@ def assemble(root: Path, cli_base: str | None, body: str) -> str:
     body_lines, cut_body = text_section(body, other)
     standard_lines, cut_standards = standards_section(root, other)
 
-    cuts = (cut_diff, cut_files, cut_reqs, cut_docs, cut_principles, cut_rules, cut_body, cut_standards)
+    cuts = (
+        cut_diff,
+        cut_files,
+        cut_reqs,
+        cut_docs,
+        cut_principles,
+        cut_rules,
+        cut_body,
+        cut_standards,
+    )
     truncated = any(cuts)
     out = ["# Review context", "", f"Truncated: {'yes' if truncated else 'no'}", ""]
     for title, lines in (

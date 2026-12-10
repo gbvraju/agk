@@ -222,7 +222,7 @@ def test_ac2_validator_uses_only_the_standard_library_and_no_network():
     assert names <= set(sys.stdlib_module_names) | {"common"}
 
 
-# --- two axes: the spec and the standards (SPEC-0073 rule 8; brief #2400, ADR-0991) ----------------
+# --- two axes: the spec and the standards (SPEC-0073 rule 8; brief #2400, ADR-0991) -------------
 
 AXES_CONTEXT = """# Review context
 
@@ -319,7 +319,10 @@ def test_ac6_a_standards_finding_that_cites_no_standard_is_refused(tmp_path, rul
     """REQ-080 AC6: a standards finding cites the standards file, never a spec rule or nothing."""
     proc = validate_axes(tmp_path, axes(standards=[{"rule": rule}]), AXES_CONTEXT, "--axes")
     assert proc.returncode == 1
-    assert "Standards finding 1 field Rule: does not resolve to a standard in the context" in proc.stdout
+    assert (
+        "Standards finding 1 field Rule: does not resolve to a standard in the context"
+        in proc.stdout
+    )
     assert CONTENT_MARK not in proc.stdout
 
 
@@ -335,8 +338,18 @@ def test_ac6_a_spec_finding_cannot_cite_the_standards_file(tmp_path):
 def test_ac6_a_report_missing_a_heading_is_refused_naming_it(tmp_path, missing):
     """REQ-080 AC6: a refusal names the heading, never a value."""
     keep = "Standards" if missing == "Spec" else "Spec"
-    text = axes(order=(keep,), **{keep.lower(): [
-        {"rule": "ADR-0001 decision 1" if keep == "Spec" else "docs/standards.md section Naming"}]})
+    text = axes(
+        order=(keep,),
+        **{
+            keep.lower(): [
+                {
+                    "rule": "ADR-0001 decision 1"
+                    if keep == "Spec"
+                    else "docs/standards.md section Naming"
+                }
+            ]
+        },
+    )
     proc = validate_axes(tmp_path, text, AXES_CONTEXT, "--axes")
     assert proc.returncode == 1
     assert f"FAIL review-report: axes: the '{missing}:' heading is missing" in proc.stdout
