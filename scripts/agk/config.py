@@ -100,6 +100,7 @@ from common import (
     show,
     utf8_output,
 )
+from common import _verify as verify_ref
 
 NAME = "config"
 GUARD_LISTS = ("deny_paths", "deny_commands", "allowed_hosts")
@@ -713,6 +714,82 @@ def stop_check_mode(root: Path) -> str:
         raise refused
     if value == "off" and source.get("review_mode") == "solo":
         raise refused
+    return value
+
+
+# --- which kit GitHub jobs run (brief #2410, ADR-0653, SPEC-0032 rule 15) -------------------------
+
+ACTIONS_SETTING = "actions"
+ACTIONS_VALUES = ("full", "events", "off")
+ACTIONS_VARIABLE = "AGK_ACTIONS"
+# The kit's workflows: the eight kit/manifest.json installs and the kit's own tag check.
+KIT_WORKFLOWS = (
+    "agk-brief.yml",
+    "agk-route.yml",
+    "drift-audit.yml",
+    "governance.yml",
+    "merger.yml",
+    "metrics.yml",
+    "product-report.yml",
+    "proof.yml",
+    "agk-tag.yml",
+)
+EVENTS_WORKFLOWS = ("agk-route.yml", "merger.yml")
+
+
+class ActionsSettingError(CheckError):
+    """`actions` is refused, naming the setting and the layout or mode, never a value."""
+
+
+def actions_kept(value: str) -> tuple[str, ...]:
+    """The kit workflows VALUE keeps enabled (rule 15): all, the router and merger, or none."""
+    return {"full": KIT_WORKFLOWS, "events": EVENTS_WORKFLOWS}.get(value, ())
+
+
+def _actions_source(root: Path, ref: str | None) -> dict:
+    unreadable = ActionsSettingError("agk.toml is not readable TOML (path class agk.toml)")
+    if ref is None:
+        try:
+            return config_source(root)
+        except (OSError, ValueError):
+            raise unreadable from None
+    if verify_ref(root, ref) is None:
+        raise ActionsSettingError(
+            "the commit to read agk.toml at cannot be read (path class agk.toml)"
+        )
+    text = show(root, ref, "agk.toml")
+    try:
+        return tomllib.loads(text) if text is not None else {}
+    except tomllib.TOMLDecodeError:
+        raise unreadable from None
+
+
+def actions_mode(root: Path, ref: str | None = None) -> str:
+    """The top-level `actions` of agk.toml (at REF when given, as `common.paused` reads it):
+    `full` when absent, `off` when absent in a clean-layout project (Q-1555a-1). Refused, naming
+    the setting and the layout or mode, never a value: another value; `events` or `off` unless
+    `execution = "local"`; `full` or `events` with `[kit] layout = "plugin"`; any value in personal
+    mode (`[personal] forge = "files"`), which installs no workflow."""
+    source = _actions_source(root, ref)
+    kit = source.get("kit")
+    clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
+    if ACTIONS_SETTING not in source:
+        return "off" if clean else "full"
+    value = source[ACTIONS_SETTING]
+    if not isinstance(value, str) or value not in ACTIONS_VALUES:
+        raise ActionsSettingError("actions must be one of full, events or off (setting: actions)")
+    if isinstance(source.get("personal"), dict):
+        raise ActionsSettingError(
+            "personal mode installs no workflow, so it takes no actions (setting: actions, forge)"
+        )
+    if clean and value != "off":
+        raise ActionsSettingError(
+            "a clean-layout project takes off only (setting: actions, layout)"
+        )
+    if value != "full" and source.get("execution") != "local":
+        raise ActionsSettingError(
+            "only the default value runs without local execution (setting: actions, execution)"
+        )
     return value
 
 
@@ -1346,6 +1423,7 @@ TOP_KEYS: frozenset[str] = frozenset(
         "paused",  # common.paused (ADR-0196)
         "experimental_reviewer",  # common.EXPERIMENTAL_KEY
         "execution",  # common.execution: hosted, hybrid, pool or local
+        "actions",  # config.actions_mode: full, events or off (ADR-0653)
         "governance",  # common.governance_level (SPEC-0041 rule 31)
         "project_lint_paths",  # config.project_lint_paths (ADR-0669)
         "touched_files",  # config.touched_files (ADR-0773)
