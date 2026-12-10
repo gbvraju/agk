@@ -54,7 +54,7 @@ def test_the_off_table_gives_no_cap(tmp_path):
 
 
 def test_a_full_table_still_wins_whole(tmp_path):
-    """REQ-056 AC1: answer 1, a full table replaces the defaults, with or without `enabled = true`."""
+    """REQ-056 AC1: answer 1, a full table replaces the defaults, with `enabled = true` or not."""
     for text in (tc.FULL, tc.FULL.replace("[caps]\n", "[caps]\nenabled = true\n")):
         assert config.caps_settings(tc.root_with(tmp_path, text)) == {
             "S": {"tokens": 1000, "hours": 2},

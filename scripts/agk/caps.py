@@ -7,10 +7,11 @@
 
 `conductor.py sweep` calls `over_lines`, which reads the caps of `config.caps_settings`: the
 `[caps]` table of agk.toml, the kit's default caps without it, and none (no line) for a table
-holding only `enabled = false` (amendment 316, brief #2459). For each open pull request with a line `Brief: #n` it reads the
-brief and its comments and the pull request's comments, and gives one line per cap passed,
-`OVER #<brief> <used>/<cap> tokens|hours #<pr>`, and `UNKNOWN #<brief> tokens #<pr>` when no token
-figure was reported; ` size unknown` ends the line when the brief's `Size:` cannot be read.
+holding only `enabled = false` (amendment 316, brief #2459). For each open pull request with a
+line `Brief: #n` it reads the brief and its comments and the pull request's comments, and gives
+one line per cap passed, `OVER #<brief> <used>/<cap> tokens|hours #<pr>`, and
+`UNKNOWN #<brief> tokens #<pr>` when no token figure was reported; ` size unknown` ends the line
+when the brief's `Size:` cannot be read.
 
 - The cap (rule 3): the size of the brief's one valid `Size:` line (`session.SIZE`, the parse that
   `check_brief.py` applies); a missing, repeated or unreadable line, or a brief that cannot be
