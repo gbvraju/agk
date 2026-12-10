@@ -43,7 +43,7 @@ def decide(repo, kind: str, value: str = "success", base: str = "main", head: st
 
 
 def test_a_status_only_commit_with_an_unchanged_base_and_a_full_parent_run_skips(repo, work):
-    """Brief #234 answer 5: status-only with an unchanged base (skips)."""
+    """REQ-039 (ADR-0146), brief #234 answer 5: status-only with an unchanged base (skips)."""
     repo.commit({ADR: adr("Accepted")}, "Final: ADR-0001 Proposed -> Accepted")
     assert decide(repo, "governance") == "skip"
 

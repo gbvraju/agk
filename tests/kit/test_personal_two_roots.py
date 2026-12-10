@@ -21,12 +21,15 @@ sys.path.insert(0, str(SCRIPTS))
 import common  # noqa: E402
 import personal_state as ps  # noqa: E402
 
+# A fixture marker is built from parts, so no test file holds a stray marker (brief #2441).
+REQ = "REQ-"
+
 PERSON = "demo-dev"
 RULE = "SPEC-0041 rule 16"
-MAP = """
-"REQ-101 AC1" = ["tests/test_cart.py::test_adds", "tests/test_cart.py::test_removes"]
-"REQ-101 AC2" = ["tests/test_pay.py::TestPay::test_refund"]
-"REQ-102 AC1" = ["src/shop/test_ship.py::test_label"]
+MAP = f"""
+"{REQ}101 AC1" = ["tests/test_cart.py::test_adds", "tests/test_cart.py::test_removes"]
+"{REQ}101 AC2" = ["tests/test_pay.py::TestPay::test_refund"]
+"{REQ}102 AC1" = ["src/shop/test_ship.py::test_label"]
 """
 # A value no refusal may repeat (principle 8).
 SENTINEL = "secret-looking-value.example.com"
@@ -119,7 +122,7 @@ def holding(path: Path) -> Path:
     requirements.write_text(requirements.read_text(encoding="utf-8") + REQ_101, encoding="utf-8")
     (root / "docs" / "specs" / "0001-empty-cart.md").write_text(SPEC, encoding="utf-8")
     (root / "docs" / "adr" / "0001-empty-cart.md").write_text(ADR, encoding="utf-8")
-    write_map(root, '"REQ-101 AC1" = ["tests/test_cart.py::test_empties"]\n')
+    write_map(root, f'"{REQ}101 AC1" = ["tests/test_cart.py::test_empties"]\n')
     return root
 
 
@@ -165,7 +168,7 @@ def test_a_sidecar_scans_no_test_file(tmp_path):  # REQ-048
     root = sidecar(tmp_path / "state")
     write_map(root, MAP)
     (root / "tests").mkdir()
-    (root / "tests" / "test_stray.py").write_text("# REQ-777 AC9\n", encoding="utf-8")
+    (root / "tests" / "test_stray.py").write_text(f"# {REQ}777 AC9\n", encoding="utf-8")
     assert "REQ-777" not in common.find_markers(root, ["tests"])
     assert all(m["req"] != "REQ-777" for m in common.find_ac_markers(root, ["tests"]))
 
@@ -212,16 +215,16 @@ def test_a_repository_without_the_table_reads_as_today(tmp_path):  # REQ-048
 @pytest.mark.parametrize(
     "text",
     [
-        f'"REQ-101 AC1" = [ "{SENTINEL}::t"',  # not TOML
+        f'"{REQ}101 AC1" = [ "{SENTINEL}::t"',  # not TOML
         f'"{SENTINEL}" = ["tests/test_a.py::t"]',  # a key that is not `REQ-nnn ACm`
         '"REQ-101" = ["tests/test_a.py::t"]',  # no criterion
         '"REQ-1 AC1" = ["tests/test_a.py::t"]',  # not a requirement id
-        f'"REQ-101 AC1" = "{SENTINEL}::t"',  # not a list
-        '"REQ-101 AC1" = []',  # no test id
-        '"REQ-101 AC1" = [1]',  # not a string
-        f'"REQ-101 AC1" = ["{SENTINEL}"]',  # not `path::name`
-        '"REQ-101 AC1" = ["::t"]',  # no path
-        '"REQ-101 AC1" = ["tests/test_a.py::"]',  # no name
+        f'"{REQ}101 AC1" = "{SENTINEL}::t"',  # not a list
+        f'"{REQ}101 AC1" = []',  # no test id
+        f'"{REQ}101 AC1" = [1]',  # not a string
+        f'"{REQ}101 AC1" = ["{SENTINEL}"]',  # not `path::name`
+        f'"{REQ}101 AC1" = ["::t"]',  # no path
+        f'"{REQ}101 AC1" = ["tests/test_a.py::"]',  # no name
         'REQ.AC1 = ["tests/test_a.py::t"]',  # a table, not a key
     ],
 )
@@ -238,14 +241,14 @@ def test_a_malformed_map_is_refused_naming_the_rule(tmp_path, text):  # REQ-048
 
 def test_a_map_that_is_not_text_is_refused(tmp_path):  # REQ-048
     root = sidecar(tmp_path / "state")
-    (root / "test-map.toml").write_bytes(b'"REQ-101 AC1" = ["\xff::t"]\n')
+    (root / "test-map.toml").write_bytes(f'"{REQ}101 AC1" = ['.encode() + b'"\xff::t"]\n')
     with pytest.raises(common.CheckError, match=RULE):
         common.find_markers(root, ["tests"])
 
 
 def test_a_repeated_key_is_refused_naming_the_rule(tmp_path):  # REQ-048
     root = sidecar(tmp_path / "state")
-    line = f'"REQ-101 AC1" = ["{SENTINEL}::t"]\n'
+    line = f'"{REQ}101 AC1" = ["{SENTINEL}::t"]\n'
     write_map(root, line + line)
     with pytest.raises(common.CheckError) as err:
         common.find_markers(root, ["tests"])
