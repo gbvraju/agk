@@ -23,6 +23,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
 
 import route  # noqa: E402
+from test_ready_record import posted  # noqa: E402  (brief #2456: the record comment)
 from test_route_latest import HEAD, facts, run  # noqa: E402
 
 OLD = "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"
@@ -76,7 +77,7 @@ LOCAL_LINE = f"Local evidence: {HEAD} Evidence check: agrees (conductor's run); 
 
 def test_a_report_with_matching_evidence_and_no_check_runs_is_review():
     """REQ-039: (a) local evidence stands in for the checks that never reported."""
-    assert route.decide(local([report(1, HEAD, evidence())])) == "agk:review"
+    assert route.decide(local([report(1, HEAD, evidence()), posted(2)])) == "agk:review"
 
 
 def test_a_report_without_evidence_is_never_ci_running_in_local_mode():
@@ -91,12 +92,15 @@ def test_evidence_naming_another_head_does_not_satisfy_the_checks():
     assert route.decide(local([report(1, HEAD, evidence(OLD))])) == "agk:build"
 
 
-def test_only_the_newest_report_on_the_head_counts():
-    """REQ-039: a later report without evidence replaces an earlier one with it."""
+def test_only_the_posted_record_and_the_newest_reports_failed_step_count():
+    """REQ-039: brief #2456 answer 1: an `Evidence:` line is a pointer; the posted record is the
+    proof, and a newer report's failed step still makes the head red."""
     comments = [report(1, HEAD, evidence()), report(2)]
     assert route.decide(local(comments)) == "agk:build"
-    comments = [report(1), report(2, HEAD, evidence())]
+    comments = [report(1), report(2, HEAD, evidence()), posted(3)]
     assert route.decide(local(comments)) == "agk:review"
+    failed = report(4, HEAD, "failed: step tests exited 1")
+    assert route.decide(local([*comments, failed])) == "agk:ci-red"
 
 
 def test_a_report_by_another_author_is_not_the_builders_evidence():
@@ -127,14 +131,14 @@ def test_a_reported_check_still_running_stays_ci_running():
 
 def test_c_cleared_verdict_with_evidence_check_agrees_is_merge_ready():
     """REQ-039: (c) the merger's local evidence, read as merge_cleared.py reads it."""
-    comments = [report(1, HEAD, evidence()), cleared(2, LOCAL_LINE, AGREES)]
+    comments = [report(1, HEAD, evidence()), posted(3), cleared(2, LOCAL_LINE, AGREES)]
     assert route.decide(local(comments)) == "agk:merge-ready"
 
 
 def test_d_evidence_check_differs_is_not_merge_ready():
     """REQ-039: (d) a check that differs holds the merge."""
     differs = AGREES.replace("agrees", "differs")
-    comments = [report(1, HEAD, evidence()), cleared(2, LOCAL_LINE, differs)]
+    comments = [report(1, HEAD, evidence()), posted(4), cleared(2, LOCAL_LINE, differs)]
     label = route.decide(local(comments))
     assert label != "agk:merge-ready"
     assert label == "agk:review"
@@ -144,20 +148,20 @@ def test_d_differs_answered_by_a_maintainer_is_merge_ready_as_the_merger_reads_i
     """REQ-039: the same answer that lets `merge_cleared.py` merge."""
     differs = AGREES.replace("agrees", "differs")
     answer = said(3, "maintainer", f"Maintainer answer: accept {HEAD}")
-    comments = [report(1, HEAD, evidence()), cleared(2, LOCAL_LINE, differs), answer]
+    comments = [report(1, HEAD, evidence()), posted(4), cleared(2, LOCAL_LINE, differs), answer]
     assert route.decide(local(comments)) == "agk:merge-ready"
 
 
 def test_d_an_evidence_check_of_a_stale_head_is_not_merge_ready():
     """REQ-039: (d) the check must name the current head."""
     stale = AGREES.replace(HEAD[:12], OLD[:12])
-    comments = [report(1, HEAD, evidence()), cleared(2, LOCAL_LINE, stale)]
+    comments = [report(1, HEAD, evidence()), posted(3), cleared(2, LOCAL_LINE, stale)]
     assert route.decide(local(comments)) == "agk:review"
 
 
 def test_d_a_cleared_verdict_without_the_local_evidence_line_is_not_merge_ready():
     """REQ-039: the verdict must name the local evidence it relied on."""
-    comments = [report(1, HEAD, evidence()), cleared(2, AGREES)]
+    comments = [report(1, HEAD, evidence()), posted(3), cleared(2, AGREES)]
     assert route.decide(local(comments)) == "agk:review"
 
 
@@ -225,7 +229,7 @@ def test_route_pr_in_local_mode_labels_review_from_the_evidence(stub, proj, tmp_
     stub.serve("pulls/7", {**stub.fixtures[f"repos/{REPO}/pulls/7"], "body": "Brief: #77\n"})
     stub.serve(f"commits/{HEAD}/check-runs", {"total_count": 0, "check_runs": []})
     body = f"Report: {HEAD[:7]} ready for review\n\n{evidence()}\nUsage: not shown"
-    stub.serve("issues/7/comments", [said(1, "builder", body)])
+    stub.serve("issues/7/comments", [said(1, "builder", body), posted(2)])
     stub.serve("issues", [RECORD])
     result = run_router(proj, stub, tmp_path, "workflow_dispatch", {}, "--pr", "7", "--dry-run")
     assert result.returncode == 0, result.stdout + result.stderr
@@ -349,7 +353,7 @@ def test_i_a_failed_search_falls_back_to_paging_and_labels_as_today(stub, proj, 
     stub.serve("pulls/7", {**stub.fixtures[f"repos/{REPO}/pulls/7"], "body": "Brief: #77\n"})
     stub.serve(f"commits/{HEAD}/check-runs", {"total_count": 0, "check_runs": []})
     body = f"Report: {HEAD[:7]} ready for review\n\n{evidence()}\nUsage: not shown"
-    stub.serve("issues/7/comments", [said(1, "builder", body)])
+    stub.serve("issues/7/comments", [said(1, "builder", body), posted(2)])
     stub.serve("issues", [RECORD])
     rate_limited(stub)
     result = run_router(proj, stub, tmp_path, "workflow_dispatch", {}, "--pr", "7", "--dry-run")
@@ -375,7 +379,7 @@ def test_j_ci_mode_with_no_record_issue_one_search_then_todays_labels(stub, proj
     stub.serve(f"commits/{HEAD}/check-runs", {"total_count": 0, "check_runs": []})
     stub.serve("pulls/7", {**stub.fixtures[f"repos/{REPO}/pulls/7"], "body": "Brief: #77\n"})
     body = f"Report: {HEAD[:7]} ready for review\n\n{evidence()}\nUsage: not shown"
-    stub.serve("issues/7/comments", [said(1, "builder", body)])
+    stub.serve("issues/7/comments", [said(1, "builder", body), posted(2)])
     stub.fixtures[SEARCH] = {"total_count": 0, "items": []}
     result = run_router(proj, stub, tmp_path, "workflow_dispatch", {}, "--pr", "7", "--dry-run")
     assert result.returncode == 0, result.stdout + result.stderr
@@ -415,7 +419,7 @@ def test_2199_a_green_ready_head_without_its_record_goes_back_to_its_builder():
 
 def test_2199_a_green_ready_head_with_its_record_is_review():
     """REQ-039: answer 1: the record names the head, so the conductor reviews it."""
-    assert route.decide(local([report(1, HEAD, evidence())], GREEN)) == "agk:review"
+    assert route.decide(local([report(1, HEAD, evidence()), posted(2)], GREEN)) == "agk:review"
 
 
 def test_2199_hosted_mode_is_review_as_today():
@@ -466,4 +470,4 @@ def test_2199_no_ready_form_reaches_review_without_its_record(form):
     """REQ-039: answer 5: the class stays closed: every form of `READY_REPORTS`, green checks,
     no `Evidence:` line, local mode: `agk:build`; with the record: `agk:review`."""
     assert route.decide(local([ready(1, form)], GREEN)) == "agk:build"
-    assert route.decide(local([ready(1, form, evidence())], GREEN)) == "agk:review"
+    assert route.decide(local([ready(1, form, evidence()), posted(2)], GREEN)) == "agk:review"

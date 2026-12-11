@@ -14,6 +14,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "agk"
 sys.path.insert(0, str(SCRIPTS))
 
 import route  # noqa: E402
+from test_ready_record import posted  # noqa: E402  (brief #2456)
 
 HEAD = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 
@@ -87,7 +88,8 @@ def test_1656_local_mode_a_lone_cancelled_proof_reads_the_builder_evidence():
     """REQ-039: brief #1656 answers 2 and 3 (`execution = "local"`, the case of #1654)."""
     checks = [run("proof", 10, "cancelled"), run("governance", 11)]
     local = {**facts(checks), "local": True, "required": ["proof", "governance"]}
-    assert route.decide({**local, "comments": [evidence_report()]}) == "agk:review"
+    record = posted(8)  # brief #2456: the posted record, not the report's line, is the proof
+    assert route.decide({**local, "comments": [evidence_report(), record]}) == "agk:review"
     failed = evidence_report("prepush: stopped at tests")
     assert route.decide({**local, "comments": [failed]}) == "agk:ci-red"
     assert route.decide(local) == "agk:build"  # no evidence: the builder's turn, never red

@@ -396,21 +396,48 @@ def note_label(repo: str, n: int, wanted: str | None) -> None:
 
 
 def local_proof(f: dict, head: str) -> str:
-    """`failed`, `ok` or `none`: the local evidence of the newest `Report:` that the pull request's
-    author posted on HEAD (brief #1212 answer 1)."""
+    """`failed`, `ok` or `none` for HEAD: `ready_record`, the one reading (brief #2456 answer 1)."""
+    return ready_record(f, head)
+
+
+def ready_record(f: dict, head: str) -> str:
+    """Brief #2456 answer 1 (ADR-1013), the one reading of "this head has its evidence record" for
+    the router, the review queue and the stop hook: `failed` when the newest `Report:` of the pull
+    request's author on HEAD names a failed step; `ok` when a comment by that author or an
+    `agent_apps` app holds `Evidence record: <HEAD> <sha256>` and a fenced record of that digest
+    for exactly HEAD (`evidence.py post`'s form), or the conductor's own record of HEAD (a
+    `Report:` by a verdict author with an agreeing `Local evidence:` line, `conductor.py
+    reprove`); else `none`. An `Evidence:` line in a report is a pointer, never the proof."""
+    import evidence  # read only here: the record comment's one form (brief #2329)
+
     me = str(f.get("author") or "").lstrip("@").lower()
+    comments = [c for c in f.get("comments") or [] if isinstance(c, dict)]
     newest = None
-    for c in f.get("comments") or []:
+    for c in comments:
         match = REPORT_HEAD.match(first_line(c))
         if match and me and login_of(c) == me and head.startswith(match.group(1)):
             newest = c
-    if newest is None:
-        return "none"
-    lines = [x.strip() for x in str(newest.get("body") or "").splitlines()]
+    lines = [x.strip() for x in str((newest or {}).get("body") or "").splitlines()]
     if any(x.startswith(FAILED_STEP) for x in lines):
         return "failed"
-    named = any((m := EVIDENCE_LINE.match(x)) and m.group(1) == head[:12] for x in lines)
-    return "ok" if named and len(head) >= 12 else "none"
+    apps = {str(a).lower() for a in f.get("agent_apps") or ()}
+    authors = {str(a).lstrip("@").lower() for a in f.get("authors") or ()}
+    agrees = f"Local evidence: {head} Evidence check: agrees"
+    for c in comments:
+        body = str(c.get("body") or "")
+        first = evidence.RECORD_FIRST.fullmatch(first_line(c))
+        if first and first.group(1) == head and evidence.trusted(c, me, apps):
+            data = evidence.block_of(body, first.group(2))
+            try:
+                if data is not None and evidence.parse(data)[0].get("head") == head:
+                    return "ok"
+            except evidence.Usage:
+                continue
+        mine = REPORT_HEAD.match(first_line(c))
+        if mine and head.startswith(mine.group(1)) and login_of(c) in authors:
+            if any(x.strip().startswith(agrees) for x in body.splitlines()):
+                return "ok"
+    return "none"
 
 
 def deferred_scan(f: dict) -> bool:
