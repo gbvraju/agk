@@ -296,6 +296,32 @@ def test_no_tracked_toml_or_template_carries_a_provider_list():
     assert config.model_providers(KIT) == {}
 
 
+# --- the one next-provider function (brief #2433 answer 1, SPEC-0053 build (c)) -------------
+
+
+def test_next_provider_walks_one_tiers_list_in_order(tmp_path):
+    """REQ-060 AC3: rule 4, the first label, the one after a label, and None after the last."""
+    root = project(tmp_path, LISTS)
+    assert config.next_provider(root, "strongest", None) == ALPHA
+    assert config.next_provider(root, "strongest", ALPHA) == BETA
+    assert config.next_provider(root, "strongest", BETA) is None
+    assert config.next_provider(root, "mid", GAMMA) is None
+    assert config.next_provider(root, "fast", None) is None
+    assert config.next_provider(root, "fast", ALPHA) is None  # no list: none left, not a refusal
+
+
+@pytest.mark.parametrize("option", ["--after", "--fallback"])
+def test_next_provider_refuses_a_label_of_another_tier_naming_the_option(tmp_path, option):
+    """REQ-060 AC4: rules 4 and 8, a label outside the tier's list is refused, never the value."""
+    root = project(tmp_path, LISTS)
+    for label in (GAMMA, ODD):
+        with pytest.raises(config.ProviderRefused) as caught:
+            config.next_provider(root, "strongest", label, option)
+        assert str(caught.value).endswith(f"(option: {option})")
+        assert label not in str(caught.value)
+    assert issubclass(config.ProviderRefused, config.CheckError)
+
+
 # --- rule 4 as amendment 165 proposes: the brief's own new ADR (brief #1099, ADR-0470) ---------
 
 OWN_PROTECTED = ["config/", "scripts/agk/", "agk.toml", "tests/kit/", "tests/kit_dev/", "kit/"]
