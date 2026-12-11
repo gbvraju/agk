@@ -780,6 +780,9 @@ def draft(root: Path, slug: str, layers_file: Path | None = None) -> tuple[int, 
         return 2, [f"refused: {line}" for line in exc.problems]
     record = (root / front_door.RESEARCH / f"{slug}.md").read_text(encoding="utf-8")
     sources = [ln for ln in record.splitlines() if ln.startswith("- Source:")]
+    # brief #2451 answer 4 (ADR-1021): both source forms; only file sources says the person's no
+    if sources and not any(front_door.WEB.match(ln) for ln in sources):
+        sources.append("- the project's requirements only (the person declined a web search)")
     text = "\n".join([
         f"# ADR-{number:04d}: The project's work type {slug}, drafted on the default playbook", "",
         "- Status: Proposed", f"- Date: {datetime.now(UTC):%Y-%m-%d}", "- Deciders: maintainers",

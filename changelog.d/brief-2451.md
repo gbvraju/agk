@@ -1,0 +1,1 @@
+- Research record: an option may cite the project's own `docs/requirements.md` or a `docs/discovery/<slug>.md` as `- Source: <path> (read YYYY-MM-DD)`; a record of file sources only holds `- Search: declined`, and the steward's no-search draft lists them (brief #2451, ADR-1021, amendment 325)

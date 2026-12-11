@@ -798,6 +798,7 @@ tests = ["tests/kit/test_forge.py"]
 [[testing.map]]
 code = "scripts/agk/front_door.py"
 tests = [
+  "tests/kit/test_research_file_source.py",
   "tests/kit/test_front_door_detect.py", "tests/kit/test_parts_harvest.py",
   "tests/kit/test_front_door_entry.py", "tests/kit/test_layers_draft.py",
   "tests/kit/test_front_door_derive.py", "tests/kit/test_front_door_quality.py",
@@ -1613,6 +1614,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_research_file_source.py",
   "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_solution_record.py",
   "tests/kit/test_owner_ask_citation.py",
