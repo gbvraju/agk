@@ -1,0 +1,1 @@
+- Governance: every governance run (make, the stop hook, the clean-layout gate and, once the owner applies the proposal, the workflow) runs `front_door.py check-discovery`, `check-research` and `check-design` with the run's UTC date, so a malformed or stale front-door file fails before merge; a project with none passes unchanged (brief #2427)

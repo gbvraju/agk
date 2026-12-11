@@ -334,3 +334,70 @@ def test_req078_kit_file_writes_nothing(tmp_path):
     before = sorted(p for p in tmp_path.rglob("*") if ".git" not in p.parts)
     kit_root.kit_file(root, "docs/adr/TEMPLATE.md", {"CLAUDE_PLUGIN_ROOT": str(plug)})
     assert sorted(p for p in tmp_path.rglob("*") if ".git" not in p.parts) == before
+
+
+# --- the front door's file checks in the plugin gate (brief #2427, ADR-0997) ---------------------
+
+
+def full_plugin(tmp: Path) -> Path:
+    """A stub plugin holding this kit's scripts and its real map: every check of the map is a stub
+    that passes, except the front door's, which run as they are."""
+    root = plugin(tmp)
+    scripts = root / "scripts" / "agk"
+    shutil.rmtree(scripts)
+    shutil.copytree(KIT, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    import governance_map
+
+    for _name, command in governance_map.CHECKS:
+        if Path(command[0]).name != "front_door.py":
+            (scripts / Path(command[0]).name).write_text("import sys\nsys.exit(0)\n")
+    return root
+
+
+def stale_cited_record(root: Path) -> None:
+    import datetime
+
+    old = (datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=400)).isoformat()
+    rows = [f"| {c} | invented | invented |" for c in (
+        "capability fit", "cost", "licence", "data handling and residency", "maturity",
+        "integration effort", "lock-in",
+    )]
+    record = "\n".join(
+        ["# Research: Orders are lost", ""]
+        + [f"## Option: Queue {n}\n\n- Source: https://{n}.example.com/docs (accessed {old})\n"
+           for n in ("alpha", "beta")]
+        + ["## Criteria", "", "| Criterion | Queue alpha | Queue beta |", "| --- | --- | --- |"]
+        + rows
+        + ["", "## Recommendation", "", "Queue alpha (proposal).", ""]
+    )
+    (root / "docs" / "research").mkdir(parents=True)
+    (root / "docs" / "research" / "orders-are-lost.md").write_text(record, encoding="utf-8")
+    (root / "docs" / "design" / "architecture").mkdir(parents=True)
+    (root / "docs" / "design" / "prototype" / "v1").mkdir(parents=True)
+    (root / "docs" / "design" / "architecture" / "orders-are-lost.md").write_text(
+        "# Architecture: Orders are lost\n\nResearch: docs/research/orders-are-lost.md\n\n"
+        "```text\nbrowser -> shop api -> queue -> worker\n```\n",
+        encoding="utf-8",
+    )
+
+
+def test_2427_a_clean_project_without_front_door_files_passes_the_gate(tmp_path):
+    """REQ-055 AC3 (brief #2427 answers 2 and 7): the plugin gate runs the three front-door checks,
+    the dated two with the run's UTC date, and a project with none of their folders passes."""
+    root, plug = project(tmp_path, CLEAN), full_plugin(tmp_path)
+    out = resolve(root, plug, "governance")
+    assert out.returncode == 0, out.stdout + out.stderr
+    for line in ("no discovery document", "no research record", "no design"):
+        assert f"ok front-door: {line}" in out.stdout
+    assert "{date}" not in out.stdout and "check-research --date 20" in out.stdout
+
+
+def test_2427_a_stale_cited_record_fails_the_gate_naming_the_rule_and_the_file(tmp_path):
+    """REQ-055 AC3 (brief #2427 Measured): a record cited by a design and read 400 days before the
+    run's date fails the plugin gate naming SPEC-0048 rule 6 and the file."""
+    root, plug = project(tmp_path, CLEAN), full_plugin(tmp_path)
+    stale_cited_record(root)
+    out = resolve(root, plug, "governance")
+    assert out.returncode != 0
+    said = out.stdout + out.stderr
+    assert "rule 6: docs/research/orders-are-lost.md" in said and "example.com" not in said

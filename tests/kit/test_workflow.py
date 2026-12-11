@@ -9,6 +9,19 @@ import tomllib
 from pathlib import Path
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "governance.yml"
+# A pull request that proposes the workflow (ADR-0505) is checked on its proposal (brief #2427).
+PROPOSAL = WORKFLOW.parents[2] / ".agk" / "workflow-proposals" / "governance.yml"
+# The front door's checks: one step each, named by subcommand (brief #2427, ADR-0997).
+FRONT_DOOR = {
+    "check-discovery": "front_door_discovery",
+    "check-research": "front_door_research",
+    "check-design": "front_door_design",
+}
+CHECK_STEPS = ("check_", "reviewers", "front_door_")
+
+
+def governance_text() -> str:
+    return (PROPOSAL if PROPOSAL.is_file() else WORKFLOW).read_text(encoding="utf-8")
 
 
 def test_ac2_pr_workflow_reruns_on_body_edit():
@@ -62,15 +75,21 @@ def step_blocks(text: str) -> dict[str, str]:
 
 def test_ac2_governance_is_one_step_per_check_named_by_its_check_id():
     """REQ-012 AC1 (SPEC-0007 rule 13): the steps equal the commands of agk-governance, in order."""
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = governance_text()
     mk = (WORKFLOW.parents[2] / "agk.mk").read_text(encoding="utf-8")
     recipe = mk.split("agk-governance:\n", 1)[1].split("\n\n", 1)[0]
-    commands = [ln.strip().removeprefix("$(PY) ") for ln in recipe.splitlines()]
+    commands = [
+        ln.strip().removeprefix("$(PY) ").replace("$$(date -u +%F)", '"$(date -u +%F)"')
+        for ln in recipe.splitlines()
+    ]
     blocks = step_blocks(text)
     names = list(blocks)
     for command in commands:
         script, _, flag = command.removeprefix("scripts/agk/").partition(".py")
-        check_id = script if script.startswith("check_") else f"reviewers{flag}"
+        if script == "front_door":
+            check_id = FRONT_DOOR[flag.split()[0]]
+        else:
+            check_id = script if script.startswith("check_") else f"reviewers{flag}"
         assert check_id in blocks, check_id
         block = blocks[check_id]
         # brief #1166 (ADR-0496): a `run: |` step may choose the command's options by event; each
@@ -80,17 +99,18 @@ def test_ac2_governance_is_one_step_per_check_named_by_its_check_id():
         assert f"run: python {command}" in block or (
             branches and all(ln.startswith(f"python {command}") for ln in branches)
         ), check_id
-    ids = [n for n in names if n.startswith(("check_", "reviewers"))]
-    assert len(ids) == len(commands) == 18  # check_licence_notice: brief #1419, ADR-0596
+    ids = [n for n in names if n.startswith(CHECK_STEPS)]
+    # check_licence_notice: brief #1419, ADR-0596; the three front-door steps: brief #2427
+    assert len(ids) == len(commands) == 21
     assert names.index(ids[0]) < names.index("PR body shape")
     assert "Governance checks" not in names
 
 
 def test_ac2_every_check_step_runs_unless_cancelled():
     """REQ-012 AC1 (SPEC-0007 rule 13): each failure shows on its own step; the job still fails."""
-    text = WORKFLOW.read_text(encoding="utf-8")
-    checks = {n: b for n, b in step_blocks(text).items() if n.startswith(("check_", "reviewers"))}
-    assert len(checks) == 18
+    text = governance_text()
+    checks = {n: b for n, b in step_blocks(text).items() if n.startswith(CHECK_STEPS)}
+    assert len(checks) == 21  # the three front-door steps: brief #2427
     for name, block in checks.items():
         # brief #216: on an edited description only the steps that read the body run
         assert re.search(

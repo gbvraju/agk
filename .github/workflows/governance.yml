@@ -300,6 +300,15 @@ jobs:
       - name: check_acceptance
         if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
         run: python scripts/agk/check_acceptance.py
+      - name: front_door_discovery
+        if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
+        run: python scripts/agk/front_door.py check-discovery
+      - name: front_door_research
+        if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
+        run: python scripts/agk/front_door.py check-research --date "$(date -u +%F)"
+      - name: front_door_design
+        if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
+        run: python scripts/agk/front_door.py check-design --date "$(date -u +%F)"
       - name: reviewers --check
         if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
         run: python scripts/agk/reviewers.py --check
