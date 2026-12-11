@@ -22,6 +22,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "agk-
 sys.path.insert(0, str(SCRIPTS))
 
 import route  # noqa: E402
+from test_ready_record import posted  # noqa: E402  (brief #2456)
 
 REPO = "acme/widgets"
 HEAD = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
@@ -935,7 +936,8 @@ def test_1568_local_execution_labels_a_ci_fix_head_in_the_conductors_pass():
     (ADR-0909): without one the head goes back to its builder."""
     record = f"Evidence: prepush schema 1, head {HEAD[:12]}, 6 steps ok, record abcdefabcdef"
     fixed = said(4, "builder", f"Report: {HEAD[:7]} CI fix\n\n{record}\nUsage: not shown")
-    assert route.decide(facts(body=CI_FIX_BODY, comments=[fixed], local=True)) == "agk:review"
+    found = [fixed, posted(5)]  # brief #2456: the posted record comment
+    assert route.decide(facts(body=CI_FIX_BODY, comments=found, local=True)) == "agk:review"
     assert route.decide(facts(body=CI_FIX_BODY, comments=[ci_fix()], local=True)) == "agk:build"
 
 
@@ -945,4 +947,3 @@ def test_1568_personal_mode_reads_no_label_and_no_report_form():
         text = (SCRIPTS / name).read_text(encoding="utf-8")
         assert "agk:review" not in text and "agk:build" not in text, name
         assert "READY_REPORTS" not in text and "CI fix" not in text, name
-

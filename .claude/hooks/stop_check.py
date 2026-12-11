@@ -29,6 +29,10 @@ the main folder is off the default branch or holds untracked files outside the i
 hook first prints one line `main folder: on <branch>, <n> untracked; switch back with git checkout
 <default branch>` on standard error, information only: what the hook decides is unchanged.
 
+Brief #2456 (ADR-1013): in local mode, after a green governance run, when the author's ready
+`Report:` names the checkout's HEAD and `route.ready_record` finds no record of it, the hook blocks
+once asking for `evidence.py post`; with `stop_hook_active` it allows the stop.
+
 Brief #2427 (ADR-0997): a command of the map with the argument `{date}` (the front door's dated
 checks) runs with the UTC date of the run in its place, read once here; the check reads no clock.
 """
@@ -83,8 +87,31 @@ def origin_repo(url: str) -> tuple[str, str] | None:
     return parts[-2], parts[-1]
 
 
-def pull_request_body(root: str) -> str | None:
-    """The body of the open pull request whose head is the current branch, or None."""
+def gh_get(root: str, endpoint: str):
+    """One `gh api` GET of ENDPOINT, parsed; None when it fails or times out."""
+    try:
+        proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell, a GET
+            ["gh", "api", endpoint],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=GH_TIMEOUT_SECONDS,
+        )
+        return json.loads(proc.stdout) if proc.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, ValueError):
+        return None
+
+
+OPEN_PULL: dict[str, tuple[str, dict] | None] = {}  # root -> (owner/repo, the pull request)
+
+
+def open_pull(root: str) -> tuple[str, dict] | None:
+    """(owner/repo, the open pull request whose head is the current branch), read with one GET per
+    run and reused (brief #2456 answer 5); None when there is none or it cannot be read."""
+    if root in OPEN_PULL:
+        return OPEN_PULL[root]
+    OPEN_PULL[root] = None
     branch = git_out(root, "symbolic-ref", "--short", "-q", "HEAD")
     url = git_out(root, "remote", "get-url", "origin")
     found = origin_repo(url) if url else None
@@ -92,22 +119,61 @@ def pull_request_body(root: str) -> str | None:
         return None
     owner, repo = found
     route = f"repos/{owner}/{repo}/pulls?head={quote(owner)}:{quote(branch, safe='/')}&state=open"
-    try:
-        proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell, a GET
-            ["gh", "api", route],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=GH_TIMEOUT_SECONDS,
-        )
-        pulls = json.loads(proc.stdout) if proc.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, ValueError):
-        return None
-    if not isinstance(pulls, list) or not pulls or not isinstance(pulls[0], dict):
-        return None
-    body = pulls[0].get("body")
+    pulls = gh_get(root, route)
+    if isinstance(pulls, list) and pulls and isinstance(pulls[0], dict):
+        OPEN_PULL[root] = (f"{owner}/{repo}", pulls[0])
+    return OPEN_PULL[root]
+
+
+def pull_request_body(root: str) -> str | None:
+    """The body of the open pull request whose head is the current branch, or None."""
+    found = open_pull(root)
+    body = found[1].get("body") if found else None
     return body if isinstance(body, str) else None
+
+
+def record_ask(root: str) -> str | None:
+    """Brief #2456 answer 5 (ADR-1013): in local mode outside personal mode, the block reason when
+    the author's ready `Report:` names the checkout's HEAD and `route.ready_record` finds no record
+    of it; else None. A read that fails prints one line naming it and never blocks."""
+    try:
+        import common
+        import reviewers
+        import route
+
+        if isinstance(common.config_source(Path(root)).get("personal"), dict):
+            return None
+        found = open_pull(root)
+        head = git_out(root, "rev-parse", "HEAD")
+        if found is None or head is None or not route.record_open(found[0], Path(root)):
+            return None
+        slug, pull = found
+        number = pull.get("number")
+        comments: list = []
+        for page in range(1, 11):
+            items = gh_get(root, f"repos/{slug}/issues/{number}/comments?per_page=100&page={page}")
+            if not isinstance(items, list):
+                print("stop check: the pull request's comments cannot be read", file=sys.stderr)
+                return None
+            comments += items
+            if len(items) < 100:
+                break
+        f = {
+            "head": head,
+            "comments": comments,
+            "author": str((pull.get("user") or {}).get("login") or ""),
+            "agent_apps": common.agent_apps(Path(root)),
+            "authors": reviewers.verdict_authors(Path(root)),
+        }
+        if not route.reported(f, head) or route.ready_record(f, head) != "none":
+            return None
+    except Exception:  # noqa: BLE001 - a read that fails never blocks the stop
+        print("stop check: the evidence record cannot be read", file=sys.stderr)
+        return None
+    return (
+        "stop check: post the evidence record of this head: python3 scripts/agk/evidence.py"
+        f" post --pr {number} --head {head} (session rule 30)"
+    )
 
 
 def body_file(root: str) -> str | None:
@@ -270,7 +336,8 @@ def main() -> int:
         line = f"stop check: {count} checks for {changed} changed files, {seconds}"
     print(line, file=sys.stderr)
     if code == 0:
-        return 0
+        ask = record_ask(root)  # brief #2456 answer 5: after a green governance run
+        return block(ask) if ask else 0
     tail = "\n".join(output.splitlines()[-TAIL_LINES:])
     return block(f"{line}\n`{failed}` is red. Fix it before stopping.\n{tail}")
 
