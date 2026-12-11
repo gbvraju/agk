@@ -5,7 +5,7 @@
 """A requirement's status follows its evidence (brief #668, ADR-0321, proposed spec amendments 133
 to SPEC-0010).
 
-    python3 scripts/agk/req_status.py report [--json] [--req REQ-nnn ...] [ROOT]
+    python3 scripts/agk/req_status.py report [--json] [--req REQ-nnn ...] [--save] [ROOT]
     python3 scripts/agk/req_status.py apply [--req REQ-nnn ...] [ROOT]
 
 The proof of a requirement is what SPEC-0010 rule 1 says it is: for every criterion `ACn` of its
@@ -30,6 +30,12 @@ from the commit in the work tree, so that its edit is the only change. A `done` 
 is flagged and never edited. `apply` is run in the one pull request the conductor opens for it,
 never by a builder in a feature pull request.
 
+`report --save` (brief #2428, ADR-0999, SPEC-0010 rule 28) also writes, after its lines, one JSON
+file `<git dir>/agk/req-status.json`, never tracked: the UTC time, the HEAD it ran on, the ids of
+each outcome (`to-done`, `proof-fails`, `unknown`, `no-proof`) and the failing files of each
+`done` whose proof fails. It edits no tracked file. It is for a whole run only: `--req` and `apply`
+refuse it. The supervisor's pass starts it; `conductor.py sweep` reads the file.
+
 Exit 0 when no `done` proof fails and none is unknown; 1 on any `done but proof fails`; 4 when a
 proof is unknown and none fails; 2 usage; 3 I/O or a refused setting. The output of the test runs
 is never printed or stored.
@@ -40,6 +46,7 @@ from __future__ import annotations
 import json
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -58,7 +65,9 @@ from proof import area_command, execute, is_test_file
 
 NAME = "req-status"
 PATH = "docs/requirements.md"
-USAGE = "usage: req_status.py report|apply [--json] [--req REQ-nnn ...] [ROOT]"
+USAGE = "usage: req_status.py report|apply [--json] [--req REQ-nnn ...] [--save] [ROOT]"
+SAVE_NAME = "req-status.json"  # in `<git dir>/agk/`, beside the conductor's lease mark
+OUTCOMES = ("to-done", "proof-fails", "unknown", "no-proof")
 PASS, FAIL, TIMEOUT = "pass", "fail", "timeout"
 
 
@@ -69,13 +78,15 @@ class Usage(Exception):
 def parse_args(argv: list[str]) -> dict:
     if not argv or argv[0] not in ("report", "apply"):
         raise Usage(USAGE)
-    opts: dict = {"command": argv[0], "json": False, "req": [], "root": None}
+    opts: dict = {"command": argv[0], "json": False, "req": [], "root": None, "save": False}
     args = argv[1:]
     i = 0
     while i < len(args):
         arg = args[i]
         if arg == "--json" and opts["command"] == "report":
             opts["json"] = True
+        elif arg == "--save" and opts["command"] == "report":
+            opts["save"] = True
         elif arg == "--req":
             if i + 1 >= len(args) or args[i + 1].startswith("-"):
                 raise Usage("--req needs a requirement id")
@@ -86,6 +97,8 @@ def parse_args(argv: list[str]) -> dict:
         else:
             opts["root"] = arg
         i += 1
+    if opts["save"] and opts["req"]:
+        raise Usage("--save is for a whole report, not with --req")
     return opts
 
 
@@ -229,6 +242,32 @@ def edit(root: Path, ids: set[str]) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
+def git_line(root: Path, *args: str) -> str:
+    proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8"
+    )  # fmt: skip
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise CheckError("git cannot be read (path class: docs/requirements.md)")
+    return proc.stdout.strip()
+
+
+def save(root: Path, found: list[dict]) -> Path:
+    """Brief #2428 answer 1: the run's time, HEAD and ids per outcome, in the git directory."""
+    found_dir = Path(git_line(root, "rev-parse", "--git-dir"))
+    folder = (found_dir if found_dir.is_absolute() else root / found_dir) / "agk"
+    data: dict = {
+        "time": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "head": git_line(root, "rev-parse", "HEAD"),
+    }
+    for kind in OUTCOMES:
+        data[kind] = [e["id"] for e in found if e["outcome"] == kind]
+    data["failing"] = {e["id"]: e["failing"] for e in found if e["outcome"] == "proof-fails"}
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / SAVE_NAME
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -240,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"apply needs {PATH} unchanged in the work tree (path class: docs/requirements.md)"
             )
         found, total = evaluate(root, opts["req"])
+        if opts["save"]:
+            save(root, found)
     except Usage as exc:
         print(f"{NAME}: {exc}", file=sys.stderr)
         return 2

@@ -288,7 +288,10 @@ def test_ac4_report_save_writes_the_head_and_the_ids_per_outcome_and_no_tracked_
         requirement("@010", "planned")
         + requirement("@011", "done")
         + requirement("@012", "planned", "no criteria here"),
-        {"tests/test_a.py": "# @010 AC1\n# @010 AC2\n", "tests/test_b.py": "# @011 AC1\n# @011 AC2\nBROKEN\n"},
+        {
+            "tests/test_a.py": "# @010 AC1\n# @010 AC2\n",
+            "tests/test_b.py": "# @011 AC1\n# @011 AC2\nBROKEN\n",
+        },
     )
     proc = report(repo, "--save")
     assert proc.returncode == 1, shown(proc)

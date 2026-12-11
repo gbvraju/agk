@@ -1387,7 +1387,9 @@ import json  # noqa: E402
 import os  # noqa: E402
 from datetime import UTC  # noqa: E402
 
-PROOF_AREA = '[proof.t]\ndirs = ["tests"]\npatterns = ["test_*.py"]\ncommand = "python3 -c 0"\n'
+PROOF_AREA = (
+    '[proof.t]\ndirs = ["tests"]\npatterns = ["test_*.py"]\ncommand = "python3 run.py {files}"\n'
+)
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
 
 

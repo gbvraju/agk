@@ -283,11 +283,11 @@ def test_req072_steward_hands_follows_review_mode_and_refuses_another_value(tmp_
 )  # fmt: skip
 def test_req003_status_hours_is_a_whole_number_from_0_to_720(text, want, tmp_path):
     """REQ-003 AC4: brief #2428 answer 7 (ADR-0999): `[flow] status_hours`, 24 when unset, 0 off."""
-    from config import KIT_SETTINGS, status_hours
+    from config import KIT_SETTINGS, TABLE_KEYS, status_hours
 
     (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
     assert status_hours(tmp_path) == want
-    assert "status_hours" in KIT_SETTINGS
+    assert "status_hours" in TABLE_KEYS["flow"] and "flow" in KIT_SETTINGS  # a known key
 
 
 @pytest.mark.parametrize("value", ["true", "-1", "1.5", '"24"', "721", "[24]"])

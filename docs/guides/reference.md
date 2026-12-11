@@ -1293,7 +1293,7 @@ bytes, and nothing reads the file yet. It reads git and files only and runs no t
 
 ## Requirement status
 
-    python3 scripts/agk/req_status.py report [--json] [--req REQ-nnn ...] [ROOT]
+    python3 scripts/agk/req_status.py report [--json] [--req REQ-nnn ...] [--save] [ROOT]
     python3 scripts/agk/req_status.py apply [--req REQ-nnn ...] [ROOT]
 
 `report` prints each requirement whose status disagrees with its proof: `REQ-nnn planned -> done (proof: <n> tests pass)`,
@@ -1304,6 +1304,12 @@ It runs every proving test file once, so a whole report is a heavy step. `apply`
 `-> done` requirements to `done`, in the one pull request the conductor opens for it. Exit 1 on a `done` whose proof
 fails, 4 on an unknown proof. See [existing-codebase.md](existing-codebase.md#step-4-tell-the-proof-check-how-to-run-your-tests)
 and ADR-0321.
+
+`report --save` also writes `<git dir>/agk/req-status.json` (never tracked): the time, the HEAD it ran on and the ids of
+each outcome. The supervisor's pass (`conductor.py watchdog --pass`) starts it in the background under the heavy lock on
+each new default-branch tip, at most once every `[flow] status_hours` (24 when unset, 0 off, up to 720), and
+`conductor.py sweep` reads it: `STATUS-DUE:` with the `apply` command, `NEEDS-YOU:` for a `done` whose proof fails, and
+`STATUS-CHECK due` when no run is newer than the setting. SPEC-0010 rule 28, ADR-0999.
 
 ## Scanning the whole history once
 

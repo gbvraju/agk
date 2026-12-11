@@ -726,6 +726,33 @@ def brief_practice_fails_from(root: Path) -> date | None:
     raise refused
 
 
+# --- how often requirement statuses follow their proof (brief #2428, ADR-0999) -----------------
+
+STATUS_HOURS = 24
+STATUS_HOURS_MAX = 720
+
+
+class StatusHoursSettingError(CheckError):
+    """`[flow] status_hours` is refused, naming the setting and never the value."""
+
+
+def status_hours(root: Path) -> int:
+    """The least hours between two `req_status.py report --save` runs of the supervisor's pass
+    (SPEC-0010 rule 28): 24 when unset, 0 off, a whole number up to 720."""
+    refused = StatusHoursSettingError(
+        f"[flow] status_hours must be a whole number from 0 to {STATUS_HOURS_MAX} "
+        "(setting: flow.status_hours)"
+    )
+    try:
+        flow = config_source(root).get("flow", {})
+    except (OSError, ValueError):
+        raise refused from None
+    value = flow.get("status_hours", STATUS_HOURS) if isinstance(flow, dict) else STATUS_HOURS
+    if type(value) is not int or not 0 <= value <= STATUS_HOURS_MAX:
+        raise refused
+    return value
+
+
 # --- the stop hook's mode (brief #1254, ADR-0531) -------------------------------------------------
 
 STOP_CHECK_MODES = ("changed", "full", "off")
@@ -1389,6 +1416,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "stale_commits",
             "stall_hours",
             "stall_minutes",
+            "status_hours",
             "stop_check",
             "summary_lines",
             "wake_minutes",
