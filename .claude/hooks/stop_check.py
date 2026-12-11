@@ -28,6 +28,9 @@ Brief #1301 (ADR-0551): in a clone that several sessions share (`common.clone_sh
 the main folder is off the default branch or holds untracked files outside the ignored paths, the
 hook first prints one line `main folder: on <branch>, <n> untracked; switch back with git checkout
 <default branch>` on standard error, information only: what the hook decides is unchanged.
+
+Brief #2427 (ADR-0997): a command of the map with the argument `{date}` (the front door's dated
+checks) runs with the UTC date of the run in its place, read once here; the check reads no clock.
 """
 
 from __future__ import annotations
@@ -182,8 +185,11 @@ def run_commands(root: str, env: dict, commands: list[tuple[str, ...]] | None):
         )
         failed = " ".join(gate if gate == MAKE_GATE else gate[-2:])
         return proc.returncode, proc.stdout + proc.stderr, failed
+    import governance_map  # read by `selection`, which gave these commands
+
+    today = governance_map.today_utc()  # one date per run: the check never reads a clock (ADR-0997)
     deadline = time.monotonic() + TIMEOUT_SECONDS
-    for argv in commands:
+    for argv in (governance_map.argv(c, today) for c in commands):
         left = max(1.0, deadline - time.monotonic())
         proc = subprocess.run(  # nosec B603 - fixed argument list from the map, no shell
             [sys.executable, *argv],
