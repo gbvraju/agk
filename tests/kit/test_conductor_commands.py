@@ -1378,3 +1378,173 @@ def test_2418_a_problem_that_is_also_a_brief_gets_its_line_and_no_builder_offer(
     item["labels"].append({"name": "agk-brief"})
     lines = problem_sweep(proj, stub, [], item)
     assert lines[0].startswith("PROBLEM #12 orders-are-lost: phase 2 discovery")
+
+
+# --- brief #2428 (ADR-0999, SPEC-0010 rule 28): statuses follow their proof on a schedule ---------
+
+import inspect  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+from datetime import UTC  # noqa: E402
+
+PROOF_AREA = '[proof.t]\ndirs = ["tests"]\npatterns = ["test_*.py"]\ncommand = "python3 -c 0"\n'
+NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
+
+
+def status_repo(repo, flow: str = "", extra: str = "") -> str:
+    """A repository on its default-branch tip with a `[proof]` table; the tip's sha."""
+    toml = f'default_branch = "main"\n{extra}[flow]\n{flow}\n{PROOF_AREA}'
+    repo.commit({"agk.toml": toml, "notes.txt": "one\n"})
+    tip = repo.git("rev-parse", "HEAD").strip()
+    repo.git("update-ref", "refs/remotes/origin/main", tip)
+    return tip
+
+
+def save_status(repo, head: str, hours_ago: float = 1, **outcomes) -> None:
+    base = repo.root / repo.git("rev-parse", "--git-dir").strip() / "agk"
+    base.mkdir(parents=True, exist_ok=True)
+    data = {"time": (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "head": head, "to-done": [], "proof-fails": [], "unknown": [], "no-proof": [],
+            "failing": {}}  # fmt: skip
+    data.update({k.replace("_", "-"): v for k, v in outcomes.items()})
+    (base / "req-status.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def status_pass(repo, state: dict, swept: str = "", capsys=None) -> tuple[list, str]:
+    started: list = []
+
+    def start(root):
+        started.append(root)
+        return os.getpid()  # alive while the test runs
+
+    conductor.pass_status(repo.root, state, swept, NOW, start)
+    out = capsys.readouterr().out if capsys else ""
+    return started, out
+
+
+def test_2428_the_pass_starts_one_status_run_per_new_tip(repo, capsys):
+    """REQ-003 AC4: brief #2428 answer 2: started once, detached, never waited on."""
+    tip = status_repo(repo)
+    state: dict = {}
+    started, out = status_pass(repo, state, capsys=capsys)
+    assert len(started) == 1
+    assert out == f"watchdog: status: started on {tip[:7]}\n"
+    assert state["status_run"]["tip"] == tip
+    started, out = status_pass(repo, state, capsys=capsys)  # the run still lives
+    assert started == [] and out == "watchdog: status: a status run still lives\n"
+    save_status(repo, tip, hours_ago=30)
+    state.pop("status_run")
+    started, out = status_pass(repo, state, capsys=capsys)  # already run on this tip
+    assert started == [] and out == f"watchdog: status: already run on {tip[:7]}\n"
+
+
+@pytest.mark.parametrize(
+    "case, want",
+    [
+        ("off", "off (setting: flow.status_hours)"),
+        ("paused", "agk paused"),
+        ("red", "the default branch is red"),
+        ("dirty", "the main folder is not on the default branch tip"),
+        ("behind", "the main folder is not on the default branch tip"),
+        ("recent", "the last run is newer than status_hours"),
+        ("personal", "personal mode"),
+        ("noproof", "no [proof] table"),
+    ],
+)
+def test_2428_the_pass_starts_nothing_and_says_why(repo, capsys, case, want):
+    """REQ-003 AC4: brief #2428 answers 2, 7 and 9: off, paused, red, a dirty or moved main folder,
+    within `status_hours`, personal mode and no `[proof]` table each start nothing."""
+    flow = "status_hours = 0\n" if case == "off" else ""
+    extra = {"paused": "paused = true\n", "personal": '[personal]\nforge = "files"\n'}.get(case, "")
+    tip = status_repo(repo, flow, extra if case != "personal" else "")
+    if case == "personal":
+        (repo.root / "agk.toml").write_text(
+            (repo.root / "agk.toml").read_text() + extra, encoding="utf-8"
+        )
+        repo.git("commit", "-qam", "personal")
+        repo.git("update-ref", "refs/remotes/origin/main", repo.git("rev-parse", "HEAD").strip())
+    if case == "noproof":
+        repo.commit({"agk.toml": 'default_branch = "main"\n'})
+        repo.git("update-ref", "refs/remotes/origin/main", repo.git("rev-parse", "HEAD").strip())
+    if case == "dirty":
+        (repo.root / "notes.txt").write_text("changed\n", encoding="utf-8")
+    if case == "behind":
+        repo.commit({"notes.txt": "two\n"})
+        repo.git("update-ref", "refs/remotes/origin/main", tip)
+        repo.git("checkout", "-q", "--detach", "HEAD")
+    if case == "recent":
+        save_status(repo, "f" * 40, hours_ago=2)
+    swept = "red-branch issue: #50\n" if case == "red" else ""
+    started, out = status_pass(repo, {}, swept, capsys)
+    assert started == []
+    assert out == f"watchdog: status: {want}\n"
+
+
+def test_2428_the_pass_prints_a_refused_setting_and_starts_nothing(repo, capsys):
+    """REQ-003 AC4: brief #2428 answer 7: the refusal names the setting, never the value."""
+    status_repo(repo, "status_hours = -3\n")
+    started, out = status_pass(repo, {}, "", capsys)
+    assert started == []
+    assert out == (
+        "watchdog: status: [flow] status_hours must be a whole number from 0 to 720 "
+        "(setting: flow.status_hours)\n"
+    )
+
+
+def test_2428_the_sweep_prints_status_due_and_needs_you_from_the_saved_run(repo):
+    """REQ-003 AC4: brief #2428 answer 3: read from the saved file, no test run, no call."""
+    tip = status_repo(repo)
+    save_status(
+        repo, tip, to_done=["REQ-010", "REQ-011"], proof_fails=["REQ-020"],
+        failing={"REQ-020": ["tests/test_a.py", "tests/test_b.py"]},
+    )  # fmt: skip
+    lines = conductor.status_lines(repo.root, [], NOW)
+    assert lines == [
+        f"STATUS-DUE: REQ-010 REQ-011 planned -> done on {tip[:7]}; run: python3 "
+        "scripts/agk/req_status.py apply --req REQ-010 --req REQ-011 in one status-only pull "
+        "request",
+        "NEEDS-YOU: REQ-020 done but proof fails (tests/test_a.py, tests/test_b.py)",
+    ]
+    open_status = [{"number": 3, "title": "Requirement status: REQ-010 follow their proof"}]
+    assert conductor.status_lines(repo.root, open_status, NOW) == lines[1:]
+
+
+def test_2428_the_sweep_asks_for_a_check_when_no_run_is_newer_than_the_setting(repo):
+    """REQ-003 AC4: brief #2428 answer 3 and 9: `STATUS-CHECK due` for a cloud conductor; a save
+    on an older tip within the setting shows nothing until a run on the current tip."""
+    tip = status_repo(repo)
+    want = ["STATUS-CHECK due; run: python3 scripts/agk/req_status.py report --save"]
+    assert conductor.status_lines(repo.root, [], NOW) == want
+    save_status(repo, "f" * 40, hours_ago=30, to_done=["REQ-010"])
+    assert conductor.status_lines(repo.root, [], NOW) == want
+    save_status(repo, "f" * 40, hours_ago=2, to_done=["REQ-010"])
+    assert conductor.status_lines(repo.root, [], NOW) == []
+    save_status(repo, tip, hours_ago=200)  # on the tip: nothing due, nothing to check
+    assert conductor.status_lines(repo.root, [], NOW) == []
+
+
+@pytest.mark.parametrize(
+    "flow, extra, want",
+    [
+        ("status_hours = 0\n", "", []),
+        ("", "paused = true\n", []),
+        ("status_hours = 721\n", "", [
+            "[flow] status_hours must be a whole number from 0 to 720 (setting: flow.status_hours)"
+        ]),
+    ],
+)  # fmt: skip
+def test_2428_the_sweep_prints_no_status_line_when_off_or_paused(repo, flow, extra, want):
+    """REQ-003 AC4: brief #2428 answer 7: 0 off and paused print nothing; a refused value prints
+    its one line."""
+    tip = status_repo(repo, flow, extra)
+    save_status(repo, tip, to_done=["REQ-010"])
+    assert conductor.status_lines(repo.root, [], NOW) == want
+
+
+def test_2428_the_quiet_pass_wakes_for_a_status_run_due(repo):
+    """REQ-003 AC4: brief #2428 answer 2: a new tip with no fresh save is a change of the pass."""
+    tip = status_repo(repo)
+    assert conductor.status_due(repo.root, NOW) is True
+    save_status(repo, tip)
+    assert conductor.status_due(repo.root, NOW) is False
+    assert "status_due(root" in inspect.getsource(conductor.watchdog_pass)
