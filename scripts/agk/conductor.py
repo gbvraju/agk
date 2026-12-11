@@ -4058,7 +4058,7 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     quiet, digest = change_reads(root, repo, state, now)
     if quiet and after_merge_due(root, state):  # brief #2413 answer 10: a new tip is a change
         quiet = False
-    if quiet and status_due(root, state, now):  # brief #2428 answer 2: a status run waits on a new tip
+    if quiet and status_due(root, state, now):  # brief #2428 answer 2: a run waits on a new tip
         quiet = False
     if quiet:  # brief #1387 answer 1: no lease, no plan, no sweep and no model
         print("watchdog: nothing changed; no job started")
