@@ -21,6 +21,8 @@ Brief #924 (SPEC-0049 rule 13, ADR-0324): a change set that changes the `[caps]`
 `agk.toml` against the merge base (added, removed or a value changed) also needs exactly one body
 line `Caps-evidence: scorecard #<issue>:<YYYY-MM-DD> usage <S>/<M>/<L>`, each size
 `<tokens P50>,<tokens P85>,<hours P50>,<hours P85>`; it is in addition to the ADR, never instead.
+Only a table that sets numbers needs it: adding or removing a table holding `enabled = false`, or
+removing the table so the kit's defaults apply, needs the ADR alone (amendment 316, brief #2459).
 
 Brief #1189 (ADR-0505): a head that tracks a file under `.agk/workflow-proposals/` fails, whatever
 ADR it carries, with `apply it with /agk:workflow-apply <pr>`, so a proposed workflow file never
@@ -196,15 +198,29 @@ def caps_table(text: str | None) -> tuple[bool, object]:
         return False, None
 
 
+def caps_numbers(value: object) -> object:
+    """The `[caps]` value with `enabled` left out: what rule 13's evidence is about."""
+    if isinstance(value, dict):
+        return {key: entry for key, entry in value.items() if key != "enabled"}
+    return value
+
+
 def caps_changed(root, mb, changed: dict[str, str]) -> bool:
-    """Whether the change set changes the `[caps]` table; an unreadable side counts as a change."""
+    """Whether the change set sets `[caps]` numbers that differ from the merge base's; an
+    unreadable new side counts, and a change that leaves no numbers (the off table or no table,
+    so the defaults apply) does not (amendment 316 to rule 13)."""
     if CONFIG not in changed:
         return False
     path = root / CONFIG
     new = path.read_text(encoding="utf-8") if path.is_file() else None
     old_ok, old = caps_table(show(root, mb, CONFIG))
     new_ok, new_caps = caps_table(new)
-    return not (old_ok and new_ok) or old != new_caps
+    if not new_ok:
+        return True
+    numbers = caps_numbers(new_caps)
+    if numbers is None or numbers == {}:
+        return False
+    return not old_ok or caps_numbers(old) != numbers
 
 
 def caps_line_ok(line: str) -> bool:

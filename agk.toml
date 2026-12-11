@@ -281,7 +281,7 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/caps.py"
-tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py"]
+tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py", "tests/kit/test_caps_defaults.py"]
 [[testing.map]]
 code = "scripts/agk/changelog_fragments.py"
 tests = [
@@ -484,6 +484,7 @@ tests = [
   "tests/kit/test_protected_changes_covered_by.py", "tests/kit/test_review_context.py",
   "tests/kit/test_workflow_apply.py", "tests/kit_dev/test_merge_ref_base.py", "tests/kit_dev/test_release_check.py",
   "tests/kit_dev/test_release_protected.py", "tests/kit/test_gate_baseline.py",
+  "tests/kit/test_caps_defaults.py",
 ]
 [[testing.map]]
 code = "scripts/agk/check_release.py"
@@ -582,6 +583,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_caps_defaults.py",
   "tests/kit/test_actions_setting.py",
   "tests/kit/test_doctor_misplaced_settings.py",
   "tests/kit/test_delivery_modules.py",
