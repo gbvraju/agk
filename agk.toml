@@ -188,6 +188,7 @@ whole_tests = [
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
   "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
+  "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -281,7 +282,7 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/caps.py"
-tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py"]
+tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py", "tests/kit/test_caps_defaults.py"]
 [[testing.map]]
 code = "scripts/agk/changelog_fragments.py"
 tests = [
@@ -484,6 +485,7 @@ tests = [
   "tests/kit/test_protected_changes_covered_by.py", "tests/kit/test_review_context.py",
   "tests/kit/test_workflow_apply.py", "tests/kit_dev/test_merge_ref_base.py", "tests/kit_dev/test_release_check.py",
   "tests/kit_dev/test_release_protected.py", "tests/kit/test_gate_baseline.py",
+  "tests/kit/test_caps_defaults.py",
 ]
 [[testing.map]]
 code = "scripts/agk/check_release.py"
@@ -548,6 +550,8 @@ tests = ["tests/kit/test_ci_tools.py", "tests/kit/test_scanner_hygiene.py"]
 [[testing.map]]
 code = "scripts/agk/conductor.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_reprove_by_script.py",
@@ -580,6 +584,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_caps_defaults.py",
   "tests/kit/test_actions_setting.py",
   "tests/kit/test_doctor_misplaced_settings.py",
   "tests/kit/test_delivery_modules.py",
@@ -618,6 +623,12 @@ tests = ["tests/kit_dev/test_design_theme_brand.py", "tests/kit_dev/test_design_
 code = "scripts/agk/design_import.py"
 tests = [
   "tests/kit/test_design_import.py", "tests/kit/test_check_design.py", "tests/kit/test_check_design_prototype.py",
+  "tests/kit_dev/test_kit_manifest.py",
+]
+[[testing.map]]
+code = "scripts/agk/design_source.py"
+tests = [
+  "tests/kit/test_design_import_source.py", "tests/kit/test_design_import_components.py",
   "tests/kit_dev/test_kit_manifest.py",
 ]
 [[testing.map]]
@@ -707,8 +718,9 @@ tests = [
 code = "scripts/agk/drift_audit.py"
 tests = [
   "tests/kit/test_check_requirements_ac.py", "tests/kit/test_common_refactors.py", "tests/kit/test_drift_audit.py",
-  "tests/kit/test_drift_mutation.py", "tests/kit/test_drift_own_config.py", "tests/kit/test_drift_unused_code.py",
-  "tests/kit/test_drift_workflow.py", "tests/kit/test_facts.py", "tests/kit/test_final_accepts.py",
+  "tests/kit/test_drift_mutation.py", "tests/kit/test_drift_own_config.py", "tests/kit/test_drift_release_comments.py",
+  "tests/kit/test_drift_unused_code.py", "tests/kit/test_drift_workflow.py", "tests/kit/test_facts.py",
+  "tests/kit/test_final_accepts.py",
   "tests/kit_dev/test_drift_audit_release.py", "tests/kit_dev/test_drift_wiring.py",
 ]
 [[testing.map]]
@@ -789,6 +801,7 @@ tests = ["tests/kit/test_forge.py"]
 [[testing.map]]
 code = "scripts/agk/front_door.py"
 tests = [
+  "tests/kit/test_research_file_source.py",
   "tests/kit/test_front_door_detect.py", "tests/kit/test_parts_harvest.py",
   "tests/kit/test_front_door_entry.py", "tests/kit/test_layers_draft.py",
   "tests/kit/test_front_door_derive.py", "tests/kit/test_front_door_quality.py",
@@ -866,6 +879,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_agent_named.py",
@@ -888,7 +902,10 @@ code = "scripts/agk/lessons.py"
 tests = ["tests/kit/test_lessons.py"]
 [[testing.map]]
 code = "scripts/agk/local_mode.py"
-tests = ["tests/kit/test_local_mode.py", "tests/kit_dev/test_local_mode_guide.py"]
+tests = [
+  "tests/kit/test_local_mode.py", "tests/kit/test_local_mode_actions.py",
+  "tests/kit_dev/test_local_mode_guide.py",
+]
 [[testing.map]]
 code = "scripts/agk/lock.py"
 tests = [
@@ -906,6 +923,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/merge_cleared.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_route_not_blocking.py",
   "tests/kit/test_merge_setup.py",
   "tests/kit/test_merge_planning.py",
@@ -1367,6 +1385,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/route.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_owner_ask_citation.py",
   "tests/kit/test_route_not_blocking.py",
@@ -1419,6 +1438,7 @@ tests = ["tests/kit/test_shallow.py", "tests/kit/test_scorecard.py", "tests/kit_
 [[testing.map]]
 code = "scripts/agk/common.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_device_run.py",
   "tests/kit/test_reprove_accept_carry.py",
   "tests/kit/test_verdict_form_cleared.py",
@@ -1430,6 +1450,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
@@ -1600,6 +1621,7 @@ tests = ["tests/kit/test_stage_pulls.py", "tests/kit/test_steward_evidence.py", 
 [[testing.map]]
 code = "scripts/agk/steward_owner.py"
 tests = [
+  "tests/kit/test_research_file_source.py",
   "tests/kit/test_acceptance_loop.py",
   "tests/kit/test_solution_record.py",
   "tests/kit/test_owner_ask_citation.py",
@@ -1612,6 +1634,7 @@ tests = [
   "tests/kit/test_steward_fix_brief.py", "tests/kit/test_layers_draft.py", "tests/kit/test_domain_grill.py",
   "tests/kit/test_packs_mcp.py", "tests/kit/test_root_cause.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_steward_owner_place.py",
 ]
 [[testing.map]]
 code = "scripts/agk/steward_voice.py"

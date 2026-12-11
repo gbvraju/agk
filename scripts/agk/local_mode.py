@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: LicenseRef-AGK-Proprietary
 # AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
-"""Enter and leave local mode with one command (brief 371, ADR-0213).
+"""Enter and leave local mode with one command (brief 371, ADR-0213), and switch which kit jobs
+run (brief #2412, ADR-0653 decision 4).
 
 Usage: python3 scripts/agk/local_mode.py enter|leave [--write] [--since YYYY-MM-DD]
+                                         [--repo OWNER/REPO] [--api-dir DIR]
+       python3 scripts/agk/local_mode.py actions full|events|off [--write]
                                          [--repo OWNER/REPO] [--api-dir DIR]
 
 Standard library only. `enter` lists every active workflow of the repository, the kit's and the
@@ -24,9 +27,20 @@ reports a refused call while it still makes the rest. `gh` holds the credential 
 holds none: a person runs `--write` with a token that may change workflows, and `--write` is refused
 inside an agent session (session rule 30).
 
+`actions <value>` reads the setting `actions` of agk.toml at `origin/<default branch>` and refuses
+as `config.actions_mode` does; it prints the enable or disable of each installed kit workflow
+(`config.KIT_WORKFLOWS`, matched by path) out of step with the value, `in step: <file>` for the
+rest, and the call of the repository variable AGK_ACTIONS: for `events` or `off` a PATCH when it
+exists, else the POST that creates it; for `full` the DELETE (Q-1555c-1: unset reads `full`). A
+workflow that is not the kit's is never touched. `--write` makes the calls and is also refused
+while the value differs from the setting on the default branch: the pull request first, then the
+switch. `enter` also sets the variable to `off`; `leave` enables, of the kit's workflows, only
+those the setting keeps, and sets the variable back to the setting (deletes it for `full`). An
+organisation variable of the same name is never touched.
+
 Recorded responses (`--api-dir`) stand in for `gh`: `<name>.json` answers a read, `<name>.status`
 holds the HTTP status of a refused one; each write is appended to `calls.log` and is refused when
-`put-<id>-<verb>.status` exists.
+`put-<id>-<verb>.status` (or `post-variable`, `patch-variable`, `delete-variable`) exists.
 
 Exit: 0 done; 3 a call was refused or the catch-up is red; 4 the start, the merges or the catch-up
 is unknown (a read did not answer); 1 refused (the workflows cannot be read, a setting is invalid,
@@ -49,10 +63,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 from common import CheckError, load_config, repo_root, required_checks, run, utf8_output
 
+import config
+
 NAME = "local-mode"
 USAGE = (
     "usage: local_mode.py enter|leave [--write] [--since YYYY-MM-DD] [--repo OWNER/REPO] "
-    "[--api-dir DIR]"
+    "[--api-dir DIR]\n"
+    "       local_mode.py actions full|events|off [--write] [--repo OWNER/REPO] [--api-dir DIR]"
 )
 PAGE = 100
 GUIDE = "docs/guides/local-mode.md"
@@ -60,6 +77,11 @@ VERBS = {
     "enter": ("active", "disable", "disabled"),
     "leave": ("disabled_manually", "enable", "enabled"),
 }
+SWITCH = "actions"
+VARIABLE = config.ACTIONS_VARIABLE
+# The variables API (verify: the forms, a 404 on an unset name, brief #2412): POST creates,
+# PATCH updates, DELETE removes.
+VARIABLES = "/repos/{repo}/actions/variables"
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 # Set in the shell of an agent session (verify); `--write` is refused while it is set, so a session
 # never disables or enables a workflow (session rule 30).
@@ -121,6 +143,16 @@ class ApiDir:
             text = status.read_text(encoding="utf-8").strip()
             return int(text) if text.isdigit() else 0
         return 201
+
+    def send(self, name: str, method: str, endpoint: str, *fields: str) -> int:
+        line = " ".join((method, endpoint.replace("{repo}", self.repo), *fields))
+        with (self.path / "calls.log").open("a", encoding="utf-8") as log:
+            log.write(line + "\n")
+        status = self.path / f"{name}.status"
+        if status.is_file():
+            text = status.read_text(encoding="utf-8").strip()
+            return int(text) if text.isdigit() else 0
+        return 204
 
 
 class Gh:
@@ -198,6 +230,11 @@ class Gh:
         fields = ("-f", f"title={title}", "-f", f"body={body}")
         status, _ = self.call("POST", endpoint.replace("{repo}", self.repo), *fields)
         return 201 if status == 200 else status
+
+    def send(self, name: str, method: str, endpoint: str, *fields: str) -> int:
+        pairs = [part for field in fields for part in ("-f", field)]
+        status, _ = self.call(method, endpoint.replace("{repo}", self.repo), *pairs)
+        return 204 if status == 200 else status
 
 
 # --- reading ----------------------------------------------------------------------------------
@@ -387,6 +424,104 @@ RECORD_BODY = (
 )
 
 
+def variable_step(src: Any, repo: str, value: str, write: bool) -> tuple[list[str], int, bool]:
+    """The call that brings AGK_ACTIONS to VALUE (unset for `full`, Q-1555c-1), printed or made.
+    (lines, refused calls, unknown): a read that does not answer changes nothing."""
+    status, data = src.get("variable", f"{VARIABLES}/{VARIABLE}")
+    if status == 200 and isinstance(data, dict):
+        current: str | None = str(data.get("value"))
+    elif status == 404:
+        current = None
+    else:
+        return (
+            [
+                f"variable {VARIABLE}: unknown (it cannot be read: {reason_of(status)}); "
+                "nothing is changed"
+            ],
+            0,
+            True,
+        )
+    named = f"{VARIABLES}/{VARIABLE}"
+    fields: tuple[str, ...]
+    if value == "full" and current is None:
+        return [f"in step: variable {VARIABLE} (unset reads full)"], 0, False
+    if value == "full":
+        name, method, endpoint, fields = "delete-variable", "DELETE", named, ()
+    elif current == value:
+        return [f"in step: variable {VARIABLE}"], 0, False
+    elif current is None:
+        fields = (f"name={VARIABLE}", f"value={value}")
+        name, method, endpoint = "post-variable", "POST", VARIABLES
+    else:
+        name, method, endpoint, fields = "patch-variable", "PATCH", named, (f"value={value}",)
+    shown = endpoint.replace("{repo}", repo).lstrip("/")
+    line = " ".join(
+        ["gh api --method", method, shown, *[part for field in fields for part in ("-f", field)]]
+    )
+    if not write:
+        return [f"  variable {VARIABLE}: {line}"], 0, False
+    status = src.send(name, method, endpoint, *fields)
+    if status in (200, 201, 204) or (method == "DELETE" and status == 404):
+        return [f"{'deleted' if method == 'DELETE' else 'set'} variable {VARIABLE}"], 0, False
+    answer = f"HTTP {status}" if status else "no answer"
+    return (
+        [
+            f"refused variable {VARIABLE}: {answer}; a person whose token may change variables "
+            f"runs: {line}"
+        ],
+        1,
+        False,
+    )
+
+
+def switch_of(value: str, write: bool, repo: str, src: Any) -> int:
+    """`actions <value>` (brief #2412 answers 2 to 4): the kit's workflows and the variable for
+    VALUE. Refused, before any read, as `config.actions_mode` refuses the setting or the value,
+    and with `--write` while the value differs from the setting on the default branch."""
+    root = repo_root()
+    branch = str(load_config(root).get("default_branch") or "main")
+    ref = f"origin/{branch}"
+    setting = config.actions_mode(root, ref)
+    config.actions_mode(root, ref, value)
+    differs = value != setting
+    if write and differs:
+        raise CheckError(
+            "the value differs from the setting on the default branch: set actions in agk.toml "
+            "by a pull request first (setting: actions)"
+        )
+    keep = config.actions_kept(value)
+    kit = [w for w in workflows(src) if file_of(w) in config.KIT_WORKFLOWS]
+    on = [w for w in kit if file_of(w) in keep and w.get("state") != "active"]
+    off = [w for w in kit if file_of(w) not in keep and w.get("state") == "active"]
+    out = [
+        f"agk local mode: {SWITCH} {value} {repo}"
+        + ("" if write else " (dry run: nothing is changed; --write makes the calls)")
+    ]
+    if differs:
+        out.append(
+            "the setting on the default branch differs: --write is refused until a pull request "
+            "sets it (setting: actions)"
+        )
+    out += [f"in step: {file_of(w)}" for w in kit if w not in on and w not in off]
+    lines, refused = act(src, repo, on, "enable", "enabled", write)
+    more, also = act(src, repo, off, "disable", "disabled", write)
+    var_lines, var_refused, unknown = variable_step(src, repo, value, write)
+    out += lines + more + var_lines
+    if value == "full" and on:
+        out.append(
+            "next: push a new head to each open pull request whose head never ran, so its "
+            "checks run"
+        )
+    if not write and (on or off or any(v.startswith("  ") for v in var_lines)):
+        out.append(
+            f"a person whose token may change workflows and variables runs these; see {GUIDE}"
+        )
+    sys.stdout.write("\n".join(out) + "\n")
+    if refused or also or var_refused:
+        return 3
+    return 4 if unknown else 0
+
+
 def adopt_off(src: Any, repo: str, every: list[dict], write: bool) -> tuple[list[str], int]:
     """Brief #982: every workflow already off by hand. The start is midnight UTC of the earliest
     of them; with `--write` the record issue is opened unless one is open. (lines, exit)."""
@@ -433,6 +568,8 @@ def main_of(command: str, write: bool, since_arg: datetime | None, repo: str, sr
     root = repo_root()
     branch = str(load_config(root).get("default_branch") or "main")
     required = required_checks(root) if command == "leave" else []
+    # leave restores the setting of the default branch (brief #2412 answer 5); enter sets off
+    value = config.actions_mode(root, f"origin/{branch}") if command == "leave" else "off"
     state, verb, done = VERBS[command]
     every = workflows(src)
     chosen = [w for w in every if w.get("state") == state]
@@ -467,9 +604,15 @@ def main_of(command: str, write: bool, since_arg: datetime | None, repo: str, sr
             pulls_lines.append("merged on local evidence: unknown (the start is unknown)")
         else:
             kept = []
+            keep = config.actions_kept(value)
             for wf in chosen:
                 changed = stamp(wf.get("updated_at"))
-                if changed is not None and changed >= since:
+                if file_of(wf) in config.KIT_WORKFLOWS and file_of(wf) not in keep:
+                    left.append(
+                        f"left as is: {file_of(wf)} (id {wf.get('id')}, the setting actions "
+                        "keeps it off)"
+                    )
+                elif changed is not None and changed >= since:
                     kept.append(wf)
                 else:
                     left.append(
@@ -495,6 +638,13 @@ def main_of(command: str, write: bool, since_arg: datetime | None, repo: str, sr
     label = "active workflows" if command == "enter" else "workflows disabled for local mode"
     out.append(f"{label}: {len(chosen)}")
     lines, refused = act(src, repo, chosen, verb, done, write)
+    if command == "leave" and since is None:
+        lines.append(f"variable {VARIABLE}: left as is (the start is unknown)")
+    else:
+        var_lines, var_refused, var_unknown = variable_step(src, repo, value, write)
+        lines += var_lines
+        refused += var_refused
+        unknown = unknown or var_unknown
     red = False
     adopted = 0
     if command == "enter":
@@ -527,10 +677,15 @@ def main_of(command: str, write: bool, since_arg: datetime | None, repo: str, sr
 
 
 def parse_args(args: list[str]) -> dict | None:
-    if not args or args[0] not in VERBS:
+    if not args or args[0] not in (*VERBS, SWITCH):
         return None
     options: dict = {"command": args[0], "write": False, "since": None, "repo": None, "api": None}
     i = 1
+    if args[0] == SWITCH:
+        if len(args) < 2 or args[1] not in config.ACTIONS_VALUES:
+            return None
+        options["value"] = args[1]
+        i = 2
     while i < len(args):
         arg = args[i]
         if arg == "--write":
@@ -566,6 +721,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     name = options["repo"] or origin_repo()
     src: Any = ApiDir(Path(options["api"]), name) if options["api"] else Gh(name)
+    if options["command"] == SWITCH:
+        return switch_of(options["value"], options["write"], name, src)
     return main_of(options["command"], options["write"], options["since"], name, src)
 
 

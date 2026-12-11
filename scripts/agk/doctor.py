@@ -1146,6 +1146,26 @@ def _actions_variable(reads: Reads) -> tuple[str | None, bool, str]:
     return None, False, ""
 
 
+NO_SUPERVISOR = (  # brief #2413 answer 6 (ADR-0653 decision 5, amendment 190 item 2)
+    "nothing raises the red-branch issue or closes a brief after a person's merge; run "
+    "`python3 scripts/agk/failures.py run --on default` after each merge (setting: actions, "
+    "autopilot)"
+)
+
+
+def no_supervisor(root: Path, value: str) -> str | None:
+    """NO_SUPERVISOR under `events` or `off` when no supervisor's pass runs (no `[autopilot]`
+    table or `[autopilot] mode = "off"`), so nothing checks a person's merge; else None. A refused
+    `[autopilot]` is the autopilot row's own finding, so it is not repeated here."""
+    if value not in ("events", "off"):
+        return None
+    try:
+        mode = models.autopilot_settings(root)["mode"]
+    except CheckError:
+        return None
+    return NO_SUPERVISOR if mode in (None, "off") else None
+
+
 def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     """`actions-setting` (brief #2410 answer 3, ADR-0653, SPEC-0032 rule 15): compares the setting
     `actions`, the repository variable AGK_ACTIONS and the state of each kit workflow, and says
@@ -1158,14 +1178,17 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     except CheckError as exc:
         return Result("fail", message=f" ({exc})")
     name = models.ACTIONS_VARIABLE
+    alone = no_supervisor(root, value)
     if "actions" not in config:  # absent reads full: only the variable is read (answer 3)
         data, why = reads.get("variable-agk-actions", f"/actions/variables/{name}", "unset")
         if why and why != "unset":
             return Result("cannot-check", why)
         if not isinstance(data, dict):
+            if alone:
+                return Result("fail", message=f" ({alone})")
             return Result("ok", message=" (neither the setting nor the variable is set)")
         raw = data.get("value")
-        parts = []
+        parts = [alone] if alone else []
         if raw not in models.ACTIONS_VALUES:
             parts.append(
                 f"the variable {name} is not one of full, events or off, so it reads as full"
@@ -1210,6 +1233,8 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
             )
     if allowed.get("enabled") is False:
         parts.append("Actions is disabled for the repository, so no value runs a job")
+    if alone:
+        parts.append(alone)
     org = f"; an organisation variable {name} applies" if from_org else ""
     if parts:
         return Result("fail", message=f" ({'; '.join(parts)}{org})")

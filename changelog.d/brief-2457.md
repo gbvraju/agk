@@ -1,0 +1,1 @@
+- Design import: the `source` and `components` writers move unchanged from `scripts/agk/design_import.py` to the new installed `scripts/agk/design_source.py`; `design_import.py source|components` and every `design_import.<name>` work as before (brief #2457, ADR-0448)

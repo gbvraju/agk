@@ -133,13 +133,13 @@ def test_req056_new_caps_table_counts_as_a_change(repo, tmp_path):
     assert check(repo, tmp_path, GOOD).returncode == 0
 
 
-def test_req056_removed_caps_table_counts_as_a_change(repo, tmp_path):
-    """REQ-056 AC6: removing the table needs the line."""
+def test_req056_removed_caps_table_needs_no_line(repo, tmp_path):
+    """REQ-056 AC6: removing the table so the kit's defaults apply needs only the ADR
+    (amendment 316 to rule 13)."""
     make_base(repo)
     change(repo, NO_CAPS_TOML)
     proc = check(repo, tmp_path)
-    assert proc.returncode == 1
-    assert "SPEC-0049 rule 13" in proc.stdout
+    assert proc.returncode == 0, proc.stdout
 
 
 def test_req056_new_agk_toml_with_caps_counts_as_a_change(repo, tmp_path):

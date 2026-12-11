@@ -59,7 +59,8 @@ A person with admin on the repository does this once, in a terminal on their own
        gh workflow disable metrics.yml
        gh workflow disable product-report.yml
 
-   Disable the project's own workflows the same way, by their file names under `.github/workflows/`. `gh workflow list --all`
+   `enter` also sets the repository variable `AGK_ACTIONS` to
+   `off` (printed in the dry run, made with `--write`), so that a job that starts anyway skips itself. Disable the project's own workflows the same way, by their file names under `.github/workflows/`. `gh workflow list --all`
    shows each one and its state. Where `gh workflow` is not available, the REST form is
    `gh api --method PUT repos/{owner}/{repo}/actions/workflows/<file>/disable` (and `/enable` to leave).
 
@@ -495,6 +496,9 @@ When Actions runs again (minutes renewed, billing fixed, the outage over):
        gh workflow enable metrics.yml
        gh workflow enable product-report.yml
 
+   With the kit, `leave` enables of the kit's workflows only those the `actions` setting keeps (all of them when it is
+   unset) and sets `AGK_ACTIONS` back to the setting, or deletes it for `full`; see the next section.
+
 2. **Let one pull request run green.** Push a new head to an open pull request (or open a small one) and wait until governance
    and proof both end green on GitHub. Its merge runs governance on the default branch again, which checks every commit merged
    in local mode.
@@ -502,6 +506,36 @@ When Actions runs again (minutes renewed, billing fixed, the outage over):
    rules apply again, and a verdict names CI, not local evidence.
 
 If the first green run finds something a local run missed, file it as an issue and link it from the closed record issue.
+
+## Which kit jobs run: the `actions` setting
+
+The top-level setting `actions` in `agk.toml` says which of the kit's GitHub jobs a repository runs (ADR-0653,
+SPEC-0032 rule 15), and the repository variable `AGK_ACTIONS` is what each kit job reads:
+
+- `full` (also when unset): every kit workflow enabled, as before; the only value without `execution = "local"`.
+- `events`: only `agk-route.yml` and `merger.yml` enabled, the router and the merger on comments; labels after a push
+  wait for the conductor's `route.py --all`. Needs `execution = "local"`.
+- `off`: no kit workflow enabled and no run created; the conductor's and the supervisor's passes do the rest. Needs
+  `execution = "local"`, and is the only value a clean-layout project (`[kit] layout = "plugin"`) takes.
+
+Under `events` and `off` the required checks never report, so the ruleset holds each merge until the owner changes it.
+Personal mode installs no workflow and refuses the setting.
+
+The order is always the same: first a pull request sets `actions` in `agk.toml` and merges; then a person with admin
+runs the switch in their own terminal, which reads the value on the default branch:
+
+    python3 scripts/agk/local_mode.py actions events
+    python3 scripts/agk/local_mode.py actions events --write
+
+The first line is a dry run: one line per kit workflow (`in step: <file>`, or the call that enables or disables it) and
+the variable's call (`PATCH` when it exists, the `POST` that creates it, or for `full` the `DELETE`, since unset reads
+`full`). `--write` makes the calls, one line each; a refused call is printed with the call to run by hand and the rest are
+still made (exit 3). `--write` is refused while the value differs from `actions` on the default branch, naming the
+setting, and refused inside an agent session: a session never runs it. The project's own workflows are never touched,
+and an organisation variable of the same name is not touched either. The kit's own repository has one more kit
+workflow, its tag check, which the switch counts with the others; by hand, step 1 and Leave step 1 there also take
+`gh workflow disable agk-tag.yml` and `gh workflow enable agk-tag.yml`. After a switch back to `full`, push a new head to
+each open pull request whose head never ran, so its checks run.
 
 ## A kit's own repository goes private
 
