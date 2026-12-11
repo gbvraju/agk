@@ -1546,7 +1546,25 @@ def test_2428_the_sweep_prints_no_status_line_when_off_or_paused(repo, flow, ext
 def test_2428_the_quiet_pass_wakes_for_a_status_run_due(repo):
     """REQ-003 AC4: brief #2428 answer 2: a new tip with no fresh save is a change of the pass."""
     tip = status_repo(repo)
-    assert conductor.status_due(repo.root, NOW) is True
+    assert conductor.status_due(repo.root, {}, NOW) is True
     save_status(repo, tip)
-    assert conductor.status_due(repo.root, NOW) is False
+    assert conductor.status_due(repo.root, {}, NOW) is False
     assert "status_due(root" in inspect.getsource(conductor.watchdog_pass)
+
+
+def test_2428_the_pass_stays_quiet_on_a_tip_it_cannot_run_on(repo, capsys):
+    """REQ-003 AC4: fix list on 1d754c2 item 1: a main folder off the tip or dirty, and a tip the
+    pass already tried (a run that ended before its save), keep the pass quiet, and `pass_status`
+    starts nothing there."""
+    tip = status_repo(repo)
+    (repo.root / "notes.txt").write_text("changed\n", encoding="utf-8")
+    assert conductor.status_due(repo.root, {}, NOW) is False
+    repo.git("checkout", "-q", "--", "notes.txt")
+    repo.commit({"notes.txt": "two\n"})  # a checkout kept on a feature branch
+    assert conductor.status_due(repo.root, {}, NOW) is False
+    repo.git("checkout", "-q", tip)
+    tried = {"status_run": {"pid": 0, "tip": tip}}  # pid 0: the run has ended, no save
+    assert conductor.status_due(repo.root, tried, NOW) is False
+    started, out = status_pass(repo, tried, "", capsys)
+    assert started == [] and out == f"watchdog: status: already started on {tip[:7]}\n"
+    assert conductor.status_due(repo.root, {"status_run": {"pid": 0, "tip": "f" * 40}}, NOW)

@@ -4058,7 +4058,7 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     quiet, digest = change_reads(root, repo, state, now)
     if quiet and after_merge_due(root, state):  # brief #2413 answer 10: a new tip is a change
         quiet = False
-    if quiet and status_due(root, now):  # brief #2428 answer 2: a status run waits on a new tip
+    if quiet and status_due(root, state, now):  # brief #2428 answer 2: a status run waits on a new tip
         quiet = False
     if quiet:  # brief #1387 answer 1: no lease, no plan, no sweep and no model
         print("watchdog: nothing changed; no job started")
@@ -4414,9 +4414,17 @@ def status_fresh(save: dict, hours: int, now: datetime) -> bool:
     return at is not None and now - at < timedelta(hours=hours)
 
 
-def status_due(root, now: datetime | None = None) -> bool:
-    """Whether a status run waits for the pass: a fetched tip that no save names and no save newer
-    than `status_hours`. Local reads only, no GitHub call."""
+def status_tried(state: dict, tip: str) -> bool:
+    """Whether the pass already started a run for TIP (one attempt per tip, as `after_merge_due`
+    keeps its tip): a run that fails before its save is not started again on that tip."""
+    kept = state.get(STATUS_KEY)
+    return isinstance(kept, dict) and kept.get("tip") == tip
+
+
+def status_due(root, state: dict, now: datetime | None = None) -> bool:
+    """Whether a status run waits for the pass and `pass_status` would start it (fix list on
+    1d754c2): a fetched tip that the main folder holds clean, that no save names, that the pass has
+    not tried yet, and no save newer than `status_hours`. Local reads only, no GitHub call."""
     try:
         hours, skip = status_gate(root)
     except CheckError:
@@ -4424,9 +4432,9 @@ def status_due(root, now: datetime | None = None) -> bool:
     if skip:
         return False
     tip, save = default_tip(Path(root)), status_save(root)
-    return bool(tip) and save.get("head") != tip and not status_fresh(
-        save, hours, now or datetime.now(UTC)
-    )
+    if not tip or save.get("head") == tip or status_tried(state, tip):
+        return False
+    return not status_fresh(save, hours, now or datetime.now(UTC)) and on_tip(root, tip)
 
 
 def status_start(root, popen=subprocess.Popen) -> int:
@@ -4488,6 +4496,7 @@ def pass_status(root, state: dict, swept: str, now: datetime | None = None, star
         or ("the last run is newer than status_hours" if status_fresh(save, hours, now) else None)
         or ("a status run still lives"
             if isinstance(pid, int) and launch.process_alive(pid) else None)
+        or (f"already started on {tip[:7]}" if status_tried(state, tip) else None)
     )  # fmt: skip
     if reason:
         print(f"{STATUS_LINE}{reason}")
