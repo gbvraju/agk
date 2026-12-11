@@ -51,14 +51,11 @@ the whole run and nothing is written; user-owned files are never rewritten.
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/kit_root.py" governance
    ```
 
-   Then run the doctor and show its `actions-setting` line: with `execution = "local"` and no `actions`, it names the
-   value proposed for this repository (`full` public, `events` private, `off` clean layout) for the person to confirm
-   in `agk.toml`. The upgrade itself reads no visibility and writes no `actions`; its printed switch
-   (`local_mode.py actions <value>`) is the person's to run in their own terminal, never yours (brief #2414):
-
-   ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/doctor.py"
-   ```
+   Then run `/agk:doctor` (its `doctor.py`, as that skill shows it) and show its `actions-setting` line: with
+   `execution = "local"` and no `actions`, it names the value proposed for this repository (`full` public, `events`
+   private, `off` clean layout) for the person to confirm in `agk.toml`. The upgrade itself reads no visibility and
+   writes no `actions`; its printed switch (`local_mode.py actions <value>`) is the person's to run in their own
+   terminal, never yours (brief #2414).
 
 5. Print the commit message and the pull request body. Add `--brief <n>` when the work answers a brief, or
    `--brief none` when the person says the repository has no open brief. The body is printed as a file path and its

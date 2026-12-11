@@ -2078,10 +2078,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         try:
             find = lambda base: proposals(base, answers, builders, machine, offer)  # noqa: E731
-            said = write_settings(root, find, today)
-            said += [unread] if unread else []
-            said += ["", *switch_lines(root, switch)] if switch else []  # brief #2414 answer 2
-            print("\n".join(said))
+            written = write_settings(root, find, today)
+            written += [unread] if unread else []
+            written += ["", *switch_lines(root, switch)] if switch else []  # brief #2414 answer 2
+            print("\n".join(written))
             kept([])
         except wsl.Refusal as exc:
             print(f"setup: {exc}")
@@ -2116,9 +2116,9 @@ def main(argv: list[str] | None = None) -> int:
         run = switch_command(root)
         extra = [f"once merged, the switch in your own terminal: {run} {offer}, then with "
                  "--write"] if offer else [unread] if unread else []  # fmt: skip
-        said = [shown(i) for i in items] + (extra if in_part(args.part, True) else [])
-        if lines and said:
-            lines.append(f"  For the developer: {'; '.join(said)}.")
+        named = [shown(i) for i in items] + (extra if in_part(args.part, True) else [])
+        if lines and named:
+            lines.append(f"  For the developer: {'; '.join(named)}.")
     lines += [""] if lines else []
     shown_team = ["", *team_lines(team)] if args.form == "status" else []
     print("\n".join(lines + table_lines(rows) + shown_team))
