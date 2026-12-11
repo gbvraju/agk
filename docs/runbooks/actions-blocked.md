@@ -31,5 +31,5 @@ Local mode was never entered and new heads get runs again, or `local_mode.py lea
 ## By mode
 
 - GitHub: as above.
-- Local: this is the state the guide's [leave section](../guides/local-mode.md#leave-local-mode) ends.
+- Local: this is the state the guide's [leave section](../guides/local-mode.md#leave-local-mode) ends. Under the setting `actions` with the value `full` or absent, the router raises the red-branch issue and closes the brief after each merge; under `events` or `off`, the supervisor's pass ([conductor.py](../../scripts/agk/conductor.py), with `[autopilot]` on) does it after a person's merge, and without a supervisor a person runs the default-branch run of [failures.py](../../scripts/agk/failures.py) (`run --on default`) after each merge.
 - Personal: there are no Actions, so this page does not apply.

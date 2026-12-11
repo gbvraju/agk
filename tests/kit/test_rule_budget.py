@@ -178,7 +178,7 @@ def test_req037_budget_command_prints_counts_and_checks(tmp_path):
 
 # The totals of `rules.py budget` on the head that last changed them: (words, rule lines). Each cut
 # lowers it in the same pull request; raising it is a tests/kit/ change with an ADR (principle 11).
-CEILING = (14882, 194)  # brief #2400 (ADR-0991): the reviewer's two axes, 2 words fewer
+CEILING = (14878, 194)  # brief #2433 (ADR-0344): session rules 1 and conductor 3 words fewer
 # The roles already on one page (ADR-0874 decision 4, Q-S5-3); each cut adds its role.
 ONE_PAGE = ("builder", "drift-auditor", "personal-reviewer", "reader", "reviewer")
 PAGE_WORDS = 600

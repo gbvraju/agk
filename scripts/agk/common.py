@@ -2132,6 +2132,27 @@ def conductor_refusal(root: Path) -> str | None:
     return NOT_A_VERDICT_AUTHOR.format(who="not a verdict author")
 
 
+def conductor_lease_held(root: Path, session: str) -> str | None:
+    """Brief #2439 answer 4 (ADR-1014): `lease held by <holder> until <time>` while a valid lease
+    of another session is on the plan issue, the same name included; None when it is free, this
+    session's own or off (`[flow] plan_issue` unset). A lease that cannot be read stops no start:
+    the started conductor's first step takes it, and a refusal ends that conductor."""
+    import conductor  # here, not at the top: conductor imports this module
+
+    try:
+        issue = conductor.plan_issue(root)
+        if issue is None:
+            return None
+        comments = conductor.plan_comments(conductor.session.repo_name(root), issue)
+        authors = conductor.verdict_authors(root)
+    except CheckError:
+        return None
+    holder = conductor.lease_holder(comments, authors, datetime.now(UTC))
+    if holder is None or conductor.owns(conductor.lease_comment(comments, authors), session, root):
+        return None
+    return f"lease held by {holder[0]} until {conductor.stamp_of(holder[1])}"
+
+
 def run(name: str, fn: Callable[[], int]) -> int:
     try:
         return fn()

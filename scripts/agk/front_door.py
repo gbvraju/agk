@@ -830,6 +830,13 @@ CRITERIA = (
     "lock-in",
 )
 SOURCE = re.compile(r"^- Source: https?://\S+ \(accessed (\d{4}-\d{2}-\d{2})\)$")
+# Brief #2451 (amendment 325, ADR-1021): the second form, one of the project's requirement files.
+FILE_SOURCE = re.compile(
+    r"^- Source: (docs/requirements\.md|docs/discovery/[a-z0-9]+(?:-[a-z0-9]+)*\.md)"
+    r" \(read (\d{4}-\d{2}-\d{2})\)$"
+)
+WEB = re.compile(r"^- Source: https?://")
+DECLINED = "- Search: declined"
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CITES = re.compile(r"^Research:(.*)$")
 FENCE = re.compile(r"^```\s*(mermaid|text|txt|plain)?\s*$")
@@ -855,31 +862,60 @@ def sections_of(lines: list[str]) -> list[tuple[str, list[str]]]:
     return out
 
 
-def research_problems(rel: str, text: str) -> tuple[list[str], list[datetime.date]]:
-    """Rule 6's form of one record, and the access dates of its source lines."""
+def file_source(ln: str, root: Path | None) -> datetime.date | None:
+    """The read date of a file source naming a requirement file that exists; else None."""
+    m = FILE_SOURCE.match(ln)
+    if m is None or root is None or not (root / m.group(1)).is_file():
+        return None
+    return iso_date(m.group(2))
+
+
+def source_date(ln: str, root: Path | None) -> datetime.date | None:
+    """The date of either source form (amendment 325), or None when the line has no valid one."""
+    if WEB.match(ln):
+        m = SOURCE.match(ln)
+        return iso_date(m.group(1)) if m else None
+    return file_source(ln, root)
+
+
+def research_problems(
+    rel: str, text: str, root: Path | None = None
+) -> tuple[list[str], list[datetime.date]]:
+    """Rule 6's form of one record, and the dates of its source lines (either form). A file source
+    is checked against ROOT; with no root it never counts (amendment 325)."""
     lines = text.split("\n")
     out = guard_problems(14, rel, text)
     if not re.match(r"^# Research: \S", lines[0]):
         out.append(f"rule 6: {rel}: the first line is not `# Research: <title>`")
     dates = []
+    web = files = 0
     for n, ln in enumerate(lines, 1):
         if not ln.startswith("- Source:"):
             continue
-        m = SOURCE.match(ln)
-        when = iso_date(m.group(1)) if m else None
-        if when is None:
+        when = source_date(ln, root)
+        if when is not None:
+            dates.append(when)
+            web, files = (web + 1, files) if WEB.match(ln) else (web, files + 1)
+        elif WEB.match(ln):
             out.append(
                 f"rule 6: {rel}: line {n} is a source line without an access date"
                 " (`- Source: <URL> (accessed YYYY-MM-DD)`)"
             )
         else:
-            dates.append(when)
+            out.append(
+                f"rule 6: {rel}: line {n} is a file source outside the project's requirement"
+                " files (`- Source: <path> (read YYYY-MM-DD)`)"
+            )
+    if files and not web and DECLINED not in lines:
+        out.append(
+            f"rule 6: {rel}: every source is a file source and the line `{DECLINED}` is missing"
+        )
     sections = sections_of(lines)
     options = [body for head, body in sections if re.match(r"^Option: \S", head)]
     if len(options) < 2:
         out.append(f"rule 6: {rel}: the record has fewer than at least two options (`## Option:`)")
     for n, body in enumerate(options, 1):
-        if not any((m := SOURCE.match(ln)) and iso_date(m.group(1)) for ln in body):
+        if not any(ln.startswith("- Source:") and source_date(ln, root) for ln in body):
             out.append(f"rule 6: {rel}: option {n} has no source line with an access date")
     named = dict(sections)
     if "Criteria" not in named:
@@ -945,7 +981,7 @@ def check_research(files: list[str], root: Path, today: datetime.date) -> int:
         return 0
     cited = cited_records(root)
     for rel, text in records:
-        found, dates = research_problems(rel, text)
+        found, dates = research_problems(rel, text, root)
         problems += found
         if not stale(dates, today):
             continue
@@ -1003,7 +1039,7 @@ def design_problems(rel: str, text: str, root: Path, today: datetime.date) -> li
     except (OSError, UnicodeDecodeError):
         why = "the research record it names does not exist or is unreadable"
         return out + [f"rule 7: {rel}: {why}"]
-    found, dates = research_problems(want, record)
+    found, dates = research_problems(want, record, root)
     if found:
         out.append(f"rule 7: {rel}: its research record fails rule 6")
         out += found
@@ -1415,7 +1451,7 @@ def phase_of(root: Path, name: str, today: datetime.date) -> str:
         return "phase 2 discovery; waits for the discovery document to pass check-discovery"
     if texts["r"] is None:
         return f"phase 3 research; waits for {paths['r']}"
-    found, dates = research_problems(paths["r"], texts["r"])
+    found, dates = research_problems(paths["r"], texts["r"], root)
     if found or stale(dates, today):
         return "phase 3 research; waits for the research record to pass check-research, fresh"
     if texts["a"] is None:
@@ -2079,7 +2115,7 @@ def derive_write(opts: dict[str, str], root: Path) -> int:
         text = record.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         raise Refusal([f"rule 6: {record_rel}: not readable"]) from None
-    found, _ = research_problems(record_rel, text)
+    found, _ = research_problems(record_rel, text, root)
     if found:
         raise Refusal(found)
     modules = [m for m in opts.get("--modules", "").split(",") if m]

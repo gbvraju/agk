@@ -320,6 +320,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
@@ -2171,8 +2172,11 @@ WATCH_BOUND = 300  # seconds: `watch` returns by then with `tick` (ADR-0368, ADR
 RENEW_EVERY = 240  # seconds between renewals during one watch
 LEASE_LINE = re.compile(
     r"Conductor: (active|released) (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) (\S+)"
-    r"(?: since (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z))?(; tools: gitleaks missing)?"
-)
+    r"(?: since (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z))?(?: token (?P<token>[0-9a-f]{16}))?"
+    r"(?P<tools>; tools: gitleaks missing)?"
+)  # brief #2439 answer 1 (ADR-1014): the token names the session; the old form has none
+TOKEN = re.compile(r"[0-9a-f]{16}")
+LEASE_ENV = "AGK_LEASE_SESSION"  # the pass's token, given to the job it starts
 TOOLS_MARK = "; tools: gitleaks missing"  # brief #2006 answer 1 (ADR-0830)
 TOOLS_LINE = (
     "lease: tools: gitleaks is missing; a light re-prove asks the builder for its record "
@@ -3069,12 +3073,47 @@ def lease_mark(root) -> Path | None:
     return base / "agk" / "lease"
 
 
-def own_name(root) -> str | None:
+def mark_words(root) -> list[str]:
+    """The words of this checkout's lease mark: `<name> [<token>]`, empty when there is none."""
     mark = lease_mark(root)
     try:
-        return mark.read_text(encoding="utf-8").strip() or None if mark else None
+        return mark.read_text(encoding="utf-8").split() if mark else []
     except OSError:
-        return None
+        return []
+
+
+def own_name(root) -> str | None:
+    words = mark_words(root)
+    return words[0] if words else None
+
+
+def own_token(root) -> str | None:
+    """Brief #2439 answer 1: this session's token: the one the supervisor's pass gave its job
+    (`AGK_LEASE_SESSION`), else the mark's; None when this checkout never took the lease."""
+    given = os.environ.get(LEASE_ENV, "")
+    if TOKEN.fullmatch(given):
+        return given
+    words = mark_words(root)
+    return words[1] if len(words) > 1 and TOKEN.fullmatch(words[1]) else None
+
+
+def owns(found, name: str | None, root) -> bool:
+    """Brief #2439 answer 2: the marker is this session's: its name is NAME and its token is this
+    session's; an old marker without a token is this checkout's only when the mark names NAME."""
+    if found is None or name is None or found[1].group(3) != name:
+        return False
+    token = found[1].group("token")
+    return token == own_token(root) if token else own_name(root) == name
+
+
+def keep_mark(root, name: str | None) -> str:
+    """Write `<name> <token>` into the mark, the token made on the first take; return the token."""
+    token = own_token(root) or secrets.token_hex(8)
+    mark = lease_mark(root)
+    if mark is not None:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(f"{name} {token}\n", encoding="utf-8")
+    return token
 
 
 def write_marker(repo: str, issue: int, found, text: str) -> None:
@@ -3091,11 +3130,13 @@ def write_marker(repo: str, issue: int, found, text: str) -> None:
         )
 
 
-def fresh_own(holder, found, name: str | None, now: datetime) -> bool:
+def fresh_own(holder, found, name: str | None, now: datetime, root) -> bool:
     """NAME holds a valid lease whose own time is less than RENEW_EVERY seconds old (brief #1554
-    answer 1): a free, lapsed or stalled lease, or another holder's, is never fresh."""
+    answer 1): a free, lapsed or stalled lease, or another session's, is never fresh."""
     if not holder or found is None or holder[0] != name:
         return False
+    if not (found[1].group("token") and owns(found, name, root)):
+        return False  # brief #2439: an old marker is rewritten once, so it gains a token
     start = when(found[1].group(2))
     return start is not None and (now - start).total_seconds() < RENEW_EVERY
 
@@ -3129,37 +3170,35 @@ def lease(root, mode: str, name: str | None, takeover: bool = True) -> int:
         else:
             print("lease: free")
         return 0
-    if holder and holder[0] != name:
+    found = lease_comment(comments, authors)
+    if holder and not owns(found, name, root):
         relay = mode == "--take" and takeover
         stalled = lease_stall(root, repo, comments, authors, now) if relay else None
         if stalled is None:
-            print(f"lease: held by {holder[0]} until {stamp_of(holder[1])} {LEASE_SETTING}")
+            other = " in another session" if holder[0] == name else ""  # brief #2439 answer 2
+            print(f"lease: held by {holder[0]}{other} until {stamp_of(holder[1])} {LEASE_SETTING}")
             return merge_cleared.EXIT_HELD
         line = f"body=STALL conductor {stalled[0]} {stalled[1]} min"
         post(f"repos/{repo}/issues/{issue}/comments", "the stall line cannot be posted", "-f", line)
         holder = None
-    found = lease_comment(comments, authors)
     mark = lease_mark(root)
-    if mode == "--take" and holder and fresh_own(holder, found, name, now):
+    if mode == "--take" and holder and fresh_own(holder, found, name, now, root):
         # brief #1554 answer 1 (ADR-0654): the holder's take of a lease written less than
-        # RENEW_EVERY ago writes nothing, so a new `watch` start makes no edit event
-        if mark is not None:
-            mark.parent.mkdir(parents=True, exist_ok=True)
-            mark.write_text(f"{name}\n", encoding="utf-8")
+        # RENEW_EVERY ago writes nothing, so a new `watch` start makes no edit event; an old
+        # marker without a token is renewed below, so it gains one (brief #2439 answer 1)
+        keep_mark(root, name)
         print(f"lease: taken by {name} until {stamp_of(holder[1])}")
         return 0
     if mode == "--take":
         taken = found[1].group(4) or found[1].group(2) if holder and found else stamp_of(now)
         # brief #2006 answer 1: a fresh take says a missing scanner once; a renew of a marked lease
         # checks the tool again and keeps the mark only while it is still missing
-        kept = bool(holder and found and found[1].group(5))
+        kept = bool(holder and found and found[1].group("tools"))
         tools = lease_tools(root, repo) if kept or not holder else None
         suffix = TOOLS_MARK if tools == TOOLS_LINE else ""
-        text = f"body=Conductor: active {stamp_of(now)} {name} since {taken}{suffix}"
+        token = keep_mark(root, name)
+        text = f"body=Conductor: active {stamp_of(now)} {name} since {taken} token {token}{suffix}"
         write_marker(repo, issue, found, text)
-        if mark is not None:
-            mark.parent.mkdir(parents=True, exist_ok=True)
-            mark.write_text(f"{name}\n", encoding="utf-8")
         print(f"lease: taken by {name} until {stamp_of(now + timedelta(minutes=LEASE_MINUTES))}")
         if tools and not holder:
             print(tools)
@@ -3185,9 +3224,8 @@ WATCHDOG_PROMPT = (
     "(`python3 scripts/agk/conductor.py watchdog`) because no conductor held the lease. Your role "
     "is `.claude/agents/conductor.md` on the default branch: read it, `CLAUDE.md`, "
     "`constitution/principles.md` and `config/session-rules.md` first and follow them exactly. "
-    "Take the lease first with `python3 scripts/agk/conductor.py lease --take {name}`; when it "
-    "is refused another conductor holds it, so end at once. Renew it and release it as the role "
-    "says, and run `python3 scripts/agk/session.py queue --role conductor` before anything else "
+    "Renew the lease and release it as the role says; after the take, run "
+    "`python3 scripts/agk/session.py queue --role conductor` before anything else "
     "(session rule 11).\n" + launch.CONDUCTOR_NOTE
 )
 
@@ -3797,6 +3835,8 @@ def start_job(root, adapter: str, name: str, repo: str, why: str, tier: tuple) -
     env.update(launch.QUIET, **JOB_RECORD)
     env.update(AGK_SESSION=name, AGK_ROLE="conductor", AGK_AGENT="conductor")
     env.update(AGK_TIER=tier[0], AGK_EFFORT=tier[1])
+    if token := own_token(root):  # brief #2439 answer 4: the job renews the pass's own lease
+        env[LEASE_ENV] = token
     prompt = JOB_PROMPT.format(name=name, repo=repo, why=why)
     prompt += TIER_NOTE.format(tier=tier[0], effort=tier[1])
     prompt += MID_NOTE if tier[0] == "mid" else ""
@@ -4015,6 +4055,8 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
         print(f"watchdog: job {name} still running; nothing started")
         return 0
     quiet, digest = change_reads(root, repo, state, now)
+    if quiet and after_merge_due(root, state):  # brief #2413 answer 10: a new tip is a change
+        quiet = False
     if quiet:  # brief #1387 answer 1: no lease, no plan, no sweep and no model
         print("watchdog: nothing changed; no job started")
         record_health({}, now)
@@ -4035,6 +4077,7 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     state["own_until"] = stamp_of(holder[1]) if holder else None  # the script's own take
     if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
         plan_pass(root, state, now)
+        after_merge_pass(root, repo, state)  # brief #2413: a person's merge under events or off
     keep_state(root, state)
     try:
         fingerprint, starts, swept, sweep_text = pass_facts(root)
@@ -4130,6 +4173,159 @@ def default_tip(root) -> str:
         )
     except (CheckError, KeyError, OSError):
         return ""
+
+
+# --- the after-merge step of the pass (brief #2413, ADR-0653 decision 5, amendment 190) -------
+
+AFTER_MERGE_KEY = "after_merge"  # the default branch tip the step last checked, in the pass state
+AFTER_MERGE_VALUES = ("events", "off")
+AFTER_MERGE_LINE = "watchdog: after-merge: "
+PERSON_RUN = "python3 scripts/agk/failures.py run --on default"
+
+
+def after_merge_mode(root) -> str | None:
+    """`events` or `off` when the step runs (brief #2413 answer 1): `actions` of agk.toml at
+    `origin/<default branch>`, read by `config.actions_mode`; None under `full`, absent, a refused
+    value (personal mode refuses any) or an unreadable setting, so the step does nothing."""
+    try:
+        branch = session.load_config(root)["default_branch"]
+        value = config.actions_mode(Path(root), f"origin/{branch}")
+    except (CheckError, KeyError, OSError):
+        return None
+    return value if value in AFTER_MERGE_VALUES else None
+
+
+def after_merge_due(root, state: dict) -> bool:
+    """Whether a new default-branch tip waits for the step (brief #2413 answer 10): one local git
+    read, no GitHub call, so the pass's quiet test never sleeps through a person's merge."""
+    if after_merge_mode(root) is None:
+        return False
+    tip = default_tip(root)
+    return bool(tip) and tip != state.get(AFTER_MERGE_KEY)
+
+
+def persons_merges(root, kept: str, tip: str) -> list[str] | None:
+    """The first-parent commits after KEPT up to TIP, oldest first, whose message lacks
+    `common.MERGED_BY` (a person's merge: the button, a phone, an admin's bypass, a direct push);
+    None when KEPT is not an ancestor of TIP (a rewritten default branch) or git cannot read it."""
+    if git_code(root, "merge-base", "--is-ancestor", kept, tip):
+        return None
+    try:
+        text = git_text(root, "log", "--first-parent", "--reverse", "--format=%H%x00%B%x1e",
+                        f"{kept}..{tip}")  # fmt: skip
+    except CheckError:
+        return []
+    found = []
+    for entry in text.split("\x1e"):
+        sha, _, message = entry.strip().partition("\x00")
+        if sha and common.MERGED_BY not in message:
+            found.append(sha)
+    return found
+
+
+def merged_pull(repo: str, sha: str, branch: str) -> dict | None:
+    """The merged pull request of SHA into BRANCH (`GET repos/{repo}/commits/{sha}/pulls`), {} for a
+    direct push, None when GitHub refuses the read."""
+    found = session.gh(f"repos/{repo}/commits/{sha}/pulls")
+    if not isinstance(found, list):
+        return None
+    for item in found:
+        base = item.get("base") if isinstance(item, dict) else None
+        ref = base.get("ref") if isinstance(base, dict) else branch
+        if isinstance(item, dict) and item.get("merged_at") and ref == branch:
+            return item
+    return {}
+
+
+def close_red_green(repo: str, tip: str) -> None:
+    """After a green run on TIP: each open red-branch issue gets one comment naming the commit and
+    is closed as completed (Q-1555d-2: SPEC-0032 rule 7, "closes it when the default branch is green
+    again"); a failed write is one line, retried on the next merge."""
+    found = session.pages(f"repos/{repo}/issues?state=open&labels=agk-brief")
+    if found is None:
+        print(f"{AFTER_MERGE_LINE}the open issues cannot be read; the red-branch issue stays")
+        return
+    line = (
+        f"The default branch is green again: governance passed on {tip} "
+        f"({merge_cleared.commit_url(repo, tip)}), checked by the supervisor's after-merge pass."
+    )
+    for issue in merge_cleared.red_issues([i for i in found if isinstance(i, dict)]):
+        endpoint = f"repos/{repo}/issues/{issue['number']}"
+        args = ["--method", "PATCH", endpoint, "-f", "state=closed", "-f", "state_reason=completed"]
+        posted = ["--method", "POST", f"{endpoint}/comments", "-f", f"body={line}"]
+        if merge_cleared.write_once(posted)[0] or merge_cleared.write_once(args)[0]:
+            print(f"{AFTER_MERGE_LINE}#{issue['number']} cannot be closed")
+        else:
+            print(f"{AFTER_MERGE_LINE}#{issue['number']} closed: the default branch is green")
+
+
+def after_merge_pass(root, repo: str, state: dict) -> None:
+    """Brief #2413 (ADR-0653 decision 5, amendment 190 item 2): under `actions = "events"` or
+    `"off"`, on the lease holder's machine, unless paused: the health issues once per pass; for the
+    person's merges between the kept tip and the fetched tip, each one's brief closed by
+    `route.finish_brief` and one `merge_cleared.governance` run on the tip under the
+    `merge-cleared` lock, red opening or updating the red-branch issue and green closing it. The
+    first pass and a rewritten branch keep the tip and check nothing; the tip is kept only after
+    the run finished, so an interrupted run is tried again on the next pass."""
+    if after_merge_mode(root) is None:
+        state.pop(AFTER_MERGE_KEY, None)
+        return
+    if session.paused_default(root):
+        print(f"{AFTER_MERGE_LINE}agk paused; nothing checked")
+        return
+    import route  # imported here: route imports conductor's importers
+
+    route.route_health(Path(root), repo, route.Labels(repo), False)
+    tip, kept = default_tip(root), state.get(AFTER_MERGE_KEY)
+    if not tip or tip == kept:
+        return
+    if not kept:  # Q-1555d-1: a pass never runs history
+        state[AFTER_MERGE_KEY] = tip
+        print(f"{AFTER_MERGE_LINE}tip {tip[:12]} kept; nothing checked")
+        return
+    merges = persons_merges(root, str(kept), tip)
+    if merges is None:
+        state[AFTER_MERGE_KEY] = tip
+        print(f"{AFTER_MERGE_LINE}the default branch was rewritten; tip {tip[:12]} kept, nothing "
+              f"checked; run `{PERSON_RUN}` to check it")  # fmt: skip
+        return
+    if not merges:
+        state[AFTER_MERGE_KEY] = tip
+        return
+    data = session.load_config(root)
+    branch = str(data.get("default_branch", "main"))
+    body = ""
+    for sha in merges:
+        pull = merged_pull(repo, sha, branch)
+        if pull is None:
+            print(
+                f"{AFTER_MERGE_LINE}{sha[:12]}: the pull request cannot be read; "
+                "brief close skipped"
+            )
+            continue
+        if sha == merges[-1]:
+            body = str(pull.get("body") or "")
+        number = pull.get("number")
+        if isinstance(number, int):
+            try:
+                route.finish_brief(repo, number, False)
+            except CheckError as exc:
+                print(f"{AFTER_MERGE_LINE}#{number}: {exc}; brief close skipped")
+    try:
+        wait = merge_cleared.after_merge_seconds(data)
+        with merge_cleared.merge_lock(Path(root)):
+            step = merge_cleared.governance(Path(root), branch, tip, wait, body, repo)
+    except Exception as exc:  # the run did not finish: the tip stays for the next pass
+        print(f"{AFTER_MERGE_LINE}governance not finished on {tip[:12]} ({type(exc).__name__})")
+        return
+    if step is not None:
+        filed = merge_cleared.file_red(repo, step, tip)
+        print(f"{AFTER_MERGE_LINE}red on {tip[:12]} ({step}); the red-branch issue "
+              f"{'opened or updated' if filed else 'cannot be written'}")  # fmt: skip
+    else:
+        print(f"{AFTER_MERGE_LINE}green on {tip[:12]}")
+        close_red_green(repo, tip)
+    state[AFTER_MERGE_KEY] = tip
 
 
 def pass_reprove(root, repo: str, state: dict, swept: str) -> None:

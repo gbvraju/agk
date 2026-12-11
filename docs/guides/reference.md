@@ -92,6 +92,11 @@ a clean run writes nothing. GitHub may disable scheduled workflows after a perio
 scheduled runs stop, start the workflow by hand (`workflow_dispatch`). See `docs/specs/0004-drift-audit.md` and
 ADR-0012.
 
+    python3 scripts/agk/drift_audit.py [--today YYYY-MM-DD] [--branch NAME] --print-record-ids
+
+prints, one a line, the Final record comment ids of the window's release commits; the workflow reads each one and passes
+them with `--comments FILE`, so a valid release is no finding. An installed copy prints none (amendment 324, ADR-1017).
+
 ## Per-PR metrics
 
     python3 scripts/agk/metrics.py [--today YYYY-MM-DD] [--repo OWNER/REPO]
@@ -1855,7 +1860,9 @@ there`. A missing scope prints
 `## <screen>/<state>` heading per mapped row of an imported version and the page's visible text under it (SPEC-0043 rule
 2a); it refuses a version whose import or map check fails and an existing file. With `--version v<n>` it writes
 `docs/sources/<slug>-prototype-v<n>.md` from a kit version, one heading per page `<screen>--<state>.html`, and refuses a
-version that is not signed off with the digest its folder has now (brief #1216, ADR-0515). `plan_sources.py vision`
+version that is not signed off with the digest its folder has now (brief #1216, ADR-0515). The `source` and `components`
+writers live in the installed `scripts/agk/design_source.py`, which `design_import.py` runs (brief #2457).
+`plan_sources.py vision`
 writes once `docs/sources/vision.md` (`Kind: charter`) from `constitution/vision.md` and the Accepted charter ADR, and
 `plan_sources.py architecture` writes once `docs/sources/architecture.md` (`Kind: other`) from the Accepted stack ADR,
 each text unchanged; each refuses an ADR that is not Accepted, a missing file and an existing target. `plan_sources.py
