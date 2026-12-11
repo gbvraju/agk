@@ -226,7 +226,8 @@ def test_upgrade_prints_the_switch_when_actions_is_set(tmp_path, kit, capsys):  
     for args in (["--dry-run"], []):
         assert upgrade.main([str(root), *args]) == 0
         out = capsys.readouterr().out
-        assert "the switch: `python3 " in out and f"{SWITCH} events`" in out and "actions is unset" not in out
+        assert "the switch: `python3 " in out and f"{SWITCH} events`" in out
+        assert "actions is unset" not in out
 
 
 def test_upgrade_in_ci_mode_says_nothing_of_actions(tmp_path, kit, capsys):  # noqa: F811
