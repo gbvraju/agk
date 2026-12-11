@@ -1,0 +1,1 @@
+- Drift audit: `drift_audit.py --print-record-ids` names the Final record comments of the window's release commits, and the proposed `drift-audit.yml` reads each with one GET and passes them with `--comments`, so a valid release is no longer a D1 finding every week; an installed copy names none (brief #2450, amendment 324, ADR-1017)

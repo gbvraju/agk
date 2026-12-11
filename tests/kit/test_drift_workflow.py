@@ -1,11 +1,19 @@
-"""Tests of .github/workflows/drift-audit.yml shape (SPEC-0004 rules 2, 4, 13, 17, 21, 23)."""
+"""Tests of .github/workflows/drift-audit.yml shape (SPEC-0004 rules 2, 4, 13, 17, 21, 23).
+
+While a proposal of it waits at `.agk/workflow-proposals/drift-audit.yml` for the owner's
+`/agk:workflow-apply` (ADR-0505), the tests read the proposal: the workflow as it will be
+(brief #2450, amendment 324)."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "drift-audit.yml"
+ROOT = Path(__file__).resolve().parents[2]
+PROPOSAL = ROOT / ".agk" / "workflow-proposals" / "drift-audit.yml"
+WORKFLOW = PROPOSAL if PROPOSAL.is_file() else ROOT / ".github" / "workflows" / "drift-audit.yml"
+# Rule 21 as amendment 324 changes it: the one step that reads rule 6's record comments.
+RECORD_GET = re.compile(r'gh api --method GET "repos/\$REPO/issues/comments/\$id"')
 ALLOWED_GH = {"issue create", "issue edit", "issue list", "label create"}
 
 
@@ -63,9 +71,11 @@ def test_ac3_every_action_is_pinned_to_a_full_commit_sha():
 
 
 def test_ac3_only_the_allowed_gh_verbs_are_used():
-    """REQ-011 AC3: rule 21 (amendments 8 adds the read-only `issue list`)."""
+    """REQ-011 AC3: rule 21 (amendments 8 adds the read-only `issue list`; amendment 324 the GET
+    of record comments, read apart here)."""
+    body = RECORD_GET.sub("", text())
     verbs = set(
-        re.findall(r"\bgh ((?:issue|label|pr|api|repo|run|workflow|release) [a-z-]+)", text())
+        re.findall(r"\bgh ((?:issue|label|pr|api|repo|run|workflow|release) [a-z-]+)", body)
     )
     assert verbs
     assert verbs <= ALLOWED_GH, verbs - ALLOWED_GH
@@ -74,7 +84,8 @@ def test_ac3_only_the_allowed_gh_verbs_are_used():
 def test_ac3_nothing_that_writes_elsewhere():
     """REQ-011 AC3: rules 2 and 21."""
     body = text()
-    run_lines = "\n".join(ln for ln in body.splitlines() if not ln.lstrip().startswith("#"))
+    lines = [ln for ln in body.splitlines() if not ln.lstrip().startswith("#")]
+    run_lines = RECORD_GET.sub("", "\n".join(lines))  # amendment 324: the one GET allowed
     for forbidden in (
         "git push",
         "gh pr",

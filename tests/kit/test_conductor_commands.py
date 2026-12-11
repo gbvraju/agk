@@ -49,7 +49,7 @@ def proj(repo, stub):
 
 def run(proj, stub, *args: str):
     env = clean_env()
-    env.update(PATH=f"{stub.bin}:{env['PATH']}", GH_STUB_DIR=str(stub.dir))
+    env.update(PATH=f"{stub.bin}:{env['PATH']}", GH_STUB_DIR=str(stub.dir), AGK_READ_CACHE="off")
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, str(SCRIPTS / "conductor.py"), *args],
         cwd=proj.root,

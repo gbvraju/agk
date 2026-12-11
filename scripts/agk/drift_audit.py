@@ -21,6 +21,9 @@ valid release pull request (SPEC-0004 rule 6 as amended by amendment 121, brief 
 kit-only `check_release.valid_release` judges the commit's release part at its parent, in a
 temporary shared clone outside the checkout that is removed after the run, with the Final comments
 of `--comments FILE` (without them while the parent holds a record, no exemption).
+`--print-record-ids` prints, one a line, the ids of those Final comments for the release commits of
+the window, so that the workflow can read each with one GET and pass them (amendment 324, brief
+#2450, ADR-1017); git and files only, and nothing in an installed copy, which has no release check.
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ from common import (
     ac_markers_for,
     ac_shortfalls,
     accepted_by_final,
+    final_records,
     git,
     load_config,
     markers_for,
@@ -76,7 +80,7 @@ from common import (
 NAME = "drift-audit"
 USAGE = (
     "usage: drift_audit.py [--today YYYY-MM-DD] [--branch NAME] [--open-issues 'N N'] "
-    "[--previous FILE] [--comments FILE] [--print-action | --print-title]"
+    "[--previous FILE] [--comments FILE] [--print-action | --print-title | --print-record-ids]"
 )
 WINDOW_DAYS = 7
 STALE_DAYS = 14
@@ -382,15 +386,35 @@ def d1(root: Path, ref: str, today: date, comments: list[dict] | None = None) ->
     return found
 
 
-def d1_commits(root: Path, ref: str, since: date, today: date, releases: Releases) -> list[Finding]:
+def window_commits(root: Path, ref: str, since: date, today: date) -> list[tuple[str, str | None]]:
+    """(commit, first parent or None) of each first-parent commit of REF dated in the window."""
     found = []
     log = git(root, "log", "--first-parent", "--format=%H%x1f%P%x1f%cI", ref)
     for line in log.splitlines():
         sha, parents, stamp = line.split("\x1f")
         when = datetime.fromisoformat(stamp).astimezone(UTC).date()
-        if not since <= when <= today:
-            continue
-        parent = parents.split()[0] if parents.strip() else None
+        if since <= when <= today:
+            found.append((sha, parents.split()[0] if parents.strip() else None))
+    return found
+
+
+def record_ids(root: Path, ref: str, today: date) -> list[int]:
+    """The Final comment ids of the records at the parent of each release commit of the window:
+    the comments `Releases.exempt` hands `check_release.valid_release` (amendment 324). None in an
+    installed copy, which exempts nothing (amendment 121)."""
+    releases = Releases(root, None)
+    if releases.check is None:
+        return []
+    ids: set[int] = set()
+    for sha, parent in window_commits(root, ref, today - timedelta(days=WINDOW_DAYS), today):
+        if parent is not None and releases.part(sha, parent, commit_changes(root, sha, parent)):
+            ids |= {record[1] for record in final_records(root, parent).values()}
+    return sorted(ids)
+
+
+def d1_commits(root: Path, ref: str, since: date, today: date, releases: Releases) -> list[Finding]:
+    found = []
+    for sha, parent in window_commits(root, ref, since, today):
         changes = commit_changes(root, sha, parent)
         classes = touched_classes(root, sha, parent, changes)
         if classes and parent is not None:
@@ -859,6 +883,7 @@ def read_previous(path: str | None) -> str | None:
 
 
 VALUE_OPTIONS = ("--today", "--branch", "--open-issues", "--previous", "--comments")
+MODES = ("--print-action", "--print-title", "--print-record-ids")
 
 
 def parse_args(args: list[str]) -> dict | None:
@@ -891,7 +916,7 @@ def parse_args(args: list[str]) -> dict | None:
                     return None
                 options["open"] = [int(t) for t in tokens]
             i += 2
-        elif arg in ("--print-action", "--print-title") and options["mode"] == "report":
+        elif arg in MODES and options["mode"] == "report":
             options["mode"] = arg[len("--print-") :]
             i += 1
         else:
@@ -910,6 +935,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"agk drift audit {today}")
         return 0
     root = repo_root()
+    if options["mode"] == "record-ids":
+        ref = resolve_ref(root, options["branch"] or load_config(root)["default_branch"])
+        for cid in record_ids(root, ref, today):
+            print(cid)
+        return 0
     comments = read_comments(options["comments"])
     found, undated = audit(root, today, options["branch"], options["open"], comments)
     if options["mode"] == "action":
