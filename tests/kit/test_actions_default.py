@@ -35,7 +35,7 @@ WHO = ("-c", "user.email=member-example-1@example.com", "-c", "user.name=member-
 TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0"}
 LOCAL = ("--answer", "where=local", "--answer", "team=solo", "--answer", "autopilot=assist")
 CLEAN = 'execution = "local"\n[kit]\nlayout = "plugin"\n'
-SWITCH = "python3 scripts/agk/local_mode.py actions"
+SWITCH = 'local_mode.py" actions'  # the plugin's copy: a scratch project keeps none
 
 
 def git(root: Path, *args: str) -> str:
@@ -111,14 +111,15 @@ def test_a_clean_layout_project_is_offered_off_whatever_its_visibility(tmp_path,
     code, out, config = settings(project(tmp_path, CLEAN), capsys, private=None)
     assert code == 0, out
     assert config["actions"] == "off" and f"{SWITCH} off" in out
-    assert next(iter(config)) != "kit" and list(config)[-1] == "kit"  # a top-level key
+    text = (tmp_path / "project" / "agk.toml").read_text(encoding="utf-8")
+    assert text.index('actions = "off"') < text.index("[kit]")  # a top-level key
 
 
 def test_an_unreadable_visibility_proposes_none_and_says_why_in_one_line(tmp_path, capsys):
     """REQ-039 AC1: brief #2414 answer 1 (no answer to the read: none proposed, one line)."""
     code, out, config = settings(project(tmp_path), capsys, private=None)
     assert code == 0 and "actions" not in config and config["execution"] == "local"
-    said = [line for line in out.splitlines() if "visibility" in line]
+    said = [line for line in out.splitlines() if "visibility could not" in line]
     assert len(said) == 1 and "actions" in said[0] and SWITCH not in out
 
 
@@ -172,6 +173,14 @@ def test_the_visibility_is_one_get_of_the_repository(monkeypatch):
     assert len(calls) == 2  # a saved answer is never read again
 
 
+def test_the_switch_names_the_projects_copy_else_the_plugins(tmp_path):
+    """REQ-039 AC1: brief #2414 answer 2 (a clean-layout project keeps no kit script)."""
+    assert setup.switch_command(tmp_path).endswith('/scripts/agk/local_mode.py" actions')
+    (tmp_path / "scripts" / "agk").mkdir(parents=True)
+    (tmp_path / "scripts" / "agk" / "local_mode.py").write_text("", encoding="utf-8")
+    assert setup.switch_command(tmp_path) == "python3 scripts/agk/local_mode.py actions"
+
+
 # --- answer 3: undo -------------------------------------------------------------------------
 
 
@@ -217,7 +226,7 @@ def test_upgrade_prints_the_switch_when_actions_is_set(tmp_path, kit, capsys):  
     for args in (["--dry-run"], []):
         assert upgrade.main([str(root), *args]) == 0
         out = capsys.readouterr().out
-        assert f"the switch: `{SWITCH} events`" in out and "actions is unset" not in out
+        assert "the switch: `python3 " in out and f"{SWITCH} events`" in out and "actions is unset" not in out
 
 
 def test_upgrade_in_ci_mode_says_nothing_of_actions(tmp_path, kit, capsys):  # noqa: F811

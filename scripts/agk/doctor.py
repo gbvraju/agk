@@ -1166,6 +1166,28 @@ def no_supervisor(root: Path, value: str) -> str | None:
     return NO_SUPERVISOR if mode in (None, "off") else None
 
 
+REPO_READ = ("repo", "", None)  # the key of the repository read other checks already make
+
+
+def actions_proposal(reads: Reads, config: dict) -> str | None:
+    """Brief #2414 answer 5 (ADR-0653 decision 6, ADR-0995): with `execution = "local"` and no
+    `actions`, the value setup proposes by the same rule (`config.actions_default`), from the
+    repository read the doctor already made (never a new read); None outside that case."""
+    if config.get("execution") != "local" or "actions" in config:
+        return None
+    kit = config.get("kit")
+    clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
+    data = reads.seen.get(REPO_READ, (None, ""))[0]
+    private = data.get("private") if isinstance(data, dict) else None
+    value = models.actions_default(private, clean)
+    if value is None:
+        return "actions not proposed: this repository's visibility cannot be read"
+    return (
+        f'proposal: actions = "{value}", for a person to confirm in agk.toml; nothing switches '
+        "on its own when the visibility changes"
+    )
+
+
 def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     """`actions-setting` (brief #2410 answer 3, ADR-0653, SPEC-0032 rule 15): compares the setting
     `actions`, the repository variable AGK_ACTIONS and the state of each kit workflow, and says
@@ -1180,13 +1202,19 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
     name = models.ACTIONS_VARIABLE
     alone = no_supervisor(root, value)
     if "actions" not in config:  # absent reads full: only the variable is read (answer 3)
+        offer = actions_proposal(reads, config)  # brief #2414 answer 5
         data, why = reads.get("variable-agk-actions", f"/actions/variables/{name}", "unset")
         if why and why != "unset":
             return Result("cannot-check", why)
         if not isinstance(data, dict):
             if alone:
-                return Result("fail", message=f" ({alone})")
-            return Result("ok", message=" (neither the setting nor the variable is set)")
+                return Result(
+                    "fail", message=f" ({'; '.join([alone, *([offer] if offer else [])])})"
+                )
+            said = "; ".join(
+                ["neither the setting nor the variable is set", *([offer] if offer else [])]
+            )
+            return Result("ok", message=f" ({said})")
         raw = data.get("value")
         parts = [alone] if alone else []
         if raw not in models.ACTIONS_VALUES:
@@ -1195,6 +1223,8 @@ def actions_setting_result(root: Path, reads: Reads, config: dict) -> Result:
             )
         if (raw if raw in models.ACTIONS_VALUES else "full") != value:
             parts.append(f"the setting actions is unset and the variable {name} differs from it")
+        if parts and offer:
+            parts.append(offer)
         return Result("fail", message=f" ({'; '.join(parts)})") if parts else Result("ok")
     variable, from_org, why = _actions_variable(reads)
     if why:

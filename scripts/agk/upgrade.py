@@ -1054,6 +1054,54 @@ EMPTY_KEY = re.compile(r"\s*[\w.-]+\s*=\s*\[\]\s*")
 PLUGIN = "${CLAUDE_PLUGIN_ROOT}/"
 
 
+ACTIONS_UNSET = (
+    "actions is unset (every kit job runs); `python3 scripts/agk/doctor.py` shows this "
+    "repository's proposal"
+)
+ACTIONS_LINE = re.compile(r"^actions\s*=")
+
+
+def actions_lines(target: Path, kit_root: Path) -> list[str]:
+    """Brief #2414 answer 4 (`Q-1555e-1`, ADR-0995): one offline line, no read and no write: with
+    `execution = "local"` and no `actions`, that it is unset and the doctor shows the proposal (a
+    clean-layout project reads it as off, so it gets none); with `actions` set, the switch, printed
+    and never run, from the project's `local_mode.py`, else the plugin's."""
+    try:
+        data = tomllib.loads((target / "agk.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return []
+    kit = data.get("kit")
+    clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
+    value = data.get("actions")
+    if "personal" in data:
+        return []
+    if value in ("full", "events", "off"):
+        own = target / "scripts" / "agk" / "local_mode.py"
+        script = (
+            "scripts/agk/local_mode.py"
+            if own.is_file()
+            else (f'"{(kit_root / "scripts" / "agk" / "local_mode.py").as_posix()}"')
+        )
+        return [f"the switch: `python3 {script} actions {value}`"]
+    if value is None and data.get("execution") == "local" and not clean:
+        return [ACTIONS_UNSET]
+    return []
+
+
+def top_level_off(text: str) -> str:
+    """Brief #2414 answer 6: TEXT with `actions = "off"` as a top-level line before the first
+    table (above the comment lines that open it), replacing a top-level `actions` line."""
+    lines = text.splitlines(keepends=True)
+    first = next((i for i, ln in enumerate(lines) if re.match(r"\s*\[", ln)), len(lines))
+    head = [ln for ln in lines[:first] if not ACTIONS_LINE.match(ln)]
+    at = len(head)
+    while at > 0 and head[at - 1].lstrip().startswith("#"):
+        at -= 1
+    if at and not head[at - 1].endswith("\n"):
+        head[at - 1] += "\n"
+    return "".join(head[:at] + ['actions = "off"\n'] + head[at:] + lines[first:])
+
+
 def clean_refusal(
     data: dict, version: str, kit_version: str, table: dict, rehearsal: bool, kit_root: Path
 ) -> None:
@@ -1132,11 +1180,12 @@ def clean_plan(target: Path, kit_root: Path, rehearsal: bool):
         for line in set(text.splitlines()) - set(clean.splitlines())
         if (m := re.match(r"^([A-Za-z_][\w-]*)\s*=", line))
     ]
-    text = clean
+    text = top_level_off(clean)  # brief #2414 answer 6: before the first table, `[kit]` last
     sep = "" if text.endswith("\n") else "\n"
     table_text = f'{text}{sep}\n[kit]\nlayout = "plugin"\nplugin_version = "{version}"\n'
-    detail = " ([kit] layout and plugin_version added last" + (
-        f"; kit-path keys dropped: {', '.join(sorted(dropped))})" if dropped else ")"
+    detail = (
+        ' (actions = "off" written at the top level; [kit] layout and plugin_version added last'
+        + (f"; kit-path keys dropped: {', '.join(sorted(dropped))})" if dropped else ")")
     )
     plan.items.append(uninstall.Item("agk.toml", "edit", detail, table_text.encode("utf-8")))
     plan.items.sort(key=lambda i: i.rel)
@@ -1499,6 +1548,8 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if plan.conflicts:
         return 1
+    for line in actions_lines(target, kit_root):  # brief #2414 answer 4: offline, writes nothing
+        print(line)
     if not plan.writes and not plan.deletions and not plan.stamp:
         return 0  # an upgrade with no change writes no ADR (brief #1222 answer 3)
     if dry_run:
