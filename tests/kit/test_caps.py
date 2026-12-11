@@ -61,9 +61,9 @@ def brief_body(size: str | None = "M") -> str:
 # --- rule 2: the [caps] table -----------------------------------------------------------------
 
 
-def test_no_caps_table_gives_no_cap(tmp_path):
-    """REQ-056 AC1: rule 2, without the table no build has a cap (Q-S0049-1)."""
-    assert config.caps_settings(root_with(tmp_path, "[flow]\n")) is None
+def test_the_off_caps_table_gives_no_cap(tmp_path):
+    """REQ-056 AC1: rule 2, a table holding only `enabled = false` caps nothing (amendment 316)."""
+    assert config.caps_settings(root_with(tmp_path, "[caps]\nenabled = false\n")) is None
 
 
 def test_a_full_caps_table_is_read(tmp_path):
@@ -247,8 +247,10 @@ def take_hours_ago(h: float) -> dict:
     return comment(1, "builder", "taken: b9 2026-11-07", ago(int(h * 60)))
 
 
-def test_sweep_without_caps_prints_no_over_line_and_reads_no_brief(proj, stub):
-    """REQ-056 AC1: rule 2, a project with no table sees the sweep it saw before."""
+def test_sweep_with_caps_off_prints_no_over_line_and_reads_no_brief(proj, stub):
+    """REQ-056 AC1: rule 2, a project whose table is `enabled = false` sees the sweep it saw
+    before (amendment 316)."""
+    proj.write("agk.toml", "[caps]\nenabled = false\n")
     open_build(stub, "Brief: #9\n", [], [take_hours_ago(9)])
     lines = sweep(proj, stub)
     assert not [x for x in lines if x.startswith(("OVER", "UNKNOWN"))]
