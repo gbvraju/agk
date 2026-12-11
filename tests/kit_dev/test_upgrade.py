@@ -1112,6 +1112,7 @@ def test_req078_an_untouched_install_moves_to_the_clean_layout(tmp_path, mode):
     assert {rel: (target / rel).read_bytes() for rel in records} == kept
     after = tomllib.loads((target / "agk.toml").read_text(encoding="utf-8"))
     assert after.pop("kit") == {"layout": "plugin", "plugin_version": settings["version"]}
+    assert after.pop("actions") == "off"  # brief #2414 answer 6 (ADR-0995): written by the move
     assert {k: v for k, v in after.items() if k != "lint_paths"} == {
         k: v for k, v in settings.items() if k != "lint_paths"
     }
