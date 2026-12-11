@@ -6,14 +6,15 @@
 - Related: brief #2414, brief #1555, ADR-0653, ADR-0614, ADR-0237, SPEC-0032 rules 1, 8 and 15, SPEC-0065 rules 7, 9 and 16, SPEC-0071 rules 5 and 8, `Q-1555e-1`, `Q-1555e-2`, plan #661
 - Requirements: REQ-039
 
-Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `agk.toml`
+Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
 ADR-0653 decision 6 says setup and `/agk:upgrade` propose the `actions` default for a person to confirm: `full` for a
 public repository, `events` for a private one and `off` for a clean-layout project, and that nothing switches on its
 own. On main at 73e1b49 neither proposes it: `setup.py proposals` holds no `actions`, `upgrade.py` says nothing of it
-and the clean move writes no `actions` line. ADR-0653 names no `skills/` class, so this build writes its own ADR.
+and the clean move writes no `actions` line. ADR-0653 names no `skills/` class, so this build writes its own ADR. `tests/kit_dev/test_upgrade.py`'s test of the clean
+move expects the new top-level `actions = "off"` (the conductor's fix list on #2478).
 
 ## Decision
 
