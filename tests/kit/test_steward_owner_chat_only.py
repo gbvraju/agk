@@ -47,6 +47,15 @@ CONFIRM = (
 LIFT = f"Owner lift: #7 {HEAD}"
 
 
+def place_reads(endpoint: str) -> list | None:
+    """Brief #2446: the target carries amendment 194, no verdict and no other open pull request."""
+    if "/pulls/7/files?" in endpoint:
+        return [{"filename": "docs/runs/proposed-spec-amendments-194.md", "status": "added"}]
+    if "/issues/7/comments?" in endpoint or "/pulls?state=open" in endpoint:
+        return []
+    return None
+
+
 class GitHub:
     """`session.gh` recorded: pull request #7 at a head; each posted comment is read back as
     GitHub shows a cloud session's post, marked with the agent app."""
@@ -58,6 +67,8 @@ class GitHub:
         self.calls.append((method, endpoint, extra))
         if method == "GET" and endpoint.endswith("/pulls/7"):
             return {"number": 7, "state": "open", "head": {"sha": self.head}, "html_url": LINK}
+        if method == "GET" and (listed := place_reads(endpoint)) is not None:
+            return listed  # brief #2446: the place of the line, read before the ask and the post
         if method == "POST" and endpoint.endswith("/issues/7/comments"):
             field = extra[1]
             text = (
