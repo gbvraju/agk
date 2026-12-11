@@ -1,4 +1,4 @@
-"""One reading of "this head has its evidence record" in local mode (brief #2456, ADR-1013; REQ-039).
+"""One reading of "this head has its record" in local mode (brief #2456, ADR-1013; REQ-039).
 
 The router (`route.local_proof`), the review queue (`session.review_line`) and the builder's stop
 hook (`.claude/hooks/stop_check.py`) all call `route.ready_record`: `ok` only for a trusted
@@ -223,7 +223,7 @@ def test_prepush_records_by_default_only_in_local_mode(tmp_path, toml, given, ex
 
 def test_prepush_main_applies_the_default_and_names_the_post_step():
     """REQ-039: answer 4: `main` reads the default; the run prints the post step."""
-    assert "local_default(root, options[\"record\"])" in inspect.getsource(prepush.main)
+    assert 'local_default(root, options["record"])' in inspect.getsource(prepush.main)
     assert "evidence.py post --pr <n>" in prepush.POST_STEP
     assert "POST_STEP" in inspect.getsource(prepush.finish)
 
@@ -232,7 +232,9 @@ def test_prepush_main_applies_the_default_and_names_the_post_step():
 
 
 def hook_module():
-    spec = importlib.util.spec_from_file_location("stop_hook_2456", ROOT / ".claude/hooks/stop_check.py")
+    spec = importlib.util.spec_from_file_location(
+        "stop_hook_2456", ROOT / ".claude/hooks/stop_check.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

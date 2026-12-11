@@ -4658,11 +4658,18 @@ def record_hold(root, pr: dict, comments: list, authors: list[str]) -> tuple[str
     f["agent_apps"] = agent_apps(root)
     if not reported(f, head) or ready_record(f, head) == "ok":
         return None
-    ready = [c for c in comments if (m := READY_REPORT.match(first_line(c))) and author_of(c) == me
-             and head.startswith(m.group(1))]
+    ready = [
+        c
+        for c in comments
+        if (m := READY_REPORT.match(first_line(c)))
+        and author_of(c) == me
+        and head.startswith(m.group(1))
+    ]
     floor = max((c.get("id") or 0 for c in ready), default=0)
-    if any(author_of(c) == me and first_line(c).startswith("Question:")
-           and (c.get("id") or 0) > floor for c in comments):
+    if any(
+        author_of(c) == me and first_line(c).startswith("Question:") and (c.get("id") or 0) > floor
+        for c in comments
+    ):
         return "review", QUESTION_ONLY
     return "skip", NO_RECORD
 

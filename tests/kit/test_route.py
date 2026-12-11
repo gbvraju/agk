@@ -947,4 +947,3 @@ def test_1568_personal_mode_reads_no_label_and_no_report_form():
         text = (SCRIPTS / name).read_text(encoding="utf-8")
         assert "agk:review" not in text and "agk:build" not in text, name
         assert "READY_REPORTS" not in text and "CI fix" not in text, name
-
