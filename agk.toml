@@ -624,6 +624,12 @@ tests = [
   "tests/kit_dev/test_kit_manifest.py",
 ]
 [[testing.map]]
+code = "scripts/agk/design_source.py"
+tests = [
+  "tests/kit/test_design_import_source.py", "tests/kit/test_design_import_components.py",
+  "tests/kit_dev/test_kit_manifest.py",
+]
+[[testing.map]]
 code = "scripts/agk/design_compare.py"
 tests = [
   "tests/kit_dev/test_design_compare.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_design_browser_errors.py",
@@ -892,7 +898,10 @@ code = "scripts/agk/lessons.py"
 tests = ["tests/kit/test_lessons.py"]
 [[testing.map]]
 code = "scripts/agk/local_mode.py"
-tests = ["tests/kit/test_local_mode.py", "tests/kit_dev/test_local_mode_guide.py"]
+tests = [
+  "tests/kit/test_local_mode.py", "tests/kit/test_local_mode_actions.py",
+  "tests/kit_dev/test_local_mode_guide.py",
+]
 [[testing.map]]
 code = "scripts/agk/lock.py"
 tests = [
@@ -1616,6 +1625,7 @@ tests = [
   "tests/kit/test_steward_fix_brief.py", "tests/kit/test_layers_draft.py", "tests/kit/test_domain_grill.py",
   "tests/kit/test_packs_mcp.py", "tests/kit/test_root_cause.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_steward_owner_place.py",
 ]
 [[testing.map]]
 code = "scripts/agk/steward_voice.py"

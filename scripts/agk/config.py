@@ -781,13 +781,16 @@ def _actions_source(root: Path, ref: str | None) -> dict:
         raise unreadable from None
 
 
-def actions_mode(root: Path, ref: str | None = None) -> str:
+def actions_mode(root: Path, ref: str | None = None, given: str | None = None) -> str:
     """The top-level `actions` of agk.toml (at REF when given, as `common.paused` reads it):
     `full` when absent, `off` when absent in a clean-layout project (Q-1555a-1). Refused, naming
     the setting and the layout or mode, never a value: another value; `events` or `off` unless
     `execution = "local"`; `full` or `events` with `[kit] layout = "plugin"`; any value in personal
-    mode (`[personal] forge = "files"`), which installs no workflow."""
+    mode (`[personal] forge = "files"`), which installs no workflow. GIVEN, when set, is checked by
+    the same rules in place of the key (`local_mode.py actions`, brief #2412)."""
     source = _actions_source(root, ref)
+    if given is not None:
+        source = {**source, ACTIONS_SETTING: given}
     kit = source.get("kit")
     clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
     if ACTIONS_SETTING not in source:

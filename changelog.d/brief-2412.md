@@ -1,0 +1,1 @@
+- `local_mode.py actions full|events|off [--write]` switches which kit GitHub jobs run in one command: the repository variable `AGK_ACTIONS` and the enable or disable of each kit workflow, refused with `--write` until a pull request has set `actions` on the default branch; `enter` sets the variable to `off` and `leave` restores the setting's value (brief #2412)
