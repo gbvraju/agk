@@ -39,7 +39,9 @@ unknown key, a non-number or a negative number is refused, naming `setting: scor
 
 `caps_settings(root)` reads the optional `[caps]` table (SPEC-0049 rule 2, brief #714): `S`, `M`
 and `L`, each `{ tokens = <n>, hours = <h> }`, whole numbers above zero, a larger size never below
-a smaller one; None without the table. Any other shape is refused, naming `setting: caps.<key>`.
+a smaller one; the kit's `DEFAULT_CAPS` without the table, None for a table holding only
+`enabled = false` (amendment 316, brief #2459). Any other shape is refused, naming
+`setting: caps.<key>` (`caps.enabled` for an `enabled` in another form or place).
 
 `brief_code_paths(root)` reads `brief_code_paths` of the `[flow]` table (amendment 168 of SPEC-0030
 rule 4, brief #1121, ADR-0479): the most code paths a brief of `Size: S` and of `Size: M` may name,
@@ -541,6 +543,13 @@ def scorecard_settings(root: Path) -> dict:
 
 CAP_SIZES = ("S", "M", "L")  # smallest first: a larger size is never below a smaller one
 CAP_KEYS = ("tokens", "hours")
+# The kit's default caps (amendment 316, ADR-1007): the owner's values of Q-B9-1 on brief #2459,
+# retuned only by SPEC-0049 rule 13.
+DEFAULT_CAPS = {
+    "S": {"tokens": 50_000_000, "hours": 4},
+    "M": {"tokens": 150_000_000, "hours": 12},
+    "L": {"tokens": 300_000_000, "hours": 24},
+}
 
 
 class CapsSettingError(CheckError):
@@ -552,16 +561,24 @@ def _refuse_caps(setting: str) -> CapsSettingError:
 
 
 def caps_settings(root: Path) -> dict | None:
-    """Each size's `{tokens, hours}` cap, or None without the table (nothing is capped)."""
+    """Each size's `{tokens, hours}` cap: the table's, the defaults without it, or None when the
+    table holds only `enabled = false` (nothing is capped)."""
     try:
         source = config_source(root)
     except (OSError, ValueError):
         raise _refuse_caps("caps") from None
     if "caps" not in source:
-        return None
+        return {size: dict(cap) for size, cap in DEFAULT_CAPS.items()}
     table = source["caps"]
     if not isinstance(table, dict):
         raise _refuse_caps("caps")
+    if "enabled" in table:
+        table = dict(table)
+        enabled = table.pop("enabled")
+        if type(enabled) is not bool or enabled != bool(table):  # off alone, on beside the sizes
+            raise _refuse_caps("caps.enabled")
+        if not enabled:
+            return None
     for size in [*table, *CAP_SIZES]:
         entry = table.get(size)
         if (
@@ -764,13 +781,16 @@ def _actions_source(root: Path, ref: str | None) -> dict:
         raise unreadable from None
 
 
-def actions_mode(root: Path, ref: str | None = None) -> str:
+def actions_mode(root: Path, ref: str | None = None, given: str | None = None) -> str:
     """The top-level `actions` of agk.toml (at REF when given, as `common.paused` reads it):
     `full` when absent, `off` when absent in a clean-layout project (Q-1555a-1). Refused, naming
     the setting and the layout or mode, never a value: another value; `events` or `off` unless
     `execution = "local"`; `full` or `events` with `[kit] layout = "plugin"`; any value in personal
-    mode (`[personal] forge = "files"`), which installs no workflow."""
+    mode (`[personal] forge = "files"`), which installs no workflow. GIVEN, when set, is checked by
+    the same rules in place of the key (`local_mode.py actions`, brief #2412)."""
     source = _actions_source(root, ref)
+    if given is not None:
+        source = {**source, ACTIONS_SETTING: given}
     kit = source.get("kit")
     clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
     if ACTIONS_SETTING not in source:

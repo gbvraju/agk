@@ -282,7 +282,7 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/caps.py"
-tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py"]
+tests = ["tests/kit/test_caps.py", "tests/kit/test_usage_split.py", "tests/kit/test_caps_defaults.py"]
 [[testing.map]]
 code = "scripts/agk/changelog_fragments.py"
 tests = [
@@ -485,6 +485,7 @@ tests = [
   "tests/kit/test_protected_changes_covered_by.py", "tests/kit/test_review_context.py",
   "tests/kit/test_workflow_apply.py", "tests/kit_dev/test_merge_ref_base.py", "tests/kit_dev/test_release_check.py",
   "tests/kit_dev/test_release_protected.py", "tests/kit/test_gate_baseline.py",
+  "tests/kit/test_caps_defaults.py",
 ]
 [[testing.map]]
 code = "scripts/agk/check_release.py"
@@ -549,6 +550,7 @@ tests = ["tests/kit/test_ci_tools.py", "tests/kit/test_scanner_hygiene.py"]
 [[testing.map]]
 code = "scripts/agk/conductor.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_reprove_by_script.py",
@@ -581,6 +583,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_caps_defaults.py",
   "tests/kit/test_actions_setting.py",
   "tests/kit/test_doctor_misplaced_settings.py",
   "tests/kit/test_delivery_modules.py",
@@ -619,6 +622,12 @@ tests = ["tests/kit_dev/test_design_theme_brand.py", "tests/kit_dev/test_design_
 code = "scripts/agk/design_import.py"
 tests = [
   "tests/kit/test_design_import.py", "tests/kit/test_check_design.py", "tests/kit/test_check_design_prototype.py",
+  "tests/kit_dev/test_kit_manifest.py",
+]
+[[testing.map]]
+code = "scripts/agk/design_source.py"
+tests = [
+  "tests/kit/test_design_import_source.py", "tests/kit/test_design_import_components.py",
   "tests/kit_dev/test_kit_manifest.py",
 ]
 [[testing.map]]
@@ -868,6 +877,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
   "tests/kit/test_agent_named.py",
@@ -890,7 +900,10 @@ code = "scripts/agk/lessons.py"
 tests = ["tests/kit/test_lessons.py"]
 [[testing.map]]
 code = "scripts/agk/local_mode.py"
-tests = ["tests/kit/test_local_mode.py", "tests/kit_dev/test_local_mode_guide.py"]
+tests = [
+  "tests/kit/test_local_mode.py", "tests/kit/test_local_mode_actions.py",
+  "tests/kit_dev/test_local_mode_guide.py",
+]
 [[testing.map]]
 code = "scripts/agk/lock.py"
 tests = [
@@ -1420,6 +1433,7 @@ tests = ["tests/kit/test_shallow.py", "tests/kit/test_scorecard.py", "tests/kit_
 [[testing.map]]
 code = "scripts/agk/common.py"
 tests = [
+  "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_device_run.py",
   "tests/kit/test_reprove_accept_carry.py",
   "tests/kit/test_verdict_form_cleared.py",
@@ -1613,6 +1627,7 @@ tests = [
   "tests/kit/test_steward_fix_brief.py", "tests/kit/test_layers_draft.py", "tests/kit/test_domain_grill.py",
   "tests/kit/test_packs_mcp.py", "tests/kit/test_root_cause.py",
   "tests/kit/test_conductor_merge_ask.py",
+  "tests/kit/test_steward_owner_place.py",
 ]
 [[testing.map]]
 code = "scripts/agk/steward_voice.py"

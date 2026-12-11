@@ -84,8 +84,10 @@ def refuse(folder: Path, name: str, status: int = 403) -> None:
 
 
 def calls(folder: Path) -> list[str]:
+    """The workflow and issue calls; the variable's calls (brief #2412) are tested apart."""
     log = folder / "calls.log"
-    return log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+    lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+    return [line for line in lines if "/actions/variables" not in line]
 
 
 def local_mode(repo, folder: Path, *args: str, session: str = ""):
@@ -94,6 +96,10 @@ def local_mode(repo, folder: Path, *args: str, session: str = ""):
         repo.write(
             "agk.toml", 'default_branch = "main"\nrequired_checks = ["proof", "governance"]\n'
         )
+    # leave reads `actions` on the default branch (brief #2412 answer 5): commit and fetch it
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "--allow-empty", "-m", "setting")
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     return repo.run(
         "local_mode.py", *args, "--repo", REPO, "--api-dir", str(folder), CLAUDECODE=session
     )
@@ -485,7 +491,7 @@ def test_enter_with_every_workflow_off_prints_the_record_call_and_the_leave_comm
     assert "active workflows: 0" in out
     assert f"already off: 3 workflows disabled by hand, the earliest on {ALL_OFF_DAY}" in out
     assert any(
-        ln.startswith(f"record: gh api --method POST repos/{REPO}/issues -f title=\"{TITLE}\"")
+        ln.startswith(f'record: gh api --method POST repos/{REPO}/issues -f title="{TITLE}"')
         for ln in out
     ), out
     assert out[-1] == LEAVE

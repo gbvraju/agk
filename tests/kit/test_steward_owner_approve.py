@@ -38,6 +38,15 @@ AT = "2026-11-22T03:58Z"
 SOLO = 'review_mode = "solo"\n'
 
 
+def place_reads(endpoint: str) -> list | None:
+    """Brief #2446: the target carries amendment 194, no verdict and no other open pull request."""
+    if "/pulls/7/files?" in endpoint:
+        return [{"filename": "docs/runs/proposed-spec-amendments-194.md", "status": "added"}]
+    if "/issues/7/comments?" in endpoint or "/pulls?state=open" in endpoint:
+        return []
+    return None
+
+
 class GitHub:
     """`session.gh` recorded: one pull request #7 at a head, open or closed."""
 
@@ -48,6 +57,8 @@ class GitHub:
         self.calls.append((method, endpoint, extra))
         if method == "GET" and endpoint.endswith("/pulls/7"):
             return {"number": 7, "state": self.state, "head": {"sha": self.head}, "html_url": LINK}
+        if method == "GET" and (listed := place_reads(endpoint)) is not None:
+            return listed  # brief #2446: the place of the line, read before the ask and the post
         if method == "POST" and endpoint.endswith("/issues/7/comments"):
             field = extra[1]
             if field.startswith("body=@"):
