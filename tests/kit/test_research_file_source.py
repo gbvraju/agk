@@ -49,6 +49,8 @@ CRITERIA = (
 )
 OUTSIDE = "is a file source outside the project's requirement files"
 NO_SEARCH = "every source is a file source and the line `- Search: declined` is missing"
+# The status `steward_owner.draft` writes on the project's own drafted ADR (never ADR-1021).
+DRAFTED = "- Status: Proposed"
 
 
 def days_before(days: int) -> str:
@@ -183,7 +185,7 @@ def test_req055_ac1_a_file_source_is_fresh_by_its_read_date_when_cited(tmp_path,
 
 
 def test_req055_ac1_the_spec_and_the_code_name_both_forms():
-    """REQ-055 AC1: SPEC-0048 rule 6 names both forms, and the two patterns read them (answer 10)."""
+    """REQ-055 AC1: SPEC-0048 rule 6 names both forms; the two patterns read them (answer 10)."""
     spec = next((KIT_ROOT / "docs" / "specs").glob("0048-*.md")).read_text(encoding="utf-8")
     rule = next(ln for ln in spec.splitlines() if ln.startswith("6. **The research record"))
     assert "`- Source: <URL> (accessed YYYY-MM-DD)`" in rule
@@ -205,7 +207,7 @@ def test_req079_the_no_search_draft_writes_the_playbook_and_lists_the_file_sourc
     assert code == 0, lines
     assert (root / "config" / "playbooks" / f"{SLUG}.toml").is_file()
     adr = (root / "docs" / "adr" / f"0002-the-project-s-work-type-{SLUG}.md").read_text("utf-8")
-    assert "- Status: Proposed" in adr
+    assert DRAFTED in adr
     assert f"- Source: {REQS} (read 2026-10-01)" in adr and f"- Source: {DISC}" in adr
     assert "the project's requirements only (the person declined a web search)" in adr
 
