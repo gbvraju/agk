@@ -81,6 +81,15 @@ Brief #1388 (SPEC-0064 rules 3 and 5, ADR-0588): each adapter call also gets `AG
 (`true` or `false`), from `show_jobs` of the `[autopilot]` table (false when unset); both adapters
 run a job in the background with its log, and only with `true` show it in a tab that closes when it
 ends. A value of another kind is refused naming the setting.
+
+Brief #2433 (SPEC-0053 rules 5 to 8, ADR-0344): `prompts --resume` and `role` take
+`--fallback SESSION=LABEL`, the label that failed, once per session. That session starts on
+`config.next_provider` of its own tier (the escalated tier when `escalated_from` is set), the label
+`session.py fallback` prints: its kind line names that model and the `Fallback:` sentence, and the
+adapter gets it as `AGK_MODEL` with `AGK_FALLBACK=1`. With no provider left it is not started
+(`not started: <session> no provider left: <kind> <tier>`, exit 1) and the others start as before.
+A pair for no running session, a malformed pair, a second pair for one session and a label outside
+the tier's list are refused naming `--fallback`, never the value. Without it nothing changes.
 """
 
 from __future__ import annotations
@@ -110,7 +119,10 @@ from common import (
 import config
 
 NAME = "launch"
-USAGE = "usage: launch.py prompts --plan FILE|- [--resume] [--adapter COMMAND | --job]"
+USAGE = (
+    "usage: launch.py prompts --plan FILE|- [--resume [--fallback SESSION=LABEL ...]]"
+    " [--adapter COMMAND | --job]"
+)
 SEPARATOR = "-" * 72
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]+")
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,38}")  # a GitHub login, managed ones too (ADR-0563)
@@ -136,6 +148,12 @@ STOP_BELOW = (
     "stop, push nothing more and post `Report: <head> escalate <reason>` (session rule 21)."
 )
 STOP_TOP = "You never escalate: when blocked, ask with `Question:` (session rule 21)."
+FALLBACK_LINE = (  # brief #2433 answer 2, SPEC-0053 rule 6
+    "You run on a fallback provider: every `Report:` you post carries the line "
+    "`Fallback: <kind> <tier> <label>` (session rule 17)."
+)
+FALLBACK_REFUSED = "a fallback is refused (option --fallback)"
+NONE_LEFT = "not started: {session} no provider left: {kind} {tier}"
 Run = tuple[str, str, str, str | None]  # kind, tier, effort, the project's model name or None
 DESIGN: Run = (
     "design",
@@ -435,11 +453,44 @@ def reading_of(run: Run) -> str:
     return LEAN_READING if run[0] in LEAN_KINDS else FULL_READING
 
 
-def kind_line(run: Run) -> str:
+def kind_line(run: Run, fallback: bool = False) -> str:
     kind, tier, effort, model = run
     stop = STOP_TOP if tier == TIERS[0] else STOP_BELOW
     shown = f"; model: {model}" if model else ""
-    return KIND_LINE.format(kind=kind, tier=tier, effort=effort, model=shown, stop=stop)
+    line = KIND_LINE.format(kind=kind, tier=tier, effort=effort, model=shown, stop=stop)
+    return f"{line} {FALLBACK_LINE}" if fallback else line
+
+
+def fallback_pairs(args: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Brief #2433 answer 2: ARGS without its `--fallback SESSION=LABEL` items, and the pairs. A
+    pair without a session name or a plain label, or a second one for a session, is refused."""
+    rest: list[str] = []
+    pairs: dict[str, str] = {}
+    items = iter(args)
+    for word in items:
+        if word != "--fallback":
+            rest.append(word)
+            continue
+        session, sep, label = next(items, "").partition("=")
+        if not (sep and SESSION_ID.fullmatch(session) and config.MODEL_LABEL.fullmatch(label)):
+            raise CheckError(FALLBACK_REFUSED)
+        if session in pairs:
+            raise CheckError(FALLBACK_REFUSED)
+        pairs[session] = label
+    return rest, pairs
+
+
+def on_fallback(names: list[str], runs: list[Run], pairs: dict[str, str]) -> list[Run | None]:
+    """Each run with its next label of the same tier where PAIRS names its session, None when no
+    provider is left (SPEC-0053 rules 4 and 7); `session.py fallback` reads the same function."""
+    found: list[Run | None] = []
+    for name, run in zip(names, runs, strict=True):
+        if name not in pairs:
+            found.append(run)
+            continue
+        label = config.next_provider(Path.cwd(), run[1], pairs[name], "--fallback")
+        found.append((*run[:3], label) if label else None)
+    return found
 
 
 def runs_of(items: list, kinds: tuple[str, ...], what: str) -> list[Run]:
@@ -471,8 +522,10 @@ def resume_for(
     pr: int | None,
     author: str | None,
     run: Run = DESIGN,
+    fallback: bool = False,
 ):
-    """The one-line prompt that resumes a running session from GitHub alone (brief 402)."""
+    """The one-line prompt that resumes a running session from GitHub alone (brief 402); FALLBACK
+    adds the `Fallback:` sentence (brief #2433)."""
     work = f"build ({build}) of brief #{brief}" if build else f"brief #{brief}"
     where = f"pull request #{pr}" if pr else "no pull request yet"
     line = BUILD_LINE.format(build=build) if build else ""
@@ -484,7 +537,7 @@ def resume_for(
         author=f" --author {author}" if author else "",
         carry=carry,
         reading=reading_of(run),
-        kind_line=kind_line(run),
+        kind_line=kind_line(run, fallback),
     )
 
 
@@ -769,12 +822,14 @@ def start_with(
     runs: list[Run] | None = None,
     root: Path | None = None,
     jobs: list[tuple[str, int] | None] | None = None,
+    fallbacks: list[bool] | None = None,
 ) -> int:
     """Call the adapter once for each session; stop at the first one that fails; a session whose
     record shows a live process is refused and the others still start (brief #1355). PROMPTS, when
     given, are the prompts of the sessions in order (the resume prompts of brief 402); RUNS are
     their kinds, tiers, efforts and model names (brief 709), `design` when not given; JOBS are their
-    job kinds and items (brief #1386), `build` of the brief when not given."""
+    job kinds and items (brief #1386), `build` of the brief when not given; FALLBACKS mark the
+    sessions started on a fallback provider, which get `AGK_FALLBACK=1` (brief #2433)."""
     words = shlex.split(adapter)
     if not words:
         raise CheckError("the adapter is empty (option --adapter)")
@@ -798,6 +853,9 @@ def start_with(
         env.update({"AGK_KIND": kind, "AGK_TIER": tier, "AGK_EFFORT": effort})
         if model:
             env["AGK_MODEL"] = model
+        env.pop("AGK_FALLBACK", None)
+        if fallbacks and fallbacks[index]:
+            env["AGK_FALLBACK"] = "1"
         env.pop("AGK_MODEL_FAST", None)
         if fast:
             env["AGK_MODEL_FAST"] = fast
@@ -851,28 +909,44 @@ SUPERVISED = (
 
 
 def role_main(args: list[str], root: Path | None = None, extra: dict | None = None) -> int:
-    """`role --role steward|conductor --session ID [--adapter COMMAND]` (brief #1322); ROOT and
-    EXTRA (the supervisor's `AGK_STEWARD_START`, brief #1387) for a start from a pass."""
+    """`role --role steward|conductor --session ID [--adapter COMMAND] [--fallback SESSION=LABEL]`
+    (brief #1322, brief #2433); ROOT and EXTRA (the supervisor's `AGK_STEWARD_START`, brief
+    #1387) for a start from a pass."""
+    known = {"--role", "--session", "--adapter", "--fallback"}
     opts = dict(option_pairs(args[1:], strict=False))
     if (
         len(args[1:]) % 2
         or len(opts) != len(option_pairs(args[1:], strict=False))
-        or not {"--role", "--session"} <= set(opts) <= {"--role", "--session", "--adapter"}
+        or not {"--role", "--session"} <= set(opts) <= known
         or opts["--role"] not in ROLES
         or not SESSION_ID.fullmatch(opts["--session"])
     ):
-        print("usage: launch.py role --role steward|conductor --session ID [--adapter COMMAND]",
-              file=sys.stderr)  # fmt: skip
+        print("usage: launch.py role --role steward|conductor --session ID [--adapter COMMAND]"
+              " [--fallback SESSION=LABEL]", file=sys.stderr)  # fmt: skip
         return 2
     role, session = opts["--role"], opts["--session"]
-    prompt = ROLE_PROMPT.format(session=session, role=role, kind_line=kind_line(DESIGN))
+    here = root or Path.cwd()
+    run, model, stuck = DESIGN, None, f"stuck: {role} {session} not started"
+    if "--fallback" in opts:
+        try:
+            _, pairs = fallback_pairs(["--fallback", opts["--fallback"]])
+            if set(pairs) != {session}:
+                raise CheckError(FALLBACK_REFUSED)
+            label = config.next_provider(here, DESIGN[1], pairs[session], "--fallback")
+        except CheckError as exc:
+            print(f"FAIL {NAME}: {exc}", file=sys.stderr)
+            return 2
+        if label is None:
+            print(f"{stuck} (no provider left: {DESIGN[0]} {DESIGN[1]})")
+            return 1
+        run, model = (*DESIGN[:3], label), label
+    fallback = model is not None
+    prompt = ROLE_PROMPT.format(session=session, role=role, kind_line=kind_line(run, fallback))
     prompt += SUPERVISED if (extra or {}).get("AGK_STEWARD_START") == "conductor" else ""
     prompt += CONDUCTOR_NOTE.format(name=session) if role == "conductor" else ""
-    here = root or Path.cwd()
     if "--adapter" not in opts:
         print(prompt, end="")
         return 0
-    stuck = f"stuck: {role} {session} not started"
     words = shlex.split(opts["--adapter"])
     if not words:
         print(f"{stuck} (the adapter is empty)")
@@ -906,6 +980,9 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
     env.update(QUIET, AGK_SESSION=session, AGK_ROLE=role, AGK_AGENT=role)
     env.update(AGK_JOB_KIND=role, AGK_ITEM="", AGK_HEAD="", AGK_SHOW_JOBS=shown)
     env.update(AGK_KIND=DESIGN[0], AGK_TIER=DESIGN[1], AGK_EFFORT=DESIGN[2])
+    env.pop("AGK_FALLBACK", None)
+    if model is not None:
+        env.update(AGK_MODEL=model, AGK_FALLBACK="1")
     env.update(extra or {})
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
@@ -927,6 +1004,11 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["role"]:
         return role_main(args)
+    try:
+        args, fallbacks = fallback_pairs(args)
+    except CheckError as exc:
+        print(f"FAIL {NAME}: {exc}", file=sys.stderr)
+        return 2
     resume = args.count("--resume") == 1 and args[:1] == ["prompts"]
     if resume:
         args.remove("--resume")
@@ -950,7 +1032,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     if resume:
-        return resume_main(opts, job)
+        return resume_main(opts, job, fallbacks)
+    if fallbacks:
+        print(f"FAIL {NAME}: {FALLBACK_REFUSED}", file=sys.stderr)
+        return 2
     try:
         plan = read_plan(opts["--plan"])
         found = sessions(plan)
@@ -980,22 +1065,42 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
-def resume_main(opts: dict, job: bool = False) -> int:
-    """`prompts --resume`: one resume prompt (or one adapter call) per running session."""
+def resume_main(opts: dict, job: bool = False, fallbacks: dict[str, str] | None = None) -> int:
+    """`prompts --resume`: one resume prompt (or one adapter call) per running session; FALLBACKS
+    restart sessions on the next provider of their tier (brief #2433)."""
+    pairs = fallbacks or {}
+    left: list[str] = []
     try:
         plan = read_plan(opts["--plan"])
         found = running_sessions(plan)
+        if set(pairs) - {item[0] for item in found}:
+            raise CheckError(FALLBACK_REFUSED)
         limit = max_builders(Path.cwd())
         if not found:
             return 0
         runs = runs_of(plan["running"][:limit], FOLLOW_UP_KINDS, "a running session")
         found, beyond = found[:limit], found[limit:]
-        prompts = [resume_for(*item, run) for item, run in zip(found, runs, strict=True)]
+        moved = on_fallback([item[0] for item in found], runs, pairs)
+        for item, run, new in zip(found, runs, moved, strict=True):
+            if new is None:
+                left.append(NONE_LEFT.format(session=item[0], kind=run[0], tier=run[1]))
+        found, runs = (
+            [x for x, new in zip(found, moved, strict=True) if new],
+            [new for new in moved if new],
+        )
+        marks = [item[0] in pairs for item in found]
+        prompts = [
+            resume_for(*item, run, mark) for item, run, mark in zip(found, runs, marks, strict=True)
+        ]
+        for line in left:
+            print(line, file=sys.stderr)
         if "--adapter" in opts and not memory_allows(Path.cwd()):
             return 1
         if "--adapter" in opts:
             jobs = [("fix", item[3]) if item[3] else None for item in found]
-            code = start_with(opts["--adapter"], [x[:3] for x in found], prompts, runs, jobs=jobs)
+            code = start_with(
+                opts["--adapter"], [x[:3] for x in found], prompts, runs, jobs=jobs, fallbacks=marks
+            )
         else:
             if job:  # brief #2057: a running session with a pull request is a fix job of it
                 kinds = [("fix", x[3]) if x[3] else ("build", x[1]) for x in found]
@@ -1008,7 +1113,7 @@ def resume_main(opts: dict, job: bool = False) -> int:
     if code == 0:
         for session, brief, build, _, _ in beyond:
             print(f"not started: {work_text(session, brief, build)} (max_builders is {limit})")
-    return code
+    return 1 if left and code == 0 else code
 
 
 if __name__ == "__main__":

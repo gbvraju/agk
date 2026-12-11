@@ -315,6 +315,23 @@ def model_providers(root: Path) -> dict[str, list[str]]:
     return {tier: list(labels) for tier, labels in table.items()}
 
 
+class ProviderRefused(CheckError):
+    """A fallback label is refused (exit 2); the message names the option, never the value."""
+
+
+def next_provider(root: Path, tier: str, after: str | None, option: str = "--after") -> str | None:
+    """The label after AFTER in TIER's list of `[models.providers]`, the first when AFTER is None,
+    and None when none is left or the tier has no list (SPEC-0053 rule 4, brief #2433 answer 1). An
+    AFTER outside a list is refused naming OPTION; it is never a label of another tier."""
+    labels = model_providers(root).get(tier, [])
+    if after is None or not labels:
+        return labels[0] if labels and after is None else None
+    if after not in labels:
+        raise ProviderRefused(f"the fallback is refused (option: {option})")
+    rest = labels[labels.index(after) + 1 :]
+    return rest[0] if rest else None
+
+
 def model_prices(root: Path) -> dict[str, int | float]:
     """The optional `[models.prices]` table (rule 8): a tier to a price per million tokens, an
     integer or a decimal of 0 or more. An unknown tier names only the table, for a key may be
