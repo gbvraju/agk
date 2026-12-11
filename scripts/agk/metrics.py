@@ -111,7 +111,10 @@ PAGE = 100
 # --- the sources ------------------------------------------------------------------------------
 
 ERROR_KEYS = {"message", "documentation_url", "status"}  # the body of a GitHub error answer
-HTTP_STATUS = re.compile(r"\(HTTP (\d{3})\)")  # `gh api`'s error line on stderr
+# `gh api`'s two error forms on stderr: `gh: <message> (HTTP 403)` and `HTTP 403: <message>`
+HTTP_STATUS = re.compile(r"\(HTTP (\d{3})\)|^HTTP (\d{3}):", re.MULTILINE)
+RESERVE = 300  # brief #2421 answer 2 (Q-B26a-1): core calls kept for governance
+RESERVE_EVERY = 50  # calls between two reads of `rate_limit`, which GitHub does not count
 RATE_LIMITED = re.compile(r"rate limit", re.IGNORECASE)
 
 
@@ -148,29 +151,86 @@ class ApiDir:
         return self.failed.get(name)
 
 
+def endpoint_kind(endpoint: str) -> str:
+    """Brief #2421 answer 3: the kind of read a failed call was, named beside its class."""
+    path = endpoint.split("?", 1)[0]
+    if path.endswith("/logs"):
+        return "log"
+    if path.endswith("/jobs"):
+        return "jobs"
+    if "/actions/runs" in path:
+        return "runs"
+    for kind in ("comments", "commits"):
+        if path.endswith(f"/{kind}"):
+            return kind
+    return "other"
+
+
 class Gh:
-    """Live reads: `gh api` with GET only, paged by hand. A failed read is None (unknown)."""
+    """Live reads: `gh api` with GET only, paged by hand. A failed read is None (unknown). Brief
+    #2421 answer 2: the reader makes no call once the hour's core calls left are at `RESERVE`."""
 
     def __init__(self, repo: str) -> None:
         self.repo = repo
         self.seen: dict[tuple[str, str], Any] = {}
         self.failed: dict[str, str] = {}
         self.last: str | None = None  # the class of the last failed call; None after an answer
+        self.calls = 0  # the counted calls made
+        self.remaining: int | None = None  # the core calls left, from `rate_limit`; None: unlimited
+        self.reserved_at: int | None = None  # the calls made when the reserve stopped the reader
 
-    def raw(self, endpoint: str) -> str | None:
-        proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+    def gh(self, endpoint: str) -> Any:
+        return subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
             ["gh", "api", "--method", "GET", endpoint],
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
         )
+
+    def room(self) -> None:
+        """Read `rate_limit` (free) before the first call and every `RESERVE_EVERY` calls."""
+        if self.calls % RESERVE_EVERY:
+            if self.remaining is not None:
+                self.remaining -= 1
+            return
+        proc = self.gh("rate_limit")
+        try:
+            data = json.loads(proc.stdout) if proc.returncode == 0 else None
+        except ValueError:
+            data = None
+        self.remaining = remaining_of(data)
+
+    def raw(self, endpoint: str) -> str | None:
+        if endpoint == "rate_limit":
+            proc = self.gh(endpoint)  # not counted and never reserved
+        else:
+            if self.reserved_at is None:
+                self.room()
+                if self.remaining is not None and self.remaining <= RESERVE:
+                    self.reserved_at = self.calls
+            if self.reserved_at is not None:
+                self.last = f"reserved {endpoint_kind(endpoint)}"
+                return None
+            self.calls += 1
+            proc = self.gh(endpoint)
         if proc.returncode == 0:
             self.last = None
             return proc.stdout
         status = HTTP_STATUS.search(proc.stderr or "")
-        self.last = failure_class(status[1] if status else "", f"{proc.stdout} {proc.stderr}")
+        found = (status[1] or status[2]) if status else ""
+        cls = failure_class(found, f"{proc.stdout} {proc.stderr}")
+        self.last = f"{cls} {endpoint_kind(endpoint)}"
         return None
+
+    def reads_line(self) -> str | None:
+        """Brief #2421 answer 4: the body's line when the reserve stopped the reader, else None."""
+        if self.reserved_at is None:
+            return None
+        return (
+            f"reads: {self.calls} made; reserved after {self.reserved_at} "
+            f"(rate_limit remaining {self.remaining})"
+        )
 
     def why(self, name: str) -> str | None:
         """The class of a read that failed (brief #2012 answer 3), or None."""
@@ -1291,7 +1351,11 @@ def hourly_room(src: Any) -> int | None:
     """The core calls left this hour (`GET rate_limit`, which GitHub does not count), or None
     when unknown or not recorded: read as unlimited (brief #2012 answer 3). Each read of the
     section counts one call (a paged read may cost more; cached reads cost none)."""
-    data = src.get("rate_limit", "rate_limit")
+    return remaining_of(src.get("rate_limit", "rate_limit"))
+
+
+def remaining_of(data: Any) -> int | None:
+    """The core `remaining` of a `rate_limit` answer, or None (unlimited) when it is not there."""
     core = data.get("resources", {}).get("core", {}) if isinstance(data, dict) else {}
     left = core.get("remaining") if isinstance(core, dict) else None
     return left if isinstance(left, int) and not isinstance(left, bool) else None
@@ -1975,6 +2039,7 @@ def render(
     listed: int,
     flags: list[str],
     testing: tuple[str, ...] = (),
+    reads: str | None = None,
 ) -> str:
     unknown_cells = sum(1 for r in records for v in r.values() if v == UNKNOWN)
     lines = [*flags, f"agk metrics {week} (window {start} to {end})", ""]
@@ -1986,6 +2051,7 @@ def render(
         ci_totals(records),
         f"closed in window: {listed}; recorded: {len(records)}; unknown cells: {unknown_cells}",
         *testing,
+        *([reads] if reads else []),  # brief #2421 answer 4: only when the reserve stopped it
         "",
         NOTE,
         marker(week),
@@ -2038,7 +2104,9 @@ def report(ctx: Context, today: date, issues: list[dict]) -> tuple[str, bool]:
     incomplete = len(records) != len(in_window)
     if incomplete:
         flags.append(f"INCOMPLETE: closed in window {len(in_window)}, recorded {len(records)}")
-    return render(week, start, end, records, len(in_window), flags, testing), incomplete
+    reads_line = getattr(ctx.src, "reads_line", None)
+    reads = reads_line() if callable(reads_line) else None
+    return render(week, start, end, records, len(in_window), flags, testing, reads), incomplete
 
 
 # --- command line -----------------------------------------------------------------------------

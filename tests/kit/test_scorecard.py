@@ -280,6 +280,10 @@ else:
 """
 
 
+# brief #2421: `metrics.Gh` reads the free `rate_limit` for the governance reserve.
+GETS = ("api --method GET repos/", "api --method GET rate_limit")
+
+
 def test_ac1_live_reads_are_get_only_and_write_no_file(repo, tmp_path_factory):
     """REQ-054 AC1: rule 2, through a `gh` stub every call is a GET and no file changes."""
     project(repo)
@@ -294,7 +298,7 @@ def test_ac1_live_reads_are_get_only_and_write_no_file(repo, tmp_path_factory):
     proc = repo.run("scorecard.py", "--today", TODAY, "--repo", "owner/name", PATH=path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert snapshot(repo.root) == before
-    calls = log.read_text(encoding="utf-8").splitlines()
+    calls = [c for c in log.read_text(encoding="utf-8").splitlines() if not c.startswith(GETS[1])]
     assert calls and all(c.startswith("api --method GET repos/owner/name") for c in calls), calls
     assert all("owner/name" in c for c in calls)  # the project's own repository only
     assert rows(proc.stdout)["lead_time_hours"][0] == "unknown"  # no pull request: no median
@@ -593,8 +597,8 @@ def test_ac5_ac7_live_reads_are_one_get_per_upstream_and_nowhere_else(repo, tmp_
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert snapshot(repo.root) == before
     calls = log.read_text(encoding="utf-8").splitlines()
-    assert all(c.startswith("api --method GET repos/") for c in calls), calls
-    upstream = [c for c in calls if "owner/name" not in c]
+    assert all(c.startswith(GETS) for c in calls), calls
+    upstream = [c for c in calls if "owner/name" not in c and not c.endswith(" rate_limit")]
     assert sorted(c.split()[3].split("?")[0] for c in upstream) == [
         "repos/acme/alpha/releases",
         "repos/acme/beta/releases",
