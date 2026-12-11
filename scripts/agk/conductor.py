@@ -4423,7 +4423,7 @@ def status_due(root, now: datetime | None = None) -> bool:
         return False
     if skip:
         return False
-    tip, save = default_tip(root), status_save(root)
+    tip, save = default_tip(Path(root)), status_save(root)
     return bool(tip) and save.get("head") != tip and not status_fresh(
         save, hours, now or datetime.now(UTC)
     )
@@ -4474,15 +4474,15 @@ def pass_status(root, state: dict, swept: str, now: datetime | None = None, star
     except CheckError as exc:
         print(f"{STATUS_LINE}{exc}")
         return
-    tip = default_tip(root)
+    if skip or any(x.strip().startswith("red-branch issue:") for x in swept.splitlines()):
+        print(f"{STATUS_LINE}{skip or 'the default branch is red'}")
+        return
+    tip = default_tip(Path(root))
     save = status_save(root)
     kept = state.get(STATUS_KEY)
     pid = kept.get("pid") if isinstance(kept, dict) else None
     reason = (
-        skip
-        or ("the default branch is red" if any(
-            x.strip().startswith("red-branch issue:") for x in swept.splitlines()) else None)
-        or ("the default branch tip cannot be read" if not tip else None)
+        ("the default branch tip cannot be read" if not tip else None)
         or (NOT_ON_TIP if not on_tip(root, tip) else None)
         or (f"already run on {tip[:7]}" if save.get("head") == tip else None)
         or ("the last run is newer than status_hours" if status_fresh(save, hours, now) else None)
@@ -4505,8 +4505,10 @@ def status_lines(root, pulls: list, now: datetime) -> list[str]:
         hours, skip = status_gate(root)
     except CheckError as exc:
         return [str(exc)]
-    tip = default_tip(root)
-    if skip or not tip:
+    if skip:
+        return []
+    tip = default_tip(Path(root))
+    if not tip:
         return []
     save, lines = status_save(root), []
     if save.get("head") == tip:
