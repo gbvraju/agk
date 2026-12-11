@@ -896,7 +896,10 @@ code = "scripts/agk/lessons.py"
 tests = ["tests/kit/test_lessons.py"]
 [[testing.map]]
 code = "scripts/agk/local_mode.py"
-tests = ["tests/kit/test_local_mode.py", "tests/kit_dev/test_local_mode_guide.py"]
+tests = [
+  "tests/kit/test_local_mode.py", "tests/kit/test_local_mode_actions.py",
+  "tests/kit_dev/test_local_mode_guide.py",
+]
 [[testing.map]]
 code = "scripts/agk/lock.py"
 tests = [
