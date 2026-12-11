@@ -128,7 +128,9 @@ def test_ci_mode_and_personal_mode_propose_nothing(tmp_path, capsys):
     code, out, config = settings(project(tmp_path / "a"), capsys, True, hosted)
     assert code == 0 and "actions" not in config and SWITCH not in out
     assert "visibility" not in out
-    code, out, config = settings(project(tmp_path / "b"), capsys, True, ("--answer", "where=personal"))
+    code, out, config = settings(
+        project(tmp_path / "b"), capsys, True, ("--answer", "where=personal")
+    )
     assert code == 0 and "actions" not in config and SWITCH not in out
 
 
@@ -155,7 +157,11 @@ def test_the_visibility_is_one_get_of_the_repository(monkeypatch):
 
     def capture(args, cwd=None):
         calls.append(list(args))
-        return json.dumps({"private": True}) if args[-1] == "repos/example-org/example-project" else None
+        return (
+            json.dumps({"private": True})
+            if args[-1] == "repos/example-org/example-project"
+            else None
+        )
 
     monkeypatch.setattr(setup, "capture", capture)
     assert setup.repository_private({}, "example-org/example-project") is True
@@ -293,7 +299,7 @@ def test_the_skills_show_the_proposal_and_the_switch():
     """REQ-039 AC1: brief #2414 answers 2, 4 and 10 (upgrade shows doctor's actions-setting line
     after its gate; setup names the printed switch)."""
     up = (ROOT / "skills" / "upgrade" / "SKILL.md").read_text(encoding="utf-8")
-    gate = up.index("kit_root.py\" governance")
+    gate = up.index('kit_root.py" governance')
     assert "doctor.py" in up[gate:] and "actions-setting" in up[gate:]
     set_up = (ROOT / "skills" / "setup" / "SKILL.md").read_text(encoding="utf-8")
     assert "local_mode.py actions" in set_up and "never run" in set_up
