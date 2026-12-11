@@ -4597,6 +4597,8 @@ def review_line(
     label = label_of(pr)
     comments = pages(f"repos/{repo}/issues/{number}/comments")
     if comments is None:
+        if not pr.get("draft") and local_queue(repo, root):  # brief #2456 edge: never a silent skip
+            return "review", ["comments unreadable"], []
         raise CheckError("rule 3: the comments of an open pull request cannot be read")
     times = [[c.get("id"), stamp(c)] for c in sorted(comments, key=lambda c: c.get("id") or 0)]
     if pr.get("draft"):  # brief 350: only a new question lists a draft; its checks are not read
@@ -4616,6 +4618,10 @@ def review_line(
         if auto and cleared_unmerged(comments, head):
             return "cleared", ["not merged"], facts
         return "skip", [f"verdict on this head (comment {mark['id']})"], facts
+    if not (sha and head.startswith(sha)) and local_queue(repo, root):
+        held = record_hold(root, pr, comments, authors)
+        if held is not None:
+            return held[0], [held[1]], facts
     reasons = ["labelled agk:review"] if label == "agk:review" else []
     reasons += asked
     if not mark:
@@ -4627,6 +4633,45 @@ def review_line(
     if state == "missing":
         reasons.append("checks not reported")
     return "review", reasons, facts
+
+
+NO_RECORD = "no evidence record for this head (the builder posts it)"
+QUESTION_ONLY = "question only; no evidence record for this head"
+
+
+def local_queue(repo: str, root) -> bool:
+    """Local mode as the router reads it (`route.record_open`, brief #2456 answer 3)."""
+    from route import record_open  # route imports this module
+
+    return record_open(repo, Path(root))
+
+
+def record_hold(root, pr: dict, comments: list, authors: list[str]) -> tuple[str, str] | None:
+    """Brief #2456 answer 3 (ADR-1013): in local mode, a head that a ready `Report:` of its author
+    names but whose record `route.ready_record` does not find is skipped; a builder `Question:`
+    after that report keeps it listed, to be answered and not reviewed. None: judged as before."""
+    from route import ready_record, reported  # route imports this module
+
+    head = str((pr.get("head") or {}).get("sha") or "")
+    me = str((pr.get("user") or {}).get("login") or "").lower()
+    f = {"head": head, "comments": comments, "author": me, "authors": authors}
+    f["agent_apps"] = agent_apps(root)
+    if not reported(f, head) or ready_record(f, head) == "ok":
+        return None
+    ready = [
+        c
+        for c in comments
+        if (m := READY_REPORT.match(first_line(c)))
+        and author_of(c) == me
+        and head.startswith(m.group(1))
+    ]
+    floor = max((c.get("id") or 0 for c in ready), default=0)
+    if any(
+        author_of(c) == me and first_line(c).startswith("Question:") and (c.get("id") or 0) > floor
+        for c in comments
+    ):
+        return "review", QUESTION_ONLY
+    return "skip", NO_RECORD
 
 
 REQUEST = re.compile(r"Request: (\S+) \S.*")
@@ -5943,7 +5988,9 @@ PROMPT_TAIL = (
     "When the pull request is ready, post `Report: <head> ready for review` on it and end your "
     "session; after a fix the router also reads "
     + ", ".join(f"`Report: <head> {form}`" for form in READY_REPORTS[1:])
-    + " as ready; a blocked session posts `Question: Q-{brief}-n ...` and waits there.\n"
+    + " as ready; a blocked session posts `Question: Q-{brief}-n ...` and waits there. In local"
+    " mode, post the head's record with `python3 scripts/agk/evidence.py post --pr <n> --head"
+    " <head>` before that `Report:` and name its comment there (brief #2456).\n"
 )
 STOP_LINE = (
     "Your item, your session name and any reserved numbers are in the line above. If an open "

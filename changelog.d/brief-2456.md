@@ -1,0 +1,1 @@
+- Local mode: a head is ready for review only with its `Evidence record:` comment; the router, the review queue and the stop hook read it through one `route.ready_record`, and `prepush.py` records by default (brief #2456, ADR-1013)

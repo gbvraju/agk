@@ -121,7 +121,15 @@ posts the shared record of that head on the pull request as one comment, its fir
 and the record's bytes in one fenced `json` block (brief #2329, ADR-0963); the builder's `Report:` names that comment's id.
 The conductor's `evidence.py check --head <sha> --pr <n>` reads the newest such comment of the pull request's author (or an
 `agent_apps` app) for exactly that head whose digest holds, and checks it exactly as a record file: evidence to re-check,
-never a pass. `post` posts nothing outside `execution = "local"` or in personal mode. Only where neither the note nor a
+never a pass. `post` posts nothing outside `execution = "local"` or in personal mode.
+
+That comment is what makes a head ready in local mode (brief #2456, ADR-1013). With `execution = "local"` and no
+`[personal]` table, `prepush.py` records by default (a run without `--record` is `--record auto`) and prints
+`after the push: python3 scripts/agk/evidence.py post --pr <n> --head <head>`. The router, the review queue and the
+builder's stop hook read readiness one way, `route.ready_record`: a ready `Report:` on a head with no trusted
+`Evidence record:` comment for it is labelled `agk:build`, is skipped by `session.py review-queue` with
+`no evidence record for this head (the builder posts it)`, and the stop hook blocks the builder's stop once asking
+for the post. The `Evidence:` line in a report is a pointer, not the proof. Only where neither the note nor a
 comment can be made, the last fallback is the copy by hand: pass a FILE (`--record <record file>`), kept outside the
 repository (a record inside it makes the tree dirty), and copy it into the conductor's scratch folder or the shared folder
 before the conductor runs `evidence.py check "<file>" --head <sha>`, the two places its guard reads. A path is always quoted: a temp folder with a space (a Windows user folder) splits an unquoted one, which the guard refuses (brief #2288). Run it on a clean
