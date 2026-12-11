@@ -4055,6 +4055,8 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
         print(f"watchdog: job {name} still running; nothing started")
         return 0
     quiet, digest = change_reads(root, repo, state, now)
+    if quiet and after_merge_due(root, state):  # brief #2413 answer 10: a new tip is a change
+        quiet = False
     if quiet:  # brief #1387 answer 1: no lease, no plan, no sweep and no model
         print("watchdog: nothing changed; no job started")
         record_health({}, now)
@@ -4075,6 +4077,7 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     state["own_until"] = stamp_of(holder[1]) if holder else None  # the script's own take
     if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
         plan_pass(root, state, now)
+        after_merge_pass(root, repo, state)  # brief #2413: a person's merge under events or off
     keep_state(root, state)
     try:
         fingerprint, starts, swept, sweep_text = pass_facts(root)
@@ -4170,6 +4173,159 @@ def default_tip(root) -> str:
         )
     except (CheckError, KeyError, OSError):
         return ""
+
+
+# --- the after-merge step of the pass (brief #2413, ADR-0653 decision 5, amendment 190) -------
+
+AFTER_MERGE_KEY = "after_merge"  # the default branch tip the step last checked, in the pass state
+AFTER_MERGE_VALUES = ("events", "off")
+AFTER_MERGE_LINE = "watchdog: after-merge: "
+PERSON_RUN = "python3 scripts/agk/failures.py run --on default"
+
+
+def after_merge_mode(root) -> str | None:
+    """`events` or `off` when the step runs (brief #2413 answer 1): `actions` of agk.toml at
+    `origin/<default branch>`, read by `config.actions_mode`; None under `full`, absent, a refused
+    value (personal mode refuses any) or an unreadable setting, so the step does nothing."""
+    try:
+        branch = session.load_config(root)["default_branch"]
+        value = config.actions_mode(Path(root), f"origin/{branch}")
+    except (CheckError, KeyError, OSError):
+        return None
+    return value if value in AFTER_MERGE_VALUES else None
+
+
+def after_merge_due(root, state: dict) -> bool:
+    """Whether a new default-branch tip waits for the step (brief #2413 answer 10): one local git
+    read, no GitHub call, so the pass's quiet test never sleeps through a person's merge."""
+    if after_merge_mode(root) is None:
+        return False
+    tip = default_tip(root)
+    return bool(tip) and tip != state.get(AFTER_MERGE_KEY)
+
+
+def persons_merges(root, kept: str, tip: str) -> list[str] | None:
+    """The first-parent commits after KEPT up to TIP, oldest first, whose message lacks
+    `common.MERGED_BY` (a person's merge: the button, a phone, an admin's bypass, a direct push);
+    None when KEPT is not an ancestor of TIP (a rewritten default branch) or git cannot read it."""
+    if git_code(root, "merge-base", "--is-ancestor", kept, tip):
+        return None
+    try:
+        text = git_text(root, "log", "--first-parent", "--reverse", "--format=%H%x00%B%x1e",
+                        f"{kept}..{tip}")  # fmt: skip
+    except CheckError:
+        return []
+    found = []
+    for entry in text.split("\x1e"):
+        sha, _, message = entry.strip().partition("\x00")
+        if sha and common.MERGED_BY not in message:
+            found.append(sha)
+    return found
+
+
+def merged_pull(repo: str, sha: str, branch: str) -> dict | None:
+    """The merged pull request of SHA into BRANCH (`GET repos/{repo}/commits/{sha}/pulls`), {} for a
+    direct push, None when GitHub refuses the read."""
+    found = session.gh(f"repos/{repo}/commits/{sha}/pulls")
+    if not isinstance(found, list):
+        return None
+    for item in found:
+        base = item.get("base") if isinstance(item, dict) else None
+        ref = base.get("ref") if isinstance(base, dict) else branch
+        if isinstance(item, dict) and item.get("merged_at") and ref == branch:
+            return item
+    return {}
+
+
+def close_red_green(repo: str, tip: str) -> None:
+    """After a green run on TIP: each open red-branch issue gets one comment naming the commit and
+    is closed as completed (Q-1555d-2: SPEC-0032 rule 7, "closes it when the default branch is green
+    again"); a failed write is one line, retried on the next merge."""
+    found = session.pages(f"repos/{repo}/issues?state=open&labels=agk-brief")
+    if found is None:
+        print(f"{AFTER_MERGE_LINE}the open issues cannot be read; the red-branch issue stays")
+        return
+    line = (
+        f"The default branch is green again: governance passed on {tip} "
+        f"({merge_cleared.commit_url(repo, tip)}), checked by the supervisor's after-merge pass."
+    )
+    for issue in merge_cleared.red_issues([i for i in found if isinstance(i, dict)]):
+        endpoint = f"repos/{repo}/issues/{issue['number']}"
+        args = ["--method", "PATCH", endpoint, "-f", "state=closed", "-f", "state_reason=completed"]
+        posted = ["--method", "POST", f"{endpoint}/comments", "-f", f"body={line}"]
+        if merge_cleared.write_once(posted)[0] or merge_cleared.write_once(args)[0]:
+            print(f"{AFTER_MERGE_LINE}#{issue['number']} cannot be closed")
+        else:
+            print(f"{AFTER_MERGE_LINE}#{issue['number']} closed: the default branch is green")
+
+
+def after_merge_pass(root, repo: str, state: dict) -> None:
+    """Brief #2413 (ADR-0653 decision 5, amendment 190 item 2): under `actions = "events"` or
+    `"off"`, on the lease holder's machine, unless paused: the health issues once per pass; for the
+    person's merges between the kept tip and the fetched tip, each one's brief closed by
+    `route.finish_brief` and one `merge_cleared.governance` run on the tip under the
+    `merge-cleared` lock, red opening or updating the red-branch issue and green closing it. The
+    first pass and a rewritten branch keep the tip and check nothing; the tip is kept only after
+    the run finished, so an interrupted run is tried again on the next pass."""
+    if after_merge_mode(root) is None:
+        state.pop(AFTER_MERGE_KEY, None)
+        return
+    if session.paused_default(root):
+        print(f"{AFTER_MERGE_LINE}agk paused; nothing checked")
+        return
+    import route  # imported here: route imports conductor's importers
+
+    route.route_health(Path(root), repo, route.Labels(repo), False)
+    tip, kept = default_tip(root), state.get(AFTER_MERGE_KEY)
+    if not tip or tip == kept:
+        return
+    if not kept:  # Q-1555d-1: a pass never runs history
+        state[AFTER_MERGE_KEY] = tip
+        print(f"{AFTER_MERGE_LINE}tip {tip[:12]} kept; nothing checked")
+        return
+    merges = persons_merges(root, str(kept), tip)
+    if merges is None:
+        state[AFTER_MERGE_KEY] = tip
+        print(f"{AFTER_MERGE_LINE}the default branch was rewritten; tip {tip[:12]} kept, nothing "
+              f"checked; run `{PERSON_RUN}` to check it")  # fmt: skip
+        return
+    if not merges:
+        state[AFTER_MERGE_KEY] = tip
+        return
+    data = session.load_config(root)
+    branch = str(data.get("default_branch", "main"))
+    body = ""
+    for sha in merges:
+        pull = merged_pull(repo, sha, branch)
+        if pull is None:
+            print(
+                f"{AFTER_MERGE_LINE}{sha[:12]}: the pull request cannot be read; "
+                "brief close skipped"
+            )
+            continue
+        if sha == merges[-1]:
+            body = str(pull.get("body") or "")
+        number = pull.get("number")
+        if isinstance(number, int):
+            try:
+                route.finish_brief(repo, number, False)
+            except CheckError as exc:
+                print(f"{AFTER_MERGE_LINE}#{number}: {exc}; brief close skipped")
+    try:
+        wait = merge_cleared.after_merge_seconds(data)
+        with merge_cleared.merge_lock(Path(root)):
+            step = merge_cleared.governance(Path(root), branch, tip, wait, body, repo)
+    except Exception as exc:  # the run did not finish: the tip stays for the next pass
+        print(f"{AFTER_MERGE_LINE}governance not finished on {tip[:12]} ({type(exc).__name__})")
+        return
+    if step is not None:
+        filed = merge_cleared.file_red(repo, step, tip)
+        print(f"{AFTER_MERGE_LINE}red on {tip[:12]} ({step}); the red-branch issue "
+              f"{'opened or updated' if filed else 'cannot be written'}")  # fmt: skip
+    else:
+        print(f"{AFTER_MERGE_LINE}green on {tip[:12]}")
+        close_red_green(repo, tip)
+    state[AFTER_MERGE_KEY] = tip
 
 
 def pass_reprove(root, repo: str, state: dict, swept: str) -> None:

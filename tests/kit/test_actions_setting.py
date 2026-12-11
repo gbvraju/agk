@@ -207,7 +207,11 @@ def answers(tmp_path: Path, **over) -> doctor.Reads:
 EVENTS = 'execution = "local"\nactions = "events"\n'
 
 
+SUPERVISED = '[autopilot]\nmode = "assist"\n'  # brief #2413 answer 6: a supervisor runs
+
+
 def row(tmp_path: Path, text: str, **over) -> doctor.Result:
+    text = text if "[autopilot]" in text else text + SUPERVISED
     root = project(tmp_path, text)
     return doctor.actions_setting_result(root, answers(tmp_path, **over), tomllib.loads(text))
 
@@ -249,7 +253,7 @@ def test_without_the_key_a_variable_outside_the_three_is_named(tmp_path):
 @pytest.mark.parametrize(("value", "status"), [("off", "ok"), ("full", "fail"), ("events", "fail")])
 def test_without_the_key_a_clean_layout_compares_with_off(tmp_path, value, status):
     """REQ-039 AC1: brief #2410 Q-1555a-1 (absent reads off in a clean-layout project)."""
-    text = 'execution = "local"\n[kit]\nlayout = "plugin"\n'
+    text = 'execution = "local"\n[kit]\nlayout = "plugin"\n' + SUPERVISED
     root = project(tmp_path, text)
     reads = answers(tmp_path, **{"variable-agk-actions": {"name": "AGK_ACTIONS", "value": value}})
     res = doctor.actions_setting_result(root, reads, tomllib.loads(text))
