@@ -912,6 +912,7 @@ tests = [
 code = "scripts/agk/lock.py"
 tests = [
   "tests/kit/test_prepush_lock_isolation.py",
+  "tests/kit/test_req_status.py",
   "tests/kit/test_merge_cleared_clean.py",
   "tests/kit/test_autopilot_supervisor.py",
   "tests/kit/test_conductor_guard_commands.py",
