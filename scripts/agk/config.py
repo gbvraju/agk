@@ -807,6 +807,17 @@ def actions_kept(value: str) -> tuple[str, ...]:
     return {"full": KIT_WORKFLOWS, "events": EVENTS_WORKFLOWS}.get(value, ())
 
 
+def actions_default(private: bool | None, clean: bool) -> str | None:
+    """The value setup and the doctor propose for a person to confirm (ADR-0653 decision 6, brief
+    #2414, ADR-0995): `off` for a clean-layout project, else `events` for a private repository and
+    `full` for a public one; None when the visibility is unknown."""
+    if clean:
+        return "off"
+    if not isinstance(private, bool):
+        return None
+    return "events" if private else "full"
+
+
 def _actions_source(root: Path, ref: str | None) -> dict:
     unreadable = ActionsSettingError("agk.toml is not readable TOML (path class agk.toml)")
     if ref is None:
