@@ -202,7 +202,10 @@ def test_map_lists_the_agk_mk_recipe_in_order():
     """REQ-039 (brief #1254 answer 2): the map's commands are exactly the agk-governance recipe."""
     text = (ROOT / "agk.mk").read_text()
     recipe = text.split("agk-governance:\n", 1)[1].split("\n\n", 1)[0]
-    lines = [line.strip().removeprefix("$(PY) ") for line in recipe.splitlines()]
+    lines = [
+        line.strip().removeprefix("$(PY) ").replace("$$(date -u +%F)", "{date}")
+        for line in recipe.splitlines()
+    ]  # the run's UTC date: `{date}` in the map (brief #2427, ADR-0997)
     assert lines == [" ".join(argv) for _, argv in governance_map.CHECKS]
     names = {name for name, _ in governance_map.CHECKS}
     assert governance_map.ALWAYS <= names
@@ -242,3 +245,101 @@ def test_changed_paths_is_none_outside_git_or_without_the_default_branch(tmp_pat
     assert governance_map.changed_paths(tmp_path, "main") is None
     proj = make_project(tmp_path)
     assert governance_map.changed_paths(proj, "trunk") is None
+
+
+# --- the front door's file checks in governance (brief #2427, ADR-0997) --------------------------
+
+FRONT_DOOR_FILE_CHECKS = ("check-discovery", "check-research", "check-design")
+
+
+def test_2427_recipe_equals_the_map_with_the_date_read_as_a_placeholder():
+    """REQ-055 AC3 (brief #2427 answers 1 and 2): the recipe holds the three front-door lines after
+    the acceptance check and before the plan check, the dated two with `$$(date -u +%F)`, and the
+    map holds the same with `{date}`."""
+    text = (ROOT / "agk.mk").read_text()
+    recipe = text.split("agk-governance:\n", 1)[1].split("\n\n", 1)[0]
+    lines = [
+        line.strip().removeprefix("$(PY) ").replace("$$(date -u +%F)", "{date}")
+        for line in recipe.splitlines()
+    ]
+    assert lines == [" ".join(argv) for _, argv in governance_map.CHECKS]
+    names = [name for name, _ in governance_map.CHECKS]
+    at = names.index("acceptance")
+    assert names[at + 1 : at + 5] == ["discovery", "research", "solution-design", "plan"]
+    commands = dict(governance_map.CHECKS)
+    assert commands["discovery"] == ("scripts/agk/front_door.py", "check-discovery")
+    assert commands["research"] == (
+        "scripts/agk/front_door.py",
+        "check-research",
+        "--date",
+        "{date}",
+    )
+    assert commands["solution-design"] == (
+        "scripts/agk/front_door.py",
+        "check-design",
+        "--date",
+        "{date}",
+    )
+
+
+def test_2427_argv_replaces_only_the_date_placeholder():
+    """REQ-055 AC3 (brief #2427 answer 2): `argv` fills `{date}` and changes nothing else."""
+    assert governance_map.argv(("a.py", "--date", "{date}", "x"), "2026-12-10") == [
+        "a.py",
+        "--date",
+        "2026-12-10",
+        "x",
+    ]
+    assert governance_map.argv(("scripts/agk/check_plan.py",), "2026-12-10") == [
+        "scripts/agk/check_plan.py"
+    ]
+    assert governance_map.argv(("a.py", "x{date}"), "2026-12-10") == ["a.py", "x{date}"]
+
+
+def test_2427_front_door_paths_select_the_new_checks():
+    """REQ-055 AC3 (brief #2427 answer 3): discovery, research and design paths select them."""
+
+    def ids(path: str) -> set[str]:
+        selected = governance_map.select([path])
+        assert selected is not None, path
+        return {name for name, argv in governance_map.CHECKS if argv in selected}
+
+    assert {"discovery", "acceptance"} <= ids("docs/discovery/demo.md")
+    assert {"research", "solution-design"} <= ids("docs/research/demo.md")
+    assert {"research", "solution-design", "design"} <= ids("docs/design/architecture/demo.md")
+    assert not {"discovery", "research", "solution-design"} & ids("docs/plan/demo.md")
+
+
+def test_2427_every_front_door_file_check_has_its_governance_line():
+    """REQ-055 AC3 (brief #2427 answer 9): every front-door subcommand that takes only files and a
+    date is in the map, so a new one cannot ship without its governance line."""
+    text = (ROOT / "scripts" / "agk" / "front_door.py").read_text()
+    assert set(FRONT_DOOR_FILE_CHECKS) <= set(re.findall(r'"(check-[a-z]+)"', text))
+    listed = {
+        argv[1] for _, argv in governance_map.CHECKS if argv[0] == "scripts/agk/front_door.py"
+    }
+    assert listed == set(FRONT_DOOR_FILE_CHECKS)
+
+
+def test_2427_the_stop_hook_passes_the_utc_date_to_a_dated_check(tmp_path):
+    """REQ-055 AC3 (brief #2427 answer 2): a changed research record runs the front-door checks
+    with the run's UTC date in place of `{date}`; the check reads no clock."""
+    from datetime import UTC, datetime
+
+    proj = make_project(tmp_path)
+    (proj / "scripts" / "agk" / "front_door.py").write_text(
+        "import sys\nopen('args.log', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+    )
+    (proj / ".gitignore").write_text("ran.log\nargs.log\n")
+    git(proj, "add", ".")
+    git(proj, "commit", "-q", "-m", "stub")
+    git(proj, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (proj / "docs" / "research").mkdir(parents=True)
+    (proj / "docs" / "research" / "demo.md").write_text("# Demo\n\nexample.com\n")
+    before = datetime.now(UTC).date().isoformat()
+    proc = run_hook(proj, tmp_path)
+    after = datetime.now(UTC).date().isoformat()
+    assert proc.returncode == 0 and proc.stdout == "", proc.stdout + proc.stderr
+    lines = (proj / "args.log").read_text().splitlines()
+    assert lines[0] in (f"check-research --date {before}", f"check-research --date {after}")
+    assert lines[1].startswith("check-design --date ") and "{date}" not in lines[1]

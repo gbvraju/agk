@@ -13,6 +13,9 @@ checks that read it. `select(paths)` returns the commands to run, in the recipe'
 no path, and None, meaning the full `make -f agk.mk agk-governance`, when a path matches no entry.
 Only documentation and configuration paths are mapped; code and tests run the full set.
 
+Brief #2427 (ADR-0997): the front door's dated checks hold the argument `{date}` where the recipe
+has `$$(date -u +%F)`; a runner fills it with `argv(command, today_utc())`, read once per run.
+
 `changed_paths(root, default_branch)` lists what a checkout changed, with local git only: the
 working tree (`git status --porcelain -z --untracked-files=all`, both sides of a rename) and the
 commits of HEAD not on `origin/<default branch>` (else `<default branch>`). None when git cannot
@@ -22,9 +25,12 @@ tell (no repository, no default branch), which also means the full set. No netwo
 from __future__ import annotations
 
 import subprocess  # nosec B404 - fixed argument lists only, no shell
+from datetime import UTC, datetime
 from pathlib import Path
 
 GIT_TIMEOUT_SECONDS = 20
+# The run's UTC date, which the runner fills in (`argv`); the recipe has `$$(date -u +%F)` there.
+DATE = "{date}"
 
 CHECKS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("protected-changes", ("scripts/agk/check_protected_changes.py",)),
@@ -40,6 +46,9 @@ CHECKS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("playbooks", ("scripts/agk/check_playbooks.py",)),
     ("runbooks", ("scripts/agk/check_runbooks.py",)),
     ("acceptance", ("scripts/agk/check_acceptance.py",)),
+    ("discovery", ("scripts/agk/front_door.py", "check-discovery")),
+    ("research", ("scripts/agk/front_door.py", "check-research", "--date", DATE)),
+    ("solution-design", ("scripts/agk/front_door.py", "check-design", "--date", DATE)),
     ("plan", ("scripts/agk/check_plan.py",)),
     ("reviewers", ("scripts/agk/reviewers.py", "--check")),
     ("codeowners", ("scripts/agk/reviewers.py", "--check-codeowners")),
@@ -65,9 +74,9 @@ INPUTS: tuple[tuple[str, frozenset[str]], ...] = (
     ("docs/adr/", frozenset({"adrs", "numbers", "specs", "kit-tests", "acceptance"})),
     ("docs/specs/", frozenset({"specs", "numbers", "acceptance"})),
     ("docs/runs/", frozenset({"numbers", "specs", "acceptance", "playbooks"})),
-    ("docs/research/", frozenset({"acceptance", "playbooks"})),
-    ("docs/discovery/", frozenset({"acceptance"})),
-    ("docs/design/", frozenset({"design", "acceptance"})),
+    ("docs/research/", frozenset({"acceptance", "playbooks", "research", "solution-design"})),
+    ("docs/discovery/", frozenset({"acceptance", "discovery"})),
+    ("docs/design/", frozenset({"design", "acceptance", "research", "solution-design"})),
     ("docs/plan/", frozenset({"plan"})),
     ("docs/sources/", frozenset({"plan", "design"})),
     ("docs/runbooks/", frozenset({"runbooks"})),
@@ -83,6 +92,18 @@ INPUTS: tuple[tuple[str, frozenset[str]], ...] = (
     ("config/protected-paths.txt", frozenset({"reviewers", "codeowners"})),
     (".github/CODEOWNERS", frozenset({"reviewers", "codeowners"})),
 )
+
+
+def argv(command: tuple[str, ...], today: str) -> list[str]:
+    """The command with each `{date}` argument replaced by `today` (`YYYY-MM-DD`, UTC), nothing else
+    changed: the runner reads the date and passes it, a check never reads a clock (SPEC-0048 rule 6,
+    brief #2427, ADR-0997)."""
+    return [today if part == DATE else part for part in command]
+
+
+def today_utc() -> str:
+    """The date `date -u +%F` prints, read once by the runner of a governance run."""
+    return datetime.now(UTC).date().isoformat()
 
 
 def _entries(path: str) -> list[frozenset[str]]:
