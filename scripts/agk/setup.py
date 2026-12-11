@@ -760,11 +760,15 @@ def actions_offer(
 
 
 def switch_command(root: Path) -> str:
-    """`local_mode.py actions` as the person runs it: the project's copy, else the plugin's (a
-    clean-layout project keeps no kit script)."""
-    if (root / "scripts" / "agk" / "local_mode.py").is_file():
-        return "python3 scripts/agk/local_mode.py actions"
-    return f'python3 "{(PLUGIN / "scripts" / "agk" / "local_mode.py").as_posix()}" actions'
+    """`local_mode.py actions` as the person runs it: `scripts/agk/` in the installed layout, the
+    plugin's folder in a clean one (`kit_root.form`), which keeps no kit script."""
+    import kit_root  # noqa: PLC0415 - read only when a switch is printed
+
+    try:
+        where = kit_root.form(root)
+    except kit_root.Refused:
+        where = kit_root.PLUGIN_FORM
+    return f"python3 {where}/local_mode.py actions"
 
 
 def switch_lines(root: Path, value: str, after: str = "the change") -> list[str]:

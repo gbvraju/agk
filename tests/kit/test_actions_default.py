@@ -35,7 +35,7 @@ WHO = ("-c", "user.email=member-example-1@example.com", "-c", "user.name=member-
 TOOLS = {"python": "3.12.1", "git": "2.43.0", "gh": "2.50.0", "claude": "2.1.0", "node": "20.11.0"}
 LOCAL = ("--answer", "where=local", "--answer", "team=solo", "--answer", "autopilot=assist")
 CLEAN = 'execution = "local"\n[kit]\nlayout = "plugin"\n'
-SWITCH = 'local_mode.py" actions'  # the plugin's copy: a scratch project keeps none
+SWITCH = "local_mode.py actions"  # `scripts/agk/` installed, the plugin's folder when clean
 
 
 def git(root: Path, *args: str) -> str:
@@ -173,12 +173,14 @@ def test_the_visibility_is_one_get_of_the_repository(monkeypatch):
     assert len(calls) == 2  # a saved answer is never read again
 
 
-def test_the_switch_names_the_projects_copy_else_the_plugins(tmp_path):
+def test_the_switch_names_scripts_agk_installed_else_the_plugins_folder(tmp_path):
     """REQ-039 AC1: brief #2414 answer 2 (a clean-layout project keeps no kit script)."""
-    assert setup.switch_command(tmp_path).endswith('/scripts/agk/local_mode.py" actions')
-    (tmp_path / "scripts" / "agk").mkdir(parents=True)
-    (tmp_path / "scripts" / "agk" / "local_mode.py").write_text("", encoding="utf-8")
+    (tmp_path / "agk.toml").write_text('execution = "local"\n', encoding="utf-8")
     assert setup.switch_command(tmp_path) == "python3 scripts/agk/local_mode.py actions"
+    (tmp_path / "agk.toml").write_text(CLEAN, encoding="utf-8")
+    found = setup.switch_command(tmp_path)
+    assert found.endswith('/scripts/agk"/local_mode.py actions')
+    assert not found.startswith("python3 scripts/")
 
 
 # --- answer 3: undo -------------------------------------------------------------------------

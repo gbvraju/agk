@@ -1061,11 +1061,11 @@ ACTIONS_UNSET = (
 ACTIONS_LINE = re.compile(r"^actions\s*=")
 
 
-def actions_lines(target: Path, kit_root: Path) -> list[str]:
+def actions_lines(target: Path) -> list[str]:
     """Brief #2414 answer 4 (`Q-1555e-1`, ADR-0995): one offline line, no read and no write: with
     `execution = "local"` and no `actions`, that it is unset and the doctor shows the proposal (a
     clean-layout project reads it as off, so it gets none); with `actions` set, the switch, printed
-    and never run, from the project's `local_mode.py`, else the plugin's."""
+    and never run, from `scripts/agk/` installed, else the plugin's folder (`kit_root.form`)."""
     try:
         data = tomllib.loads((target / "agk.toml").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
@@ -1076,13 +1076,13 @@ def actions_lines(target: Path, kit_root: Path) -> list[str]:
     if "personal" in data:
         return []
     if value in ("full", "events", "off"):
-        own = target / "scripts" / "agk" / "local_mode.py"
-        script = (
-            "scripts/agk/local_mode.py"
-            if own.is_file()
-            else (f'"{(kit_root / "scripts" / "agk" / "local_mode.py").as_posix()}"')
-        )
-        return [f"the switch: `python3 {script} actions {value}`"]
+        import kit_root as resolver  # noqa: PLC0415 - only when the switch is printed
+
+        try:
+            where = resolver.form(target)
+        except resolver.Refused:
+            where = resolver.PLUGIN_FORM
+        return [f"the switch: `python3 {where}/local_mode.py actions {value}`"]
     if value is None and data.get("execution") == "local" and not clean:
         return [ACTIONS_UNSET]
     return []
@@ -1548,7 +1548,7 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if plan.conflicts:
         return 1
-    for line in actions_lines(target, kit_root):  # brief #2414 answer 4: offline, writes nothing
+    for line in actions_lines(target):  # brief #2414 answer 4: offline, writes nothing
         print(line)
     if not plan.writes and not plan.deletions and not plan.stamp:
         return 0  # an upgrade with no change writes no ADR (brief #1222 answer 3)
