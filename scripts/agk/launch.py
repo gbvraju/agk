@@ -912,12 +912,12 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
     """`role --role steward|conductor --session ID [--adapter COMMAND] [--fallback SESSION=LABEL]`
     (brief #1322, brief #2433); ROOT and EXTRA (the supervisor's `AGK_STEWARD_START`, brief
     #1387) for a start from a pass."""
-    allowed = {"--role", "--session", "--adapter", "--fallback"}
+    known = {"--role", "--session", "--adapter", "--fallback"}
     opts = dict(option_pairs(args[1:], strict=False))
     if (
         len(args[1:]) % 2
         or len(opts) != len(option_pairs(args[1:], strict=False))
-        or not {"--role", "--session"} <= set(opts) <= allowed
+        or not {"--role", "--session"} <= set(opts) <= known
         or opts["--role"] not in ROLES
         or not SESSION_ID.fullmatch(opts["--session"])
     ):
@@ -926,7 +926,7 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
         return 2
     role, session = opts["--role"], opts["--session"]
     here = root or Path.cwd()
-    run, stuck = DESIGN, f"stuck: {role} {session} not started"
+    run, model, stuck = DESIGN, None, f"stuck: {role} {session} not started"
     if "--fallback" in opts:
         try:
             _, pairs = fallback_pairs(["--fallback", opts["--fallback"]])
@@ -939,8 +939,8 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
         if label is None:
             print(f"{stuck} (no provider left: {DESIGN[0]} {DESIGN[1]})")
             return 1
-        run = (*DESIGN[:3], label)
-    fallback = run is not DESIGN
+        run, model = (*DESIGN[:3], label), label
+    fallback = model is not None
     prompt = ROLE_PROMPT.format(session=session, role=role, kind_line=kind_line(run, fallback))
     prompt += SUPERVISED if (extra or {}).get("AGK_STEWARD_START") == "conductor" else ""
     prompt += CONDUCTOR_NOTE.format(name=session) if role == "conductor" else ""
@@ -981,8 +981,8 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
     env.update(AGK_JOB_KIND=role, AGK_ITEM="", AGK_HEAD="", AGK_SHOW_JOBS=shown)
     env.update(AGK_KIND=DESIGN[0], AGK_TIER=DESIGN[1], AGK_EFFORT=DESIGN[2])
     env.pop("AGK_FALLBACK", None)
-    if fallback:
-        env.update(AGK_MODEL=run[3], AGK_FALLBACK="1")
+    if model is not None:
+        env.update(AGK_MODEL=model, AGK_FALLBACK="1")
     env.update(extra or {})
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell

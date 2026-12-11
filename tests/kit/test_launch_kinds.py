@@ -461,6 +461,26 @@ def test_the_adapter_gets_the_next_label_and_the_fallback_mark(tmp_path, env_ada
     assert second["AGK_SESSION"] == "builder-b" and second["AGK_FALLBACK"] is None
 
 
+def test_a_role_adapter_gets_the_next_label_and_the_fallback_mark(tmp_path, env_adapter):
+    """REQ-060 AC5 and AC6: answer 3, `role --fallback` gives the adapter the next `strongest`
+    label and `AGK_FALLBACK=1`; without it the role's environment carries no fallback mark."""
+    (tmp_path / "agk.toml").write_text(LISTS, encoding="utf-8")
+    log = tmp_path / "calls.log"
+    env = {**os.environ, "ADAPTER_LOG": str(log), "AGK_FALLBACK": "1"}
+    argv = [sys.executable, str(SCRIPT), "role", "--role", "steward", "--session", "s1"]
+    adapter = ["--adapter", f"{sys.executable} {env_adapter}"]
+    for more in (["--fallback", f"s1={ALPHA}"], []):
+        out = subprocess.run(  # nosec B603 - fixed argument list, no shell
+            [*argv, *adapter, *more], capture_output=True, text=True, cwd=tmp_path, env=env,
+            timeout=60,
+        )  # fmt: skip
+        assert out.returncode == 0, out.stdout + out.stderr
+    first, second = [json.loads(x) for x in log.read_text().splitlines()]
+    assert first == {"AGK_SESSION": "s1", "AGK_TIER": "strongest", "AGK_MODEL": BETA,
+                     "AGK_FALLBACK": "1"}  # fmt: skip
+    assert second["AGK_FALLBACK"] is None and second["AGK_MODEL"] is None
+
+
 def test_a_fallback_resume_makes_no_network_call(tmp_path, monkeypatch, capsys):
     """REQ-060 AC7: rule 9, the restart reads agk.toml alone; a socket stub fails on any use."""
     import socket
