@@ -346,12 +346,12 @@ def test_a_fallback_resume_names_the_next_label_and_the_fallback_line(tmp_path):
     assert SENTENCE in first and "resume --pr 41" in first and "never open a second one" in first
     before = parts(launch(tmp_path, doc, "--resume", toml=LISTS))
     assert second == before[1] and "Fallback" not in "".join(before)
-    assert first.replace(f"model: {BETA}", f"model: {ALPHA}").replace(" " + SENTENCE, "") == (
-        before[0]
-    )
+    assert first.replace(f"; model: {BETA}", "").replace(" " + SENTENCE, "") == (before[0])
 
 
-@pytest.mark.parametrize(("toml", "kind", "tier"), [(LISTS, "build", "strongest"), ("", "small", "mid")])
+@pytest.mark.parametrize(
+    ("toml", "kind", "tier"), [(LISTS, "build", "strongest"), ("", "small", "mid")]
+)
 def test_the_last_label_or_no_list_starts_nothing_for_that_session(tmp_path, toml, kind, tier):
     """REQ-060 AC4: answer 3 and rule 7, `not started: ... no provider left`, exit 1; the other
     session still gets its prompt."""
