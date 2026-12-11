@@ -211,6 +211,14 @@ Exit criterion c: *the check flags a seeded pull request whose new test passes o
 repository (a different language); over two consecutive weeks of this repository's real pull requests it reports no unresolved false
 flag; a repository with no `project_tests` reports `unknown`, never `ok`.* Rules 7 to 15, 19, 20, 22. The records are in `docs/runs/`.
 
+## Contexts
+
+- kit: the checks of rules 1 to 25 as written, and `req_status.py` saves its run, and the supervisor's pass and the sweep read it (rules 26 to 28)
+- github: the `proof` job as written, and the conductor's one status-only pull request (rule 27)
+- local: the detached run under the heavy lock on the machine of the supervisor's pass (rule 28)
+- personal: by hand: `req_status.py report` in the sidecar, with no pass step and no sweep line (rule 28)
+- stacks: any: the `[proof]` areas carry each stack's own test command (rules 8 and 26)
+
 ## Residual
 
 - 2026-10-16: red-then-green proves that a test can fail, not that it checks the right thing; mutation testing is a K5 candidate

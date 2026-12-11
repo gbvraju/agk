@@ -16,6 +16,14 @@ whose proof fails, so the conductor opens the one status-only pull request."
 workflow or skill. Amendment 133 (2026-11-06), which states its rules 26 and 27, was never applied: the spec's rules end
 at 25.
 
+## Approach
+
+Follows: ADR-0321 decision 3 (the conductor runs it in one pull request of its own) and SPEC-0064 (the supervisor's pass
+runs local steps once per default-branch tip, as `pass_reprove` does), with the owner's default of `Q-B6-2` (24 hours).
+Lasting because: `tests/kit/test_req_status.py` fails when the pass no longer starts `req_status.py report --save` or the
+sweep no longer prints its `STATUS-` lines, so the command cannot again be decided and left unrun.
+Rejected: running it in `make governance` (rule 7 keeps a test run out of governance, amendment 133 item 3); a GitHub workflow on each merge (billed minutes for a step the machine already runs under the heavy lock)
+
 ## The amendments
 
 1. **Rules 26 and 27 (new), amendment 133 items 1 and 2.** Added after rule 25 under a new heading
@@ -37,6 +45,15 @@ at 25.
 4. **Rule 7, one sentence at the end.** "`req_status.py` (rules 26 to 28) is not run by `make governance` either, for
    the same reason; rule 28 says when it runs."
    Class: behaviour
+
+5. **A `## Contexts` section (new), before `## Residual`.** Added by the build because `check_specs.py` (rule 4 of
+   amendment 142) refuses an amended Approved spec without one; its five lines state the brief's `Contexts:` line:
+   "- kit: the checks of rules 1 to 25 as written, and `req_status.py` saves its run, and the supervisor's pass and the sweep
+   read it (rules 26 to 28)", "- github: the `proof` job as written, and the conductor's one status-only pull request
+   (rule 27)", "- local: the detached run under the heavy lock on the machine of the supervisor's pass (rule 28)",
+   "- personal: by hand: `req_status.py report` in the sidecar, with no pass step and no sweep line (rule 28)" and
+   "- stacks: any: the `[proof]` areas carry each stack's own test command (rules 8 and 26)".
+   Class: wording
 
 ## Not in this amendment
 
