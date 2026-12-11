@@ -39,7 +39,9 @@ unknown key, a non-number or a negative number is refused, naming `setting: scor
 
 `caps_settings(root)` reads the optional `[caps]` table (SPEC-0049 rule 2, brief #714): `S`, `M`
 and `L`, each `{ tokens = <n>, hours = <h> }`, whole numbers above zero, a larger size never below
-a smaller one; None without the table. Any other shape is refused, naming `setting: caps.<key>`.
+a smaller one; the kit's `DEFAULT_CAPS` without the table, None for a table holding only
+`enabled = false` (amendment 316, brief #2459). Any other shape is refused, naming
+`setting: caps.<key>` (`caps.enabled` for an `enabled` in another form or place).
 
 `brief_code_paths(root)` reads `brief_code_paths` of the `[flow]` table (amendment 168 of SPEC-0030
 rule 4, brief #1121, ADR-0479): the most code paths a brief of `Size: S` and of `Size: M` may name,
@@ -313,6 +315,23 @@ def model_providers(root: Path) -> dict[str, list[str]]:
     return {tier: list(labels) for tier, labels in table.items()}
 
 
+class ProviderRefused(CheckError):
+    """A fallback label is refused (exit 2); the message names the option, never the value."""
+
+
+def next_provider(root: Path, tier: str, after: str | None, option: str = "--after") -> str | None:
+    """The label after AFTER in TIER's list of `[models.providers]`, the first when AFTER is None,
+    and None when none is left or the tier has no list (SPEC-0053 rule 4, brief #2433 answer 1). An
+    AFTER outside a list is refused naming OPTION; it is never a label of another tier."""
+    labels = model_providers(root).get(tier, [])
+    if after is None or not labels:
+        return labels[0] if labels and after is None else None
+    if after not in labels:
+        raise ProviderRefused(f"the fallback is refused (option: {option})")
+    rest = labels[labels.index(after) + 1 :]
+    return rest[0] if rest else None
+
+
 def model_prices(root: Path) -> dict[str, int | float]:
     """The optional `[models.prices]` table (rule 8): a tier to a price per million tokens, an
     integer or a decimal of 0 or more. An unknown tier names only the table, for a key may be
@@ -541,6 +560,13 @@ def scorecard_settings(root: Path) -> dict:
 
 CAP_SIZES = ("S", "M", "L")  # smallest first: a larger size is never below a smaller one
 CAP_KEYS = ("tokens", "hours")
+# The kit's default caps (amendment 316, ADR-1007): the owner's values of Q-B9-1 on brief #2459,
+# retuned only by SPEC-0049 rule 13.
+DEFAULT_CAPS = {
+    "S": {"tokens": 50_000_000, "hours": 4},
+    "M": {"tokens": 150_000_000, "hours": 12},
+    "L": {"tokens": 300_000_000, "hours": 24},
+}
 
 
 class CapsSettingError(CheckError):
@@ -552,16 +578,24 @@ def _refuse_caps(setting: str) -> CapsSettingError:
 
 
 def caps_settings(root: Path) -> dict | None:
-    """Each size's `{tokens, hours}` cap, or None without the table (nothing is capped)."""
+    """Each size's `{tokens, hours}` cap: the table's, the defaults without it, or None when the
+    table holds only `enabled = false` (nothing is capped)."""
     try:
         source = config_source(root)
     except (OSError, ValueError):
         raise _refuse_caps("caps") from None
     if "caps" not in source:
-        return None
+        return {size: dict(cap) for size, cap in DEFAULT_CAPS.items()}
     table = source["caps"]
     if not isinstance(table, dict):
         raise _refuse_caps("caps")
+    if "enabled" in table:
+        table = dict(table)
+        enabled = table.pop("enabled")
+        if type(enabled) is not bool or enabled != bool(table):  # off alone, on beside the sizes
+            raise _refuse_caps("caps.enabled")
+        if not enabled:
+            return None
     for size in [*table, *CAP_SIZES]:
         entry = table.get(size)
         if (

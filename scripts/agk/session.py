@@ -258,13 +258,14 @@ from config import (
     BRIEF_CODE_PATHS,
     MODEL_KINDS,
     REVIEW_MINUTES,
+    ProviderRefused,
     brief_code_paths,
     brief_study_fails_from,
     capacity_settings,
     caps_settings,
-    model_providers,
     model_routes,
     model_settings,
+    next_provider,
     owner_wait_settings,
     route_of,
 )
@@ -6082,16 +6083,15 @@ def fallback(root, kind: str, after: str | None) -> int:
         return 2
     setting = model_settings(root)[kind]
     tier = setting["tier"]
-    labels = model_providers(root).get(tier, [])
-    if after is not None and labels:
-        if after not in labels:
-            print(f"FAIL {NAME}: fallback is refused (option: --after)")
-            return 2
-        labels = labels[labels.index(after) + 1 :]
-    if not labels:
+    try:
+        label = next_provider(root, tier, after)  # the one function launch.py uses (brief #2433)
+    except ProviderRefused:
+        print(f"FAIL {NAME}: fallback is refused (option: --after)")
+        return 2
+    if label is None:
         print(f"no provider left: {kind} {tier}")
         return 1
-    print(f"fallback: {kind} {tier} {setting['effort']} {labels[0]}")
+    print(f"fallback: {kind} {tier} {setting['effort']} {label}")
     return 0
 
 

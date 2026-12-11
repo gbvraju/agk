@@ -313,3 +313,233 @@ def test_launch_holds_no_model_name():
     body = SCRIPT.read_text(encoding="utf-8")
     assert "strongest" in body and "[models.names]" in body
     assert not re.search(r'"(?!utf-)[a-z]+-\d', body)
+
+
+# --- a restart on the next provider of the tier (brief #2433, SPEC-0053 build (c), REQ-060) ------
+
+ALPHA, BETA, GAMMA = "alpha-1", "beta-2", "gamma-3"  # invented labels
+LISTS = f'[models.providers]\nstrongest = ["{ALPHA}", "{BETA}"]\nmid = ["{GAMMA}"]\n'
+SENTENCE = (
+    "You run on a fallback provider: every `Report:` you post carries the line "
+    "`Fallback: <kind> <tier> <label>` (session rule 17)."
+)
+
+
+def two(**item) -> dict:
+    """Two running sessions: `builder-a` with ITEM, and `builder-b` that takes no fallback."""
+    other = {"session": "builder-b", "brief": 6, "kind": "build", "pull_request": 42}
+    return {"start": [], "running": [{"session": "builder-a", "brief": 5, **item}, other]}
+
+
+def parts(out) -> list[str]:
+    return [p for p in out.stdout.split(SEPARATOR + "\n") if p.strip()]
+
+
+def test_a_fallback_resume_names_the_next_label_and_the_fallback_line(tmp_path):
+    """REQ-060 AC5: answer 2 and rules 5 and 6, the next label of the tier, the same pull
+    request, and the `Fallback:` sentence; the other session's prompt is byte for byte as before."""
+    doc = two(kind="build", pull_request=41)
+    out = launch(tmp_path, doc, "--resume", "--fallback", f"builder-a={ALPHA}", toml=LISTS)
+    assert out.returncode == 0, out.stderr
+    first, second = parts(out)
+    assert f"Kind: build; tier: strongest; effort: medium; model: {BETA}." in first
+    assert SENTENCE in first and "resume --pr 41" in first and "never open a second one" in first
+    before = parts(launch(tmp_path, doc, "--resume", toml=LISTS))
+    assert second == before[1] and "Fallback" not in "".join(before)
+    assert first.replace(f"; model: {BETA}", "").replace(" " + SENTENCE, "") == (before[0])
+
+
+@pytest.mark.parametrize(
+    ("toml", "kind", "tier"), [(LISTS, "build", "strongest"), ("", "small", "mid")]
+)
+def test_the_last_label_or_no_list_starts_nothing_for_that_session(tmp_path, toml, kind, tier):
+    """REQ-060 AC4: answer 3 and rule 7, `not started: ... no provider left`, exit 1; the other
+    session still gets its prompt."""
+    label = BETA if toml else ALPHA
+    doc = two(kind=kind, pull_request=41)
+    out = launch(tmp_path, doc, "--resume", "--fallback", f"builder-a={label}", toml=toml)
+    assert out.returncode == 1
+    assert f"not started: builder-a no provider left: {kind} {tier}" in out.stderr
+    (only_one,) = parts(out)
+    assert "You are session builder-b" in only_one
+
+
+def test_an_escalated_entry_falls_back_within_the_escalated_tier(tmp_path):
+    """REQ-060 AC6: rules 2 and 6 of SPEC-0053, a fallback never changes a tier."""
+    doc = resume(kind="small", pull_request=41, escalated_from="mid")
+    text = only(launch(tmp_path, doc, "--resume", "--fallback", f"builder-a={ALPHA}", toml=LISTS))
+    assert f"tier: strongest; effort: medium; model: {BETA}." in text and SENTENCE in text
+    out = launch(tmp_path, doc, "--resume", "--fallback", f"builder-a={GAMMA}", toml=LISTS)
+    assert out.returncode == 2 and "--fallback" in out.stderr and GAMMA not in out.stderr
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--resume", "--fallback", f"builder-z={ALPHA}"),  # not a running session
+        ("--resume", "--fallback", f"builder-a-{ODD}"),  # no `=`
+        ("--resume", "--fallback", f"builder-a={ODD}"),  # not in the tier's list
+        ("--resume", "--fallback", f"builder-a={ODD}@example.com"),  # not a label
+        ("--resume", "--fallback", f"builder-a={ALPHA}", "--fallback", f"builder-a={ODD}"),
+        ("--resume", "--fallback"),  # no value
+        ("--fallback", f"builder-a={ODD}"),  # a start, not a resume
+    ],
+)
+def test_a_bad_fallback_is_refused_naming_the_option_never_the_value(tmp_path, args):
+    """REQ-060 AC4: answer 5, each refusal names `--fallback`, never the value, and starts
+    nothing."""
+    doc = resume(kind="build", pull_request=41) if "--resume" in args else start("build")
+    out = launch(tmp_path, doc, *args, toml=LISTS)
+    assert out.returncode == 2 and "--fallback" in out.stderr, out.stderr
+    assert ODD not in out.stderr + out.stdout and out.stdout == ""
+
+
+def test_a_review_role_falls_back_only_within_strongest_at_high(tmp_path):
+    """REQ-060 AC6: rule 8, the conductor's role restarts on the next `strongest` label at
+    `high`, with the sentence; with none left it is not started; without the option the prompt is
+    as before."""
+    (tmp_path / "agk.toml").write_text(LISTS, encoding="utf-8")
+
+    def role(*more: str):
+        argv = [sys.executable, str(SCRIPT), "role", "--role", "conductor", "--session", "c1"]
+        return subprocess.run(  # nosec B603 - fixed argument list, no shell
+            [*argv, *more], capture_output=True, text=True, cwd=tmp_path, timeout=60
+        )
+
+    plain = role()
+    out = role("--fallback", f"c1={ALPHA}")
+    assert out.returncode == 0, out.stderr
+    assert f"Kind: design; tier: strongest; effort: high; model: {BETA}." in out.stdout
+    assert SENTENCE in out.stdout and SENTENCE not in plain.stdout
+    assert out.stdout.replace(f"; model: {BETA}", "").replace(" " + SENTENCE, "") == plain.stdout
+    last = role("--fallback", f"c1={BETA}")
+    assert last.returncode == 1 and last.stdout == (
+        "stuck: conductor c1 not started (no provider left: design strongest)\n"
+    )
+    for bad in (f"c2={ALPHA}", f"c1={GAMMA}"):
+        refused = role("--fallback", bad)
+        assert refused.returncode == 2 and "--fallback" in refused.stderr + refused.stdout
+        assert GAMMA not in refused.stderr + refused.stdout
+
+
+@pytest.fixture
+def env_adapter(tmp_path: Path) -> Path:
+    script = tmp_path / "env_adapter.py"
+    script.write_text(
+        "import json, os\n"
+        "with open(os.environ['ADAPTER_LOG'], 'a') as f:\n"
+        "    f.write(json.dumps({k: os.environ.get(k) for k in\n"
+        "        ('AGK_SESSION', 'AGK_TIER', 'AGK_MODEL', 'AGK_FALLBACK')}) + '\\n')\n",
+        encoding="utf-8",
+    )
+    return script
+
+
+def test_the_adapter_gets_the_next_label_and_the_fallback_mark(tmp_path, env_adapter):
+    """REQ-060 AC5: answer 2, `AGK_MODEL=<next label>` and `AGK_FALLBACK=1` for the fallback
+    session only; the other session's environment is as today."""
+    log = tmp_path / "calls.log"
+    out = launch(
+        tmp_path,
+        two(kind="build", pull_request=41),
+        "--resume",
+        "--fallback",
+        f"builder-a={ALPHA}",
+        "--adapter",
+        f"{sys.executable} {env_adapter}",
+        toml=LISTS,
+        env={"ADAPTER_LOG": str(log), "AGK_FALLBACK": "1"},
+    )
+    assert out.returncode == 0, out.stderr
+    first, second = [json.loads(x) for x in log.read_text().splitlines()]
+    assert first == {
+        "AGK_SESSION": "builder-a",
+        "AGK_TIER": "strongest",
+        "AGK_MODEL": BETA,
+        "AGK_FALLBACK": "1",
+    }
+    assert second["AGK_SESSION"] == "builder-b" and second["AGK_FALLBACK"] is None
+
+
+def test_a_role_adapter_gets_the_next_label_and_the_fallback_mark(tmp_path, env_adapter):
+    """REQ-060 AC5 and AC6: answer 3, `role --fallback` gives the adapter the next `strongest`
+    label and `AGK_FALLBACK=1`; without it the role's environment carries no fallback mark."""
+    (tmp_path / "agk.toml").write_text(LISTS, encoding="utf-8")
+    log = tmp_path / "calls.log"
+    env = {**os.environ, "ADAPTER_LOG": str(log), "AGK_FALLBACK": "1"}
+    argv = [sys.executable, str(SCRIPT), "role", "--role", "steward", "--session", "s1"]
+    adapter = ["--adapter", f"{sys.executable} {env_adapter}"]
+    for more in (["--fallback", f"s1={ALPHA}"], []):
+        out = subprocess.run(  # nosec B603 - fixed argument list, no shell
+            [*argv, *adapter, *more], capture_output=True, text=True, cwd=tmp_path, env=env,
+            timeout=60,
+        )  # fmt: skip
+        assert out.returncode == 0, out.stdout + out.stderr
+    first, second = [json.loads(x) for x in log.read_text().splitlines()]
+    assert first == {"AGK_SESSION": "s1", "AGK_TIER": "strongest", "AGK_MODEL": BETA,
+                     "AGK_FALLBACK": "1"}  # fmt: skip
+    assert second["AGK_FALLBACK"] is None and second["AGK_MODEL"] is None
+
+
+def test_a_fallback_resume_makes_no_network_call(tmp_path, monkeypatch, capsys):
+    """REQ-060 AC7: rule 9, the restart reads agk.toml alone; a socket stub fails on any use."""
+    import socket
+
+    import launch as launch_script
+
+    def fail(*_args, **_kwargs):
+        raise AssertionError("launch reached the network")
+
+    monkeypatch.setattr(socket, "socket", fail)
+    monkeypatch.setattr(socket, "create_connection", fail)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "agk.toml").write_text(LISTS, encoding="utf-8")
+    (tmp_path / "plan.json").write_text(json.dumps(resume(kind="build", pull_request=41)))
+    argv = ["prompts", "--plan", "plan.json", "--resume", "--fallback", f"builder-a={ALPHA}"]
+    assert launch_script.main(argv) == 0
+    assert f"model: {BETA}" in capsys.readouterr().out
+
+
+def test_launch_and_session_fallback_share_one_next_provider_function():
+    """REQ-060 AC3: answer 8, the class `a built command with no caller` stays closed: the
+    restart and `session.py fallback` both call `config.next_provider`, so they cannot drift."""
+    import inspect
+
+    import launch as launch_script
+    import session as session_script
+
+    assert "config.next_provider(" in SCRIPT.read_text(encoding="utf-8")
+    assert "next_provider(" in inspect.getsource(session_script.fallback)
+    assert "model_providers(" not in inspect.getsource(session_script.fallback)
+    assert launch_script.config.next_provider is not None
+
+
+def rule_text(number: int) -> str:
+    rules = (KIT / "config/session-rules.md").read_text(encoding="utf-8").splitlines()
+    return next(x for x in rules if x.startswith(f"{number}. "))
+
+
+def test_the_session_rules_name_the_fallback_line_and_the_stop():
+    """REQ-060 AC4 and AC5: answer 4, rule 17's `Fallback:` line and rule 21's stop."""
+    assert (
+        "A session started on a fallback adds the line `Fallback: <kind> <tier> <label>` to "
+        "every `Report:`." in rule_text(17)
+    )
+    assert (
+        "With no provider of its tier left it asks `Question: Q-<id> no provider of tier <tier> "
+        "left for kind <kind>` and starts nothing lower (SPEC-0053 rule 7)." in rule_text(21)
+    )
+
+
+def test_the_conductor_restarts_on_a_fallback_and_keeps_the_review_floor():
+    """REQ-060 AC6: answer 4, the restart, the review floor and no verdict while no `strongest`
+    provider is reachable."""
+    text = read(".claude/agents/conductor.md")
+    for words in (
+        "provider outage or rate limit",
+        "`--fallback SESSION=LABEL`",
+        "never review on a lower tier",
+        "post no verdict while no `strongest` provider is reachable",
+        "SPEC-0053",
+    ):
+        assert words in text, words
