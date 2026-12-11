@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
@@ -26,11 +27,9 @@ KIT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = KIT_ROOT / "scripts" / "agk"
 SCRIPT = SCRIPTS / "front_door.py"
 sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import front_door  # noqa: E402
 import steward_owner  # noqa: E402
-from test_standard_confirm import project  # noqa: E402
 
 TODAY = "2026-11-08"
 SLUG = "clinic-booking"
@@ -80,6 +79,17 @@ def write(root: Path, rel: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def project(tmp_path: Path) -> Path:
+    """A personal-mode project with no work type and the kit's playbooks, as the draft needs."""
+    root = tmp_path / "product"
+    shutil.copytree(KIT_ROOT / "config" / "playbooks", root / "config" / "playbooks")
+    shutil.copy(KIT_ROOT / "config" / "standards.toml", root / "config")
+    toml = 'review_mode = "solo"\n\n[personal]\nlevel = "light"\nforge = "files"\n'
+    write(root, "agk.toml", toml)
+    write(root, "config/reviewers.yaml", "spec_approvers: [approver-example-1]\n")
+    return root
 
 
 def requirements(root: Path) -> None:
@@ -199,7 +209,7 @@ def test_req055_ac1_the_spec_and_the_code_name_both_forms():
 
 def test_req079_the_no_search_draft_writes_the_playbook_and_lists_the_file_sources(tmp_path):
     """REQ-079: SPEC-0072 rule 8, the draft from the requirements alone (answer 4)."""
-    root = project(tmp_path, work_type=None)
+    root = project(tmp_path)
     requirements(root)
     write(root, REL, record_text())
     write(root, "docs/adr/0001-adopt-agk.md", "# ADR-0001: Adopt\n")
@@ -214,7 +224,7 @@ def test_req079_the_no_search_draft_writes_the_playbook_and_lists_the_file_sourc
 
 def test_req079_a_draft_from_file_sources_without_the_declined_search_is_refused(tmp_path):
     """REQ-079: the draft reads the same rule 6 form, so no ADR is left behind (answer 3)."""
-    root = project(tmp_path, work_type=None)
+    root = project(tmp_path)
     requirements(root)
     write(root, REL, record_text(search=False))
     write(root, "docs/adr/0001-adopt-agk.md", "# ADR-0001: Adopt\n")
