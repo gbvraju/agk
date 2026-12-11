@@ -100,6 +100,8 @@ import session_plan  # noqa: E402
 import wsl  # noqa: E402
 from rehearsal import proof_held  # noqa: E402
 
+import config as kit_config  # noqa: E402
+
 PLUGIN = Path(__file__).resolve().parents[2]
 GIB = 1024**3
 MINIMUM = {  # rule 7's one table, read by every platform script and the tests (ADR-0620, verify)
@@ -615,7 +617,12 @@ def plan_lines(
 PROJECT_STEPS = ("clone", "kit")  # brief #2277: the project part's rows; the rest are the machine's
 PROJECT_QUESTIONS = ("where", "team", "autopilot")
 PROJECT_LINES = ("  Project:", "  Team:", "  Layout:")
-PROJECT_KEYS = {(None, "execution"), (None, "review_mode"), ("autopilot", "mode")}
+PROJECT_KEYS = {
+    (None, "execution"),
+    (None, "actions"),
+    (None, "review_mode"),
+    ("autopilot", "mode"),
+}
 
 
 def in_part(part: str | None, project: bool) -> bool:
@@ -679,8 +686,11 @@ LABELS = {"solo": "one person", "team": "a team", "podman": "Podman", "docker": 
           "wsl": "WSL 2", "native": "Windows itself"}  # fmt: skip
 
 
-def proposals(config: dict, answers: dict, builders: dict, machine: dict) -> list[tuple]:
-    """Rule 9: each `(table, key, value)` the project does not already hold."""
+def proposals(
+    config: dict, answers: dict, builders: dict, machine: dict, actions: str | None = None
+) -> list[tuple]:
+    """Rule 9: each `(table, key, value)` the project does not already hold; ACTIONS is the
+    `actions` default `actions_offer` found (brief #2414), proposed only where the key is unset."""
     out: list[tuple] = []
     flow, cap = config.get("flow", {}), config.get("capacity", {})
 
@@ -695,6 +705,8 @@ def proposals(config: dict, answers: dict, builders: dict, machine: dict) -> lis
         want(None, "execution", where)
     if (where or config.get("execution", "hosted")) == "hosted":
         return out  # rule 16: CI mode changes `execution` only, nothing sized from this machine
+    if actions and "actions" not in config and "personal" not in config:
+        want(None, "actions", actions)  # brief #2414 answer 1 (ADR-0653 decision 6)
     if "team" in answers:
         want(None, "review_mode", answers["team"])
     if builders["figure"] > 1:  # more than one builder under one login (brief #1461 answer 1)
@@ -715,6 +727,59 @@ def proposals(config: dict, answers: dict, builders: dict, machine: dict) -> lis
     if "autopilot" not in config and ("autopilot" in answers or adapter):
         want("autopilot", "mode", answers.get("autopilot", "assist"))  # so the adapter is read
     return out
+
+
+def repository_private(github: dict, remote: str | None) -> bool | None:
+    """Brief #2414 answer 1: the repository's `private` field from one `gh_get` of
+    `repos/<owner>/<repo>`; a saved `--github` answer (its `private` key) is never read again.
+    None when it cannot be read."""
+    if "private" in github:
+        found = github["private"]
+    else:
+        found = (gh_get(f"repos/{remote}") or {}).get("private") if remote else None
+    return found if isinstance(found, bool) else None
+
+
+UNREAD = "actions not proposed: this repository's visibility could not be read (setting: actions)"
+
+
+def actions_offer(
+    config: dict, answers: dict, clean: bool, github: dict, remote: str | None
+) -> tuple[str | None, str | None]:
+    """Brief #2414 answers 1 and 7 (ADR-0995): (the `actions` value to propose, the one line said
+    when none can be): only with `execution = "local"` set or proposed, no `actions` key and no
+    personal mode; `off` for the clean layout (no read), else by the repository's visibility."""
+    where, held = answers.get("where"), config.get("execution")
+    execution = held if held in ("hybrid", "pool") else where if where in WHERE else held
+    if where == "personal" or "personal" in config or "actions" in config:
+        return None, None
+    if (execution or "hosted") != "local":
+        return None, None
+    value = kit_config.actions_default(None if clean else repository_private(github, remote), clean)
+    return (value, None) if value else (None, UNREAD)
+
+
+def switch_command(root: Path) -> str:
+    """`local_mode.py actions` as the person runs it: `scripts/agk/` in the installed layout, the
+    plugin's folder in a clean one (`kit_root.form`), which keeps no kit script."""
+    import kit_root  # noqa: PLC0415 - read only when a switch is printed
+
+    try:
+        where = kit_root.form(root)
+    except kit_root.Refused:
+        where = kit_root.PLUGIN_FORM
+    return f"python3 {where}/local_mode.py actions"
+
+
+def switch_lines(root: Path, value: str, after: str = "the change") -> list[str]:
+    """Brief #2414 answer 2: the switch, printed and never run (`--write` is refused inside an
+    agent session anyway, ADR-0653 decision 4)."""
+    run = switch_command(root)
+    return [
+        f"the switch, printed and never run: once {after} is merged, in your own terminal:",
+        f"  {run} {value}",
+        f"  {run} {value} --write",
+    ]
 
 
 def shown(item: tuple) -> str:
@@ -1038,6 +1103,8 @@ def back(root: Path, today: str, yes: bool) -> tuple[int, dict, list[str]]:
         try:
             lines = write_settings(root, reverse(settings), today, back=True)
             done = "skipped" if lines[0].startswith("nothing to reverse") else "done"
+            if done == "done" and re.search(r"[(,] ?actions removed\b", lines[0]):
+                lines += ["", *switch_lines(root, "full", "the reverse")]  # brief #2414 answer 3
             steps.append(row("settings", done, lines[0]))
         except wsl.Refusal as exc:
             steps.append(row("settings", "failed", str(exc)))
@@ -1933,6 +2000,8 @@ def main(argv: list[str] | None = None) -> int:
     github = load(args.github)
     if github is None:
         github = read_github(root) | {"steward": live_steward(root)}
+    else:  # saved answers: a visibility they do not hold is unread, never read (brief #2414)
+        github.setdefault("private", None)
     repo = read_repository(root, github)
     if repo["work_type"] == MOBILE and "mobile" not in machine:  # brief #2185: read only then
         machine["mobile"] = read_mobile(root, str(machine.get("os")))
@@ -1995,7 +2064,13 @@ def main(argv: list[str] | None = None) -> int:
         out = {"questions": found} if args.json else listed
         print(json.dumps(out, indent=2) if args.json else out)
         return 0
-    items = proposals(config, answers, builders, machine)
+    layout = layout_of(repo, answers, proof_held(PLUGIN))
+    offer, unread = actions_offer(
+        config, answers, layout["kind"] == "clean", github, machine.get("remote")
+    )
+    switch = offer or (config.get("actions") if "personal" not in config else None)
+    switch = switch if switch in kit_config.ACTIONS_VALUES else None
+    items = proposals(config, answers, builders, machine, offer)
     if args.form == "settings":
         if not args.yes:
             print("setup: nothing written: the settings are written only after the person's yes "
@@ -2006,8 +2081,11 @@ def main(argv: list[str] | None = None) -> int:
                   "request)")  # fmt: skip
             return 0
         try:
-            find = lambda base: proposals(base, answers, builders, machine)  # noqa: E731
-            print("\n".join(write_settings(root, find, today)))
+            find = lambda base: proposals(base, answers, builders, machine, offer)  # noqa: E731
+            written = write_settings(root, find, today)
+            written += [unread] if unread else []
+            written += ["", *switch_lines(root, switch)] if switch else []  # brief #2414 answer 2
+            print("\n".join(written))
             kept([])
         except wsl.Refusal as exc:
             print(f"setup: {exc}")
@@ -2021,7 +2099,6 @@ def main(argv: list[str] | None = None) -> int:
     rows = [r for r in rows if in_part(args.part, r["step"] in PROJECT_STEPS)]
     items = [i for i in items if in_part(args.part, (i[0], i[1]) in PROJECT_KEYS)]
     pending = [r["step"] for r in rows if r["result"] == "waiting"]
-    layout = layout_of(repo, answers, proof_held(PLUGIN))
     kept(rows)
     team = team_view(repo, roles[0])
     if args.json:
@@ -2039,8 +2116,13 @@ def main(argv: list[str] | None = None) -> int:
     lines = [x for x in lines if x == "Plan:" or in_part(args.part, x.startswith(PROJECT_LINES))]
     if lines and answers.get("where") == "personal":  # rule 16
         lines.append("  For the developer: for me only, nothing is proposed to the project.")
-    elif lines and items:  # rule 4: the settings only in the plan's last line, for the developer
-        lines.append(f"  For the developer: {'; '.join(shown(i) for i in items)}.")
+    else:  # rule 4: the settings only in the plan's last line, for the developer
+        run = switch_command(root)
+        extra = [f"once merged, the switch in your own terminal: {run} {offer}, then with "
+                 "--write"] if offer else [unread] if unread else []  # fmt: skip
+        named = [shown(i) for i in items] + (extra if in_part(args.part, True) else [])
+        if lines and named:
+            lines.append(f"  For the developer: {'; '.join(named)}.")
     lines += [""] if lines else []
     shown_team = ["", *team_lines(team)] if args.form == "status" else []
     print("\n".join(lines + table_lines(rows) + shown_team))
