@@ -51,6 +51,9 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
    parent's records given by `--comments FILE` (SPEC-0021 rule 3a; without them while the parent holds a record, no
    exemption). A valid release part yields no finding for its files; any other protected file of the commit is
    judged as above. The release check is kit-only, so an installed copy of the audit exempts nothing (amendment 121).
+   The workflow gives `--comments` the Final record comments that `drift_audit.py --print-record-ids` names for the
+   release commits of the window, each read with one `GET` of `issues/comments/<id>` and left out when it cannot be
+   read (amendment 324).
 7. **D2 done requirements without markers.** At the head of the default branch, every requirement with
    `- Status: done` has a marker in the configured test directories and patterns (the logic of
    `check_requirements`). D2, D4 and D5 read the work tree and D1 and D3 read the history of the default branch, so
@@ -124,7 +127,8 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
 21. **Workflow shape tests.** A test reads `.github/workflows/drift-audit.yml`: triggers are only `schedule` and
     `workflow_dispatch`; one weekly cron; `permissions` is exactly `contents: read` and `issues: write`; every `uses:`
     is a 40-character SHA; the only `gh` verbs are `issue list` (read-only), `issue create` and `issue edit`
-    (and `label create`); no `git push`, no `gh pr`, no `gh issue close`, no `gh issue comment`.
+    (and `label create`), and `gh api --method GET` of `issues/comments/<id>` in the one step that reads rule 6's
+    record comments, with the token only in that step (amendment 324); no `git push`, no `gh pr`, no `gh issue close`, no `gh issue comment`.
 22. **No network in tests.** Tests use no network and no model. The live behaviour on GitHub (cron, label, issue) is
     proven once by hand on a repository maintainers choose, recorded in `docs/runs/`.
 23. **Scheduled workflows may be disabled.** GitHub may disable scheduled workflows in a repository after a period of
@@ -148,3 +152,11 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
 - 2026-10-14: scheduled-workflow behaviour (jitter, the period after which GitHub may disable schedules) is (verify)
   against current GitHub documentation (rule 23).
 - 2026-10-14: residual due dates need the convention of rule 9 and a backfill PR before D4 finds anything.
+
+## Contexts
+
+- kit: `scripts/agk/drift_audit.py` reads git and files only, and `--print-record-ids` names the Final record comments of the window's release commits for rule 6's exemption (rules 3, 6 and 19)
+- github: the weekly workflow reads each named record comment with one GET, leaves out one it cannot read, and passes them with `--comments` (rules 6 and 21)
+- local: not applicable: no workflow runs the audit in local mode, so no record comment is read (rule 6)
+- personal: not applicable: a sidecar has no workflow, so no record comment is read (rule 6)
+- stacks: the audit reads the repository's history and files whatever its stack, and an installed copy names no record comment (rule 6)

@@ -188,6 +188,7 @@ whole_tests = [
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
   "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
+  "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -716,8 +717,9 @@ tests = [
 code = "scripts/agk/drift_audit.py"
 tests = [
   "tests/kit/test_check_requirements_ac.py", "tests/kit/test_common_refactors.py", "tests/kit/test_drift_audit.py",
-  "tests/kit/test_drift_mutation.py", "tests/kit/test_drift_own_config.py", "tests/kit/test_drift_unused_code.py",
-  "tests/kit/test_drift_workflow.py", "tests/kit/test_facts.py", "tests/kit/test_final_accepts.py",
+  "tests/kit/test_drift_mutation.py", "tests/kit/test_drift_own_config.py", "tests/kit/test_drift_release_comments.py",
+  "tests/kit/test_drift_unused_code.py", "tests/kit/test_drift_workflow.py", "tests/kit/test_facts.py",
+  "tests/kit/test_final_accepts.py",
   "tests/kit_dev/test_drift_audit_release.py", "tests/kit_dev/test_drift_wiring.py",
 ]
 [[testing.map]]
