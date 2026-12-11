@@ -36,7 +36,8 @@ def proj(repo, stub):
         "config/reviewers.yaml",
         "version: 1\nverdict_authors: [boss]\nspec_approvers: [owner]\n",
     )
-    repo.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n")
+    # Caps off (amendment 316): the sweep tests here are not about caps; test_caps*.py set them.
+    repo.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n\n[caps]\nenabled = false\n")
     stub.serve(f"repos/{REPO}", {"default_branch": "main"})
     stub.serve(f"repos/{REPO}/branches/main", {"commit": {"sha": MAIN}})
     stub.serve(f"repos/{REPO}/commits/{MAIN}/check-runs", {"total_count": 0, "check_runs": []})
