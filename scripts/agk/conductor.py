@@ -4399,9 +4399,11 @@ def status_save(root) -> dict:
     import req_status  # read only here: the name of its saved file
 
     mark = lease_mark(root)
+    if mark is None:
+        return {}
     try:
         data = json.loads((mark.parent / req_status.SAVE_NAME).read_text(encoding="utf-8"))
-    except (AttributeError, OSError, ValueError):
+    except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -4516,7 +4518,8 @@ def status_lines(root, pulls: list, now: datetime) -> list[str]:
                 f"STATUS-DUE: {' '.join(due)} planned -> done on {tip[:7]}; run: python3 "
                 f"scripts/agk/req_status.py apply {reqs} in one status-only pull request"
             )
-        failing = save.get("failing") if isinstance(save.get("failing"), dict) else {}
+        kept = save.get("failing")
+        failing: dict = kept if isinstance(kept, dict) else {}
         for rid in save.get("proof-fails") or []:
             files = ", ".join(str(f) for f in failing.get(rid) or [])
             lines.append(f"NEEDS-YOU: {rid} done but proof fails ({files})")
