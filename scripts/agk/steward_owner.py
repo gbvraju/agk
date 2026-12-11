@@ -1070,6 +1070,136 @@ def pull_state(root: Path, number: int) -> tuple[str, str, str]:
     return str(pull.get("state")), str(pull["head"].get("sha")), link
 
 
+# --- the place of the line: asked only where the kit reads it (brief #2446, ADR-0908) ------------
+
+AMENDMENT = re.compile(r"Maintainer answer: amendment (\d+) approved")
+AMENDMENT_FILE = "docs/runs/proposed-spec-amendments-{}.md"
+NUMBERED = re.compile(r"^\d+\. ", re.MULTILINE)
+BY_TARGET = "(setting: --target)"
+PAGES = 30  # GitHub lists at most 3000 files of a pull request
+PLACE = {  # answer 8: every form of POSTED and PRINTED names where the kit reads it
+    "answer": "its own Q id: read beside the question it answers",
+    "accept": "the head pin of `line_form`: the evidence of that head",
+    "amendment": "`amendment_place`: the target carries the file or its `Owner needed:` asks it",
+    "spec": "`fix_list_place`: no fix list open on the pinned head",
+    "signoff": "the head pin of `line_form`",
+    "lift": "`lift_names`: the line names the asked pull request",
+    "eval": "the head pin of `line_form`, in the kit only (`kit_evals`)",
+}
+
+
+def pages(endpoint: str) -> list[dict]:
+    """Every page of 100 of a listing GET; an unreadable page refuses (answer 7)."""
+    found: list[dict] = []
+    for page in range(1, PAGES + 1):
+        got = session.gh(f"{endpoint}?per_page=100&page={page}")
+        if not isinstance(got, list):
+            raise steward.Unreadable(endpoint)
+        found += [x for x in got if isinstance(x, dict)]
+        if len(got) < 100:
+            break
+    return found
+
+
+def listed_authors(root: Path) -> set[str]:
+    """The listed authors, read as `route.py` reads them (`config/reviewers.yaml`)."""
+    import reviewers
+
+    return {str(a).lstrip("@").lower() for a in reviewers.verdict_authors(root)}
+
+
+def head_adds(root: Path, pull: dict) -> list[str] | None:
+    """The files a pull request's head adds since its merge base, by local git only (answer 2);
+    None when the head is not in this clone."""
+    sha = str((pull.get("head") or {}).get("sha") or "")
+    ref = str((pull.get("base") or {}).get("ref") or "")
+    if not SHA.fullmatch(sha) or not ref or git_out(root, "cat-file", "-e", sha).returncode:
+        return None
+    base = git_out(root, "merge-base", f"origin/{ref}", sha)
+    if base.returncode:
+        return None
+    diff = git_out(root, "diff", "--name-only", "--diff-filter=A", f"{base.stdout.strip()}..{sha}")
+    return None if diff.returncode else diff.stdout.splitlines()
+
+
+def owner_asked(root: Path, comments: list[dict], line: str) -> bool:
+    """The newest `Owner needed:` by a listed author holds the exact line (answer 1)."""
+    listed = listed_authors(root)
+    for c in reversed(comments):
+        if session.first_line(c).startswith("Owner needed:") and login(c) in listed:
+            return line in (x.strip() for x in str(c.get("body") or "").splitlines())
+    return False
+
+
+def login(comment: dict) -> str:
+    user = comment.get("user")
+    return str(user.get("login") or "").lower() if isinstance(user, dict) else ""
+
+
+def fix_list_place(root: Path, comments: list[dict], head: str | None) -> str | None:
+    """Answer 3: the newest listed `Verdict:` is a fix list with a numbered item on the head."""
+    listed = listed_authors(root)
+    for c in reversed(comments):
+        verdict = session.VERDICT.match(session.first_line(c))
+        if verdict and login(c) in listed:
+            open_fix = verdict[1] == "fix list" and NUMBERED.search(str(c.get("body") or ""))
+            if open_fix and head and head.startswith(verdict[2]):
+                return f"refused: a fix list is open on this head; ask after the fix {BY_TARGET}"
+            return None
+    return None
+
+
+def amendment_place(
+    root: Path, repo: str, number: int, line: str, others: bool
+) -> tuple[str | None, list[str]]:
+    """Answers 1 and 2: the target carries the file or asks the line; no other open pull request
+    adds the same file (others: the ask only, answer 4 repeats answer 1)."""
+    amendment = AMENDMENT.fullmatch(line)
+    m = amendment[1] if amendment else ""
+    path = AMENDMENT_FILE.format(m)
+    files = pages(f"repos/{repo}/pulls/{number}/files")
+    carried = any(f.get("filename") == path and f.get("status") != "removed" for f in files)
+    asked = carried or owner_asked(root, pages(f"repos/{repo}/issues/{number}/comments"), line)
+    carriers: list[int] = []
+    missing = 0
+    if others or not asked:  # one page of the open list, no GET per pull request
+        pulls = session.gh(f"repos/{repo}/pulls?state=open&per_page=100")
+        if not isinstance(pulls, list):
+            raise steward.Unreadable("pulls")
+        for pull in pulls:
+            if not isinstance(pull, dict) or pull.get("number") == number:
+                continue
+            added = head_adds(root, pull)
+            if added is None:
+                missing += 1
+            elif path in added:
+                carriers.append(int(pull["number"]))
+    if not asked or (carriers and not carried):
+        named = f", #{carriers[0]}" if carriers else ""
+        where = f"another pull request{named}"
+        return f"refused: the kit reads amendment {m} on {where} {BY_TARGET}", []
+    if carriers:
+        also = f"is also added by #{carriers[0]}; renumber first"
+        return f"refused: amendment {m} {also} {BY_TARGET}", []
+    partial = f"warning: {missing} open heads not in this clone; the duplicate check is partial"
+    return None, [partial] if missing and others else []
+
+
+def place_refusal(
+    root: Path, form: str, number: int | None, head: str | None, line: str, others: bool = True
+) -> tuple[str | None, list[str]]:
+    """Brief #2446: the refusal when the kit does not read the line on the target, and warnings."""
+    if form not in ("amendment", "spec") or number is None:
+        return None, []
+    repo = session.repo_name(root)
+    try:
+        if form == "spec":
+            return fix_list_place(root, pages(f"repos/{repo}/issues/{number}/comments"), head), []
+        return amendment_place(root, repo, number, line, others)
+    except steward.Unreadable:
+        return f"refused: the target cannot be read {BY_TARGET}", []
+
+
 def steward_session(root: Path) -> str | None:
     """The steward session asking now: `AGK_SESSION`, else the memory's newest
     `Started: steward <id>` with no `Ended:` after it (rule 13: an ask ends with its session)."""
@@ -1118,6 +1248,11 @@ def ask_target(
         return 2, ["refused: `Confirmed:` is never written in team mode (setting: review_mode)"]
     if form == "lift" and not lift_names(line, number):
         return 2, [f"refused: not a line this command writes (setting: --line, {APPROVE_RULE})"]
+    refusal, warned = place_refusal(root, form, None if personal else number, head, line)
+    if refusal:
+        return 2, [refusal]
+    if personal and form in ("amendment", "spec"):  # brief #2446 answer 5: a record id
+        warned = ["note: the place of the line is not read here (setting: personal.forge)"]
     if (sid := steward_session(root)) is None:
         return 2, [
             "refused: no steward session is read (setting: AGK_SESSION, or steward.py start)"
@@ -1141,12 +1276,12 @@ def ask_target(
     asked = f"Question: {qid} for the maintainers: {sentence}\n{packet}"
     shown = chat_form(sentence, packet).splitlines()[1:]
     if personal or number is None:
-        return 0, [f"ask the person: {sentence}", *shown, f"post: {asked}", *said]
+        return 0, [f"ask the person: {sentence}", *shown, f"post: {asked}", *said, *warned]
     posted = post(session.repo_name(root), number, f"{asked}\n\n{STEWARD_WHO}")
     if isinstance(posted.get("id"), int):  # brief #2186 answer 1: the posted line names the ask
         asks[-1]["comment"] = posted["id"]
         save_asks(root, asks)
-    return 0, [f"ask the person: {sentence}", *shown, f"asked on #{number}", *said]
+    return 0, [f"ask the person: {sentence}", *shown, f"asked on #{number}", *said, *warned]
 
 
 def lift_names(line: str, number: int | None) -> bool:
@@ -1242,6 +1377,11 @@ def approve(
         form = None
     if form is None or (form == "confirmed" and review_mode(root) == "team"):
         return 2, [f"refused: not a line this command writes (setting: --line, {APPROVE_RULE})"]
+    if not personal:  # brief #2446 answer 4: answers 1 and 3 again on the re-read head
+        line = str(ask.get("line", ""))
+        refusal, _ = place_refusal(root, form, ask["number"], head, line, others=False)
+        if refusal:
+            return 2, [refusal]
     body = approve_body(ask, words, at)
     approval = form not in ("answer", "accept", "amendment") and not personal
     if approval and review_mode(root) == "team":  # Q-1691-1: until the kept login is built
