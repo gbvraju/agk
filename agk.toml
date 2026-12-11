@@ -819,7 +819,10 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/governance_map.py"
-tests = ["tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py"]
+tests = [
+  "tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py",
+  "tests/kit/test_kit_root.py", "tests/kit/test_front_door_research.py",
+]
 [[testing.map]]
 code = "scripts/agk/guard.py"
 tests = [
@@ -1143,10 +1146,11 @@ code = "scripts/agk/pr_state.py"
 tests = ["tests/kit/test_pr_state.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = "scripts/agk/kit_root.py"
-tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py"]
+tests = ["tests/kit/test_kit_root.py", "tests/kit/test_plugin_version_pin.py", "tests/kit/test_stop_check_changed.py"]
 [[testing.map]]
 code = "scripts/agk/prepush.py"
 tests = [
+  "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
   "tests/kit/test_light_reprove_brief_comments.py",
   "tests/kit/test_reprove_carry_scan.py",
   "tests/kit/test_prepush_lock_isolation.py",
@@ -1388,6 +1392,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/route.py"
 tests = [
+  "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
   "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_rule_guide_pointers.py",  # brief #2318 (ADR-0957)
   "tests/kit/test_owner_ask_citation.py",
@@ -1453,6 +1458,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
   "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
@@ -1597,6 +1603,9 @@ tests = [
   "tests/kit/test_conductor_guard_tell.py", "tests/kit/test_conductor_guard_verdict.py",
   "tests/kit/test_guard_plugin_forms.py",
 ]
+[[testing.map]]
+code = ".claude/hooks/stop_check.py"
+tests = ["tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py", "tests/kit/test_ready_record.py"]
 [[testing.map]]
 code = ".claude/hooks/branch_check.py"
 tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]

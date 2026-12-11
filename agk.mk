@@ -11,6 +11,7 @@ AGK_RUFF_FLAGS := --isolated --line-length 100 --target-version py311 --select E
 
 # The stop hook runs a part of this recipe chosen by scripts/agk/governance_map.py, which lists the same
 # commands in this order (a kit test compares them): change both together (brief #1254, ADR-0531).
+# The front door's dated checks take the UTC date here and `{date}` in the map (brief #2427, ADR-0997).
 agk-governance:
 	$(PY) scripts/agk/check_protected_changes.py
 	$(PY) scripts/agk/check_requirements.py
@@ -25,6 +26,9 @@ agk-governance:
 	$(PY) scripts/agk/check_playbooks.py
 	$(PY) scripts/agk/check_runbooks.py
 	$(PY) scripts/agk/check_acceptance.py
+	$(PY) scripts/agk/front_door.py check-discovery
+	$(PY) scripts/agk/front_door.py check-research --date $$(date -u +%F)
+	$(PY) scripts/agk/front_door.py check-design --date $$(date -u +%F)
 	$(PY) scripts/agk/check_plan.py
 	$(PY) scripts/agk/reviewers.py --check
 	$(PY) scripts/agk/reviewers.py --check-codeowners

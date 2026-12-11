@@ -11,7 +11,9 @@ the prompts name as `<kit>`: `scripts/agk`, or `"${CLAUDE_PLUGIN_ROOT}/scripts/a
 variable unset the plugin's folder itself, quoted. `governance` runs the gate: `make -f agk.mk
 agk-governance` in an installed project, as today, and in a clean one the checks of
 `governance_map.CHECKS` from the plugin, in order, against the project's root, stopping at the
-first that fails with its exit code. It never writes into the plugin's folder.
+first that fails with its exit code. It never writes into the plugin's folder. A command with the
+argument `{date}` (the front door's dated checks) gets the run's UTC date from
+`governance_map.argv`, read once per run (brief #2427, ADR-0997).
 
 The plugin root is `CLAUDE_PLUGIN_ROOT` `(verify: the variable is set for every session, hook and
 headless job the plugin serves)`, else the plugin this file sits in; either must hold
@@ -185,7 +187,11 @@ def run_checks(root: Path, kit: Path) -> int:
     sys.path.insert(0, str(kit))
     import governance_map  # the plugin's own list, in the recipe's order
 
-    for _name, command in governance_map.CHECKS:
+    # The front door's dated checks hold `{date}`: the run's UTC date, read once here (ADR-0997).
+    fill = getattr(governance_map, "argv", None)
+    today = governance_map.today_utc() if fill else ""
+    for _name, listed in governance_map.CHECKS:
+        command = fill(listed, today) if fill else list(listed)
         script, *args = command
         argv = [sys.executable, str(kit / Path(script).name), *args]
         print(" ".join(["python3", f"{PLUGIN_FORM}/{Path(script).name}", *args]), flush=True)

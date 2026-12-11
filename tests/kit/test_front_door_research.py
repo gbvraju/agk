@@ -303,3 +303,38 @@ def test_ac3_no_url_is_fetched(tmp_path, monkeypatch, capsys):
     assert front_door.main(["check-research", *root]) == 0
     assert front_door.main(["check-design", *root]) == 0
     assert "ok front-door" in capsys.readouterr().out
+
+
+# --- the front door's file checks in governance (brief #2427, ADR-0997) --------------------------
+
+
+def test_2427_make_governance_prints_the_three_ok_lines_without_front_door_files(tmp_path):
+    """REQ-055 AC3 (brief #2427 answers 1 and 7): `make -f agk.mk agk-governance` runs the three
+    front-door checks, the dated two with `date -u`, and a project with none of their folders
+    passes with one `ok` line each. Every other check of the recipe is a stub that passes."""
+    import shutil
+
+    import governance_map
+
+    if shutil.which("make") is None:
+        pytest.skip("make is not installed")
+    scripts = tmp_path / "scripts" / "agk"
+    shutil.copytree(SCRIPT.parent, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for _name, command in governance_map.CHECKS:
+        if Path(command[0]).name != "front_door.py":
+            (scripts / Path(command[0]).name).write_text("import sys\nsys.exit(0)\n")
+    shutil.copy(KIT_ROOT / "agk.mk", tmp_path / "agk.mk")
+    out = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["make", "-s", "-f", "agk.mk", "agk-governance", f"PY={sys.executable}"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    oks = [ln for ln in out.stdout.splitlines() if ln.startswith("ok front-door: no ")]
+    assert oks == [
+        "ok front-door: no discovery document",
+        "ok front-door: no research record",
+        "ok front-door: no design",
+    ]

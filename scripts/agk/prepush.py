@@ -1769,6 +1769,15 @@ def notes_wanted(root: Path) -> bool:
         return False
 
 
+POST_STEP = "after the push: python3 scripts/agk/evidence.py post --pr <n>"  # brief #2456
+
+
+def local_default(root: Path, record: str | None) -> str | None:
+    """Brief #2456 answer 4 (ADR-1013): in local mode outside personal mode a run without
+    `--record` records as `--record auto` does; `--record FILE` and every other mode: as given."""
+    return AUTO_RECORD if record is None and notes_wanted(root) else record
+
+
 def write_note(root: Path, head: str, data: bytes) -> str:
     """Store DATA, the record file's bytes, unchanged as the note of HEAD under `NOTES_REF`, after
     the secret guard has read them (brief #1447 answers 1 and 4); return the line to print."""
@@ -1835,6 +1844,7 @@ def main(argv: list[str] | None = None) -> int:
     except CheckError:
         print("prepush: the base does not resolve (setting: --base, AGK_BASE, default_branch)")
         return 2
+    options["record"] = local_default(root, options["record"])
     record_path = record_file(root, options["record"])
     outside = bool(
         record_path is not None
@@ -1927,6 +1937,7 @@ def finish(
         print(f"prepush: read it with python3 scripts/agk/evidence.py check --head {head}")
         if root is not None and notes_wanted(root):  # brief #1447: the record rides the branch
             print(write_note(root, record["head"], path.read_bytes()))
+            print(f"{POST_STEP} --head {record['head']}")
     if outside:
         print(OUTSIDE_LINE)
     return code
