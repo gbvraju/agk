@@ -115,6 +115,11 @@ roles, a mobile project's device tools). Without `--part` both are shown, as whe
    to run. When it says every setting already matches, or the answer was "for me only", there is nothing to send. You
    never merge, never enable auto-merge and never push the default branch, with the one exception below.
 
+   **The GitHub jobs (brief #2414).** In local mode the settings may hold `actions` (which GitHub jobs run): `full`
+   for a public repository, `events` for a private one, `off` for the clean layout. Explain it in one plain sentence.
+   Setup then prints the switch, `local_mode.py actions <value>` and its `--write` form: show it for the person to run
+   in their own terminal once the change is merged; it is never run by you (it refuses inside a session anyway).
+
    **The layout (brief #2268).** Before the first install, say the plan's `Layout:` line in your own words; `/agk:init`
    follows it, and the steward's guide (The layout) asks before an installed fallback. In the kit itself, the trial's
    acceptance is the person's plain yes, written with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rehearsal_accept.py"
