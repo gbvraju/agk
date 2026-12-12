@@ -580,10 +580,12 @@ tests = [
   "tests/kit/test_conductor_tells.py",
   "tests/kit/test_conductor_merge_ask.py",
   "tests/kit/test_plan_body.py",
+  "tests/kit/test_req_status.py",
 ]
 [[testing.map]]
 code = "scripts/agk/config.py"
 tests = ["tests/kit/test_actions_default.py", "tests/kit/test_stage_pulls.py",
+  "tests/kit/test_conductor_commands.py",
   "tests/kit/test_caps_defaults.py",
   "tests/kit/test_actions_setting.py",
   "tests/kit/test_doctor_misplaced_settings.py",
@@ -914,6 +916,7 @@ tests = [
 code = "scripts/agk/lock.py"
 tests = [
   "tests/kit/test_prepush_lock_isolation.py",
+  "tests/kit/test_req_status.py",
   "tests/kit/test_merge_cleared_clean.py",
   "tests/kit/test_autopilot_supervisor.py",
   "tests/kit/test_conductor_guard_commands.py",
@@ -1199,7 +1202,7 @@ code = "scripts/agk/release_pack.py"
 tests = ["tests/kit/test_release_pack.py"]
 [[testing.map]]
 code = "scripts/agk/req_status.py"
-tests = ["tests/kit/test_req_status.py"]
+tests = ["tests/kit/test_req_status.py", "tests/kit/test_conductor_commands.py"]
 [[testing.map]]
 code = "scripts/agk/rules.py"
 tests = [

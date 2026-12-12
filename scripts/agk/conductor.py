@@ -1520,6 +1520,7 @@ def sweep(root) -> int:
     lines += stall_report(root, repo)
     lines += unacted_lines(root, repo, now, issues, pulls)
     lines += problem_lines(root, repo, issues, now)  # brief #2418 answer 2
+    lines += status_lines(root, pulls, now)  # brief #2428 answer 3 (SPEC-0010 rule 28)
     try:  # a bad value is refused in one line naming the setting; every other line still prints
         waits = session.owner_wait_settings(Path(root))
     except CheckError as refused:
@@ -4057,6 +4058,8 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     quiet, digest = change_reads(root, repo, state, now)
     if quiet and after_merge_due(root, state):  # brief #2413 answer 10: a new tip is a change
         quiet = False
+    if quiet and status_due(root, state, now):  # brief #2428 answer 2: a run waits on a new tip
+        quiet = False
     if quiet:  # brief #1387 answer 1: no lease, no plan, no sweep and no model
         print("watchdog: nothing changed; no job started")
         record_health({}, now)
@@ -4084,6 +4087,8 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     except CheckError as exc:
         print(f"watchdog: nothing started: {exc}")
         return 1
+    pass_status(root, state, sweep_text)  # brief #2428 answer 2: detached, never waited on
+    keep_state(root, state)
     read = {"seen_at": stamp_of(now), "pulls": digest}
     last = when(str(state.get("job_at") or ""))
     logged = logged_escalations(root, name, state) if not state.get("log_read") else []
@@ -4358,6 +4363,180 @@ def pass_reprove(root, repo: str, state: dict, swept: str) -> None:
             code, said = 1, str(exc)
         print(f"watchdog: reprove #{n}: {said.splitlines()[-1] if said else f'exit {code}'}")
     state["reprove"] = tried
+
+
+# --- requirement statuses follow their proof (brief #2428, ADR-0999, SPEC-0010 rule 28) --------
+
+STATUS_LINE = "watchdog: status: "
+STATUS_KEY = "status_run"  # the pass state: the pid and tip of the last run started
+STATUS_RUN = "python3 scripts/agk/req_status.py report --save"
+STATUS_TITLE = "Requirement status:"  # the conductor's one status-only pull request
+STATUS_LOG = "req-status.log"
+NOT_ON_TIP = "the main folder is not on the default branch tip"
+
+
+def status_gate(root) -> tuple[int, str | None]:
+    """(`[flow] status_hours`, the reason no run or line is due, or None). CheckError on a refused
+    `status_hours`, naming the setting. No `[proof]` table: nothing can be proved, so nothing is
+    due (brief #2428 answer 8)."""
+    hours = config.status_hours(Path(root))
+    if hours == 0:
+        return hours, "off (setting: flow.status_hours)"
+    try:
+        if common.personal_table(Path(root)) is not None:
+            return hours, "personal mode"
+        if not common.proof_areas(Path(root)):
+            return hours, "no [proof] table"
+    except CheckError as exc:
+        return hours, str(exc)
+    if session.paused_default(root):
+        return hours, "agk paused"
+    return hours, None
+
+
+def status_save(root) -> dict:
+    """The last saved `req_status.py report --save` of this checkout, {} when none is readable."""
+    import req_status  # read only here: the name of its saved file
+
+    mark = lease_mark(root)
+    if mark is None:
+        return {}
+    try:
+        data = json.loads((mark.parent / req_status.SAVE_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def status_fresh(save: dict, hours: int, now: datetime) -> bool:
+    """Whether the saved run is newer than `hours`."""
+    at = when(str(save.get("time") or ""))
+    return at is not None and now - at < timedelta(hours=hours)
+
+
+def status_tried(state: dict, tip: str) -> bool:
+    """Whether the pass already started a run for TIP (one attempt per tip, as `after_merge_due`
+    keeps its tip): a run that fails before its save is not started again on that tip."""
+    kept = state.get(STATUS_KEY)
+    return isinstance(kept, dict) and kept.get("tip") == tip
+
+
+def status_due(root, state: dict, now: datetime | None = None) -> bool:
+    """Whether a status run waits for the pass and `pass_status` would start it (fix list on
+    1d754c2): a fetched tip that the main folder holds clean, that no save names, that the pass has
+    not tried yet, and no save newer than `status_hours`. Local reads only, no GitHub call."""
+    try:
+        hours, skip = status_gate(root)
+    except CheckError:
+        return False
+    if skip:
+        return False
+    tip, save = default_tip(Path(root)), status_save(root)
+    if not tip or save.get("head") == tip or status_tried(state, tip):
+        return False
+    return not status_fresh(save, hours, now or datetime.now(UTC)) and on_tip(root, tip)
+
+
+def status_start(root, popen=subprocess.Popen) -> int:
+    """`lock.py run --name heavy -- <python> req_status.py report --save`, detached as
+    `lock.start_runner` starts the queue runner, its output appended to `req-status.log` beside the
+    lease mark; never waited on."""
+    here = Path(__file__).resolve().parent
+    argv = [sys.executable, str(here / "lock.py"), "run", "--name", "heavy", "--",
+            sys.executable, str(here / "req_status.py"), "report", "--save"]  # fmt: skip
+    if os.name == "nt":
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
+        detach: dict = {"creationflags": flags}
+    else:
+        detach = {"start_new_session": True}
+    mark = lease_mark(root)
+    folder = mark.parent if mark is not None else Path(root)
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / STATUS_LOG, "ab") as log:
+        proc = popen(  # nosec B603 - fixed argument list from sys.executable, no shell
+            argv, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            **detach,
+        )  # fmt: skip
+    return proc.pid
+
+
+def on_tip(root, tip: str) -> bool:
+    """The main folder's HEAD is TIP and no tracked file differs."""
+    code, head = merge_cleared.git_out(root, "rev-parse", "HEAD")
+    if code or head.strip() != tip:
+        return False
+    code, changed = merge_cleared.git_out(root, "status", "--porcelain", "--untracked-files=no")
+    return code == 0 and not changed.strip()
+
+
+def pass_status(root, state: dict, swept: str, now: datetime | None = None, start=None) -> None:
+    """Brief #2428 answer 2 (ADR-0999): start one `req_status.py report --save` in the background
+    under the heavy lock on a new default-branch tip that the main folder holds, at most once every
+    `[flow] status_hours`, unless off, personal, paused, red, or an earlier run still lives; one
+    `watchdog: status:` line either way. It reads no GitHub and never waits."""
+    now = now or datetime.now(UTC)
+    try:
+        hours, skip = status_gate(root)
+    except CheckError as exc:
+        print(f"{STATUS_LINE}{exc}")
+        return
+    if skip or any(x.strip().startswith("red-branch issue:") for x in swept.splitlines()):
+        print(f"{STATUS_LINE}{skip or 'the default branch is red'}")
+        return
+    tip = default_tip(Path(root))
+    save = status_save(root)
+    kept = state.get(STATUS_KEY)
+    pid = kept.get("pid") if isinstance(kept, dict) else None
+    reason = (
+        ("the default branch tip cannot be read" if not tip else None)
+        or (NOT_ON_TIP if not on_tip(root, tip) else None)
+        or (f"already run on {tip[:7]}" if save.get("head") == tip else None)
+        or ("the last run is newer than status_hours" if status_fresh(save, hours, now) else None)
+        or ("a status run still lives"
+            if isinstance(pid, int) and launch.process_alive(pid) else None)
+        or (f"already started on {tip[:7]}" if status_tried(state, tip) else None)
+    )  # fmt: skip
+    if reason:
+        print(f"{STATUS_LINE}{reason}")
+        return
+    state[STATUS_KEY] = {"pid": (start or status_start)(root), "tip": tip}
+    print(f"{STATUS_LINE}started on {tip[:7]}")
+
+
+def status_lines(root, pulls: list, now: datetime) -> list[str]:
+    """Brief #2428 answer 3: from the saved run on the current default tip, `STATUS-DUE:` while no
+    `Requirement status:` pull request is open and `NEEDS-YOU:` for each `done` whose proof fails;
+    `STATUS-CHECK due` when no run is newer than the setting and none names the tip. No test run,
+    no call; a refused setting is its one line."""
+    try:
+        hours, skip = status_gate(root)
+    except CheckError as exc:
+        return [str(exc)]
+    if skip:
+        return []
+    tip = default_tip(Path(root))
+    if not tip:
+        return []
+    save, lines = status_save(root), []
+    if save.get("head") == tip:
+        due = [str(x) for x in save.get("to-done") or []]
+        titled = any(str(p.get("title") or "").startswith(STATUS_TITLE) for p in pulls)
+        if due and not titled:
+            reqs = " ".join(f"--req {x}" for x in due)
+            lines.append(
+                f"STATUS-DUE: {' '.join(due)} planned -> done on {tip[:7]}; run: python3 "
+                f"scripts/agk/req_status.py apply {reqs} in one status-only pull request"
+            )
+        kept = save.get("failing")
+        failing: dict = kept if isinstance(kept, dict) else {}
+        for rid in save.get("proof-fails") or []:
+            files = ", ".join(str(f) for f in failing.get(rid) or [])
+            lines.append(f"NEEDS-YOU: {rid} done but proof fails ({files})")
+    elif not status_fresh(save, hours, now):
+        lines.append(f"STATUS-CHECK due; run: {STATUS_RUN}")
+    return lines
 
 
 def conductor_job(root, name: str, repo: str, adapter: str, facts: tuple) -> int:

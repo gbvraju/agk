@@ -48,7 +48,8 @@ reconfirmed are marked `(verify)`. The repository facts quoted here were read on
    vendored into every target; it runs the project's own command and nothing else of the project's. `--base` defaults to the merge
    base of `HEAD` with the default branch (`AGK_BASE`, else `origin/<default>`, as `common.resolve_base`); `--head` defaults to
    `HEAD`; `--body` is the pull request body (a file, or `-` for stdin), read for one line (rule 18). It is not run by
-   `make governance`: it runs the project's tests twice and needs the project's toolchain.
+   `make governance`: it runs the project's tests twice and needs the project's toolchain. `req_status.py` (rules 26 to 28) is
+   not run by `make governance` either, for the same reason; rule 28 says when it runs.
 8. **What it reads.** `project_tests` (a shell command), `test_dirs`, `test_patterns` and `proof_timeout` (seconds, default 900)
    from `agk.toml`; the file changes between base and head from `git diff --name-status`; and the body line of rule 18. It changes
    nothing in ROOT's work tree. It adds two detached git worktrees (`git worktree add --detach`, rules 10 and 11) in a temporary directory
@@ -164,6 +165,31 @@ reconfirmed are marked `(verify)`. The repository facts quoted here were read on
 25. **Order.** Built after SPEC-0009 (it uses the parsers of rule 2 and the field of rule 17); before SPEC-0011 (the report reads
     `proof` and the declaration count). ADR-0021 decision 7: proof checks by 2026-11-16.
 
+### (c) Status by evidence
+
+26. **New section (c), status by evidence, rule 26.** `python3 scripts/agk/req_status.py report [--json] [--req REQ-nnn ...]
+    [ROOT]` reads every requirement of `docs/requirements.md` that is not `retired`, and its proof as rule 1 defines it: for
+    each criterion `ACn` of the acceptance line, the test files holding a `REQ-nnn ACn` marker (the parsers of rule 2). The
+    proof passes when every one of those files passes when the command of its `[proof]` area (ADR-0172) runs it alone, each
+    file once, each run within `proof_timeout` (rule 15). It prints one line per requirement whose status disagrees with the
+    evidence: `REQ-nnn planned -> done (proof: <n> tests pass)` (also `in-progress -> done`; `<n>` is the number of test
+    files), `REQ-nnn done but proof fails (<test file>, ...)`, `REQ-nnn proof unknown (<test file> timed out)`, and
+    `REQ-nnn: no proof mapped` for a requirement whose acceptance line has no `ACn`, has a criterion with no marker, or
+    has a test file that no `[proof]` area runs; then one summary line. It changes nothing. Exit 1 on any
+    `done but proof fails`; 4 when a proof is unknown and none fails; 0 otherwise; 2 usage; 3 I/O or a refused setting.
+27. **Rule 27, `apply`.** `python3 scripts/agk/req_status.py apply` evaluates the same way and then sets the `- Status:` line
+    of each `-> done` requirement to `done`, and changes no other line, so the edit stays the status-only change that
+    REQ-001 AC2 exempts. It never edits a `done` whose proof fails (it is flagged, and the exit is 1) and never edits a
+    requirement with no proof mapped. It refuses, naming the path class, when `docs/requirements.md` already differs from
+    the commit in the work tree. It is run in one pull request that the conductor opens for it, never by a builder in a
+    feature pull request.
+28. **When it runs.** The supervisor's pass (SPEC-0064) runs `req_status.py report --save` in the background under the heavy
+    lock, on each new default-branch tip that the main folder holds, at most once every `[flow] status_hours` (24 when unset, 0
+    off, a whole number up to 720); `--save` writes only an untracked file in the git directory. `conductor.py sweep` reads that
+    file and prints `STATUS-DUE:` with the `apply` command while no `Requirement status:` pull request is open, `NEEDS-YOU:` for
+    each `done` whose proof fails, and `STATUS-CHECK due` when no run is newer than the setting; the conductor opens the one
+    status-only pull request of rule 27. It never runs in `make governance` (rule 7).
+
 ## Tests
 
 - Rules 1 to 5: `tests/kit/test_check_requirements_ac.py`, marker `REQ-015 AC1`; rule 6 (this repository complies): the same file
@@ -173,6 +199,8 @@ reconfirmed are marked `(verify)`. The repository facts quoted here were read on
 - Rule 17: SPEC-0009's fixture `pr-states` extended with recorded run and job files, marker `REQ-016 AC1`.
 - Rule 18: `tests/kit/test_pr_body_behaviour.py`, marker `REQ-016 AC1`.
 - Rules 20 and 22: records in `docs/runs/`, checked by the maintainers, not by a test (markers `REQ-016 AC1`, `REQ-016 AC2`).
+- Rules 26 to 28: `report`, `--save` and `apply` on a fixture with a fake runner; the pass's start once per tip and its skips; the
+  sweep's three lines; the setting's refusals; REQ-003 AC4.
 
 ## Proof
 
@@ -182,6 +210,14 @@ repository's default branch and on the sandbox, and this repository's own `done`
 Exit criterion c: *the check flags a seeded pull request whose new test passes on the base commit, in this repository and in the pilot
 repository (a different language); over two consecutive weeks of this repository's real pull requests it reports no unresolved false
 flag; a repository with no `project_tests` reports `unknown`, never `ok`.* Rules 7 to 15, 19, 20, 22. The records are in `docs/runs/`.
+
+## Contexts
+
+- kit: the checks of rules 1 to 25 as written, and `req_status.py` saves its run, and the supervisor's pass and the sweep read it (rules 26 to 28)
+- github: the `proof` job as written, and the conductor's one status-only pull request (rule 27)
+- local: the detached run under the heavy lock on the machine of the supervisor's pass (rule 28)
+- personal: by hand: `req_status.py report` in the sidecar, with no pass step and no sweep line (rule 28)
+- stacks: any: the `[proof]` areas carry each stack's own test command (rules 8 and 26)
 
 ## Residual
 

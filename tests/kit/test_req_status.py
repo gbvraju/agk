@@ -9,7 +9,10 @@ REQ-003 AC4
 
 from __future__ import annotations
 
+import inspect
 import json
+import sys
+from pathlib import Path
 
 CRITERIA = "AC1 given a, when b, then c; AC2 given d, when e, then f"
 RUNNER = """import sys, time
@@ -268,3 +271,63 @@ def test_ac4_usage_errors_exit_2(repo):
     assert repo.run("req_status.py").returncode == 2
     assert repo.run("req_status.py", "promote").returncode == 2
     assert report(repo, "--req").returncode == 2
+
+
+# --- brief #2428 (ADR-0999, SPEC-0010 rule 28): `report --save` and what runs it ------------------
+
+
+def saved(repo) -> dict:
+    base = repo.root / repo.git("rev-parse", "--git-dir").strip()  # absolute stays absolute
+    return json.loads((base / "agk" / "req-status.json").read_text(encoding="utf-8"))
+
+
+def test_ac4_report_save_writes_the_head_and_the_ids_per_outcome_and_no_tracked_change(repo):
+    """REQ-003 AC4: answer 1, one untracked file in the git directory, the lines as before."""
+    setup(
+        repo,
+        requirement("@010", "planned")
+        + requirement("@011", "done")
+        + requirement("@012", "planned", "no criteria here"),
+        {
+            "tests/test_a.py": "# @010 AC1\n# @010 AC2\n",
+            "tests/test_b.py": "# @011 AC1\n# @011 AC2\nBROKEN\n",
+        },
+    )
+    proc = report(repo, "--save")
+    assert proc.returncode == 1, shown(proc)
+    assert "@010 planned -> done (proof: 1 tests pass)" in shown(proc)
+    data = saved(repo)
+    assert data["head"] == repo.git("rev-parse", "HEAD").strip()
+    assert data["time"].endswith("Z")
+    assert data["to-done"] == [real("@010")]
+    assert data["proof-fails"] == [real("@011")]
+    assert data["failing"] == {real("@011"): ["tests/test_b.py"]}
+    assert data["no-proof"] == [real("@012")]
+    assert data["unknown"] == []
+    assert repo.git("status", "--porcelain", "--untracked-files=no").strip() == ""
+
+
+def test_ac4_save_is_for_a_whole_report_only(repo):
+    """REQ-003 AC4: answer 1, `apply` never takes `--save`; a partial `--req` run is not saved."""
+    setup(repo, requirement("@010", "planned"), {"tests/test_a.py": "# @010 AC1\n# @010 AC2\n"})
+    for args in (("apply", "--save"), ("report", "--save", "--req", real("@010"))):
+        proc = repo.run("req_status.py", *args)
+        assert proc.returncode == 2, shown(proc)
+    assert (repo.root / "docs/requirements.md").read_text().count("Status: planned") == 1
+
+
+def test_ac4_the_class_stays_closed_the_pass_runs_it_and_the_sweep_reads_it():
+    """REQ-003 AC4: answer 10, a decided command that nothing runs: removing the pass's start or
+    the sweep's lines fails here."""
+    scripts = Path(__file__).resolve().parents[2] / "scripts" / "agk"
+    sys.path.insert(0, str(scripts))
+    import conductor
+
+    start = inspect.getsource(conductor.status_start)
+    assert '"req_status.py"' in start and '"report", "--save"' in start
+    assert '"lock.py"' in start and '"heavy"' in start
+    assert "pass_status(root, state, sweep_text)" in inspect.getsource(conductor.watchdog_pass)
+    assert "status_lines(root, pulls, now)" in inspect.getsource(conductor.sweep)
+    lines = inspect.getsource(conductor.status_lines)
+    for word in ("STATUS-DUE: ", "NEEDS-YOU: ", "STATUS-CHECK due"):
+        assert word in lines
