@@ -256,6 +256,9 @@ def test_ac8_the_command_writes_no_file_and_reads_with_get_only(setup, tmp_path_
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert by_kind(proc.stdout)["build"].startswith("1 merged; tokens 3000")
     lines = calls.read_text(encoding="utf-8").splitlines()
+    free = [x for x in lines if x == "api --method GET rate_limit"]  # brief #2421: the reserve
+    assert len(free) == 1
+    lines = [x for x in lines if x not in free]
     assert lines and all(
         x.startswith("api --method GET repos/example/widgets/issues/") for x in lines
     )

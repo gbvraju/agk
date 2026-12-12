@@ -146,18 +146,19 @@ def test_a_live_failure_keeps_its_class(monkeypatch):
         "c": Proc(1, json.dumps(EXPIRED), "gh: Not Found (HTTP 404)"),
         "d": Proc(1, "", "error connecting to api.github.com"),
         "e": Proc(0, "[]", ""),
+        "rate_limit": Proc(1, "", "gh: Forbidden (HTTP 403)"),  # brief #2421: unlimited
     }
     monkeypatch.setattr(metrics_mod.subprocess, "run", lambda args, **_: answers[args[-1]])
     gh = metrics_mod.Gh("example/repo")
     for name in "abcdef":
         assert (gh.get(name, name) is None) == (name != "e")
-    assert [gh.why(n) for n in "abcdef"] == [
-        "rate-limited",
-        "rate-limited",  # a 429 is a rate limit by its status
-        "refused",
-        "failed",
+    assert [gh.why(n) for n in "abcdef"] == [  # brief #2421 answer 3: with the endpoint's kind
+        "rate-limited other",
+        "rate-limited other",  # a 429 is a rate limit by its status
+        "refused other",
+        "failed other",
         None,
-        "refused",  # a 403 that does not say rate limit
+        "refused other",  # a 403 that does not say rate limit
     ]
 
 
