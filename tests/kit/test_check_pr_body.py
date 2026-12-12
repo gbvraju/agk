@@ -192,3 +192,23 @@ def test_req066_a_bad_corrections_applied_line_fails_naming_the_line(repo, line)
     assert proc.returncode == 1, proc.stdout
     assert "Corrections applied:" in proc.stdout and "SPEC-0059 rule 7" in proc.stdout
     assert "7251589835" not in proc.stdout
+
+
+# --- an unread copy of the briefs (brief #2436, ADR-1011) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("record", "cause"),
+    [
+        ('{"unread": "rate-limited", "resets": "20:59 UTC"}', "rate-limited, resets 20:59 UTC"),
+        ('{"unread": "failed"}', "failed"),
+    ],
+)
+def test_rule9_an_unread_copy_fails_naming_the_cause(repo, record, cause):
+    """REQ-041 AC1: brief #2436 answer 3 (never read as a copy that lists none)."""
+    proc = traced(repo, GOOD + "Brief: #12\n", record)
+    assert proc.returncode == 1
+    assert (
+        f"FAIL pr-body: rule 9: the open briefs could not be read ({cause}); re-run governance"
+        in proc.stdout
+    ), proc.stdout

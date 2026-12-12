@@ -1,0 +1,1 @@
+- Governance: the workflow's GitHub reads go through `scripts/agk/gh_get.py`, which waits out a rate limit whose reset is at most 10 minutes away; past that the read is an `unread` record, and `check_pr_mode` (rules 5 and 6) and `check_pr_body` (rule 9) fail naming the rate limit and its reset, never a false `not merged` or a silent pass (brief #2436)

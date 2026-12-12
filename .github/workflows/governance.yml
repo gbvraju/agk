@@ -113,7 +113,8 @@ jobs:
         run: |
           # Brief #1174 (ADR-0499): the payload's draft state can be stale when a push and a ready-for-review land together
           # and the later run cancels the other; one GET reads the state when the job runs. A failed read is not a draft.
-          gh api --method GET "repos/${{ github.repository }}/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pull.json" 2>/dev/null || : > "$RUNNER_TEMP/pull.json"
+          # Each read goes through gh_get.py (brief #2436, ADR-1011): a near rate limit is waited out; past it the empty value stays.
+          python scripts/agk/gh_get.py "repos/${{ github.repository }}/pulls/$PR_NUMBER" --out "$RUNNER_TEMP/pull.json" --fallback '' || : > "$RUNNER_TEMP/pull.json"
           draft="$(python scripts/agk/pr_state.py --pull "$RUNNER_TEMP/pull.json" --event-draft "$EVENT_DRAFT" || echo false)"
           echo "draft state at run time: $draft"
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
@@ -138,7 +139,7 @@ jobs:
           conclusion=""
           parent_run=""
           if [ -n "$parent" ]; then
-            gh api --method GET "repos/${{ github.repository }}/actions/runs?head_sha=$parent&event=pull_request&per_page=100" > "$RUNNER_TEMP/parent-runs.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/parent-runs.json"
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/actions/runs?head_sha=$parent&event=pull_request&per_page=100" --out "$RUNNER_TEMP/parent-runs.json" --fallback '{}' || echo '{}' > "$RUNNER_TEMP/parent-runs.json"
             pick='[.workflow_runs[]? | select(.display_title == "governance full")] | sort_by(.created_at) | last'
             conclusion="$(jq -r "$pick | .conclusion // \"\"" "$RUNNER_TEMP/parent-runs.json" 2>/dev/null || true)"
             parent_run="$(jq -r "$pick | .html_url // \"\"" "$RUNNER_TEMP/parent-runs.json" 2>/dev/null || true)"
@@ -161,12 +162,12 @@ jobs:
           # waited for here: the same GET every 30 seconds, at most 45 minutes, well above a slow full run (brief #1371).
           # A red full run passes only when every failed step of it reads the body (brief #216, build b): one more GET of its jobs.
           for attempt in $(seq 0 90); do
-            gh api --method GET "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.event.pull_request.head.sha }}&event=pull_request&per_page=100" > "$RUNNER_TEMP/runs.json" || : > "$RUNNER_TEMP/runs.json"
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.event.pull_request.head.sha }}&event=pull_request&per_page=100" --out "$RUNNER_TEMP/runs.json" --fallback '' || : > "$RUNNER_TEMP/runs.json"
             code=0
             out="$(python scripts/agk/full_run.py --runs "$RUNNER_TEMP/runs.json" --head "${{ github.event.pull_request.head.sha }}")" || code=$?
             echo "$out"
             if [ "$code" -eq 4 ]; then
-              gh api --method GET "repos/${{ github.repository }}/actions/runs/${out#jobs }/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json" || : > "$RUNNER_TEMP/jobs.json"
+              python scripts/agk/gh_get.py "repos/${{ github.repository }}/actions/runs/${out#jobs }/jobs?per_page=100" --out "$RUNNER_TEMP/jobs.json" --fallback '' || : > "$RUNNER_TEMP/jobs.json"
               code=0
               python scripts/agk/full_run.py --runs "$RUNNER_TEMP/runs.json" --head "${{ github.event.pull_request.head.sha }}" --jobs "$RUNNER_TEMP/jobs.json" || code=$?
             fi
@@ -201,10 +202,11 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            gh api --paginate --method GET "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" > "$RUNNER_TEMP/comments.json"
-            gh api --paginate --method GET "repos/${{ github.repository }}/pulls/$PR_NUMBER/reviews" > "$RUNNER_TEMP/reviews.json"
+            # A read past the wait fails the step with the helper's `unread:` line (brief #2436), as a failed read did before.
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" --paginate --out "$RUNNER_TEMP/comments.json" --fail-unread
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/pulls/$PR_NUMBER/reviews" --paginate --out "$RUNNER_TEMP/reviews.json" --fail-unread
             # The server-side time of each push (a pull_request run) pins an `Approve: SPEC-<n>` comment to the head it saw (SPEC-0032 rule 5).
-            gh api --paginate --method GET "repos/${{ github.repository }}/actions/runs?event=pull_request&branch=$HEAD_REF&per_page=100" > "$RUNNER_TEMP/approval-runs.json" || echo '[]' > "$RUNNER_TEMP/approval-runs.json"
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/actions/runs?event=pull_request&branch=$HEAD_REF&per_page=100" --paginate --out "$RUNNER_TEMP/approval-runs.json" --fallback '[]' || echo '[]' > "$RUNNER_TEMP/approval-runs.json"
           else
             echo '[]' > "$RUNNER_TEMP/comments.json"
             echo '[]' > "$RUNNER_TEMP/reviews.json"
@@ -221,10 +223,12 @@ jobs:
           echo '[]' > "$RUNNER_TEMP/open-prs.json"
           if [ "$EVENT" = pull_request ]; then
             for n in $(python scripts/agk/check_pr_mode.py --list-depends --body "$RUNNER_TEMP/pr-body.md"); do
-              # The issues endpoint answers for a pull request and for a brief issue alike (brief #282).
-              gh api --method GET "repos/${{ github.repository }}/issues/$n" --jq '{number: .number, pull_request: (.pull_request != null), merged: (.pull_request.merged_at != null), state: .state, state_reason: .state_reason}' >> "$RUNNER_TEMP/states.json" || echo "{\"number\": $n, \"merged\": false}" >> "$RUNNER_TEMP/states.json"
+              # The issues endpoint answers for a pull request and for a brief issue alike (brief #282). A read past the
+              # wait is kept as `{"number": n, "unread": "<class>"}`, which check_pr_mode names, never a state (brief #2436).
+              python scripts/agk/gh_get.py "repos/${{ github.repository }}/issues/$n" --jq '{number: .number, pull_request: (.pull_request != null), merged: (.pull_request.merged_at != null), state: .state, state_reason: .state_reason}' --out "$RUNNER_TEMP/state.json"
+              jq -c --argjson n "$n" 'if has("unread") then {number: $n} + . else . end' "$RUNNER_TEMP/state.json" >> "$RUNNER_TEMP/states.json"
             done
-            gh api --paginate --method GET "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq ".[] | select(.user.login == \"$PR_AUTHOR\") | {number: .number}" > "$RUNNER_TEMP/open-prs.json"
+            python scripts/agk/gh_get.py "repos/${{ github.repository }}/pulls?state=open&per_page=100" --paginate --jq ".[] | select(.user.login == \"$PR_AUTHOR\") | {number: .number}" --out "$RUNNER_TEMP/open-prs.json"
           fi
       - name: Record comments
         # The Final comment of each record line (SPEC-0021 rule 3a, brief #557): the release check and the release
@@ -331,7 +335,8 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.paused.outputs.paused != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api --method GET "repos/${{ github.repository }}/issues?labels=agk-brief&state=open&per_page=100" > "$RUNNER_TEMP/briefs.json"
+        # A read past the wait is an `unread` record, which check_pr_body names under rule 9 (brief #2436, ADR-1011).
+        run: python scripts/agk/gh_get.py "repos/${{ github.repository }}/issues?labels=agk-brief&state=open&per_page=100" --out "$RUNNER_TEMP/briefs.json"
       - name: PR body shape
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.paused.outputs.paused != 'true' }}
         env:

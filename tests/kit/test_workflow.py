@@ -353,7 +353,8 @@ def test_rule9_the_pr_body_step_is_given_a_saved_copy_of_the_briefs():
     """REQ-041 AC3 (SPEC-0034 rule 9): one read of the open briefs, passed with --issues."""
     blocks = step_blocks(WORKFLOW.read_text(encoding="utf-8"))
     save = blocks["Open briefs"]
-    assert "gh api --method GET" in save and "labels=agk-brief&state=open" in save
+    # One GET through the fetch helper (brief #2436), which reads with `gh api --method GET`.
+    assert "scripts/agk/gh_get.py" in save and "labels=agk-brief&state=open" in save
     assert "github.event_name == 'pull_request'" in save
     assert '--issues "$RUNNER_TEMP/briefs.json"' in blocks["PR body shape"]
     names = list(blocks)
