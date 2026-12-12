@@ -13,7 +13,7 @@ guard): the hook receives JSON on stdin with `tool_name` and `tool_input`. To de
 Denies `Edit`, `MultiEdit` and `NotebookEdit` everywhere, `Write` outside a scratch directory, and
 `Bash` unless the command is one of: a read-only `git` command; `git fetch origin`; the cloud job's
 clone and update of this repository (brief #2490, Q-2490-1 A, ADR-1025): `git clone [-q] [--depth
-<n>] https://github.com/<origin>[.git] <folder>`, <origin> the origin of this checkout and the folder
+<n>] https://github.com/<origin>[.git] <folder>`, <origin> this checkout's origin and the folder
 a new absolute path outside it, `git fetch -q origin`, `git checkout -q --detach origin/<default
 branch>` (the project's `default_branch`) in a clone of that origin and `cd <folder>` into one, each
 a command of its own and no other form; `gh api` with
