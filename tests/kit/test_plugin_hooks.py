@@ -550,7 +550,7 @@ def bash(root: Path, command: str, agent: str | None = None) -> dict:
 
 
 def test_req073_the_role_comes_from_agk_agent_when_the_session_has_no_agent_type(tmp_path, plugin):
-    """REQ-073: brief #2490 answer 1 (a cloud main session has no agent type: `AGK_AGENT` decides)."""
+    """REQ-073: brief #2490 answer 1 (a cloud main session has no agent type)."""
     root = project(tmp_path, "clean")
     line = reason(plugin_pre(plugin, root, bash(root, PUSH), {"AGK_AGENT": "conductor"}))
     assert line and line.startswith("conductor guard")
