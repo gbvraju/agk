@@ -24,7 +24,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
-from common import CheckError, json_records, option_pairs, pr_mode, repo_root, run, utf8_output
+from common import (
+    CheckError,
+    json_records,
+    option_pairs,
+    pr_mode,
+    repo_root,
+    run,
+    unread_cause,
+    utf8_output,
+)
 
 NAME = "pr-mode"
 USAGE = (
@@ -52,10 +61,13 @@ def unmet(record: dict | None) -> str | None:
 
     A merged pull request is in, and so is an issue (a brief) closed as completed. A record is an
     issue only when it says `pull_request: false`; one that does not say is read as before, a pull
-    request, so the fallback record the workflow writes when a fetch fails is never in.
+    request, so the fallback record the workflow writes when a fetch fails is never in. A record
+    that `gh_get.py` could not read names its cause, never `not merged` (brief #2436, ADR-1011).
     """
     if record is None:
         return "is not merged"
+    if cause := unread_cause(record):
+        return f"state not read ({cause}); re-run governance"
     if record.get("merged") is True:
         return None
     kind = record.get("pull_request")
@@ -96,6 +108,11 @@ def check(root: Path, opts: dict[str, str]) -> int:
     own = number_of(opts.get("--number"))
     if opts.get("--open"):
         opened = json_records(Path(opts["--open"]), "open pull requests")
+        unread = next((c for r in opened if (c := unread_cause(r))), None)
+        if mode == "strict" and unread:
+            problems.append(
+                f"rule 6: the open pull requests could not be read ({unread}); re-run governance"
+            )
         older = sorted(
             r["number"]
             for r in opened

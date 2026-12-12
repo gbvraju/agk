@@ -131,7 +131,8 @@ def test_d_one_get_of_the_pull_request_feeds_pr_state_before_the_draft_is_used()
     draft = [i for i, s in enumerate(all_steps) if re.search(r"^\s*id: draft\s*$", s, re.M)]
     assert len(draft) == 1, "one step with id `draft`"
     step = all_steps[draft[0]]
-    get = r'gh api --method GET "repos/\$\{\{ github\.repository \}\}/pulls/\$PR_NUMBER"'
+    # One GET through the fetch helper (brief #2436), which reads with `gh api --method GET`.
+    get = r'scripts/agk/gh_get\.py "repos/\$\{\{ github\.repository \}\}/pulls/\$PR_NUMBER"'
     assert re.search(get, step)
     assert "scripts/agk/pr_state.py" in step
     assert "EVENT_DRAFT: ${{ github.event.pull_request.draft }}" in step

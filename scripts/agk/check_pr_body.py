@@ -58,6 +58,7 @@ from common import (
     repo_root,
     resolve_base,
     run,
+    unread_cause,
     utf8_output,
 )
 
@@ -118,6 +119,16 @@ def has_brief(path: str) -> bool:
         and any(isinstance(x, dict) and x.get("name") == "agk-brief" for x in i.get("labels") or [])
         for i in issues
     )
+
+
+def briefs_unread(path: str) -> str | None:
+    """The cause when the saved copy is an `unread` record of `gh_get.py` (brief #2436, ADR-1011);
+    a missing or unparsable copy keeps the reading of `has_brief`."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return unread_cause(json.load(fh))
+    except (OSError, ValueError):
+        return None
 
 
 def path_in(path: str, entries: tuple[str, ...]) -> bool:
@@ -351,7 +362,9 @@ def main(argv: list[str] | None = None) -> int:
     summaries = [x[len(SUMMARY) :].strip() for x in text.splitlines() if x.startswith(SUMMARY)]
     if problem := summary_problem(summaries):
         problems.append(problem)
-    if "--issues" in options and has_brief(options["--issues"]):
+    if "--issues" in options and (cause := briefs_unread(options["--issues"])):
+        problems.append(f"rule 9: the open briefs could not be read ({cause}); re-run governance")
+    elif "--issues" in options and has_brief(options["--issues"]):
         if problem := brief_problem(field(text, "Brief:")):
             problems.append(problem)
     if row and DONE.search(row):

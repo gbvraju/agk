@@ -332,9 +332,10 @@ def test_governance_saves_the_runs_of_the_pull_request_and_passes_them():
     assert "head.ref" in text
     assert '"$RUNNER_TEMP/approval-runs.json"' in text
     assert '--runs "$RUNNER_TEMP/approval-runs.json"' in text
-    assert (
-        "gh api --paginate --method GET" in text.split("actions/runs?event=pull_request")[0][-80:]
-    )
+    # One paginated GET through the fetch helper (brief #2436), which runs `gh api --method GET`.
+    before, after = text.split("actions/runs?event=pull_request", 1)
+    assert "scripts/agk/gh_get.py" in before[-80:]
+    assert "--paginate" in after.split("\n", 1)[0]
 
 
 def test_the_conductor_role_file_and_the_guide_show_the_short_line():
