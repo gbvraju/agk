@@ -232,7 +232,8 @@ def test_the_step_makes_no_second_get_after_a_green_full_run(tmp_path):
 def test_the_workflow_still_has_two_gets_at_most_in_the_step_and_stays_read_only():
     """Brief #216 build b: no write permission is added."""
     block = text().split("      - name: Latest full run\n", 1)[1].split("\n      - ", 1)[0]
-    assert block.count("gh api --method GET") == 2 and "actions/runs/" in block
+    # Two GETs, each through the fetch helper (brief #2436), which runs `gh api --method GET`.
+    assert block.count("scripts/agk/gh_get.py") == 2 and "actions/runs/" in block
     perms = text().split("\npermissions:\n", 1)[1].split("\n\n", 1)[0]
     assert "write" not in perms and GOVERNANCE.exists()
 

@@ -1714,6 +1714,22 @@ def json_records(path: Path, label: str) -> list[dict]:
     return found
 
 
+UNREAD_CLASSES = ("rate-limited", "refused", "failed")  # gh_get.py's classes (ADR-1011)
+RESETS = re.compile(r"\d\d:\d\d UTC")
+
+
+def unread_cause(record: object) -> str | None:
+    """The cause a check names for an `unread` record of `gh_get.py`, or None (brief #2436)."""
+    if not isinstance(record, dict) or "unread" not in record:
+        return None
+    found = record.get("unread")
+    cause = found if found in UNREAD_CLASSES else "failed"
+    resets = record.get("resets")
+    if cause == "rate-limited" and isinstance(resets, str) and RESETS.fullmatch(resets):
+        return f"{cause}, resets {resets}"
+    return cause
+
+
 def ac_shortfalls(reqs: list[dict], markers: list[dict]) -> list[tuple[str, str]]:
     """(requirement id, message) for each `done` requirement criterion with no `REQ-nnn ACn` marker.
 

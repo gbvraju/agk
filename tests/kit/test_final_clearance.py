@@ -322,7 +322,8 @@ def test_ac8_the_workflow_only_reads_and_the_script_reaches_no_network_or_model(
         ("actions", "read"),  # brief #216: the partial run reads the workflow runs of the head
     ]
     assert "write" not in block
-    assert "gh api --paginate --method GET" in text
+    # The reads go through the fetch helper (brief #2436), which only runs `gh api --method GET`.
+    assert "scripts/agk/gh_get.py" in text and "--paginate" in text
     assert "check_final_clearance.py --comments" in text and "--head" in text
     for write in ("--method POST", "--method PATCH", "--method PUT", "--method DELETE"):
         assert write not in text
