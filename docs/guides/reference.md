@@ -630,9 +630,14 @@ replaces the stop on an existing pull request with the follow-up for it. The gua
 A Claude cloud session loads no project settings, so the plugin's hook (`.claude/hooks/plugin_hooks.py`) runs every
 guard there (`CLAUDE_CODE_REMOTE=true`) and reads the role from `AGK_AGENT` (`architect`, `architect-review`,
 `conductor`, `shadow`, `steward` or `builder`; any other value refuses every call naming the setting) and the project
-from `AGK_PROJECT`, a git clone holding `agk.toml`, which a workspace of several clones needs. Each cloud job's first
-command after its clone is `agk-guard-canary`: the hook refuses it with `guard active: <role>, project <path>`, and
-`command not found` means no guard runs, so the job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
+from `AGK_PROJECT`, a git clone holding `agk.toml`, which a workspace of several clones needs; `AGK_PROJECT` must
+exist when the session starts (while it is missing every call, the clone too, is refused), so it names a clone the
+environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
+refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
+repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
+--detach origin/<default branch>` (Q-2490-1). Each cloud job's first command after its clone is `agk-guard-canary`:
+the hook refuses it with `guard active: <role>, project <path>`, and `command not found` means no guard runs, so the
+job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
 
 ## Kit script imports
 

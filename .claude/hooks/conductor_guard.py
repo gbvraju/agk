@@ -11,7 +11,12 @@ guard): the hook receives JSON on stdin with `tool_name` and `tool_input`. To de
 "permissionDecisionReason": ...}} and exits 0; to allow, it prints nothing and exits 0.
 
 Denies `Edit`, `MultiEdit` and `NotebookEdit` everywhere, `Write` outside a scratch directory, and
-`Bash` unless the command is one of: a read-only `git` command; `git fetch origin`; `gh api` with
+`Bash` unless the command is one of: a read-only `git` command; `git fetch origin`; the cloud job's
+clone and update of this repository (brief #2490, Q-2490-1 A, ADR-1025): `git clone [-q] [--depth
+<n>] https://github.com/<origin>[.git] <folder>`, <origin> the origin of this checkout and the folder
+a new absolute path outside it, `git fetch -q origin`, `git checkout -q --detach origin/<default
+branch>` (the project's `default_branch`) in a clone of that origin and `cd <folder>` into one, each
+a command of its own and no other form; `gh api` with
 `--method GET` or no method; the one `gh api --method POST` of a comment on an issue or pull request
 of the repository named by this checkout's origin remote (`-f` fields only, or one `-F body=@<file>`
 where the file is a regular file of a scratch directory); `date -u`; or a bounded
@@ -222,6 +227,8 @@ KIT_TARGETS = ("agk-governance", "agk-project-test")  # its two targets a scratc
 BASE_VAR = "AGK_BASE="  # the one variable a run may add, a sha, as CI sets it
 SCRATCH_NAME = re.compile(r"agk-conductor-[A-Za-z0-9._-]+")
 SHA = re.compile(r"[0-9a-f]{7,40}")
+CLONE_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?")
+DEPTH = re.compile(r"[1-9][0-9]{0,5}")  # `--depth <n>` of the cloud job's clone (Q-2490-1 A)
 SCRIPT = re.compile(r"(\w+)\.py")
 WRITE_RULE = "conductor guard rule 6: the conductor writes only in a scratch directory"
 BASH_RULE = "conductor guard rule 6: this command is not on the conductor's list"
@@ -362,10 +369,62 @@ def run_allowed(words: list[str], home: str) -> bool:
     return False
 
 
-def git_judged(words: list[str]) -> bool:
-    """`git fetch origin`, the scratch worktree commands, or a read-only `git` command."""
-    if words[1:] == ["fetch", "origin"]:
+def same_repo(path: object) -> bool:
+    """`path`, absolute, is a clone whose origin is this project's origin repository (brief #2490,
+    Q-2490-1 A): the checkout a cloud job clones and updates."""
+    if not isinstance(path, str) or "\0" in path or not os.path.isabs(path):
+        return False
+    own = origin_repo(project_root())
+    real = os.path.realpath(path)
+    return own is not None and os.path.isdir(real) and origin_repo(real) == own
+
+
+def default_branch() -> str | None:
+    """The project's `default_branch` (launch.py's reading), or None when it cannot be read."""
+    if LAUNCH_SETTINGS is None:
+        return None
+    try:
+        return launch.default_branch(Path(project_root()))
+    except launch.CheckError:
+        return None
+
+
+def clone_allowed(words: list[str]) -> bool:
+    """`git clone [-q] [--depth <n>] https://github.com/<origin>[.git] <new absolute folder>`,
+    <origin> this project's origin repository and the folder outside the project (Q-2490-1 A)."""
+    rest = words[2:]
+    if rest[:1] == ["-q"]:
+        rest = rest[1:]
+    if len(rest) > 1 and rest[0] == "--depth" and DEPTH.fullmatch(rest[1]):
+        rest = rest[2:]
+    if len(rest) != 2:
+        return False
+    url, dest = rest
+    found = CLONE_URL.fullmatch(url)
+    own = origin_repo(project_root())
+    if not found or own is None or found.group(1).lower() != own:
+        return False
+    if "\0" in dest or not os.path.isabs(dest) or os.path.lexists(dest):
+        return False
+    real = os.path.realpath(dest)
+    root = os.path.realpath(project_root())
+    return real != root and not real.startswith(root + os.sep)
+
+
+def git_judged(words: list[str], cwd: object = None) -> bool:
+    """`git fetch origin`, the scratch worktree commands, the cloud job's clone and update
+    (brief #2490, Q-2490-1 A), or a read-only `git` command."""
+    if words[1:] in (["fetch", "origin"], ["fetch", "-q", "origin"]):
         return True
+    if words[1:2] == ["clone"]:
+        return clone_allowed(words)
+    if words[1:2] == ["checkout"]:
+        branch = default_branch()
+        return (
+            branch is not None
+            and words[2:] == ["-q", "--detach", f"origin/{branch}"]
+            and same_repo(cwd)
+        )
     if len(words) > 2 and words[1] == "worktree":
         rest = words[2:]
         if len(rest) == 3 and rest[0] == "add":
@@ -975,7 +1034,9 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             return in_folder(cwd if target is None else target, home)
         return target is None and run_allowed(rest, home)
     if words[0] == "git":
-        return git_judged(words)
+        return git_judged(words, cwd)
+    if words[0] == "cd":  # into the cloud job's checkout of this repository (Q-2490-1 A)
+        return len(words) == 2 and same_repo(words[1])
     if words[0] == "gh":
         if len(words) < 3 or words[1] != "api":
             return False

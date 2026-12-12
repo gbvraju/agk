@@ -344,3 +344,20 @@ def test_2490_b_a_job_with_no_guard_posts_nothing_and_ends():
     for name in TEXTS:
         paras = [p for p in text(name).split("\n") if "agk-guard-canary" in p]
         assert any("nothing" in p and "end" in p for p in paras), name
+
+
+UPDATE_FORMS = ("git clone -q ", "cd ", "git fetch -q origin", "git checkout -q --detach origin/")
+
+
+def test_2490_c_the_clone_and_update_are_the_guards_four_commands_each_alone():
+    """REQ-073: Q-2490-1 A (the conductor's guard allows exactly the clone, `cd`, fetch and
+    checkout of this repository's default branch, each a command of its own: a compound line, a
+    `pull` or a `git -C` form is refused, so the templates run none)."""
+    for name in ("conductor.txt", "launcher.txt"):
+        spans = text(name).split("`")[1::2]
+        for form in UPDATE_FORMS:
+            assert any(s.startswith(form) for s in spans), (name, form)
+        for span in spans:
+            if span.startswith(("git ", "cd ")):
+                assert not any(op in span for op in ("&&", "||", ";", "|", "2>")), (name, span)
+                assert " pull" not in span and "git -C" not in span, (name, span)

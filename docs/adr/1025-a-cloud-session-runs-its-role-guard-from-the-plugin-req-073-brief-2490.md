@@ -29,9 +29,12 @@ reading that a bare `agent_type` naming the project's own agent file is guarded 
 2. **The project.** `AGK_PROJECT`, when set, is the project; it must be a git clone holding `agk.toml`, else every call
    is refused naming `AGK_PROJECT`. Otherwise the git top level of the folder, as today. Under
    `CLAUDE_CODE_REMOTE=true`, a folder that is no git repository and holds no `agk.toml` is a workspace: its one child
-   clone holding `agk.toml` is the project; with none or several, a session whose role has a guard is refused naming
-   `AGK_PROJECT`, and any other session goes on unguarded by the project, as outside a project today. On a laptop
-   there is no workspace search, so the plugin's steward in an empty folder is unchanged (SPEC-0066 rule 4).
+   clone holding `agk.toml` is the project; with none or several, a session that holds any role (the builder too,
+   brief answers 6 and 8) is refused naming `AGK_PROJECT`, and a session with no role goes on unguarded by the
+   project, as outside a project today. Under `CLAUDE_CODE_REMOTE=true` a session with a role whose folder's project
+   holds no `agk.toml` is refused the same way, so a builder outside its project never loses the data and relay
+   guards. On a laptop there is no workspace search, so the plugin's steward in an empty folder is unchanged
+   (SPEC-0066 rule 4).
 3. **Every guard from the plugin in the cloud.** Under `CLAUDE_CODE_REMOTE=true`, in an AGK project, the data guard,
    the relay guard, the large-read nudge, the stop check, the safety floor of ADR-0919 and the role guard of a bare
    project agent name all run from the plugin's copy, whatever `[kit] layout` says, since the cloud loads no project
@@ -43,9 +46,16 @@ reading that a bare `agent_type` naming the project's own agent file is guarded 
    role file says the same for a cloud steward.
 5. **Settings not read.** `execution`, `review_mode`, `pr_mode`, `[flow]`, `[autopilot]`, `paused` and
    `[personal] forge` are not read by the hook; a cloud session in personal mode is guarded the same way.
-6. `agk.toml`: `kit/templates/runtime/conductor.txt` and `launcher.txt` get `[[testing.map]]` entries naming
+6. **The cloud job's clone and update** (`Q-2490-1` A, the owner's answer of 2026-12-12). `conductor_guard.py` (path
+   class `.claude/`) allows exactly four more commands, each alone: `git clone [-q] [--depth <n>]
+   https://github.com/<origin>[.git] <folder>` with <origin> the project's origin repository and <folder> a new
+   absolute path outside the project; `git fetch -q origin`; `git checkout -q --detach origin/<default branch>` (the
+   project's `default_branch`) in a clone of that origin; and `cd <folder>` into such a clone. Every other clone,
+   checkout, `pull`, `git -C` or `cd` form stays refused. `conductor.txt` and `launcher.txt` run them as separate
+   commands before the canary.
+7. `agk.toml`: `kit/templates/runtime/conductor.txt` and `launcher.txt` get `[[testing.map]]` entries naming
    `tests/kit/test_runtime_templates.py`.
-7. SPEC-0066 rule 5 and the reading of `Q-S0066-5` change by amendment 326, applied word for word.
+8. SPEC-0066 rule 5 and the reading of `Q-S0066-5` change by amendment 326, applied word for word.
 
 ## Consequences
 

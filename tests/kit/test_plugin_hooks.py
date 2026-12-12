@@ -644,18 +644,32 @@ def test_req073_the_one_agk_clone_of_a_workspace_is_the_project(tmp_path, plugin
 
 
 @pytest.mark.parametrize("names", [("kit", "portal"), ()])
-def test_req073_a_workspace_with_no_single_project_refuses_a_guarded_role(
-    tmp_path, plugin, names
-):
-    """REQ-073: brief #2490 answers 2 and 8 (two clones or none: a role is refused, naming
-    `AGK_PROJECT`; with no role the call goes on, as a session outside a project today)."""
+@pytest.mark.parametrize("role", ["steward", "builder"])
+def test_req073_a_workspace_with_no_single_project_refuses_a_role(tmp_path, plugin, names, role):
+    """REQ-073: brief #2490 answers 2, 6 and 8 (two clones or none: any role of `AGK_AGENT`, the
+    builder too, is refused naming `AGK_PROJECT`; with no role the call goes on, as a session
+    outside a project today)."""
     space = workspace(tmp_path, *names)
     (space / ".env").write_text("invented\n", encoding="utf-8")
     payload = pre(space, "Read", file_path=str(space / ".env"))
-    line = reason(plugin_pre(plugin, space, payload, {**CLOUD, "AGK_AGENT": "steward"}))
+    line = reason(plugin_pre(plugin, space, payload, {**CLOUD, "AGK_AGENT": role}))
     assert line and "(setting: AGK_PROJECT)" in line and str(space) not in line
     assert allowed(plugin_pre(plugin, space, payload, CLOUD))
-    assert allowed(plugin_pre(plugin, space, payload, {**CLOUD, "AGK_AGENT": "builder"}))
+
+
+@pytest.mark.parametrize("role", ["conductor", "builder"])
+def test_req073_in_the_cloud_a_role_outside_an_agk_project_is_refused(tmp_path, plugin, role):
+    """REQ-073: brief #2490 answers 2 and 8 (in the cloud a role whose folder is a clone with no
+    `agk.toml` would lose its data and relay guards: refused naming `AGK_PROJECT`; no role, or a
+    laptop, as today)."""
+    other = clone(tmp_path, "other")
+    (other / "agk.toml").unlink()
+    payload = bash(other, "git status")
+    line = reason(plugin_pre(plugin, other, payload, {**CLOUD, "AGK_AGENT": role}))
+    assert line and "(setting: AGK_PROJECT)" in line and str(other) not in line
+    assert allowed(plugin_pre(plugin, other, payload, CLOUD))
+    laptop = {"CLAUDE_PROJECT_DIR": None, "AGK_AGENT": "builder"}
+    assert allowed(plugin_pre(plugin, other, payload, laptop))
 
 
 def test_req073_on_a_laptop_a_folder_outside_a_project_keeps_todays_steward(tmp_path, plugin):

@@ -36,7 +36,8 @@ every call naming the setting. The command `agk-guard-canary` is refused in ever
 The project is `AGK_PROJECT` when set (a git clone holding `agk.toml`, else refused naming the
 setting); else the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`); in the cloud, a
 folder that is no git repository is a workspace whose one clone holding `agk.toml` is the project,
-and with none or several a guarded role is refused naming `AGK_PROJECT`. It fails closed:
+and with none or several any role of the session (the builder too) is refused naming `AGK_PROJECT`,
+as is a role in the cloud whose folder's project holds no `agk.toml`. It fails closed:
 input it cannot read, or a guard that is missing, crashes or passes `GUARD_SECONDS`, denies a
 PreToolUse call (or blocks a stop once) with the one line `DENY`, never the guard's message.
 Standard library; no network.
@@ -130,7 +131,7 @@ def agk_clone(path: Path) -> bool:
 
 def find_project(start: Path, guarded: bool) -> Path:
     """The project of answer 2 (brief #2490): `AGK_PROJECT`, the git top level, or in the cloud
-    the one AGK clone of a workspace folder."""
+    the one AGK clone of a workspace folder. `guarded`: the session holds a role (answer 8)."""
     named = os.environ.get("AGK_PROJECT") or ""
     if named:
         path = Path(named)
@@ -138,10 +139,12 @@ def find_project(start: Path, guarded: bool) -> Path:
             raise Setting("AGK_PROJECT", "not a git clone holding agk.toml")
         return path
     root = project_root(start)
-    if root != start or (start / ".git").exists() or (start / "agk.toml").is_file():
-        return root  # a project folder, as today
     if not remote():
-        return root
+        return root  # a laptop, as today
+    if root != start or (start / ".git").exists() or (start / "agk.toml").is_file():
+        if guarded and not (root / "agk.toml").is_file():  # a role would lose its guards
+            raise Setting("AGK_PROJECT", "the session's folder holds no AGK project")
+        return root  # a project folder, as today
     try:
         found = [c for c in sorted(start.iterdir()) if c.is_dir() and agk_clone(c)]
     except OSError:
@@ -335,7 +338,7 @@ def main(argv: list[str]) -> int:
         start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
         try:
             held = roles(payload)
-            root = find_project(start, any(r in ROLE_GUARDS for r in held))
+            root = find_project(start, bool(held))  # any role, the builder too
         except Setting as refused:
             return refuse(str(refused)) if event == "pre" else 0
         if event == "pre" and canary(payload):  # brief #2490 answer 4: the one-call proof
