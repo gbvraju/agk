@@ -232,8 +232,10 @@ def plugin_module():
 
 
 @pytest.mark.parametrize("layout", ["clean", "installed"])
-def test_req066_the_guard_runs_once_in_each_layout(tmp_path, layout):
+def test_req066_the_guard_runs_once_in_each_layout(tmp_path, layout, monkeypatch):
     """REQ-066 answer 3: the plugin runs it for a clean project; an installed one runs its own."""
+    for name in ("CLAUDE_CODE_REMOTE", "AGK_AGENT", "AGK_PROJECT"):  # a laptop (brief #2490)
+        monkeypatch.delenv(name, raising=False)
     module = plugin_module()
     root = tmp_path / layout
     (root / ".claude" / "hooks").mkdir(parents=True)
