@@ -25,7 +25,18 @@ stdin, and passes back a refusal unchanged:
   `.claude/settings.json` is refused in every session, naming its class (`git history`, `direct
   merge`), never the command. The conductor's merge path matches no deny entry, so it passes.
 
-The project is the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`). It fails closed:
+A cloud session (brief #2490, ADR-1025): its folder is a workspace of clones whose project settings
+and agent frontmatter hooks never load. So the role comes from the input's `agent_type` or, when
+that is empty or the session runs in the cloud (`CLAUDE_CODE_REMOTE=true`), also from `AGK_AGENT`
+(both guards run when they differ, and a refusal names both roles); under `CLAUDE_CODE_REMOTE=true`
+every guard a project registers runs from the plugin, the floor too; an unknown `AGK_AGENT` refuses
+every call naming the setting. The command `agk-guard-canary` is refused in every session with
+`guard active: <role or none>, project <path or none>`: the one-call proof a job runs guarded.
+
+The project is `AGK_PROJECT` when set (a git clone holding `agk.toml`, else refused naming the
+setting); else the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`); in the cloud, a
+folder that is no git repository is a workspace whose one clone holding `agk.toml` is the project,
+and with none or several a guarded role is refused naming `AGK_PROJECT`. It fails closed:
 input it cannot read, or a guard that is missing, crashes or passes `GUARD_SECONDS`, denies a
 PreToolUse call (or blocks a stop once) with the one line `DENY`, never the guard's message.
 Standard library; no network.
@@ -61,6 +72,10 @@ FLOOR_CLASSES = (
     ("git push", "git history"),
     ("git reset", "git history"),
 )
+REMOTE = "CLAUDE_CODE_REMOTE"  # `true` in a cloud session (common.REMOTE_RUNTIME, brief #2490)
+ROLES = (*ROLE_GUARDS, "builder")  # the values `AGK_AGENT` may hold (SPEC-0066 rule 5)
+CANARY = "agk-guard-canary"
+SETTING = "plugin hooks: refused (setting: {}): {}; set it in the session's environment"
 REFUSED = (
     "plugin hooks: refused ({}): a command of the kit's deny list (path class .claude/, the "
     "plugin's settings); a person runs it in their own terminal"
@@ -69,6 +84,84 @@ REFUSED = (
 
 class Unreadable(ValueError):
     """`agk.toml` or the plugin's settings cannot be read: the hook fails closed."""
+
+
+class Setting(ValueError):
+    """A session setting (`AGK_AGENT`, `AGK_PROJECT`) the hook refuses, naming it only."""
+
+    def __init__(self, name: str, why: str) -> None:
+        super().__init__(SETTING.format(name, why))
+
+
+def remote() -> bool:
+    """True in a Claude cloud session, whose project settings never load (brief #2490)."""
+    return os.environ.get(REMOTE) == "true"
+
+
+def env_role() -> str | None:
+    """The role `AGK_AGENT` names, or None when unset; `Setting` for any other value."""
+    value = os.environ.get("AGK_AGENT") or ""
+    if not value:
+        return None
+    if value not in ROLES:
+        raise Setting("AGK_AGENT", "not a role of the kit")
+    return value
+
+
+def agent_role(payload: dict) -> str | None:
+    """The kit role the input's `agent_type` names in any spelling, or None."""
+    role = str(payload.get("agent_type") or "").rsplit(":", 1)[-1]
+    return role if role in ROLES else None
+
+
+def roles(payload: dict) -> list[str]:
+    """The session's roles, the agent type's first: `AGK_AGENT` counts when the input names no
+    agent, and always in the cloud, where a subagent stays under its session's role."""
+    found = [r for r in (agent_role(payload),) if r]
+    own = env_role()
+    if own and own not in found and (remote() or not payload.get("agent_type")):
+        found.append(own)
+    return found
+
+
+def agk_clone(path: Path) -> bool:
+    return (path / ".git").exists() and (path / "agk.toml").is_file()
+
+
+def find_project(start: Path, guarded: bool) -> Path:
+    """The project of answer 2 (brief #2490): `AGK_PROJECT`, the git top level, or in the cloud
+    the one AGK clone of a workspace folder."""
+    named = os.environ.get("AGK_PROJECT") or ""
+    if named:
+        path = Path(named)
+        if not agk_clone(path):
+            raise Setting("AGK_PROJECT", "not a git clone holding agk.toml")
+        return path
+    root = project_root(start)
+    if root != start or (start / ".git").exists() or (start / "agk.toml").is_file():
+        return root  # a project folder, as today
+    if not remote():
+        return root
+    try:
+        found = [c for c in sorted(start.iterdir()) if c.is_dir() and agk_clone(c)]
+    except OSError:
+        found = []
+    if len(found) == 1:
+        return found[0]
+    if guarded:
+        raise Setting("AGK_PROJECT", "the workspace holds no single AGK project")
+    return start
+
+
+def canary(payload: dict) -> bool:
+    """True when a part of the Bash or PowerShell command is `agk-guard-canary`."""
+    if str(payload.get("tool_name") or "").casefold() not in FLOOR_TOOLS:
+        return False
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return False
+    return any(part.split()[:1] == [CANARY] for part in PARTS.split(command))
 
 
 def clean_layout(root: Path) -> bool:
@@ -146,6 +239,8 @@ def project_runs_own(root: Path, guard: str) -> bool:
     path = root / "agk.toml"
     if not path.is_file():
         return True  # not an agk project: the plugin adds no guard of its own
+    if remote():
+        return False  # a cloud session loads no project settings (brief #2490 answer 3)
     try:
         kit = tomllib.loads(path.read_text(encoding="utf-8")).get("kit", {})
         clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
@@ -160,7 +255,8 @@ def agent_guard(agent: str, root: Path) -> tuple[str, ...] | None:
     role = agent.rsplit(":", 1)[-1]
     if role not in ROLE_GUARDS:
         return None
-    if ":" not in agent and (root / ".claude" / "agents" / f"{role}.md").is_file():
+    own = (root / ".claude" / "agents" / f"{role}.md").is_file()
+    if ":" not in agent and own and not remote():  # the cloud loads no frontmatter hook
         return None
     return ROLE_GUARDS[role]
 
@@ -173,10 +269,16 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
     tool_name = str(payload.get("tool_name") or "").casefold()
     if tool_name in FLOOR_TOOLS and not project_runs_own(root, "relay_guard.py"):  # brief #2354
         runs.append(("relay_guard.py",))
-    agent = agent_guard(str(payload.get("agent_type") or ""), root)
     tool = str(payload.get("tool_name") or "")
-    if agent and (tool in AGENT_TOOLS or tool.casefold() == "powershell"):  # brief #1763
+    if not (tool in AGENT_TOOLS or tool.casefold() == "powershell"):  # brief #1763
+        return runs
+    agent = agent_guard(str(payload.get("agent_type") or ""), root)
+    if agent:
         runs.append(agent)
+    for role in roles(payload)[1 if agent_role(payload) else 0 :]:  # AGK_AGENT, brief #2490
+        guard = ROLE_GUARDS.get(role)  # `builder` runs no role guard
+        if guard and guard not in runs:
+            runs.append(guard)
     return runs
 
 
@@ -210,6 +312,18 @@ def deny(event: str, payload: object = None) -> int:
     return 0
 
 
+def name_roles(out: bytes, both: str) -> bytes:
+    """A guard's refusal with the two roles of a mismatch appended (brief #2490 answer 1)."""
+    if not both:
+        return out
+    try:
+        data = json.loads(out.decode("utf-8"))
+        data["hookSpecificOutput"]["permissionDecisionReason"] += both
+    except (ValueError, KeyError, TypeError):
+        return out
+    return (json.dumps(data) + "\n").encode("utf-8")
+
+
 def main(argv: list[str]) -> int:
     event = argv[0] if argv else ""
     raw = sys.stdin.buffer.read()
@@ -219,14 +333,23 @@ def main(argv: list[str]) -> int:
         if event not in ("pre", "stop") or not isinstance(payload, dict):
             raise ValueError("input")
         start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".")
-        root = project_root(start)
+        try:
+            held = roles(payload)
+            root = find_project(start, any(r in ROLE_GUARDS for r in held))
+        except Setting as refused:
+            return refuse(str(refused)) if event == "pre" else 0
+        if event == "pre" and canary(payload):  # brief #2490 answer 4: the one-call proof
+            where = str(root) if (root / "agk.toml").is_file() else "none"
+            return refuse(f"guard active: {' and '.join(held) or 'none'}, project {where}")
         if event == "pre" and str(payload.get("tool_name") or "").casefold() in FLOOR_TOOLS:
-            refused = floor(payload) if clean_layout(root) else None  # brief #2218
+            cloud = remote() and (root / "agk.toml").is_file()  # brief #2490 answer 3
+            refused = floor(payload) if clean_layout(root) or cloud else None  # brief #2218
             if refused:
                 return refuse(REFUSED.format(refused))
         runs = plan(event, payload, root)
     except (ValueError, UnicodeDecodeError, OSError):
         return deny(event if event == "stop" else "pre", payload)
+    both = f" (roles: agent {held[0]}, AGK_AGENT {held[1]})" if len(held) == 2 else ""
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root)}  # each guard sees the top level
     for guard, *args in runs:
         script = HOOKS / guard
@@ -244,8 +367,8 @@ def main(argv: list[str]) -> int:
             return deny(event, payload)
         if proc.returncode != 0:  # a crash: its message may name a path, so it is not passed on
             return deny(event, payload)
-        if proc.stdout.strip():  # a refusal: passed back unchanged
-            sys.stdout.buffer.write(proc.stdout)
+        if proc.stdout.strip():  # a refusal: passed back unchanged, naming both roles if two
+            sys.stdout.buffer.write(name_roles(proc.stdout, both))
             return 0
         sys.stderr.buffer.write(proc.stderr)
     if event == "pre" and (added := read_nudge(payload, root)):

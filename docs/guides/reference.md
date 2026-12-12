@@ -625,6 +625,15 @@ read first, the secret-scan deferral line of `prepush.py`, the body lines of CLA
 the session rules that bind a builder quoted from `config/session-rules.md`; `--follow-up TEXT` (one line, never a verdict)
 replaces the stop on an existing pull request with the follow-up for it. The guard allows exactly these forms.
 
+## The guard in a cloud session
+
+A Claude cloud session loads no project settings, so the plugin's hook (`.claude/hooks/plugin_hooks.py`) runs every
+guard there (`CLAUDE_CODE_REMOTE=true`) and reads the role from `AGK_AGENT` (`architect`, `architect-review`,
+`conductor`, `shadow`, `steward` or `builder`; any other value refuses every call naming the setting) and the project
+from `AGK_PROJECT`, a git clone holding `agk.toml`, which a workspace of several clones needs. Each cloud job's first
+command after its clone is `agk-guard-canary`: the hook refuses it with `guard active: <role>, project <path>`, and
+`command not found` means no guard runs, so the job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
+
 ## Kit script imports
 
 Where an Approved spec or a brief says a new kit script uses the "standard library and `common.py` only", the words
