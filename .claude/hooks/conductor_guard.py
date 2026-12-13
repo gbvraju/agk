@@ -16,7 +16,9 @@ clone and update of this repository (brief #2490, Q-2490-1 A, ADR-1025): `git cl
 <n>] https://github.com/<origin>[.git] <folder>`, <origin> this checkout's origin and the folder
 a new absolute path outside it, `git fetch -q origin`, `git checkout -q --detach origin/<default
 branch>` (the project's `default_branch`) in a clone of that origin and `cd <folder>` into one, each
-a command of its own and no other form; `gh api` with
+a command of its own and no other form, the clone outside the project folder and one that runs no
+code of its own (no hook but `*.sample`, no `core.hooksPath`, `core.fsmonitor` or include in its
+git config); `gh api` with
 `--method GET` or no method; the one `gh api --method POST` of a comment on an issue or pull request
 of the repository named by this checkout's origin remote (`-f` fields only, or one `-F body=@<file>`
 where the file is a regular file of a scratch directory); `date -u`; or a bounded
@@ -369,14 +371,47 @@ def run_allowed(words: list[str], home: str) -> bool:
     return False
 
 
+def runs_no_code(real: str) -> bool:
+    """The clone at `real` runs no code of its own on a checkout (brief #2490, verdict on 97514f44
+    item 1): its `.git` is a folder, its `.git/hooks` holds only `*.sample` files, and its git
+    config names no `core.hooksPath`, no `core.fsmonitor` and no include (an include could set
+    either). The config is read as text, every line and any case, so that a form git reads but
+    this reading does not parse still counts as set."""
+    git_dir = os.path.join(real, ".git")
+    if os.path.islink(git_dir) or not os.path.isdir(git_dir):
+        return False
+    hooks = os.path.join(git_dir, "hooks")
+    try:
+        if os.path.lexists(hooks):
+            if os.path.islink(hooks) or not os.path.isdir(hooks):
+                return False
+            if any(not name.endswith(".sample") for name in os.listdir(hooks)):
+                return False
+        with open(os.path.join(git_dir, "config"), encoding="utf-8") as fh:
+            text = "".join(fh.read().lower().split())
+    except (OSError, UnicodeDecodeError):
+        return False
+    return not any(word in text for word in ("hookspath", "fsmonitor", "[include"))
+
+
 def same_repo(path: object) -> bool:
     """`path`, absolute, is a clone whose origin is this project's origin repository (brief #2490,
-    Q-2490-1 A): the checkout a cloud job clones and updates."""
+    Q-2490-1 A): the checkout a cloud job clones and updates. The project folder and any folder
+    inside it are refused, as `clone_allowed` refuses them, and so is a clone that would run code
+    of its own (`runs_no_code`)."""
     if not isinstance(path, str) or "\0" in path or not os.path.isabs(path):
         return False
     own = origin_repo(project_root())
     real = os.path.realpath(path)
-    return own is not None and os.path.isdir(real) and origin_repo(real) == own
+    root = os.path.realpath(project_root())
+    if real == root or real.startswith(root + os.sep):
+        return False
+    return (
+        own is not None
+        and os.path.isdir(real)
+        and origin_repo(real) == own
+        and runs_no_code(real)
+    )
 
 
 def default_branch() -> str | None:

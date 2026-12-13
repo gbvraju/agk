@@ -635,7 +635,8 @@ exist when the session starts (while it is missing every call, the clone too, is
 environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
 refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
 repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
---detach origin/<default branch>` (Q-2490-1). Each cloud job's first command after its clone is `agk-guard-canary`:
+--detach origin/<default branch>` (Q-2490-1), never in the project folder or inside it, nor in a clone with a hook
+other than `*.sample` or whose git config names `core.hooksPath`, `core.fsmonitor` or an include. Each cloud job's first command after its clone is `agk-guard-canary`:
 the hook refuses it with `guard active: <role>, project <path>`, and `command not found` means no guard runs, so the
 job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
 

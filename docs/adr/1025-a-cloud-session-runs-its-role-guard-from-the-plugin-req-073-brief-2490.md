@@ -50,7 +50,10 @@ reading that a bare `agent_type` naming the project's own agent file is guarded 
    class `.claude/`) allows exactly four more commands, each alone: `git clone [-q] [--depth <n>]
    https://github.com/<origin>[.git] <folder>` with <origin> the project's origin repository and <folder> a new
    absolute path outside the project; `git fetch -q origin`; `git checkout -q --detach origin/<default branch>` (the
-   project's `default_branch`) in a clone of that origin; and `cd <folder>` into such a clone. Every other clone,
+   project's `default_branch`) in a clone of that origin; and `cd <folder>` into such a clone. The checkout and the
+   `cd` are refused in the project folder and any folder inside it, and in a clone that would run code of its own: a
+   `.git/hooks` file not ending `.sample`, or a git config naming `core.hooksPath`, `core.fsmonitor` or an include
+   (the conductor's fix list on 97514f44). Every other clone,
    checkout, `pull`, `git -C` or `cd` form stays refused. `conductor.txt` and `launcher.txt` run them as separate
    commands before the canary.
 7. `agk.toml`: `kit/templates/runtime/conductor.txt` and `launcher.txt` get `[[testing.map]]` entries naming

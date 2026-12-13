@@ -1019,12 +1019,20 @@ def bash_payload(command: str, cwd: Path) -> dict:
     return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
 
 
-def other_clone(base: Path, url: str) -> Path:
-    """A folder with an origin remote of its own (invented data, no network)."""
+def other_clone(base: Path, url: str, extra: str = "") -> Path:
+    """A folder with an origin remote of its own (invented data, no network); `extra` is added to
+    its git config."""
     base.mkdir(parents=True)
-    (base / ".git").mkdir()
-    (base / ".git" / "config").write_text(f'[remote "origin"]\n\turl = {url}\n', encoding="utf-8")
+    (base / ".git" / "hooks").mkdir(parents=True)
+    (base / ".git" / "hooks" / "post-checkout.sample").write_text("#!/bin/sh\n", encoding="utf-8")
+    config = f'[remote "origin"]\n\turl = {url}\n{extra}'
+    (base / ".git" / "config").write_text(config, encoding="utf-8")
     return base
+
+
+def outside(tmp_path: Path, name: str) -> Path:
+    """A folder beside the project (`tmp_path`), not inside it."""
+    return tmp_path.parent / f"{tmp_path.name}-{name}" / "r"
 
 
 @pytest.mark.parametrize(
@@ -1051,10 +1059,9 @@ def test_req073_the_cloud_job_may_fetch_quietly(project):
 def test_req073_the_cloud_job_may_check_out_the_default_branch(project, tmp_path):
     """REQ-073: Q-2490-1 A (`git checkout -q --detach origin/<default branch>` in a clone of this
     repository, the default branch the project's `default_branch`, `main` when unset)."""
-    fresh = other_clone(tmp_path / "fresh" / "r", "https://github.com/o/r")
-    for cwd in (project, fresh):
-        proc = run_hook(bash_payload("git checkout -q --detach origin/main", cwd), project)
-        assert proc.returncode == 0 and denial(proc.stdout) is None
+    fresh = other_clone(outside(tmp_path, "fresh"), "https://github.com/o/r")
+    proc = run_hook(bash_payload("git checkout -q --detach origin/main", fresh), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
     (project / "agk.toml").write_text('default_branch = "trunk"\n', encoding="utf-8")
     proc = run_hook(bash_payload("git checkout -q --detach origin/trunk", fresh), project)
     assert proc.returncode == 0 and denial(proc.stdout) is None
@@ -1063,11 +1070,10 @@ def test_req073_the_cloud_job_may_check_out_the_default_branch(project, tmp_path
 
 
 def test_req073_the_cloud_job_may_cd_into_a_checkout_of_this_repository(project, tmp_path):
-    """REQ-073: Q-2490-1 A (`cd` into that checkout, the project or a clone of its origin)."""
-    fresh = other_clone(tmp_path / "fresh" / "r", "git@github.com:o/r.git")
-    for target in (project, fresh):
-        proc = run_hook(bash_payload(f"cd {target}", tmp_path), project)
-        assert proc.returncode == 0 and denial(proc.stdout) is None
+    """REQ-073: Q-2490-1 A (`cd` into that checkout, a clone of its origin outside the project)."""
+    fresh = other_clone(outside(tmp_path, "fresh"), "git@github.com:o/r.git")
+    proc = run_hook(bash_payload(f"cd {fresh}", tmp_path), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
 
 
 @pytest.mark.parametrize(
@@ -1118,3 +1124,56 @@ def test_req073_a_checkout_in_a_clone_of_another_repository_is_refused(project, 
     other = other_clone(tmp_path / "other", "https://github.com/o/other")
     proc = run_hook(bash_payload("git checkout -q --detach origin/main", other), project)
     assert MARK in denial(proc.stdout)["permissionDecisionReason"]
+
+
+def refused_checkout_and_cd(project: Path, folder: Path) -> None:
+    for command, cwd in (
+        ("git checkout -q --detach origin/main", folder),
+        (f"cd {folder}", project),
+    ):
+        found = denial(run_hook(bash_payload(command, cwd), project).stdout)
+        assert found is not None and MARK in found["permissionDecisionReason"], command
+
+
+def test_req073_a_clone_with_a_hook_of_its_own_is_refused(project, tmp_path):
+    """REQ-073: verdict on 97514f44 item 1 (a `.git/hooks` file not ending `.sample` would run
+    on the checkout with the conductor's environment)."""
+    fresh = other_clone(outside(tmp_path, "hooked"), "https://github.com/o/r")
+    (fresh / ".git" / "hooks" / "post-checkout").write_text("#!/bin/sh\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "[core]\n\thooksPath = /tmp/elsewhere\n",
+        "[CORE]\n\tHOOKSPATH=/tmp/elsewhere\n",
+        "[core] hookspath = /tmp/elsewhere\n",
+    ],
+)
+def test_req073_a_clone_whose_config_sets_core_hookspath_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 97514f44 item 1 (`core.hooksPath`, in any case or layout)."""
+    fresh = other_clone(outside(tmp_path, "hookspath"), "https://github.com/o/r", extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "[core]\n\tfsmonitor = /tmp/monitor.sh\n",
+        "[core]\n\tfsMonitor\n",
+        '[include]\n\tpath = /tmp/more.config\n',
+    ],
+)
+def test_req073_a_clone_whose_config_sets_core_fsmonitor_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 97514f44 item 1 (`core.fsmonitor`, or an include that could set it)."""
+    fresh = other_clone(outside(tmp_path, "fsmonitor"), "https://github.com/o/r", extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_the_project_folder_and_folders_inside_it_are_refused(project, tmp_path):
+    """REQ-073: verdict on 97514f44 item 2 (Q-2490-1 A names only the job's new checkout; a
+    checkout in the project would detach the conductor's own checkout)."""
+    inner = other_clone(project / "nested" / "r", "https://github.com/o/r")
+    for folder in (project, inner, project / "docs"):
+        refused_checkout_and_cd(project, folder)
