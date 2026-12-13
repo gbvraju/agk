@@ -111,7 +111,7 @@ def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_y
     line = next(x for x in text.splitlines() if "agk-guard-canary" in x)
     for words in (
         "`docs/guides/cloud.md`",
-        "only on the owner's yes here, quoted",
+        "only on the owner's quoted yes here",
         "never in a scheduled run",
     ):
         assert words in line, words
