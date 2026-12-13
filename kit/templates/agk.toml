@@ -109,6 +109,9 @@ brief_study_fails_from = "{{date}}"
 # launch_adapter = ""
 # auto_merge = false
 # auto_merge_method = "squash"
+# status_hours: the least hours between two runs of `req_status.py report --save` by the supervisor's pass, on a new
+# default-branch tip only (24 when unset, 0 off, a whole number up to 720; SPEC-0010 rule 28, brief #2428).
+# status_hours = 24
 # Optional (brief #373): which tests guard which code. `python3 scripts/agk/test_plan.py` shows, as its regression section, the tests a
 # change selects and the rule that chose each; `prepush.py` runs the selected regression tests, and proof runs them only with
 # `proof_regression = true` (off by default). profile: "fast" (an unmapped file is only listed), "balanced" (the default: an unmapped

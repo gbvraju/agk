@@ -273,3 +273,31 @@ def test_req072_steward_hands_follows_review_mode_and_refuses_another_value(tmp_
         with pytest.raises(StewardSettingError) as caught:
             steward_settings(tmp_path)
         assert str(caught.value) == "the [steward] table is refused (setting: steward.hands)"
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [("", 24), ("[flow]\n", 24), ("[flow]\nstatus_hours = 0\n", 0),
+     ("[flow]\nstatus_hours = 24\n", 24), ("[flow]\nstatus_hours = 720\n", 720),
+     ("[flow]\nstatus_hours = 1\n", 1)],
+)  # fmt: skip
+def test_req003_status_hours_is_a_whole_number_from_0_to_720(text, want, tmp_path):
+    """REQ-003 AC4: brief #2428 answer 7 (ADR-0999): `[flow] status_hours`, 24 when unset, 0 off."""
+    from config import KIT_SETTINGS, TABLE_KEYS, status_hours
+
+    (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
+    assert status_hours(tmp_path) == want
+    assert "status_hours" in TABLE_KEYS["flow"] and "flow" in KIT_SETTINGS  # a known key
+
+
+@pytest.mark.parametrize("value", ["true", "-1", "1.5", '"24"', "721", "[24]"])
+def test_req003_another_status_hours_is_refused_naming_the_setting(value, tmp_path):
+    """REQ-003 AC4: brief #2428 answer 7: refused naming `flow.status_hours`, never the value."""
+    from config import StatusHoursSettingError, status_hours
+
+    (tmp_path / "agk.toml").write_text(f"[flow]\nstatus_hours = {value}\n", encoding="utf-8")
+    with pytest.raises(StatusHoursSettingError) as caught:
+        status_hours(tmp_path)
+    assert str(caught.value) == (
+        "[flow] status_hours must be a whole number from 0 to 720 (setting: flow.status_hours)"
+    )
