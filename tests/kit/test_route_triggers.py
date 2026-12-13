@@ -360,3 +360,23 @@ def test_1554_the_router_chain_keeps_no_branch_filter_and_reads_the_variable():
     }
     assert holds(router_condition(), red)  # the red default branch still wakes the router
     assert "          AGK_MERGER: ${{ vars.AGK_MERGER }}\n" in text
+
+
+# --- brief #2411 (ADR-0994): the `AGK_ACTIONS` gate keeps the trigger sets whole ------------------
+
+
+@pytest.mark.parametrize("value", [None, "full", "events", "typo", "off"])
+def test_2411_the_router_starts_on_its_reader_lines_under_every_value_but_off(value):
+    """REQ-039 AC1: brief #2411 answers 2 and 7 (read from a waiting proposal, Q-1555b-2: under
+    `full`, `events` and a typo the router starts on the lines it starts on unset, which
+    `test_1554_the_router_starts_on_exactly_the_lines_its_reader_holds` ties to the reader's sets;
+    `off` starts it on no line)."""
+    from test_actions_gates import jobs, workflow_text
+
+    variables = {} if value is None else {"AGK_ACTIONS": value}
+    cond = jobs(workflow_text("agk-route.yml"))["agk-route"]
+    for action in ("created", "edited"):
+        unset = acting_lines(cond, action)
+        assert unset, action
+        want = set() if value == "off" else unset
+        assert acting_lines(cond, action, variables) == want, action

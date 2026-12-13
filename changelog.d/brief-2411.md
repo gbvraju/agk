@@ -1,0 +1,1 @@
+- Workflows: every job of every kit workflow reads the repository variable `AGK_ACTIONS` in its `if:`, so `off` starts no kit job and `events` starts only the router's and the merger's comment jobs; unset or `full` runs every job as before (brief #2411)

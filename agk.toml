@@ -189,6 +189,7 @@ whole_tests = [
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
   "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
   "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
+  "tests/kit/test_actions_gates.py",  # whole: every job of every kit workflow (or its proposal) reads AGK_ACTIONS (ADR-0994)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -1890,6 +1891,9 @@ tests = [
   "tests/kit/test_wsl_docker.py", "tests/kit/test_setup_read.py", "tests/kit/test_setup_settings.py",
   "tests/kit/test_ground_skill.py",
 ]
+[[testing.map]]
+code = ".github/workflows/*.yml"
+tests = ["tests/kit/test_actions_gates.py"]
 [[testing.map]]
 code = ".claude/agents/*.md"
 tests = [
