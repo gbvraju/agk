@@ -312,4 +312,5 @@ def test_req037_the_kit_warns_an_open_brief_of_1835s_shape():
         .replace("Priority: 1\n", "Priority: 1\nWave: 4\n")
     )
     failures, warnings = check_brief.brief_result(text, KIT_ROOT, today="2026-11-24")
-    assert failures == [] and M1 in warnings
+    mapped = M1.replace(" (setting:", " or a file of testing.map_dir (setting:")  # brief #2452
+    assert failures == [] and mapped in warnings

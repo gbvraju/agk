@@ -5,7 +5,7 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 -->
 # Testing: which tests guard which code
 
-AGK itself has one area (`[proof.kit]`), one language, one runner (pytest), a curated map (the `[[testing.map]]` entries of `agk.toml`, written by hand) and tests of its own checks. A project has many stacks and test levels, a map that must be generated and must learn, and test costs that depend on the environment.
+AGK itself has one area (`[proof.kit]`), one language, one runner (pytest), a curated map (the `[[testing.map]]` entries of `agk.toml`, written by hand), together with the `[[map]]` entries of the TOML files of the folder that `[testing] map_dir` names, read in file-name order after the inline entries, one file per brief so that two briefs never edit the same lines (amendment 320) and tests of its own checks. A project has many stacks and test levels, a map that must be generated and must learn, and test costs that depend on the environment.
 
 A one-line change should not have to run every test of the project, and it should never run too few. The optional
 `[testing]` table of `agk.toml` says, by rule, which tests guard which code, and the test plan shows, before anything runs,
