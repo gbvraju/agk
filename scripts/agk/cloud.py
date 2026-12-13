@@ -44,6 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import kit_root
 from common import CheckError, config_source, execution, repo_root, utc_day, utf8_output
 from reviewers import approvers_of, authors_of, parse
 
@@ -101,7 +102,11 @@ class Unreadable(Exception):
 
 def origin(root: Path) -> str:
     proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", "remote", "get-url", "origin"], cwd=root, capture_output=True, text=True
+        ["git", "remote", "get-url", "origin"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     found = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", proc.stdout.strip())
     if proc.returncode != 0 or not found:
@@ -149,22 +154,28 @@ def approvers(root: Path, mode: str) -> dict | None:
     return {"verdict_authors": authors_of(data), "spec_approvers": approvers_of(data)}
 
 
-def first_file(rel: str, root: Path) -> Path | None:
-    for base in (root, KIT_ROOT):
-        if (base / rel).is_file():
-            return base / rel
-    return None
+def existing(*paths: Path | None) -> Path | None:
+    return next((p for p in paths if p is not None and p.is_file()), None)
 
 
 def templates_dir(root: Path) -> Path:
-    for base in (root, KIT_ROOT):
-        if (base / RUNTIME / "launcher.txt").is_file():
-            return base / RUNTIME
-    raise CheckError(f"the runtime templates are not found (path class: {RUNTIME})")
+    """The runtime templates: `kit_root.kit_file`, else the copy beside this script."""
+    try:
+        first: Path | None = kit_root.kit_file(root, f"{RUNTIME}/launcher.txt")
+    except CheckError:
+        first = None
+    found = existing(first, KIT_ROOT / RUNTIME / "launcher.txt")
+    if found is None:
+        raise CheckError(f"the runtime templates are not found (path class: {RUNTIME})")
+    return found.parent
 
 
 def gitleaks_pin(root: Path) -> tuple[str, str] | None:
-    path = first_file(WORKFLOW, root)
+    try:
+        first: Path | None = kit_root.kit_file(root, WORKFLOW)
+    except CheckError:
+        first = None
+    path = existing(first, KIT_ROOT / WORKFLOW)
     if path is None:
         return None
     text = path.read_text(encoding="utf-8")
@@ -274,7 +285,7 @@ def ids_of(tasks: list[dict], repo: str) -> dict[str, str | None]:
 
 def git_out(where: Path, *args: str) -> str | None:
     proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", *args], cwd=where, capture_output=True, text=True
+        ["git", *args], cwd=where, capture_output=True, text=True, encoding="utf-8"
     )
     return proc.stdout.strip() if proc.returncode == 0 else None
 
@@ -284,10 +295,10 @@ def digest(path: Path) -> str:
 
 
 def cloud_command(layout: str, args: str) -> str:
-    """The command line of this script in the project's layout, with ARGS."""
-    if layout == "plugin":
-        return f'python3 "${{CLAUDE_PLUGIN_ROOT}}/scripts/agk/cloud.py" {args}'
-    return f"python3 scripts/agk/cloud.py {args}"
+    """The command line of this script in the project's layout, with ARGS (`<kit>` as the runtime
+    templates define it, `kit_root.py --form`, in a clean project)."""
+    kit = "<kit>" if layout == "plugin" else "scripts/agk"
+    return f"python3 {kit}/cloud.py {args}"
 
 
 def fill(
