@@ -470,3 +470,84 @@ def test_req073_the_guide_and_reference_name_the_command():
     assert "python3 scripts/agk/cloud.py check --tasks FILE" in reference
     readme = (ROOT / "kit" / "templates" / "runtime" / "README.md").read_text(encoding="utf-8")
     assert "cloud.py plan" in readme and "cloud.py check" in readme
+
+
+# --- the kit's own repository runs hosted and starts builders by name (brief #2508, ADR-1028) ----
+
+OWN_TOML = ROOT / "agk.toml"
+
+
+def own_settings() -> dict:
+    import tomllib
+
+    return tomllib.loads(OWN_TOML.read_text(encoding="utf-8"))
+
+
+def test_req073_the_kits_own_settings_are_planned_by_the_cloud_loop(project):
+    """REQ-073: brief #2508 answer 8, this repository's own `agk.toml` is not refused by
+    `cloud.py plan`, and no builder waits on a slot task that the cloud loop never runs."""
+    own = own_settings()
+    flow = own.get("flow", {})
+    settings(project, f'execution = "{own.get("execution", "hosted")}"\n' + BASE_TOML)
+    proc = run(project, "plan")
+    assert proc.returncode == 0 and "environment: AGK builder" in proc.stdout, (
+        "brief #2508: the kit's own repository runs its loop in the cloud, so `cloud.py plan` "
+        "must not refuse its agk.toml (setting: execution); " + proc.stdout
+    )
+    assert flow.get("builder_start", "start") != "assign", (
+        "brief #2508: no `[flow] builder_slots` task runs in the cloud, so an `Assign:` line "
+        "would hold its brief forever (setting: flow.builder_start)"
+    )
+
+
+def test_req073_the_kits_own_settings_pass_the_slot_schedule_check(tmp_path):
+    """REQ-073: brief #2508 answer 7, the `slot-schedule` FAIL of `doctor.py` goes away."""
+    sys.path.insert(0, str(ROOT / "scripts" / "agk"))
+    import doctor
+
+    flow = own_settings().get("flow", {})
+    (tmp_path / "agk.toml").write_text(
+        f'[flow]\nbuilder_start = "{flow.get("builder_start", "start")}"\nbuilder_slots = 2\n',
+        encoding="utf-8",
+    )
+
+    class NoReads:
+        repo = REPO
+
+        def get(self, name: str, path: str, not_found=None):
+            raise AssertionError(f"brief #2508: read {path} under builder_start start")
+
+    assert doctor.slot_schedule_result(tmp_path, NoReads()).status == "ok"
+
+
+@pytest.fixture
+def plan_proj(repo, tmp_path):
+    from test_session import REPO as PLAN_REPO
+    from test_session import Stub
+
+    repo.git("remote", "add", "origin", f"https://github.com/{PLAN_REPO}.git")
+    repo.write("config/reviewers.yaml", "version: 1\nverdict_authors: [boss, second]\n")
+    repo.write("config/protected-paths.txt", "config/\nscripts/agk/\n")
+    return repo, Stub(tmp_path)
+
+
+def test_req073_a_pending_assign_holds_no_brief_under_the_kits_own_builder_start(plan_proj):
+    """REQ-073: brief #2508 answer 5, with this repository's `builder_start`, a pending
+    `Assign:` line to a slot that no task runs still leaves its brief in the plan."""
+    from test_session import ISSUES, comment, issue, listing
+    from test_session_flow import brief
+    from test_session_plan import data, free
+
+    proj, stub = plan_proj
+    start = own_settings().get("flow", {}).get("builder_start", "start")
+    proj.write(
+        "agk.toml", f'[flow]\nbuilder_start = "{start}"\nbuilder_slots = 2\nplan_issue = 61\n'
+    )
+    board = {"number": 61, "title": "assignments", "body": "", "labels": [{"name": "agk-conductor"}]}
+    listing(stub, [issue(7, brief("src/f7.py")), board])
+    free(stub, 7)
+    stub.serve(f"{ISSUES}/61/comments", [comment(11, "boss", "Assign: s2 #7")])
+    found = data(proj, stub)
+    assert [s["brief"] for s in found["start"]] == [7], (
+        "brief #2508: a pending `Assign:` held the brief (setting: flow.builder_start)"
+    )
