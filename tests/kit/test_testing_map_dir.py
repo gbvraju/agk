@@ -62,7 +62,9 @@ def test_req062_the_map_is_the_inline_entries_then_each_file_by_name(tmp_path):
 @pytest.mark.parametrize("testing", ["", 'map_dir = "no/such/folder"\n'])
 def test_req062_no_key_or_no_folder_reads_the_inline_map_alone(tmp_path, testing):
     """REQ-062: answer 7 (absent: today; a folder not made yet: no file and no failure)."""
-    root = stub(tmp_path, testing + INLINE.split("\n", 1)[1], {f"{DIR}/a.toml": entry("app/b.py", "t")})
+    root = stub(
+        tmp_path, testing + INLINE.split("\n", 1)[1], {f"{DIR}/a.toml": entry("app/b.py", "t")}
+    )
     assert [e["code"] for e in impact.testing_table(root)["map"]] == ["app/a.py"]
 
 
@@ -79,7 +81,11 @@ def test_req062_a_bad_folder_is_refused_naming_the_setting(tmp_path, value):
 
 @pytest.mark.parametrize(
     "text",
-    ["[[map]\nsecret-like = 1\n", "other = 1\n" + entry("a", "b"), '[[map]]\ncode = "a"\nrun = []\n'],
+    [
+        "[[map]\nsecret-like = 1\n",
+        "other = 1\n" + entry("a", "b"),
+        '[[map]]\ncode = "a"\nrun = []\n',
+    ],
     ids=["unparsed", "another-key", "entry-key"],
 )
 def test_req062_a_bad_map_file_is_refused_naming_the_setting_never_its_text(tmp_path, text):
@@ -114,9 +120,7 @@ WHOLE = "tests/kit/test_w.py"
 def kit_toml(inline: list[tuple[str, str]], map_dir: bool = True) -> str:
     text = f'default_branch = "main"\n[testing]\nwhole_tests = ["{WHOLE}"]\n'
     text += f'map_dir = "{DIR}"\n' if map_dir else ""
-    return text + "".join(
-        f'[[testing.map]]\ncode = "{c}"\ntests = ["{t}"]\n' for c, t in inline
-    )
+    return text + "".join(f'[[testing.map]]\ncode = "{c}"\ntests = ["{t}"]\n' for c, t in inline)
 
 
 def kit(repo, map_dir: bool = True) -> None:
@@ -135,7 +139,10 @@ def kit(repo, map_dir: bool = True) -> None:
 def test_req062_a_new_inline_pair_in_the_kit_fails_naming_the_setting(repo):
     """REQ-062: answers 4 and 10 (a new entry, and a test joining an entry)."""
     kit(repo)
-    for inline in ([("scripts/agk/b.py", "tests/kit/test_b.py")], [("scripts/agk/a.py", "tests/kit/test_b.py")]):
+    for inline in (
+        [("scripts/agk/b.py", "tests/kit/test_b.py")],
+        [("scripts/agk/a.py", "tests/kit/test_b.py")],
+    ):
         repo.commit({"agk.toml": kit_toml([("scripts/agk/a.py", "tests/kit/test_a.py"), *inline])})
         proc = repo.run("check_kit_tests.py")
         assert proc.returncode == 1 and GROWS in proc.stdout, proc.stdout + proc.stderr
@@ -234,7 +241,9 @@ def test_req062_two_map_files_merge_cleanly_where_inline_entries_conflict(repo):
         repo.commit({f"{DIR}/brief-{name}.toml": entry(f"{name}.py", f"t_{name}.py")})
         clean[name] = repo.git("rev-parse", "HEAD").strip()
         repo.git("checkout", "-q", "-b", f"{name}-inline", "main")
-        repo.commit({"agk.toml": head + inline + '[[testing.map]]\ncode = "z.py"\ntests = ["t_z.py"]\n'})
+        repo.commit(
+            {"agk.toml": head + inline + '[[testing.map]]\ncode = "z.py"\ntests = ["t_z.py"]\n'}
+        )
 
     def merges(a: str, b: str) -> int:
         return subprocess.run(  # nosec B603 B607 - fixed argument list, no shell

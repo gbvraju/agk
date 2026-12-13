@@ -172,6 +172,24 @@ A change to `backend/orders/x.py` then selects only the tests under `tests/backe
 makes every back-end change run every back-end test, which is the full back-end suite on each pull request. The full suite
 still runs on each push to the default branch, which is once per merge wave, so a selection never replaces it (ADR-0492).
 
+### One map file per brief
+
+Where several builders add map entries at once, set `[testing] map_dir = "<folder>"` (a folder path inside the
+repository) and write each pull request's new entries, or the new tests of an existing script's entry, into their own
+file of that folder, for example `<folder>/brief-<n>.toml`:
+
+```toml
+[[map]]
+code = "backend/billing/**"
+tests = ["tests/backend/billing/**"]
+```
+
+Each `*.toml` file directly in the folder is read after the inline `[[testing.map]]` entries, in file-name order; a
+subfolder and any other file are not read, and a folder not made yet is read as empty. Two pull requests then write two
+new files and never conflict in `agk.toml`. A change of only map files selects only the tests they name. A bad folder
+or file is refused naming `testing.map_dir` (brief #2452, ADR-1012, amendment 320). The kit sets
+`map_dir = "tests/kit/testing-map"`, and there a new inline entry fails `check_kit_tests.py`.
+
 ## The plan
 
 ```

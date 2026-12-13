@@ -143,6 +143,9 @@ shared_indexes = ["kit/manifest.json", "agk.toml", "config/rule-budget.txt", "do
 # as `<script>.py`, closed over the scripts' own imports. A change of any of this needs an ADR (agk.toml is protected).
 [testing]
 map_source = "curated"
+# One small map file per brief (brief #2452, ADR-1012, amendment 320): a new entry, or a test that joins a script's entry,
+# goes into tests/kit/testing-map/brief-<n>.toml as [[map]] tables, never into the inline map below (check_kit_tests.py).
+map_dir = "tests/kit/testing-map"
 # merge_cleared.py runs these on the would-be merge after governance (brief #667, ADR-0320); the reference guide's whole-file
 # command test joins them because the guide is a shared index (brief #1873, ADR-0775)
 pre_merge_tests = ["tests/kit/test_rule_budget.py", "tests/kit_dev/test_intelligent_testing.py", "tests/kit_dev/test_kit_manifest.py",
