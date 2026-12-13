@@ -75,13 +75,14 @@ def test_fill_writes_the_path_inside_the_forms_quotes(spaced):
     assert shlex.split(bare)[-1] != path
 
 
-def test_every_role_form_passes_under_a_spaced_temp_folder(spaced):
+def test_every_role_form_passes_under_a_spaced_temp_folder(spaced, tmp_path, monkeypatch):
     """REQ-046: answer 3, each judged form not already a known mismatch passes its own guard."""
     found, held = [], []
     for role in rc.COMMANDING:
         for form in rc.judged(role):
             if not rc.expected(1, role.name, form.file, form.text):
-                out = rc.refusals(role, form, spaced[role.name])
+                # a local-only form in a local-mode project (brief #2508, ADR-1028)
+                out = rc.mode_refusals(role, form, spaced[role.name], tmp_path, monkeypatch)
                 (held if plain(role.name, form) else found).extend(out)
     assert not found, "; ".join(found)
     assert len(held) == len(PLAIN), "PLAIN: stale, the form now passes or is gone; remove it"

@@ -584,14 +584,21 @@ def kit_project(monkeypatch):
 LOCAL_ONLY = ("route.py --all", "evidence.py check")
 
 
+def mode_refusals(role: Role, form: Form, scratch: dict[str, str], tmp_path, monkeypatch):
+    """`refusals` at KIT, or for a LOCAL_ONLY form in a local-mode project, its settings undone
+    after the form so that the next form is judged at KIT again."""
+    if not any(k in form.text for k in LOCAL_ONLY):
+        return refusals(role, form, scratch)
+    with monkeypatch.context() as local:
+        root = make_project(tmp_path, 'execution = "local"\n')
+        activate(root, local)
+        return refusals(role, form, scratch, root)
+
+
 @pytest.mark.parametrize(("name", "form"), FORM_CASES)
 def test_every_role_form_is_allowed(name, form, scratch, tmp_path, monkeypatch):
     """REQ-071: answer 1, each command a role's files name passes that role's own guard."""
-    root = KIT
-    if any(k in form.text for k in LOCAL_ONLY):
-        root = make_project(tmp_path, 'execution = "local"\n')
-        activate(root, monkeypatch)
-    found = refusals(ROLES[name], form, scratch[name], root)
+    found = mode_refusals(ROLES[name], form, scratch[name], tmp_path, monkeypatch)
     if " " in tempfile.gettempdir() and plain(name, form):  # known, by its rule only (Q-2288-1)
         assert found and all("guard rule" in x for x in found), "PLAIN: stale"
         return
