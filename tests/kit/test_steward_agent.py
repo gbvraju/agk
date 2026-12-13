@@ -142,7 +142,13 @@ def test_req041_the_steward_names_a_dead_conductor_start_and_fires_nothing():
         "fire nothing",
     ):
         assert words in line, words
-    guide = " ".join((ROOT / "docs" / "guides" / "reference.md").read_text(encoding="utf-8").split())
-    for words in ("`restart: due`", "`restart: wait <m> min", "`restart: none (agk paused)`",
-                  "never on a time window of its own"):
+    guide = " ".join(
+        (ROOT / "docs" / "guides" / "reference.md").read_text(encoding="utf-8").split()
+    )
+    for words in (
+        "`restart: due`",
+        "`restart: wait <m> min",
+        "`restart: none (agk paused)`",
+        "never on a time window of its own",
+    ):
         assert words in guide, words

@@ -126,9 +126,9 @@ lease (exit 3, naming the setting), and keeps NAME in the git directory as this 
 a take by the holder of a lease whose time is less than `RENEW_EVERY` (240 s) old writes nothing
 and prints the lease's current end (brief #1554 answer 1, ADR-0654: no edit event per `watch`);
 `--release NAME` edits it to `Conductor: released <time> <name>` for the holder; `--show` prints
-`held by <name> until <time>` or `free`, and after `free` one `restart:` line (brief #2482, ADR-1024):
-`due`, `wait <m> min` while a conductor's `Started:` is younger than `START_GRACE` with no marker since,
-or `none (agk paused)`. `merge-queue` refuses to run (`held`, exit 3) while a
+`held by <name> until <time>` or `free`, and after `free` one `restart:` line (brief #2482,
+ADR-1024): `due`, `wait <m> min` while a conductor's `Started:` is younger than `START_GRACE` with
+no marker since, or `none (agk paused)`. `merge-queue` refuses to run (`held`, exit 3) while a
 name other than this checkout's holds a valid lease.
 
 Brief #776 build (c) (ADR-0402): `watch` ends within 5 minutes with no event with the line `tick`

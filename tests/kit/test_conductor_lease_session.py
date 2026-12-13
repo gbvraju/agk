@@ -406,14 +406,18 @@ def test_show_keeps_its_first_line_and_adds_the_restart_line_only_when_free(proj
     """REQ-041: answers 1 and 8: a free lease always prints a `restart:` line, a held one none;
     the first line is unchanged, the exit 0 and every call a GET."""
     fresh = held(3)
-    out = show(proj, stub, [started(9, 0, f"Started: conductor-long {ago(20)} by the launcher"), fresh])
+    out = show(
+        proj, stub, [started(9, 0, f"Started: conductor-long {ago(20)} by the launcher"), fresh]
+    )
     assert out.returncode == 0, out.stderr
     assert out.stdout.splitlines() == [f"lease: held by c1 until {until(fresh)}"]
     out = show(proj, stub, [comment(1, "boss", f"Started: conductor-long {ago(20)} x", ago(20))])
     assert out.returncode == 0, out.stderr
     lines = out.stdout.splitlines()
     assert lines[0] == "lease: free" and len(lines) == 2
-    assert re.fullmatch(r"restart: due \(start conductor-long \S+ took no lease in 20 min\)", lines[1])
+    assert re.fullmatch(
+        r"restart: due \(start conductor-long \S+ took no lease in 20 min\)", lines[1]
+    )
     assert all(c[0] == "GET" for c in stub.calls())
 
 
@@ -433,7 +437,12 @@ def test_the_role_file_takes_the_lease_before_it_reads_the_rules_in_every_mode()
     text = " ".join(
         (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8").split()
     )
-    first = "In every mode your first command is `python3 scripts/agk/conductor.py lease --take <name>`"
+    first = (
+        "In every mode your first command is `python3 scripts/agk/conductor.py lease --take <name>`"
+    )
     assert first in text
     assert text.index(first) < text.index("read `CLAUDE.md`, `constitution/principles.md`")
-    assert "Read `CLAUDE.md`, `constitution/principles.md` and `config/session-rules.md` first" not in text
+    assert (
+        "Read `CLAUDE.md`, `constitution/principles.md` and `config/session-rules.md` first"
+        not in text
+    )
