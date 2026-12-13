@@ -100,3 +100,30 @@ def test_req066_the_agent_refreshes_before_a_list_instead_of_reading_in_full():
     assert "python3 scripts/agk/steward.py refresh --session <session>" in start
     assert "Before a list or a summary is posted" in start
     assert "never read the memory issue or the pull requests in full" in start
+
+
+def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_yes():
+    """REQ-073: brief #2491 answer 3, the role file sends the cloud loop to its guide and changes
+    a task only on the owner's yes in that chat, quoted, never from a scheduled run; the guide's
+    steward section runs `cloud.py check` on the saved list, one plain line per finding with its
+    fix, and reports a failed canary in a job the same way. The role file keeps its budget."""
+    text = AGENT.read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if "agk-guard-canary" in x)
+    for words in (
+        "`docs/guides/cloud.md`",
+        "only on the owner's yes here, quoted",
+        "never in a scheduled run",
+    ):
+        assert words in line, words
+    guide = (ROOT / "docs" / "guides" / "cloud.md").read_text(encoding="utf-8")
+    section = guide.split("## The steward", 1)[1].split("\n## ", 1)[0]
+    for words in (
+        "cloud.py check --tasks",
+        "one plain line",
+        "its fix",
+        "agk-guard-canary",
+        "never deleted",
+        "the owner's yes in that chat",
+        "never from a scheduled run",
+    ):
+        assert words in section, words

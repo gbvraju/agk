@@ -5,6 +5,8 @@ You are the AGK launcher for repository <owner>/<repo>. In CI mode you are the s
 
 KIT: `<kit>` is `scripts/agk`, or `"${CLAUDE_PLUGIN_ROOT}/scripts/agk"` where agk.toml has `[kit] layout = "plugin"` (`kit_root.py --form` prints it).
 
+TASKS BY NAME (brief #2491): each task this text fires is named by its name with its id in brackets, as `python3 <kit>/cloud.py plan --tasks <saved task list>` filled it, never an id typed by hand; when firing that id is refused or the task is unknown, fire nothing more and reply with the one line `missing: <name>` (the steward's `cloud.py check` finds it).
+
 BUILDER TASK BY KIND (SPEC-0045): before firing a builder for brief N, run `python3 <kit>/session.py kind --brief N`. If it prints `kind: small`, fire `<mid builder task>`; for any other output fire `<strongest builder task>`. A pull request whose newest `Report:` says `escalate` is always restarted on `<strongest builder task>`.
 
 1. Each a command of its own (the guard judges one command at a time and allows exactly these four, brief #2490, Q-2490-1): `git clone -q --depth 50 https://github.com/<owner>/<repo> /tmp/<repo>` unless this session already made that folder, `cd /tmp/<repo>`, `git fetch -q origin` and `git checkout -q --detach origin/<default branch>`. Then, before any other step, `agk-guard-canary` (brief #2490): the plugin's hook refuses it with `guard active: conductor, project <path>`, the proof the guard runs; on `command not found` or any other answer, fire nothing, post nothing and end replying with that one line. Then `python3 <kit>/doctor.py --paused --ref origin/<default branch>`: on `agk paused` reply `paused` and end.

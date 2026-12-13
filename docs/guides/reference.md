@@ -642,6 +642,23 @@ other than `*.sample`, a `.git/commondir`, a non-empty `.git/info/attributes` or
 the hook refuses it with `guard active: <role>, project <path>`, and `command not found` means no guard runs, so the
 job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
 
+## The cloud loop's plan and check
+
+    python3 scripts/agk/cloud.py plan [--json] [--task NAME] [--tasks FILE]
+    python3 scripts/agk/cloud.py ids --tasks FILE
+    python3 scripts/agk/cloud.py check --tasks FILE
+
+`plan` prints, from `agk.toml` and `kit/templates/runtime/`, the three cloud environments (`AGK steward`, `AGK
+conductor`, `AGK builder`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
+workflow's pin and checksum, then `config/ci-tools.txt`) and the tasks bound to them; `--task NAME` prints one task's
+filled text, its first line a `Source:` line with the template's seal. The launcher names the tasks it fires by name;
+`ids` and `plan --tasks` take their ids from a saved task list. `plan` refuses `execution = "local"` naming
+`execution`, personal mode naming `personal.forge`, and a team-mode `config/reviewers.yaml` that still lists the
+installed placeholder naming the file. `check` reads the saved task list (no network call), judges only tasks whose text
+names this repository and prints `missing:`, `disabled:`, `no environment:`, `no role:`, `role:`, `stale:`, `old:` and
+`duplicate:` lines, then `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1); an unreadable list is exit 2 naming
+`--tasks`. It creates, changes, fires and deletes no task ([cloud.md](cloud.md), brief #2491, ADR-1026).
+
 ## Kit script imports
 
 Where an Approved spec or a brief says a new kit script uses the "standard library and `common.py` only", the words
