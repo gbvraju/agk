@@ -41,7 +41,8 @@ def project(tmp_path: Path, toml: str | None = ON, size: int = 400) -> Path:
 
 
 def run(root: Path, payload, kind: str | None = "build", script: Path = NUDGE, *args):
-    env = {k: v for k, v in os.environ.items() if k != "AGK_KIND"}
+    cloud = ("AGK_KIND", "CLAUDE_CODE_REMOTE", "AGK_AGENT", "AGK_PROJECT")  # brief #2490: a laptop
+    env = {k: v for k, v in os.environ.items() if k not in cloud}
     env.update(CLAUDE_PROJECT_DIR=str(root), HOME=str(root))
     if kind is not None:
         env["AGK_KIND"] = kind

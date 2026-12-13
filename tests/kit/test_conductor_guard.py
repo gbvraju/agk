@@ -1010,3 +1010,247 @@ def test_b_the_shadow_never_runs_the_check_with_a_body(ev):
     """REQ-046: brief #1566, the shadow reviewer still gets no evidence command."""
     command = f"python3 {EVIDENCE_SCRIPT} check --head {HEX} --body {scratch_body(ev)}"
     assert ev.decide(command, "--shadow") is not None
+
+
+# --- the cloud job's clone and update (brief #2490, Q-2490-1 A, ADR-1025) ------------------------
+
+
+def bash_payload(command: str, cwd: Path) -> dict:
+    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+
+
+def other_clone(base: Path, url: str, extra: str = "") -> Path:
+    """A folder with an origin remote of its own (invented data, no network); `extra` is added to
+    its git config."""
+    base.mkdir(parents=True)
+    (base / ".git" / "hooks").mkdir(parents=True)
+    (base / ".git" / "hooks" / "post-checkout.sample").write_text("#!/bin/sh\n", encoding="utf-8")
+    config = f'[remote "origin"]\n\turl = {url}\n{extra}'
+    (base / ".git" / "config").write_text(config, encoding="utf-8")
+    return base
+
+
+def outside(tmp_path: Path, name: str) -> Path:
+    """A folder beside the project (`tmp_path`), not inside it."""
+    return tmp_path.parent / f"{tmp_path.name}-{name}" / "r"
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "git clone https://github.com/o/r {dest}",
+        "git clone -q https://github.com/o/r.git {dest}",
+        "git clone -q --depth 50 https://github.com/o/r {dest}",
+    ],
+)
+def test_req073_the_cloud_job_may_clone_this_repository(project, tmp_path, form):
+    """REQ-073: Q-2490-1 A (a `git clone` of this repository into a new folder)."""
+    dest = tmp_path.parent / f"{tmp_path.name}-fresh" / "r"  # outside the project (tmp_path)
+    proc = run_hook(bash_payload(form.format(dest=dest), project), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+
+
+def test_req073_the_cloud_job_may_fetch_quietly(project):
+    """REQ-073: Q-2490-1 A (`git fetch -q origin`)."""
+    proc = run_hook(bash_payload("git fetch -q origin", project), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+
+
+def test_req073_the_cloud_job_may_check_out_the_default_branch(project, tmp_path):
+    """REQ-073: Q-2490-1 A (`git checkout -q --detach origin/<default branch>` in a clone of this
+    repository, the default branch the project's `default_branch`, `main` when unset)."""
+    fresh = other_clone(outside(tmp_path, "fresh"), "https://github.com/o/r")
+    proc = run_hook(bash_payload("git checkout -q --detach origin/main", fresh), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+    (project / "agk.toml").write_text('default_branch = "trunk"\n', encoding="utf-8")
+    proc = run_hook(bash_payload("git checkout -q --detach origin/trunk", fresh), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+    proc = run_hook(bash_payload("git checkout -q --detach origin/main", fresh), project)
+    assert MARK in denial(proc.stdout)["permissionDecisionReason"]
+
+
+def test_req073_the_cloud_job_may_cd_into_a_checkout_of_this_repository(project, tmp_path):
+    """REQ-073: Q-2490-1 A (`cd` into that checkout, a clone of its origin outside the project)."""
+    fresh = other_clone(outside(tmp_path, "fresh"), "git@github.com:o/r.git")
+    proc = run_hook(bash_payload(f"cd {fresh}", tmp_path), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "git clone https://github.com/o/other {new}",  # another repository
+        "git clone https://example.com/o/r {new}",  # another host
+        "git clone https://github.com/o/r {project}",  # an existing folder
+        "git clone https://github.com/o/r {project}/sub",  # inside the project
+        "git clone https://github.com/o/r fresh",  # a relative folder
+        "git clone https://github.com/o/r",  # no folder
+        "git clone --depth=50 https://github.com/o/r {new}",
+        "git clone --depth 50 -q https://github.com/o/r {new}",  # another order
+        "git clone -q --branch x https://github.com/o/r {new}",
+        "git clone -c core.hooksPath=/x https://github.com/o/r {new}",
+        "git clone --template=/x https://github.com/o/r {new}",
+        "git clone --upload-pack=x https://github.com/o/r {new}",
+        "git clone https://github.com/o/r {new} && echo x",
+        "git -C {project} pull -q",
+        "git pull -q",
+        "git fetch -q origin main",
+        "git fetch -q --all",
+        "git checkout -q --detach origin/other",
+        "git checkout --detach origin/main",
+        "git checkout -q origin/main",
+        "git checkout -q --detach origin/main -- x",
+        "git checkout -q -b x origin/main",
+        "git switch -q --detach origin/main",
+        "git -C {project} checkout -q --detach origin/main",
+        "cd {other}",
+        "cd {new}",
+        "cd fresh",
+        "cd {project} extra",
+        "cd",
+    ],
+)
+def test_req073_other_clone_checkout_and_cd_forms_stay_refused(project, tmp_path, form):
+    """REQ-073: Q-2490-1 A (exactly the four commands, for this repository, nothing more)."""
+    other = other_clone(tmp_path / "other", "https://github.com/o/other")
+    command = form.format(new=tmp_path / "new", project=project, other=other)
+    proc = run_hook(bash_payload(command, project), project)
+    found = denial(proc.stdout)
+    assert found is not None and MARK in found["permissionDecisionReason"], command
+
+
+def test_req073_a_checkout_in_a_clone_of_another_repository_is_refused(project, tmp_path):
+    """REQ-073: Q-2490-1 A (the checkout of this repository's default branch only)."""
+    other = other_clone(tmp_path / "other", "https://github.com/o/other")
+    proc = run_hook(bash_payload("git checkout -q --detach origin/main", other), project)
+    assert MARK in denial(proc.stdout)["permissionDecisionReason"]
+
+
+def refused_checkout_and_cd(project: Path, folder: Path) -> None:
+    for command, cwd in (
+        ("git checkout -q --detach origin/main", folder),
+        (f"cd {folder}", project),
+    ):
+        found = denial(run_hook(bash_payload(command, cwd), project).stdout)
+        assert found is not None and MARK in found["permissionDecisionReason"], command
+
+
+def test_req073_a_clone_with_a_hook_of_its_own_is_refused(project, tmp_path):
+    """REQ-073: verdict on 97514f44 item 1 (a `.git/hooks` file not ending `.sample` would run
+    on the checkout with the conductor's environment)."""
+    fresh = other_clone(outside(tmp_path, "hooked"), "https://github.com/o/r")
+    (fresh / ".git" / "hooks" / "post-checkout").write_text("#!/bin/sh\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "[core]\n\thooksPath = /tmp/elsewhere\n",
+        "[CORE]\n\tHOOKSPATH=/tmp/elsewhere\n",
+        "[core] hookspath = /tmp/elsewhere\n",
+    ],
+)
+def test_req073_a_clone_whose_config_sets_core_hookspath_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 97514f44 item 1 (`core.hooksPath`, in any case or layout)."""
+    fresh = other_clone(outside(tmp_path, "hookspath"), "https://github.com/o/r", extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "[core]\n\tfsmonitor = /tmp/monitor.sh\n",
+        "[core]\n\tfsMonitor\n",
+        '[include]\n\tpath = /tmp/more.config\n',
+    ],
+)
+def test_req073_a_clone_whose_config_sets_core_fsmonitor_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 97514f44 item 1 (`core.fsmonitor`, or an include that could set it)."""
+    fresh = other_clone(outside(tmp_path, "fsmonitor"), "https://github.com/o/r", extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+CLONE_CONFIG = (
+    "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n"
+    "\tlogallrefupdates = true\n"
+    '[remote "origin"]\n\turl = https://github.com/o/r\n'
+    "\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    '[branch "{branch}"]\n\tremote = origin\n\tmerge = refs/heads/{branch}\n'
+)
+
+
+def clone_as_git_writes_it(base: Path, branch: str = "main") -> Path:
+    """A folder whose `.git` holds what `git clone` writes (git 2.43: the config, the `.sample`
+    hooks and `info/exclude`), invented data only."""
+    fresh = other_clone(base, "https://github.com/o/r")
+    (fresh / ".git" / "config").write_text(CLONE_CONFIG.format(branch=branch), encoding="utf-8")
+    (fresh / ".git" / "info").mkdir()
+    (fresh / ".git" / "info" / "exclude").write_text("# git ls-files --others\n", encoding="utf-8")
+    return fresh
+
+
+def test_req073_the_config_git_clone_writes_is_accepted(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (the allow-list accepts the config `git clone` writes,
+    with an empty `.git/info/attributes` too)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "cloned"))
+    for command, cwd in (
+        ("git checkout -q --detach origin/main", fresh),
+        (f"cd {fresh}", project),
+    ):
+        proc = run_hook(bash_payload(command, cwd), project)
+        assert proc.returncode == 0 and denial(proc.stdout) is None, command
+    (fresh / ".git" / "info" / "attributes").write_text("", encoding="utf-8")
+    proc = run_hook(bash_payload(f"cd {fresh}", project), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '[filter "x"]\n\tsmudge = /tmp/run.sh\n',
+        '[filter "x"]\n\tprocess = /tmp/run.sh\n',
+        '[remote "origin"]\n\tuploadpack = /tmp/run.sh\n',
+        '[url "https://example.com/"]\n\tinsteadOf = https://github.com/\n',
+        "[core]\n\tsshCommand = /tmp/run.sh\n",
+        '[branch "other"]\n\tremote = origin\n',
+        "[gc]\n",
+        "[core.x]\n",
+        "[core]\n\tbare = false \\\n\tsshCommand = /tmp/run.sh\n",
+        "\tbare\n[core]\n",
+    ],
+)
+def test_req073_a_clone_config_key_outside_the_allow_list_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 484673a8 item 1 (a filter, an `uploadpack`, an `insteadOf`, a
+    `core.sshCommand`, any other key or section, or a line the reading does not parse)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "keyed"))
+    with open(fresh / ".git" / "config", "a", encoding="utf-8") as fh:
+        fh.write(extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_a_clone_with_a_filter_and_an_attributes_file_is_refused(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (a `filter` smudge named by `.git/info/attributes`
+    runs on the checkout; the attributes file alone is refused too)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "filtered"))
+    (fresh / ".git" / "info" / "attributes").write_text("* filter=x\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+    with open(fresh / ".git" / "config", "a", encoding="utf-8") as fh:
+        fh.write('[filter "x"]\n\tsmudge = /tmp/run.sh\n')
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_a_clone_with_a_commondir_file_is_refused(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (git reads `.git/commondir` and then another
+    folder's config, which the allow-list would not see)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "common"))
+    (fresh / ".git" / "commondir").write_text("../../elsewhere\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_the_project_folder_and_folders_inside_it_are_refused(project, tmp_path):
+    """REQ-073: verdict on 97514f44 item 2 (Q-2490-1 A names only the job's new checkout; a
+    checkout in the project would detach the conductor's own checkout)."""
+    inner = other_clone(project / "nested" / "r", "https://github.com/o/r")
+    for folder in (project, inner, project / "docs"):
+        refused_checkout_and_cd(project, folder)

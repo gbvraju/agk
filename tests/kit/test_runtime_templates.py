@@ -312,3 +312,52 @@ def test_1879_a_final_only_fix_list_is_no_event_in_the_builder_and_conductor_tex
     merge = next(ln for ln in role.splitlines() if ln.startswith("The guarded merge"))
     assert "`Verdict: cleared <sha>` with the full 40-character head (with its ADR" in merge
     assert "SPEC-0021 rule 3a" in merge
+
+
+# Brief #2490 (ADR-1025; REQ-073): every role job proves its guard with one canary call.
+CANARY_ROLES = {"conductor.txt": "conductor", "launcher.txt": "conductor", "builder.txt": "builder"}
+CLONES = {"conductor.txt": "Clone", "launcher.txt": "git clone", "builder.txt": "clone it"}
+
+
+def test_2490_a_each_template_runs_the_canary_right_after_the_clone():
+    """REQ-073: brief #2490 answers 4 and 9 (the canary comes before every other step but the
+    clone, so no template starts a role job that is not proven guarded)."""
+    for name, role in CANARY_ROLES.items():
+        body = text(name)
+        canary = body.find("`agk-guard-canary`")
+        clone_at = body.find(CLONES[name])
+        assert canary > clone_at >= 0, name
+        after = [body.find(w, clone_at) for w in ("python3 ", "/agk:", "gh api")]
+        first_command = min(i for i in after if i >= 0)
+        assert canary < first_command, name
+        assert f"`guard active: {role}, project <path>`" in body, name
+        assert "command not found" in body, name
+
+
+def test_2490_b_a_job_with_no_guard_posts_nothing_and_ends():
+    """REQ-073: brief #2490 answer 4 (the conductor's step 4 is the canary; a laptop keeps the
+    by-hand check of the guide)."""
+    conductor = text("conductor.txt")
+    step4 = next(ln for ln in conductor.splitlines() if ln.startswith("4. "))
+    assert "agk-guard-canary" in step4 and "post nothing and end" in step4
+    assert "getting-started.md" in step4 and "laptop" in step4
+    for name in TEXTS:
+        paras = [p for p in text(name).split("\n") if "agk-guard-canary" in p]
+        assert any("nothing" in p and "end" in p for p in paras), name
+
+
+UPDATE_FORMS = ("git clone -q ", "cd ", "git fetch -q origin", "git checkout -q --detach origin/")
+
+
+def test_2490_c_the_clone_and_update_are_the_guards_four_commands_each_alone():
+    """REQ-073: Q-2490-1 A (the conductor's guard allows exactly the clone, `cd`, fetch and
+    checkout of this repository's default branch, each a command of its own: a compound line, a
+    `pull` or a `git -C` form is refused, so the templates run none)."""
+    for name in ("conductor.txt", "launcher.txt"):
+        spans = text(name).split("`")[1::2]
+        for form in UPDATE_FORMS:
+            assert any(s.startswith(form) for s in spans), (name, form)
+        for span in spans:
+            if span.startswith(("git ", "cd ")):
+                assert not any(op in span for op in ("&&", "||", ";", "|", "2>")), (name, span)
+                assert " pull" not in span and "git -C" not in span, (name, span)

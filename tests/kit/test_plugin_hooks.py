@@ -61,8 +61,15 @@ def project(base: Path, layout: str, plugin: Path | None = None) -> Path:
     return root
 
 
-def hook(script: Path, root: Path, payload: dict, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root)}
+CLOUD_VARS = ("CLAUDE_CODE_REMOTE", "AGK_AGENT", "AGK_PROJECT")  # brief #2490: set per test only
+
+
+def hook(
+    script: Path, root: Path, payload: dict, *args: str, env: dict | None = None
+) -> subprocess.CompletedProcess:
+    base = {k: v for k, v in os.environ.items() if k not in CLOUD_VARS}
+    env = {**base, "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root), **(env or {})}
+    env = {k: v for k, v in env.items() if v is not None}
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, str(script), *args],
         input=json.dumps(payload),
@@ -91,8 +98,10 @@ def reason(proc: subprocess.CompletedProcess) -> str | None:
     return out["permissionDecisionReason"]
 
 
-def plugin_pre(plugin: Path, root: Path, payload: dict) -> subprocess.CompletedProcess:
-    return hook(plugin / ".claude" / "hooks" / "plugin_hooks.py", root, payload, "pre")
+def plugin_pre(
+    plugin: Path, root: Path, payload: dict, env: dict | None = None
+) -> subprocess.CompletedProcess:
+    return hook(plugin / ".claude" / "hooks" / "plugin_hooks.py", root, payload, "pre", env=env)
 
 
 # --- the registration (rule 4) -------------------------------------------------------------------
@@ -503,4 +512,265 @@ def test_req078_an_unreadable_agk_toml_fails_closed(tmp_path, plugin):
     root = project(tmp_path, "clean")
     (root / "agk.toml").write_text("[kit\nlayout = ", encoding="utf-8")
     line = reason(plugin_pre(plugin, root, pre(root, "Bash", None, command="git status")))
+    assert line and line.startswith("plugin hooks: cannot-judge")
+
+
+# --- a cloud session's role and project (brief #2490, ADR-1025; REQ-073) -------------------------
+
+CANARY = "agk-guard-canary"
+GUARDED = ("architect", "architect-review", "conductor", "shadow", "steward")
+CLOUD = {"CLAUDE_CODE_REMOTE": "true", "CLAUDE_PROJECT_DIR": None}
+
+
+def clone(base: Path, name: str, toml: str = 'version = "0.1.0"\n') -> Path:
+    """A git clone of invented data holding `agk.toml` (no remote, no network)."""
+    root = base / name
+    root.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)  # nosec B603 B607 - fixed list
+    (root / "agk.toml").write_text(toml, encoding="utf-8")
+    return root
+
+
+def workspace(base: Path, *names: str) -> Path:
+    """A cloud workspace: a folder that is no git repository, holding clones."""
+    space = base / "workspace"
+    space.mkdir()
+    for name in names:
+        clone(space, name)
+    return space
+
+
+def allowed(proc: subprocess.CompletedProcess) -> bool:
+    """Allowed, and not a crash that a blank output would hide."""
+    return proc.returncode == 0 and reason(proc) is None
+
+
+def bash(root: Path, command: str, agent: str | None = None) -> dict:
+    return pre(root, "Bash", agent, command=command)
+
+
+def test_req073_the_role_comes_from_agk_agent_when_the_session_has_no_agent_type(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 1 (a cloud main session has no agent type)."""
+    root = project(tmp_path, "clean")
+    line = reason(plugin_pre(plugin, root, bash(root, PUSH), {"AGK_AGENT": "conductor"}))
+    assert line and line.startswith("conductor guard")
+    assert allowed(plugin_pre(plugin, root, bash(root, PUSH)))  # unset: today's behaviour
+
+
+@pytest.mark.parametrize("role", [*GUARDED, "builder"])
+def test_req073_the_canary_names_each_role_from_agk_agent(tmp_path, plugin, role):
+    """REQ-073: brief #2490 answer 4 (refused naming the role and the project, for every role)."""
+    root = project(tmp_path, "clean")
+    line = reason(plugin_pre(plugin, root, bash(root, CANARY), {"AGK_AGENT": role}))
+    assert line == f"guard active: {role}, project {root}"
+
+
+def test_req073_the_canary_with_no_role_and_in_a_compound_line(tmp_path, plugin):
+    """REQ-073: brief #2490 answers 4 and 8 (no role names `none`; a compound line is refused)."""
+    root = project(tmp_path, "clean")
+    assert reason(plugin_pre(plugin, root, bash(root, CANARY))) == (
+        f"guard active: none, project {root}"
+    )
+    line = reason(plugin_pre(plugin, root, bash(root, f"cd /tmp && {CANARY}")))
+    assert line == f"guard active: none, project {root}"
+    space = tmp_path / "empty"
+    space.mkdir()
+    line = reason(plugin_pre(plugin, space, bash(space, CANARY), {"CLAUDE_PROJECT_DIR": None}))
+    assert line == "guard active: none, project none"  # every session, even outside a project
+
+
+def test_req073_the_canary_names_a_role_from_the_agent_type(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 4 (a laptop's `--agent` names the role as today)."""
+    root = project(tmp_path, "clean")
+    line = reason(plugin_pre(plugin, root, bash(root, CANARY, "agk:conductor")))
+    assert line == f"guard active: conductor, project {root}"
+
+
+@pytest.mark.parametrize("value", ["other", "agk:conductor", "Conductor"])
+def test_req073_an_unknown_agk_agent_refuses_every_call_naming_the_setting(tmp_path, plugin, value):
+    """REQ-073: brief #2490 answer 6 (the setting is named, never the value)."""
+    root = project(tmp_path, "clean")
+    (root / "notes.md").write_text("invented\n", encoding="utf-8")
+    payload = pre(root, "Read", file_path=str(root / "notes.md"))
+    line = reason(plugin_pre(plugin, root, payload, {"AGK_AGENT": value}))
+    assert line and "(setting: AGK_AGENT)" in line and value not in line
+
+
+def test_req073_a_builder_from_agk_agent_runs_no_role_guard(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 6 (`builder`: the data and relay guards only, as today)."""
+    root = project(tmp_path, "clean")
+    proc = plugin_pre(plugin, root, bash(root, PUSH), {"AGK_AGENT": "builder"})
+    assert allowed(proc)
+    force = bash(root, "git push --force origin HEAD")
+    assert "git history" in reason(plugin_pre(plugin, root, force, {"AGK_AGENT": "builder"}))
+    (root / ".env").write_text("invented\n", encoding="utf-8")
+    payload = pre(root, "Read", file_path=str(root / ".env"))
+    line = reason(plugin_pre(plugin, root, payload, {"AGK_AGENT": "builder"}))
+    assert line and line.startswith("data guard: secret-file")
+
+
+def test_req073_a_mismatch_runs_both_guards_and_names_both_roles(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 1 and Q-B37-1 (each refusal stands; never weaker than either)."""
+    root = project(tmp_path, "clean")
+    payload = bash(root, "echo agk-guard-probe", "agk:steward")
+    assert allowed(plugin_pre(plugin, root, payload))  # the steward alone allows it
+    env = {**CLOUD, "CLAUDE_PROJECT_DIR": str(root), "AGK_AGENT": "conductor"}
+    line = reason(plugin_pre(plugin, root, payload, env))
+    assert line and line.startswith("conductor guard")
+    assert "agent steward" in line and "AGK_AGENT conductor" in line
+    line = reason(plugin_pre(plugin, root, bash(root, CANARY, "agk:steward"), env))
+    assert line == f"guard active: steward and conductor, project {root}"
+
+
+def test_req073_on_a_laptop_a_subagent_keeps_todays_guard(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 7 (laptop unchanged: an agent type decides there alone)."""
+    root = project(tmp_path, "clean")
+    payload = bash(root, "echo agk-guard-probe", "agk:reader")
+    assert allowed(plugin_pre(plugin, root, payload, {"AGK_AGENT": "conductor"}))
+    env = {**CLOUD, "CLAUDE_PROJECT_DIR": str(root), "AGK_AGENT": "conductor"}
+    line = reason(plugin_pre(plugin, root, payload, env))  # the cloud: the role still holds
+    assert line and line.startswith("conductor guard")
+
+
+def test_req073_the_one_agk_clone_of_a_workspace_is_the_project(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 2 (a workspace folder of clones; the guards see the clone)."""
+    space = workspace(tmp_path, "kit")
+    (space / "notes").mkdir()  # a folder that is no clone is not counted
+    env = {**CLOUD, "AGK_AGENT": "conductor"}
+    line = reason(plugin_pre(plugin, space, bash(space, CANARY), env))
+    assert line == f"guard active: conductor, project {space / 'kit'}"
+    line = reason(plugin_pre(plugin, space, bash(space, PUSH), env))
+    assert line and line.startswith("conductor guard")
+
+
+@pytest.mark.parametrize("names", [("kit", "portal"), ()])
+@pytest.mark.parametrize("role", ["steward", "builder"])
+def test_req073_a_workspace_with_no_single_project_refuses_a_role(tmp_path, plugin, names, role):
+    """REQ-073: brief #2490 answers 2, 6 and 8 (two clones or none: any role of `AGK_AGENT`, the
+    builder too, is refused naming `AGK_PROJECT`; with no role the call goes on, as a session
+    outside a project today)."""
+    space = workspace(tmp_path, *names)
+    (space / ".env").write_text("invented\n", encoding="utf-8")
+    payload = pre(space, "Read", file_path=str(space / ".env"))
+    line = reason(plugin_pre(plugin, space, payload, {**CLOUD, "AGK_AGENT": role}))
+    assert line and "(setting: AGK_PROJECT)" in line and str(space) not in line
+    assert allowed(plugin_pre(plugin, space, payload, CLOUD))
+
+
+@pytest.mark.parametrize("role", ["conductor", "builder"])
+def test_req073_in_the_cloud_a_role_outside_an_agk_project_is_refused(tmp_path, plugin, role):
+    """REQ-073: brief #2490 answers 2 and 8 (in the cloud a role whose folder is a clone with no
+    `agk.toml` would lose its data and relay guards: refused naming `AGK_PROJECT`; no role, or a
+    laptop, as today)."""
+    other = clone(tmp_path, "other")
+    (other / "agk.toml").unlink()
+    payload = bash(other, "git status")
+    line = reason(plugin_pre(plugin, other, payload, {**CLOUD, "AGK_AGENT": role}))
+    assert line and "(setting: AGK_PROJECT)" in line and str(other) not in line
+    assert allowed(plugin_pre(plugin, other, payload, CLOUD))
+    laptop = {"CLAUDE_PROJECT_DIR": None, "AGK_AGENT": "builder"}
+    assert allowed(plugin_pre(plugin, other, payload, laptop))
+
+
+def test_req073_on_a_laptop_a_folder_outside_a_project_keeps_todays_steward(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 7 (no workspace search on a laptop: plain claude in an empty
+    folder still opens the plugin's steward, SPEC-0066 rule 4)."""
+    space = workspace(tmp_path, "kit", "portal")
+    payload = pre(space, "Read", file_path=str(space / "kit" / "agk.toml"))
+    env = {"CLAUDE_PROJECT_DIR": None}
+    assert allowed(plugin_pre(plugin, space, {**payload, "agent_type": "agk:steward"}, env))
+
+
+def test_req073_agk_project_names_the_project_even_from_another_clone(tmp_path, plugin):
+    """REQ-073: brief #2490 answers 2 and 8 (two clones: `AGK_PROJECT` picks one; a session that
+    moves into the other clone is still judged against it)."""
+    space = workspace(tmp_path, "kit", "portal")
+    env = {**CLOUD, "AGK_AGENT": "conductor", "AGK_PROJECT": str(space / "kit")}
+    for cwd in (space, space / "portal"):
+        line = reason(plugin_pre(plugin, cwd, bash(cwd, CANARY), env))
+        assert line == f"guard active: conductor, project {space / 'kit'}"
+
+
+@pytest.mark.parametrize("kind", ["missing", "no-toml", "no-git"])
+def test_req073_an_agk_project_that_is_no_agk_clone_is_refused(tmp_path, plugin, kind):
+    """REQ-073: brief #2490 answer 6 (`AGK_PROJECT` names the setting, never the path)."""
+    space = workspace(tmp_path, "kit")
+    target = space / "elsewhere"
+    if kind == "no-toml":
+        target = clone(space, "elsewhere")
+        (target / "agk.toml").unlink()
+    elif kind == "no-git":
+        target.mkdir()
+        (target / "agk.toml").write_text('version = "0.1.0"\n', encoding="utf-8")
+    env = {**CLOUD, "AGK_PROJECT": str(target)}
+    line = reason(plugin_pre(plugin, space, bash(space, "git status"), env))
+    assert line and "(setting: AGK_PROJECT)" in line and str(target) not in line
+
+
+def test_req073_in_the_cloud_an_installed_project_runs_every_guard_from_the_plugin(
+    tmp_path, plugin
+):
+    """REQ-073: brief #2490 answer 3 (the cloud loads no project settings, so the plugin's data
+    guard, floor and role guard run for an installed project too; elsewhere as today)."""
+    root = project(tmp_path, "installed", plugin)
+    (root / ".env").write_text("invented\n", encoding="utf-8")
+    read = pre(root, "Read", file_path=str(root / ".env"))
+    cloud = {"CLAUDE_CODE_REMOTE": "true"}
+    for value in (None, "false", "1"):
+        assert allowed(plugin_pre(plugin, root, read, {"CLAUDE_CODE_REMOTE": value}))
+    line = reason(plugin_pre(plugin, root, read, cloud))
+    assert line and line.startswith("data guard: secret-file")
+    force = bash(root, "git push --force origin HEAD")
+    assert allowed(plugin_pre(plugin, root, force))  # its own settings hold it there
+    assert "git history" in reason(plugin_pre(plugin, root, force, cloud))
+    line = reason(plugin_pre(plugin, root, bash(root, PUSH, "conductor"), cloud))
+    assert line and line.startswith("conductor guard")  # the project's agent file loads no hook
+
+
+def load_hooks(plugin: Path):
+    spec = importlib.util.spec_from_file_location(
+        "plugin_hooks_cloud", plugin / ".claude" / "hooks" / "plugin_hooks.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_req073_in_the_cloud_the_relay_guard_and_stop_check_run_from_the_plugin(
+    tmp_path, plugin, monkeypatch
+):
+    """REQ-073: brief #2490 answer 3 (each project-registered guard runs from the plugin)."""
+    hooks = load_hooks(plugin)
+    root = project(tmp_path, "installed", plugin)
+    for name in CLOUD_VARS:
+        monkeypatch.delenv(name, raising=False)
+    payload = bash(root, "git status")
+    assert hooks.plan("pre", payload, root) == []
+    assert hooks.plan("stop", {}, root) == []
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    assert hooks.plan("pre", payload, root) == [("data_guard.py",), ("relay_guard.py",)]
+    assert hooks.plan("stop", {}, root) == [("stop_check.py",)]
+    none = tmp_path / "plain"
+    none.mkdir()
+    assert hooks.plan("pre", payload, none) == []  # not an agk project: nothing added
+
+
+@pytest.mark.parametrize(
+    "toml", ['[kit]\nlayout = "plugin"\n', 'version = "0.1.0"\n', '[personal]\nforge = "files"\n']
+)
+def test_req073_a_cloud_role_is_guarded_in_every_layout_and_in_personal_mode(
+    tmp_path, plugin, toml
+):
+    """REQ-073: brief #2490 answer 6 (clean, installed and `[personal] forge = "files"` alike)."""
+    root = clone(tmp_path, "proj", toml)
+    env = {**CLOUD, "AGK_AGENT": "conductor"}
+    line = reason(plugin_pre(plugin, root, bash(root, PUSH), env))
+    assert line and line.startswith("conductor guard")
+
+
+def test_req073_an_unreadable_agk_toml_of_the_found_project_fails_closed(tmp_path, plugin):
+    """REQ-073: brief #2490 answer 6 (denied as today, with the fixed line)."""
+    space = workspace(tmp_path, "kit")
+    (space / "kit" / "agk.toml").write_text("[kit\nlayout = ", encoding="utf-8")
+    line = reason(plugin_pre(plugin, space, bash(space, "git status"), CLOUD))
     assert line and line.startswith("plugin hooks: cannot-judge")
