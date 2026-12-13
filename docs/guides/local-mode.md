@@ -547,12 +547,6 @@ each open pull request whose head never ran, so its checks run.
 
 ## A kit's own repository goes private
 
-The kit's own repository went back to hosted mode on brief #2508 (ADR-1028): it stayed public, and its loop runs in
-cloud sessions, which keep no local record and need `python3 scripts/agk/cloud.py plan`, refused in local mode naming
-`execution`. CI's `proof` and `governance` are its gate again, and its builders start by name (`builder_start = "start"`).
-After that merge, `python3 scripts/agk/local_mode.py leave` (a dry run) shows nothing to enable. The rest of this section
-is the way back to local mode, should the repository go private.
-
 The kit's own repository set `execution = "local"` in `agk.toml` (brief #1471, ADR-0626), so it could be made private
 without paying for Actions minutes and without dropping a check: the builder runs every gate on its head with
 `python3 scripts/agk/prepush.py --record` (lint, governance, the secret scan, the selected tests and proof), the conductor
@@ -578,3 +572,9 @@ The switch-over is the owner's, in this order. Each step is printed for the owne
 
 `python3 scripts/agk/doctor.py` warns with `local-mode-switch` until steps 2 and 3 are done: a workflow still active, no
 open record issue, or the ruleset still requiring a check of `required_checks`. It names the setting, never a value.
+
+The kit's own repository went back to hosted mode on brief #2508 (ADR-1028): it stayed public, and its loop runs in
+cloud sessions, which keep no local record and need `python3 scripts/agk/cloud.py plan`, refused in local mode naming
+`execution`. CI's `proof` and `governance` are its gate again, and its builders start by name (`builder_start = "start"`).
+After that merge, `python3 scripts/agk/local_mode.py leave` (a dry run) shows nothing to enable. The steps above stay as
+the way back to local mode, should the repository go private.

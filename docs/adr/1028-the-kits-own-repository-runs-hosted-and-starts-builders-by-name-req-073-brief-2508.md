@@ -6,7 +6,7 @@
 - Related: ADR-0626, ADR-0402, ADR-0237, ADR-1026, brief #1471, brief #776, brief #2491, brief #2508, SPEC-0064 rule 13, SPEC-0034 rule 1, plan #661
 - Requirements: REQ-073
 
-Protected classes: `agk.toml`, `docs/`, `tests/kit/`
+Protected classes: `agk.toml`, `docs/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 
@@ -32,6 +32,11 @@ that a cloud container does not keep. The repository is still public, all nine w
 4. **The class stays closed.** `tests/kit/test_cloud_plan.py` reads this repository's own `agk.toml` and asserts that
    `cloud.py plan` does not refuse it, that `builder_start` is not `assign`, that the slot-schedule check passes with no
    read, and that a pending `Assign:` line leaves its brief in the plan; each message names brief #2508.
+5. **The tests that pinned the old values follow.** The tests that read this repository's `execution` or
+   `builder_start` (`test_kit_repo_local_mode.py`, `test_merger_lapse.py`, `test_plan_holders.py`,
+   `tests/kit_dev/test_local_permissions.py`) assert the new values, and `test_role_commands.py` judges the forms a role
+   runs in local mode only (`route.py --all`, `evidence.py check`) in a local-mode project, as its own test of the
+   execution setting already does; no guard changes.
 
 ## Consequences
 
