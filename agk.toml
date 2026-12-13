@@ -1633,7 +1633,16 @@ code = "kit/templates/runtime/conductor.txt"
 tests = ["tests/kit/test_runtime_templates.py"]
 [[testing.map]]
 code = "kit/templates/runtime/launcher.txt"
-tests = ["tests/kit/test_runtime_templates.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
+[[testing.map]]
+code = "kit/templates/runtime/README.md"
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
+[[testing.map]]
+code = "scripts/agk/cloud.py"
+tests = ["tests/kit/test_cloud_plan.py", "tests/kit_dev/test_kit_manifest.py"]
+[[testing.map]]
+code = "docs/guides/cloud.md"
+tests = ["tests/kit/test_cloud_plan.py", "tests/kit/test_steward_agent.py"]
 [[testing.map]]
 code = "scripts/agk/steward_outbound.py"
 tests = ["tests/kit/test_steward_outbound_guard.py", "tests/kit_dev/test_kit_manifest.py"]

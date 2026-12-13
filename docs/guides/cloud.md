@@ -1,0 +1,91 @@
+<!--
+SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+-->
+# Running AGK in the cloud, from a phone
+
+The loop of a project in hosted mode can run with no machine of its own: three cloud environments, five scheduled tasks
+and the steward's chat. One command prints how it is wired and one command checks it (brief #2491, ADR-1026). The
+clean (plugin) layout and the installed layout are wired the same way; the AGK plugin is enabled on every task.
+
+## The plan
+
+    python3 scripts/agk/cloud.py plan [--json] [--task NAME] [--tasks FILE]
+
+From `agk.toml` and the runtime templates (`kit/templates/runtime/`) it prints:
+
+- **Three environments**, `AGK steward`, `AGK conductor` and `AGK builder`, each with `AGK_AGENT=<role>` (the role
+  the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>` `(verify: the folder a cloud session clones
+  the repository into, Q-2491-3)`.
+- **One setup script** for the three: gitleaks at the version and checksum the governance workflow pins
+  (`.github/workflows/governance.yml`), then `pip install -r config/ci-tools.txt`, so no task text downloads a tool.
+- **The tasks**: `AGK launcher :11` and `AGK launcher :41` (the supervisor, mid tier, in `AGK conductor`),
+  `AGK conductor` (the review job, strongest), `AGK builder strongest` and `AGK builder mid` (in `AGK builder`), and
+  the steward's own scheduled task beside the owner's chat, both in `AGK steward`.
+- One line naming what the launcher's script reads at run time (`[autopilot]`, `[flow] max_builders`), the approvers
+  in team mode (from `config/reviewers.yaml`; the installed `@REPLACE-ME` there is refused naming the file), and
+  `paused: the launcher fires nothing` while `paused = true`.
+
+`--task "<name>"` prints that task's text, filled with the repository, the default branch and the plan issue
+(`plan issue: none` when `[flow] plan_issue` is unset: the conductor's owner asks then go on the pull request only).
+Its first line, `Source: kit/templates/runtime/<file> on <branch> <sha> (template <seal>), filled for ...`, is what
+the check compares with the default branch's template.
+
+The launcher names each task it fires by name, `"AGK conductor"`, `"AGK builder strongest"` and `"AGK builder mid"`,
+with the id in brackets. Create those three tasks first, save the task list, then
+
+    python3 scripts/agk/cloud.py ids --tasks FILE
+    python3 scripts/agk/cloud.py plan --task "AGK launcher :11" --tasks FILE
+
+print the ids and the launcher's text with them filled in. A renamed or re-created task is then caught by the check,
+never fired blind.
+
+## The check
+
+    python3 scripts/agk/cloud.py check --tasks FILE
+
+`FILE` is the account's task list as the runtime's task list prints it, saved as JSON `(verify: the runtime's form,
+Q-2491-1)`, optionally with an `environments` list of the environments and their variables. The script makes no network
+call. Only tasks whose text names this repository are judged. One line per finding:
+
+| Line | Means |
+| --- | --- |
+| `missing: <id or "name"> named by <task>` | a text fires a task that does not exist |
+| `disabled: <id or "name"> named by <task>` | a text fires a task that is disabled |
+| `no environment: <task>` | a role task bound to no environment, or to one not in the list |
+| `no role: <environment> of <task> sets no AGK_AGENT` | its environment names no role, so no guard runs |
+| `role: <task> is <role>; ...` | its environment names another role |
+| `stale: <task> from <sha>; refresh: ...` | its text was filled from an older template; the line refreshes it |
+| `old: <task> ...` | a disabled AGK task older than 14 days, offered for deletion, never deleted |
+| `duplicate: <a> and <b>` | two enabled tasks of one job, tier, environment and schedule |
+
+It ends `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1); a list that cannot be read is exit 2 naming `--tasks`.
+Without an `environments` list it says `AGK_AGENT not judged`.
+
+## The steward
+
+The owner says it in plain words ("set up the cloud", "the conductor is not firing"). The steward saves the task list
+and runs `cloud.py check --tasks <saved list>`, says each finding in one plain line with its fix, and offers the fix. A
+failed `agk-guard-canary` in a job (a job ending with `command not found` or another role) is reported the same way:
+its environment's `AGK_AGENT` is the fix. The steward creates, changes or deletes a task only on
+the owner's yes in that chat, quoting it, and never from a scheduled run; an `old:` task is never deleted without that yes. The script itself
+creates, changes, fires and deletes no task.
+
+## What the owner does by hand
+
+- **A workflow change.** `merge_cleared.py --owner` from a session in `AGK steward` is refused by the steward's guard.
+  From a phone the owner runs it in a cloud session of his own with no `AGK_AGENT` (no role guard, as on his laptop):
+  `python3 scripts/agk/merge_cleared.py --pr <n> --owner` `(Q-B38-2: the brief's recommendation, open)`.
+- **Creating the environments and tasks** in the runtime, from the plan, or saying yes to the steward doing it.
+
+## What stays a laptop's
+
+Nothing, for a project in hosted mode. `execution = "local"` keeps its evidence on a machine, so `cloud.py plan` refuses
+it naming `execution` (`Q-B38-3`); `check` still reads a saved list. Personal mode (`[personal] forge = "files"`) has no
+forge to run a loop on and is refused naming `personal.forge`.
+
+## The residual
+
+Every cloud session acts as the owner's GitHub login: the role guards (`AGK_AGENT`) and the repository's rulesets are the
+boundary, not the account.

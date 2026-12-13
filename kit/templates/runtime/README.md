@@ -11,6 +11,12 @@ runtime, replaces `<owner>/<repo>` and `<default branch>`, and keeps every rule.
 | `conductor.txt` | the conductor role of `.claude/agents/conductor.md` for one review job, holding the `conductor-long` lease | fired by the launcher | strongest |
 | `builder.txt` | one builder per brief, as one short job per step until its pull request closes; one text for two tasks, by its `Tier:` line | fired by the launcher | strongest for `design` and `build`; mid for `small` and `mechanical` |
 
+`python3 scripts/agk/cloud.py plan` prints the three cloud environments these tasks run in and each text filled for the
+project (`--task "<name>"`), and `python3 scripts/agk/cloud.py check --tasks <saved task list>` finds a task a text fires
+that is missing or disabled, a task with no role environment, a text filled from an older template, an old disabled task
+and a duplicate (`docs/guides/cloud.md`, brief #2491). The launcher names the tasks it fires by name, with the ids that
+`cloud.py ids` prints from the saved list, never a literal id in this folder.
+
 The launcher fires the two builder tasks and the conductor task and nothing else; the conductor fires none. A builder started by either gets its item in
 a second message (`Session name: ... Item: brief #<n> ... Reserved: ...`); with no such message it stops.
 
