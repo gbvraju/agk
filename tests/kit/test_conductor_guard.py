@@ -1171,6 +1171,83 @@ def test_req073_a_clone_whose_config_sets_core_fsmonitor_is_refused(project, tmp
     refused_checkout_and_cd(project, fresh)
 
 
+CLONE_CONFIG = (
+    "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n"
+    "\tlogallrefupdates = true\n"
+    '[remote "origin"]\n\turl = https://github.com/o/r\n'
+    "\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    '[branch "{branch}"]\n\tremote = origin\n\tmerge = refs/heads/{branch}\n'
+)
+
+
+def clone_as_git_writes_it(base: Path, branch: str = "main") -> Path:
+    """A folder whose `.git` holds what `git clone` writes (git 2.43: the config, the `.sample`
+    hooks and `info/exclude`), invented data only."""
+    fresh = other_clone(base, "https://github.com/o/r")
+    (fresh / ".git" / "config").write_text(CLONE_CONFIG.format(branch=branch), encoding="utf-8")
+    (fresh / ".git" / "info").mkdir()
+    (fresh / ".git" / "info" / "exclude").write_text("# git ls-files --others\n", encoding="utf-8")
+    return fresh
+
+
+def test_req073_the_config_git_clone_writes_is_accepted(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (the allow-list accepts the config `git clone` writes,
+    with an empty `.git/info/attributes` too)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "cloned"))
+    for command, cwd in (
+        ("git checkout -q --detach origin/main", fresh),
+        (f"cd {fresh}", project),
+    ):
+        proc = run_hook(bash_payload(command, cwd), project)
+        assert proc.returncode == 0 and denial(proc.stdout) is None, command
+    (fresh / ".git" / "info" / "attributes").write_text("", encoding="utf-8")
+    proc = run_hook(bash_payload(f"cd {fresh}", project), project)
+    assert proc.returncode == 0 and denial(proc.stdout) is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '[filter "x"]\n\tsmudge = /tmp/run.sh\n',
+        '[filter "x"]\n\tprocess = /tmp/run.sh\n',
+        '[remote "origin"]\n\tuploadpack = /tmp/run.sh\n',
+        '[url "https://example.com/"]\n\tinsteadOf = https://github.com/\n',
+        "[core]\n\tsshCommand = /tmp/run.sh\n",
+        '[branch "other"]\n\tremote = origin\n',
+        "[gc]\n",
+        "[core.x]\n",
+        "[core]\n\tbare = false \\\n\tsshCommand = /tmp/run.sh\n",
+        "\tbare\n[core]\n",
+    ],
+)
+def test_req073_a_clone_config_key_outside_the_allow_list_is_refused(project, tmp_path, extra):
+    """REQ-073: verdict on 484673a8 item 1 (a filter, an `uploadpack`, an `insteadOf`, a
+    `core.sshCommand`, any other key or section, or a line the reading does not parse)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "keyed"))
+    with open(fresh / ".git" / "config", "a", encoding="utf-8") as fh:
+        fh.write(extra)
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_a_clone_with_a_filter_and_an_attributes_file_is_refused(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (a `filter` smudge named by `.git/info/attributes`
+    runs on the checkout; the attributes file alone is refused too)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "filtered"))
+    (fresh / ".git" / "info" / "attributes").write_text("* filter=x\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+    with open(fresh / ".git" / "config", "a", encoding="utf-8") as fh:
+        fh.write('[filter "x"]\n\tsmudge = /tmp/run.sh\n')
+    refused_checkout_and_cd(project, fresh)
+
+
+def test_req073_a_clone_with_a_commondir_file_is_refused(project, tmp_path):
+    """REQ-073: verdict on 484673a8 item 1 (git reads `.git/commondir` and then another
+    folder's config, which the allow-list would not see)."""
+    fresh = clone_as_git_writes_it(outside(tmp_path, "common"))
+    (fresh / ".git" / "commondir").write_text("../../elsewhere\n", encoding="utf-8")
+    refused_checkout_and_cd(project, fresh)
+
+
 def test_req073_the_project_folder_and_folders_inside_it_are_refused(project, tmp_path):
     """REQ-073: verdict on 97514f44 item 2 (Q-2490-1 A names only the job's new checkout; a
     checkout in the project would detach the conductor's own checkout)."""

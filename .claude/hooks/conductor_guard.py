@@ -17,8 +17,8 @@ clone and update of this repository (brief #2490, Q-2490-1 A, ADR-1025): `git cl
 a new absolute path outside it, `git fetch -q origin`, `git checkout -q --detach origin/<default
 branch>` (the project's `default_branch`) in a clone of that origin and `cd <folder>` into one, each
 a command of its own and no other form, the clone outside the project folder and one that runs no
-code of its own (no hook but `*.sample`, no `core.hooksPath`, `core.fsmonitor` or include in its
-git config); `gh api` with
+code of its own (no hook but `*.sample`, no `.git/commondir`, an empty or absent
+`.git/info/attributes`, and only the keys `git clone` writes in its git config); `gh api` with
 `--method GET` or no method; the one `gh api --method POST` of a comment on an issue or pull request
 of the repository named by this checkout's origin remote (`-f` fields only, or one `-F body=@<file>`
 where the file is a regular file of a scratch directory); `date -u`; or a bounded
@@ -371,27 +371,84 @@ def run_allowed(words: list[str], home: str) -> bool:
     return False
 
 
+CONFIG_SECTION = re.compile(r'\[([A-Za-z0-9-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\]\s*(?:[#;].*)?')
+CONFIG_KEY = re.compile(r"([A-Za-z][A-Za-z0-9-]*)\s*(?:=.*)?")
+CLONE_KEYS = {
+    ("core", None): {
+        "repositoryformatversion",
+        "filemode",
+        "bare",
+        "logallrefupdates",
+        "ignorecase",
+        "precomposeunicode",
+    },
+    ("remote", "origin"): {"url", "fetch"},
+}
+
+
+def config_allowed(text: str, branch: str | None) -> bool:
+    """Every section and key of a clone's git config is one `git clone` writes (verdict on
+    484673a8 item 1): `core.repositoryformatversion`, `core.filemode`, `core.bare`,
+    `core.logallrefupdates`, `core.ignorecase`, `core.precomposeunicode`, `remote.origin.url`,
+    `remote.origin.fetch`, `branch.<default branch>.remote` and `branch.<default branch>.merge`.
+    Any other key or section is refused, and so is a line this reading does not parse (a key
+    before any section, a key on its section's line, the `[section.sub]` form, a continued
+    line), so a form git reads but this reading misses never counts as allowed."""
+    allowed = dict(CLONE_KEYS)
+    if branch is not None:
+        allowed[("branch", branch)] = {"remote", "merge"}
+    keys: set[str] | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "#;":
+            continue
+        if line.endswith("\\"):
+            return False
+        if line.startswith("["):
+            found = CONFIG_SECTION.fullmatch(line)
+            if not found:
+                return False
+            keys = allowed.get((found.group(1).lower(), found.group(2)))
+            if keys is None:
+                return False
+            continue
+        found = CONFIG_KEY.fullmatch(line)
+        if keys is None or not found or found.group(1).lower() not in keys:
+            return False
+    return True
+
+
 def runs_no_code(real: str) -> bool:
-    """The clone at `real` runs no code of its own on a checkout (brief #2490, verdict on 97514f44
-    item 1): its `.git` is a folder, its `.git/hooks` holds only `*.sample` files, and its git
-    config names no `core.hooksPath`, no `core.fsmonitor` and no include (an include could set
-    either). The config is read as text, every line and any case, so that a form git reads but
-    this reading does not parse still counts as set."""
+    """The clone at `real` runs no code of its own on a checkout or a fetch (brief #2490, verdicts
+    on 97514f44 and 484673a8 item 1): its `.git` is a folder with no `commondir` (which would
+    send git to another folder's config), `.git/hooks` holds only `*.sample` files,
+    `.git/info/attributes` is absent or empty, and every key of `.git/config` is on the
+    allow-list `config_allowed` reads (no filter, `uploadpack`, `insteadOf`, `sshCommand`,
+    `hooksPath`, `fsmonitor` or include). The git config outside the clone is not read."""
     git_dir = os.path.join(real, ".git")
     if os.path.islink(git_dir) or not os.path.isdir(git_dir):
         return False
     hooks = os.path.join(git_dir, "hooks")
+    attributes = os.path.join(git_dir, "info", "attributes")
     try:
+        if os.path.lexists(os.path.join(git_dir, "commondir")):
+            return False
         if os.path.lexists(hooks):
             if os.path.islink(hooks) or not os.path.isdir(hooks):
                 return False
             if any(not name.endswith(".sample") for name in os.listdir(hooks)):
                 return False
-        with open(os.path.join(git_dir, "config"), encoding="utf-8") as fh:
-            text = "".join(fh.read().lower().split())
+        if os.path.lexists(attributes):
+            if os.path.islink(attributes) or os.path.getsize(attributes) != 0:
+                return False
+        config = os.path.join(git_dir, "config")
+        if os.path.islink(config):
+            return False
+        with open(config, encoding="utf-8") as fh:
+            text = fh.read()
     except (OSError, UnicodeDecodeError):
         return False
-    return not any(word in text for word in ("hookspath", "fsmonitor", "[include"))
+    return config_allowed(text, default_branch())
 
 
 def same_repo(path: object) -> bool:
