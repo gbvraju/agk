@@ -28,7 +28,7 @@ job on `AGK_MERGER`; this ADR names `.github/` because session rule 36 makes eve
    (schedule and dispatch) take the plain `events` term.
 3. **Today's condition, word for word.** The `if:` is `${{ <gate> && (<the condition the job had>) }}`; a job that had
    none (`agk-tag`, the drift audit's `file`) gets `${{ <gate> }}`, placed after its `needs:`. No other line of a
-   workflow changes, so the `startsWith` lists that ADR-0654's trigger tests read stay whole.
+   workflow changes, so the `startsWith` lists that brief #1554's trigger tests read stay whole.
 4. **Values.** Unset or `full`: every job as before. Any other value (a typo) reads as `full`, since each term compares
    one fixed string; `doctor.py`'s `actions-setting` row (build (a)) names the variable. `AGK_MERGER = off` still keeps
    the merger's comment and schedule jobs off under every value (ADR-0653 decision 7). `paused`, `required_checks` and
@@ -41,7 +41,7 @@ job on `AGK_MERGER`; this ADR names `.github/` because session rule 36 makes eve
 7. **The class stays closed.** `tests/kit/test_actions_gates.py` reads every job of every kit workflow (the proposal
    while one waits, else the installed file) and fails a job without its gate; it joins `[testing] whole_tests`, and
    the kit's `agk.toml` maps `.github/workflows/*.yml` to it. `test_route_triggers.py` and `test_merger_trigger.py`
-   assert the ADR-0654 sets under each value; `test_ci_saving.py` and `test_drift_workflow.py`, which pinned the
+   assert brief #1554's trigger sets under each value; `test_ci_saving.py` and `test_drift_workflow.py`, which pinned the
    proof and drift-audit conditions as whole strings, read the condition after the gate.
 
 ## Consequences
