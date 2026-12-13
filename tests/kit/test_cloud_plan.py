@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from pathlib import Path
@@ -36,6 +37,12 @@ def project(tmp_path: Path) -> Path:
     ):
         subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)  # nosec B603 B607 - fixed argument list, no shell
     (root / "agk.toml").write_text(BASE_TOML, encoding="utf-8")
+    for rel in (
+        *(f"kit/templates/runtime/{n}" for n in ("launcher.txt", "conductor.txt", "builder.txt")),
+        ".github/workflows/governance.yml",
+    ):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, root / rel)  # the installed layout reads the project's copy
     return root
 
 

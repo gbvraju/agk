@@ -52,7 +52,6 @@ USAGE = (
     "usage: cloud.py plan [--json] [--task NAME] [--tasks FILE] | cloud.py ids --tasks FILE"
     " | cloud.py check --tasks FILE"
 )
-KIT_ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = "kit/templates/runtime"
 WORKFLOW = ".github/workflows/governance.yml"
 REVIEWERS = "config/reviewers.yaml"
@@ -159,12 +158,13 @@ def existing(*paths: Path | None) -> Path | None:
 
 
 def templates_dir(root: Path) -> Path:
-    """The runtime templates: `kit_root.kit_file`, else the copy beside this script."""
+    """The runtime templates, where `kit_root.kit_file` finds them (the project in the installed
+    layout, the plugin in a clean one)."""
     try:
         first: Path | None = kit_root.kit_file(root, f"{RUNTIME}/launcher.txt")
     except CheckError:
         first = None
-    found = existing(first, KIT_ROOT / RUNTIME / "launcher.txt")
+    found = existing(first)
     if found is None:
         raise CheckError(f"the runtime templates are not found (path class: {RUNTIME})")
     return found.parent
@@ -175,7 +175,7 @@ def gitleaks_pin(root: Path) -> tuple[str, str] | None:
         first: Path | None = kit_root.kit_file(root, WORKFLOW)
     except CheckError:
         first = None
-    path = existing(first, KIT_ROOT / WORKFLOW)
+    path = existing(first)
     if path is None:
         return None
     text = path.read_text(encoding="utf-8")

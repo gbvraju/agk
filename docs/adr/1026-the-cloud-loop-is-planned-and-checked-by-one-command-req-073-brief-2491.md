@@ -19,7 +19,7 @@ hand, the cloud setup script lives in no kit file, and ADR-1025 makes a cloud se
 ## Decision
 
 1. **The plan.** New `scripts/agk/cloud.py plan [--json] [--task NAME] [--tasks FILE]` prints, from `agk.toml` and the
-   runtime templates (the project's, else the kit's beside the script), three environments `AGK steward`,
+   runtime templates (through `kit_root.kit_file`: the project's copy installed, the plugin's in a clean project), three environments `AGK steward`,
    `AGK conductor` and `AGK builder`, each with `AGK_AGENT=<role>` and `AGK_PROJECT=<clone path>`; one setup script
    they share, gitleaks at the version and SHA-256 that `.github/workflows/governance.yml` pins (the one pin, read,
    never copied into a task text: `Q-B38-1`), then `config/ci-tools.txt`; and the tasks `AGK launcher :11`,
