@@ -115,7 +115,11 @@ def event(name: str) -> dict:
         "issues": {"action": "labeled", "issue": {"labels": [{"name": "agk-brief"}]}},
     }
     ref = "7/merge" if name == "pull_request" else "main"
-    return {"event_name": name, "ref_name": ref, "event": {**payloads[name], "repository": repository}}
+    return {
+        "event_name": name,
+        "ref_name": ref,
+        "event": {**payloads[name], "repository": repository},
+    }
 
 
 EVENTS_ALL = (
@@ -194,7 +198,10 @@ def test_2411_a_verdict_comment_starts_the_router_and_the_merger_unless_off(valu
     variables = {} if value is None else {"AGK_ACTIONS": value}
     for name, job in sorted(COMMENT_JOBS):
         condition = jobs(workflow_text(name))[job]
-        assert holds(condition, event("issue_comment"), variables) is (value != "off"), (name, value)
+        assert holds(condition, event("issue_comment"), variables) is (value != "off"), (
+            name,
+            value,
+        )
 
 
 @pytest.mark.parametrize("kind", ["push", "pull_request", "workflow_run", "schedule"])
@@ -213,7 +220,10 @@ def test_2411_under_events_no_other_event_starts_the_router_or_the_merger(kind):
 def test_2411_the_needing_jobs_are_gated_themselves():
     """REQ-039 AC1: brief #2411 answer 7 (`sweep` and the drift audit's `file` carry the gate as
     well as their `needs:`)."""
-    for name, job, needs in (("merger.yml", "sweep", "sweep-gate"), ("drift-audit.yml", "file", "report")):
+    for name, job, needs in (
+        ("merger.yml", "sweep", "sweep-gate"),
+        ("drift-audit.yml", "file", "report"),
+    ):
         text = workflow_text(name)
         block = text.split(f"\n  {job}:\n", 1)[1]
         assert block.startswith(f"    needs: {needs}\n"), (name, job)

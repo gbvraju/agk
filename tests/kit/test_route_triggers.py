@@ -318,9 +318,7 @@ def acting_lines(condition: str, action: str, variables: dict | None = None) -> 
 
     candidates = set(COMMENT_LINE.findall(condition)) | set(SESSION_ONLY)
     return {
-        line
-        for line in candidates
-        if holds(condition, comment_on(f"{line} x", action), variables)
+        line for line in candidates if holds(condition, comment_on(f"{line} x", action), variables)
     }
 
 
