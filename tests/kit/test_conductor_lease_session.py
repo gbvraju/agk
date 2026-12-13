@@ -438,7 +438,7 @@ def test_the_role_file_takes_the_lease_before_it_reads_the_rules_in_every_mode()
         (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8").split()
     )
     first = (
-        "In every mode your first command is `python3 scripts/agk/conductor.py lease --take <name>`"
+        "In every mode first run `python3 scripts/agk/conductor.py lease --take <name>`"
     )
     assert first in text
     assert text.index(first) < text.index("read `CLAUDE.md`, `constitution/principles.md`")
