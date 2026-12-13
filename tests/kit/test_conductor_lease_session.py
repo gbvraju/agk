@@ -21,10 +21,12 @@ import conductor
 import launch
 import pytest
 from test_conductor_commands import (  # noqa: F401 - the fixtures
+    OFF,
     PLAN,
     ago,
     posts,
     proj,
+    run,
     stub,
     until,
     with_plan,
@@ -312,3 +314,126 @@ def test_the_pass_gives_its_token_to_the_job_it_starts(monkeypatch):
         == ""
     )
     assert seen[0]["AGK_LEASE_SESSION"] == MINE
+
+
+# --- brief #2482 (ADR-1024): a start that never takes the lease is restarted ----------------------
+
+NOON = datetime(2026, 12, 11, 9, 44, 6, tzinfo=UTC)  # the fake clock: the dead start of #661
+
+
+def at(minutes: float) -> datetime:
+    return NOON + timedelta(minutes=minutes)
+
+
+def stamp(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def started(cid: int, minutes: float, text: str, login: str = "boss") -> dict:
+    """A `Started:` comment created MINUTES after NOON, its first line TEXT."""
+    return comment(cid, login, f"{text}\n\nWho: AGK launcher", stamp(at(minutes)))
+
+
+def marker_at(cid: int, minutes: float, kind: str = "active", who: str = "cloud-conductor") -> dict:
+    moment = stamp(at(minutes))
+    return comment(cid, "boss", f"Conductor: {kind} {moment} {who} since {moment}", moment)
+
+
+LAUNCHED = started(9, 0, "Started: conductor-long 2026-12-11T09:45Z by the launcher")
+
+
+def restart(comments: list, minutes: float) -> str:
+    return conductor.restart_line(comments, ["@boss"], at(minutes))
+
+
+def test_the_dead_start_of_661_is_due_after_the_grace_and_waits_before_it():
+    """REQ-041: brief #2482 answer 1 and Measured: the saved start of 09:44Z waits, then is due
+    at 09:59Z, no later; the earlier of its stamp and its comment time is the start."""
+    assert conductor.START_GRACE == conductor.LEASE_MINUTES + 5
+    assert restart([LAUNCHED], 3) == (
+        "restart: wait 12 min (start conductor-long 2026-12-11T09:44:06Z has not taken the lease)"
+    )
+    assert restart([LAUNCHED], 15) == (
+        "restart: due (start conductor-long 2026-12-11T09:44:06Z took no lease in 15 min)"
+    )
+    assert restart([LAUNCHED], 27).startswith("restart: due (start conductor-long ")
+
+
+def test_no_start_or_a_marker_since_the_start_is_due_at_once():
+    """REQ-041: answer 1 and answer 7: no start; a take under another name since the start, then
+    released or lapsed; a released marker after the start: due at once, not after the grace."""
+    due = "restart: due (no live start)"
+    assert restart([], 1) == due
+    assert restart([LAUNCHED, marker_at(5, 2, who="cloud-conductor")], 30) == due
+    assert restart([LAUNCHED, marker_at(5, 1, kind="released")], 2) == due
+    assert restart([marker_at(5, -60), LAUNCHED], 2).startswith("restart: wait 13 min ")
+
+
+def test_only_a_listed_conductor_start_counts_and_the_newest_decides():
+    """REQ-041: answers 5 and 7: an unlisted author's start, a builder's and a steward's are
+    ignored; of two starts the newest decides; an unreadable stamp takes the comment's time."""
+    others = [
+        started(1, 0, "Started: conductor-long 2026-12-11T09:45Z by the launcher", "stranger"),
+        started(2, 0, "Started: cb2482 2026-12-11T09:44:06Z by the supervisor (build)"),
+        started(3, 0, "Started: steward-1 2026-12-11T09:44:06Z"),
+    ]
+    assert restart(others, 1) == "restart: due (no live start)"
+    assert conductor.restart_line([LAUNCHED], [], at(1)) == "restart: due (no live start)"
+    assert conductor.restart_line([LAUNCHED], ["@REPLACE-ME"], at(1)) == (
+        "restart: due (no live start)"
+    )
+    newer = started(10, 20, "Started: conductor-long 10:04Z by the launcher")
+    assert restart([LAUNCHED, newer], 22) == (
+        "restart: wait 13 min (start conductor-long 2026-12-11T10:04:06Z has not taken the lease)"
+    )
+
+
+def test_a_start_in_the_future_reads_as_age_zero():
+    """REQ-041: answer 7: clock skew: a start after now waits the whole grace."""
+    assert restart([started(9, 5, "Started: conductor-long by the launcher")], 0) == (
+        "restart: wait 15 min (start conductor-long 2026-12-11T09:49:06Z has not taken the lease)"
+    )
+
+
+def show(proj, stub, comments: list, top: str = ""):  # noqa: F811
+    with_plan(proj, stub, comments)
+    if top:
+        proj.write("agk.toml", f"{top}\n[flow]\nconductor_poll_seconds = 1\nplan_issue = 61\n")
+    return run(proj, stub, "lease", "--show")
+
+
+def test_show_keeps_its_first_line_and_adds_the_restart_line_only_when_free(proj, stub):  # noqa: F811
+    """REQ-041: answers 1 and 8: a free lease always prints a `restart:` line, a held one none;
+    the first line is unchanged, the exit 0 and every call a GET."""
+    fresh = held(3)
+    out = show(proj, stub, [started(9, 0, f"Started: conductor-long {ago(20)} by the launcher"), fresh])
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.splitlines() == [f"lease: held by c1 until {until(fresh)}"]
+    out = show(proj, stub, [comment(1, "boss", f"Started: conductor-long {ago(20)} x", ago(20))])
+    assert out.returncode == 0, out.stderr
+    lines = out.stdout.splitlines()
+    assert lines[0] == "lease: free" and len(lines) == 2
+    assert re.fullmatch(r"restart: due \(start conductor-long \S+ took no lease in 20 min\)", lines[1])
+    assert all(c[0] == "GET" for c in stub.calls())
+
+
+def test_show_says_none_while_paused_and_nothing_while_off(proj, stub):  # noqa: F811
+    """REQ-041: answer 5: `paused = true` restarts nothing; an unset plan issue prints only the
+    off line, as before."""
+    out = show(proj, stub, [], top="paused = true")
+    assert out.stdout.splitlines() == ["lease: free", "restart: none (agk paused)"]
+    proj.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n")
+    out = run(proj, stub, "lease", "--show")
+    assert out.returncode == 0 and out.stdout.splitlines() == [OFF]
+
+
+def test_the_role_file_takes_the_lease_before_it_reads_the_rules_in_every_mode():
+    """REQ-041: answers 2 and 8: the role's first command, a long session's as a job's, is the
+    take, named before the files it reads first, so no start stays invisible past the grace."""
+    text = " ".join(
+        (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8").split()
+    )
+    first = "In every mode your first command is `python3 scripts/agk/conductor.py lease --take <name>`"
+    assert first in text
+    assert text.index(first) < text.index("read `CLAUDE.md`, `constitution/principles.md`")
+    assert "Read `CLAUDE.md`, `constitution/principles.md` and `config/session-rules.md` first" not in text

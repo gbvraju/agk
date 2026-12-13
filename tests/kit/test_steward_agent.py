@@ -127,3 +127,23 @@ def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_y
         "never from a scheduled run",
     ):
         assert words in section, words
+
+
+def test_req041_the_steward_names_a_dead_conductor_start_and_fires_nothing():
+    """REQ-041: brief #2482 answer 3: on the `restart: due` line of a start that took no lease the
+    owner's list names that start and its time, no `Tell:` goes to the conductor, nothing is fired;
+    the guide gives the launcher the same printed rule (answer 4)."""
+    text = " ".join(AGENT.read_text(encoding="utf-8").split())
+    line = text.split("The conductor.", 1)[1].split("Asked in plain words", 1)[0]
+    for words in (
+        "`conductor.py lease --show`",
+        "`restart: due (start ... took no lease ...)`",
+        "the owner's list names that start and its time",
+        "no `Tell:`",
+        "fire nothing",
+    ):
+        assert words in line, words
+    guide = " ".join((ROOT / "docs" / "guides" / "reference.md").read_text(encoding="utf-8").split())
+    for words in ("`restart: due`", "`restart: wait <m> min", "`restart: none (agk paused)`",
+                  "never on a time window of its own"):
+        assert words in guide, words
