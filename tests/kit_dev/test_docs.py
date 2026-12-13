@@ -49,7 +49,9 @@ def make_targets(root: Path, name: str) -> set[str]:
 def problems(root: Path, files: list[Path]) -> list[str]:
     out: list[str] = []
     skills = {p.parent.name for p in (root / "skills").glob("*/SKILL.md")}
+    # A workflow a builder proposes (ADR-0505) is named before the owner moves it into place.
     workflows = {p.name for p in (root / ".github" / "workflows").glob("*.yml")}
+    workflows |= {p.name for p in (root / ".agk" / "workflow-proposals").glob("*.yml")}
     for doc in files:
         rel = doc.relative_to(root).as_posix()
         text = doc.read_text(encoding="utf-8")
