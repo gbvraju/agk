@@ -187,8 +187,8 @@ tests = ["tests/backend/billing/**"]
 Each `*.toml` file directly in the folder is read after the inline `[[testing.map]]` entries, in file-name order; a
 subfolder and any other file are not read, and a folder not made yet is read as empty. Two pull requests then write two
 new files and never conflict in `agk.toml`. A change of only map files selects only the tests they name. A bad folder
-or file is refused naming `testing.map_dir` (brief #2452, ADR-1012, amendment 320). The kit sets
-`map_dir = "tests/kit/testing-map"`, and there a new inline entry fails `check_kit_tests.py`.
+or file is refused naming `testing.map_dir` (brief #2452, ADR-1012, amendment 320). The kit sets the key for its own
+map, and there a new inline entry fails `check_kit_tests.py`.
 
 ## The plan
 
