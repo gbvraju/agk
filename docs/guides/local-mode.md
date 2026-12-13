@@ -547,7 +547,13 @@ each open pull request whose head never ran, so its checks run.
 
 ## A kit's own repository goes private
 
-The kit's own repository sets `execution = "local"` in `agk.toml` (brief #1471, ADR-0626), so it can be made private
+The kit's own repository went back to hosted mode on brief #2508 (ADR-1028): it stayed public, and its loop runs in
+cloud sessions, which keep no local record and need `python3 scripts/agk/cloud.py plan`, refused in local mode naming
+`execution`. CI's `proof` and `governance` are its gate again, and its builders start by name (`builder_start = "start"`).
+After that merge, `python3 scripts/agk/local_mode.py leave` (a dry run) shows nothing to enable. The rest of this section
+is the way back to local mode, should the repository go private.
+
+The kit's own repository set `execution = "local"` in `agk.toml` (brief #1471, ADR-0626), so it could be made private
 without paying for Actions minutes and without dropping a check: the builder runs every gate on its head with
 `python3 scripts/agk/prepush.py --record` (lint, governance, the secret scan, the selected tests and proof), the conductor
 runs `python3 scripts/agk/evidence.py check --head <sha>` on the note that travels with the head, and the merge still needs

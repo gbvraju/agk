@@ -540,10 +540,9 @@ def test_req073_a_pending_assign_holds_no_brief_under_the_kits_own_builder_start
 
     proj, stub = plan_proj
     start = own_settings().get("flow", {}).get("builder_start", "start")
-    proj.write(
-        "agk.toml", f'[flow]\nbuilder_start = "{start}"\nbuilder_slots = 2\nplan_issue = 61\n'
-    )
-    board = {"number": 61, "title": "assignments", "body": "", "labels": [{"name": "agk-conductor"}]}
+    proj.write("agk.toml", f'[flow]\nbuilder_start = "{start}"\nbuilder_slots = 2\n')
+    labels = [{"name": "agk-conductor"}]
+    board = {"number": 61, "title": "assignments", "body": "", "labels": labels}
     listing(stub, [issue(7, brief("src/f7.py")), board])
     free(stub, 7)
     stub.serve(f"{ISSUES}/61/comments", [comment(11, "boss", "Assign: s2 #7")])
