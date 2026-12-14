@@ -569,8 +569,11 @@ def score_severity(text: str) -> str | None:
 
 
 def package_findings(found: dict) -> dict[frozenset[str], str]:
-    """A package's findings: each group of the scanner's, then each advisory in no group."""
-    vulnerabilities, groups = found["vulnerabilities"], found.get("groups") or []
+    """A package's findings: each group of the scanner's, then each advisory in no group.
+
+    The scanner leaves the key out for a clean package (brief #2519); a value that is there and
+    not a list is never read as clean (SPEC-0054 rule 7)."""
+    vulnerabilities, groups = found.get("vulnerabilities", []), found.get("groups") or []
     need(isinstance(vulnerabilities, list) and isinstance(groups, list))
     aliases: dict[str, list[str]] = {}
     labels: dict[str, str] = {}

@@ -1,0 +1,1 @@
+- Supply chain: `sbom.py findings` reads a package the scanner reports with no `vulnerabilities` key as having no finding, so a clean OSV-Scanner result gives the clean body and exit 0 instead of `unknown: the scan result cannot be read`; a key that is there with a value that is not a list is still unreadable (brief #2519)
