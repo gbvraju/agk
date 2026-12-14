@@ -102,6 +102,7 @@ def launcher_forms(project: Path, fresh: Path) -> list[str]:
         f"python3 {kit}/conductor.py sweep",
         f"gh api --method POST repos/o/r/issues/7/comments -f 'body={STARTED}'",
         "date -u",  # the <UTC time> of steps 3 to 6 (principle 10)
+        "date -u +%Y-%m-%dT%H:%M:%SZ",
     ]
 
 
@@ -120,7 +121,8 @@ def test_answer1_the_projects_own_scripts_are_allowed_too(project):
 def test_answer1_the_started_line_of_the_silent_net_is_allowed(project):
     """REQ-073: brief #2521 answer 1 (step 6 posts `(handover)` or `(silent)`)."""
     body = f"Started: cb12br {TIME} by the launcher (silent)"
-    assert launcher_ok(project, f"gh api --method POST repos/o/r/issues/12/comments -f 'body={body}'")
+    post = f"gh api --method POST repos/o/r/issues/12/comments -f 'body={body}'"
+    assert launcher_ok(project, post)
 
 
 @pytest.mark.parametrize(
@@ -143,7 +145,7 @@ def test_answer1_the_started_line_of_the_silent_net_is_allowed(project):
         "python3 {kit}/autopilot.py jobs",
         "python3 {kit}/conductor.py sweep --all",
         "python3 {kit}/conductor.py watch",
-        "python3 {kit}/merge_cleared.py --pr 7 --sha " + "a" * 40,
+        "python3 {kit}/other.py plan",  # a script not on the list
         "python {kit}/session.py plan",
         "python3 {kit}/session.py plan && echo x",
         "gh api --method POST repos/o/r/issues/7/comments -f 'body=Verdict: cleared'",
@@ -157,7 +159,8 @@ def test_answer1_the_started_line_of_the_silent_net_is_allowed(project):
     ],
 )
 def test_answer1_every_other_command_is_refused_naming_the_setting(project, fresh, command):
-    """REQ-073: brief #2521 answer 1 (exactly the launcher's list; the refusal names `AGK_AGENT`)."""
+    """REQ-073: brief #2521 answer 1 (exactly the launcher's list; the refusal names
+    `AGK_AGENT`)."""
     line = command.format(fresh=fresh, project=project, kit=f"{fresh}/scripts/agk")
     found = denial(run_hook(bash(line, project), project, "--launcher"))
     assert found is not None and SETTING in found, line

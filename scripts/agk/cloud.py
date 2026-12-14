@@ -10,13 +10,15 @@ Usage:
     python3 scripts/agk/cloud.py check --tasks FILE
 
 Standard library only; no network call. `plan` prints, from `agk.toml` and the runtime templates
-(`kit/templates/runtime/`), the three cloud environments (`AGK steward`, `AGK conductor`, `AGK
-builder`, each with `AGK_AGENT` and `AGK_PROJECT`), the one setup script they share (gitleaks at
-the governance workflow's pin and checksum, then `config/ci-tools.txt`), and the tasks bound to
-them: the launcher twice, the conductor review job, the builder strongest and mid, and the steward's
-own task beside the owner's chat. `--task NAME` prints that task's text, filled with the repository,
-the default branch and the plan issue; the launcher's text names the tasks it fires by name, with
-their ids taken from a saved task list given as `--tasks` (`ids` prints them).
+(`kit/templates/runtime/`), the four cloud environments (`AGK steward`, `AGK conductor`, `AGK
+builder` and `AGK launcher`, brief #2521, each with `AGK_AGENT` and `AGK_PROJECT`), the one setup
+script they share (gitleaks at the governance workflow's pin and checksum, then
+`config/ci-tools.txt`), and the tasks bound to them: the launcher twice, the conductor review job,
+the builder strongest and mid, and the steward's own task beside the owner's chat. `--task NAME`
+prints that task's text, filled with the repository, the default branch and the plan issue; the
+launcher's text names the tasks it fires by name, with their ids taken from a saved task list given
+as `--tasks` (`ids` prints them).
+
 
 `check` reads a saved list of the account's tasks (verify: the runtime's form, Q-2491-1) and prints
 one line per finding, judging only tasks whose text names this repository: `missing:` or
@@ -63,6 +65,7 @@ ENVIRONMENTS = (
     ("AGK steward", "steward"),
     ("AGK conductor", "conductor"),
     ("AGK builder", "builder"),
+    ("AGK launcher", "launcher"),  # brief #2521 answer 3 (ADR-1029): the launcher's own guard
 )
 FIRED = {
     "<conductor task>": "AGK conductor",
@@ -71,8 +74,8 @@ FIRED = {
 }
 # name, template, environment, tier, schedule
 TASKS = (
-    ("AGK launcher :11", "launcher.txt", "AGK conductor", "mid", "11 * * * *"),
-    ("AGK launcher :41", "launcher.txt", "AGK conductor", "mid", "41 * * * *"),
+    ("AGK launcher :11", "launcher.txt", "AGK launcher", "mid", "11 * * * *"),
+    ("AGK launcher :41", "launcher.txt", "AGK launcher", "mid", "41 * * * *"),
     ("AGK conductor", "conductor.txt", "AGK conductor", "strongest", None),
     ("AGK builder strongest", "builder.txt", "AGK builder", "strongest", None),
     ("AGK builder mid", "builder.txt", "AGK builder", "mid", None),
@@ -408,7 +411,7 @@ def plan_lines(data: dict) -> list[str]:
     for item in data["environments"]:
         variables = " ".join(f"{k}={v}" for k, v in item["variables"].items())
         out.append(f"environment: {item['name']}: {variables}; setup script below")
-    out.append("setup script (one for the three environments):")
+    out.append(f"setup script (one for the {len(data['environments'])} environments):")
     out += [f"  {line}" for line in data["setup_script"].splitlines()]
     for row in data["tasks"]:
         what = f"template {row['template']}" if row["template"] else "its text stays the owner's"

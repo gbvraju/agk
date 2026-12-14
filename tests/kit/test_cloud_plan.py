@@ -1,7 +1,8 @@
 """Tests of scripts/agk/cloud.py: the cloud loop planned and checked by one command (brief #2491,
 ADR-1026; REQ-073).
 
-`cloud.py plan` prints the three cloud environments and every AGK task bound to its environment,
+`cloud.py plan` prints the cloud environments (four since brief #2521) and every AGK task bound
+to its environment,
 filled from the runtime templates; `cloud.py ids` resolves the task names to ids from a saved task
 list; `cloud.py check` reads a saved task list and prints one line per finding. Saved files only:
 invented ids, `example.com` and an invented repository; no network.
@@ -366,7 +367,8 @@ def test_req073_check_finds_an_environment_without_agk_agent(project):
 
 
 def test_2521_check_names_a_launcher_left_in_the_conductor_environment(project):
-    """REQ-073: brief #2521 answer 3 and edge case 1 (a launcher in another environment: `role:`)."""
+    """REQ-073: brief #2521 answer 3 and edge case 1 (a launcher in another environment:
+    `role:`)."""
     tasks = healthy(project)
     launcher = next(t for t in tasks if t["name"] == "AGK launcher :41")
     launcher["job_config"]["ccr"]["environment_id"] = "env_c"

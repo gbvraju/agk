@@ -1464,6 +1464,7 @@ tests = [
 code = "scripts/agk/session.py"
 tests = [
   "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
+  "tests/kit/test_launcher_guard.py",  # brief #2521 (ADR-1029)
   "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
@@ -1607,6 +1608,7 @@ tests = [
   "tests/kit/test_conductor_guard_launch.py", "tests/kit/test_conductor_guard_queue.py",
   "tests/kit/test_conductor_guard_tell.py", "tests/kit/test_conductor_guard_verdict.py",
   "tests/kit/test_guard_plugin_forms.py",
+  "tests/kit/test_launcher_guard.py",
 ]
 [[testing.map]]
 code = ".claude/hooks/stop_check.py"
@@ -1616,7 +1618,10 @@ code = ".claude/hooks/branch_check.py"
 tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = ".claude/hooks/plugin_hooks.py"
-tests = ["tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py"]
+tests = [
+  "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py",
+  "tests/kit/test_launcher_guard.py",
+]
 [[testing.map]]
 code = ".claude/hooks/read_nudge.py"
 tests = ["tests/kit/test_read_nudge.py", "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
@@ -1631,10 +1636,10 @@ code = ".claude-plugin/plugin.json"
 tests = ["tests/kit/test_plugin_hooks.py"]
 [[testing.map]]
 code = "kit/templates/runtime/conductor.txt"
-tests = ["tests/kit/test_runtime_templates.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/launcher.txt"
-tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/README.md"
 tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
