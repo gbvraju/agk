@@ -76,7 +76,7 @@ def test_req012_the_drafts_verify_reason_fails_once(repo):
     proc = check(repo)
     assert proc.returncode == 1
     lines = [ln for ln in proc.stdout.splitlines() if REGISTRY in ln]
-    assert lines == [f"FAIL adrs: {REGISTRY} refused (field: reason; ADR-1018; setting: {REGISTRY})"]
+    assert lines == [f"FAIL adrs: {REGISTRY} refused (field: reason; {SETTING[1:]}"]
 
 
 def test_req012_an_adr_dated_before_from_is_not_asked(repo):
