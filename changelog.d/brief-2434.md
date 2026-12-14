@@ -1,0 +1,1 @@
+- Security guide: names the kit repository's own `dependency-scan.yml`, which scans the kit's bill of materials with a pinned, digest-checked OSV-Scanner on each push to main and weekly and keeps one `agk-supply-chain` issue; not installed in projects (brief #2434, ADR-1008)
