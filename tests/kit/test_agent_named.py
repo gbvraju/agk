@@ -31,7 +31,7 @@ OWN_WINDOWS = ROOT / "scripts" / "start-session-windows.ps1"
 RUNTIME = ROOT / "kit" / "templates" / "runtime"
 GUIDES = ROOT / "docs" / "guides"
 STARTERS = ("launch.py", "conductor.py", "autopilot.py")
-AGENTS = {"builder.txt": "builder", "conductor.txt": "conductor", "launcher.txt": "conductor"}
+AGENTS = {"builder.txt": "builder", "conductor.txt": "conductor"}  # the launcher: below (ADR-1029)
 
 
 # --- the scan of the kit's start paths ----------------------------------------------------------
@@ -338,6 +338,15 @@ def test_each_cloud_task_text_names_its_agent_on_its_first_line(name, agent):
     assert first.startswith(f"Agent: {agent} (`.claude/agents/{agent}.md`"), first
     assert "(verify" in first
     assert (ROOT / ".claude" / "agents" / f"{agent}.md").is_file()
+
+
+def test_2521_the_launcher_text_names_its_role_and_no_agent_file():
+    """REQ-073: brief #2521 answers 1 and 3 (ADR-1029): the launcher is the role
+    `AGK_AGENT=launcher` of its own environment, with no agent file; its first line says so."""
+    first = (RUNTIME / "launcher.txt").read_text(encoding="utf-8").splitlines()[0]
+    assert first.startswith("Agent: launcher (no agent file"), first
+    assert "`AGK_AGENT=launcher`" in first and "`AGK launcher`" in first
+    assert not (ROOT / ".claude" / "agents" / "launcher.md").exists()
 
 
 def test_the_builder_agent_refers_to_its_rules_and_ships_verbatim():

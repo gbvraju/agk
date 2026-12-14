@@ -47,7 +47,8 @@ ADR-1025 decision 6 runs before the checkout is lost and the guard judges the ch
    `[personal] forge = "files"`: refused by `cloud.py` as today. No laptop session sets `AGK_AGENT=launcher`.
 5. **Tests changed by this decision.** `tests/kit/test_cloud_plan.py` expects four environments and the launchers in
    `AGK launcher`; `tests/kit/test_runtime_templates.py` expects the launcher's canary to name `launcher` and the
-   `git -C <folder>` forms in place of `cd` (its test of brief #2490 refused any `git -C`). New:
+   `git -C <folder>` forms in place of `cd` (its test of brief #2490 refused any `git -C`); `tests/kit/test_agent_named.py`
+   no longer expects the launcher's first line to name `.claude/agents/conductor.md` and checks the launcher's own line. New:
    `tests/kit/test_launcher_guard.py`. `agk.toml` maps it to the guard, the hook and both templates.
 6. SPEC-0066 rule 5 changes by amendment 328 (`docs/runs/proposed-spec-amendments-328.md`), applied word for word.
 
