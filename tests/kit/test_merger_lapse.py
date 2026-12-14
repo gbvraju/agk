@@ -84,7 +84,7 @@ def test_the_flow_table_knows_the_setting():
 def test_this_repository_runs_solo_with_a_thirty_minute_lapse():
     """REQ-046, REQ-069: brief #1615 answer 1 (the owner's settings, by ADR-0684)."""
     data = tomllib.loads((ROOT / "agk.toml").read_text(encoding="utf-8"))
-    assert data["review_mode"] == "solo" and data["execution"] == "local"
+    assert data["review_mode"] == "solo" and data["execution"] == "hosted"  # ADR-1028
     assert data["flow"]["conductor_lapse_minutes"] == 30
     assert merge_cleared.lapse_setting(data) == 30
 

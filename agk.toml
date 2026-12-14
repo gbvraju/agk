@@ -25,8 +25,8 @@ experimental_reviewer = true
 pr_mode = "flow"
 # The checks the router judges a pull request (and the default branch) by: the latest run of each listed check, and the latest status of each listed context. A check that is not listed (a preview build of a hosting service, say) never labels a pull request red; a listed check that has not reported keeps it running. A change needs an ADR.
 required_checks = ["proof", "governance"]
-# Where the heavy checks run (ADR-0237): "local" by the owner's direction of 2026-11-17 (brief #1471): every gate runs on the builder's and the conductor's machines and is recorded as evidence (prepush.py --record, evidence.py check --head), and required_checks is read from that evidence; the owner's switch-over steps are in docs/guides/local-mode.md. A change needs an ADR (ADR-0626).
-execution = "local"
+# Where the heavy checks run (ADR-0237): "hosted" again by brief #2508 (ADR-1028), after "local" by brief #1471 (ADR-0626): the repository is public and its loop runs in the cloud, which needs `cloud.py plan` (refused in local mode) and keeps no local record, so CI's proof and governance are the gate again. A change needs an ADR.
+execution = "hosted"
 # The GitHub Apps an agent posts through (slugs). A comment GitHub records as posted through one of them never counts as a person's approval, and while the list is not empty a review never counts either (a review shows no app); a project that wants reviews to count sets an empty list. A change needs an ADR.
 agent_apps = ["claude"]
 # Who reviews a pull request: "team" (the default: a verdict by a listed author, and a separate Approve: by a spec approver) or "solo"
@@ -81,9 +81,9 @@ merge_queue = false  # brief #972, ADR-0417
 # The builder capacity (SPEC-0034 rule 1): twelve builder sessions at once, so a team of four can run three each, by the
 # owner's answer Q-1145-1 of 2026-11-12 (brief #1148, ADR-0487); it was six under brief #1009 (ADR-0341).
 max_builders = 12
-# How a builder starts (SPEC-0034, brief #776, ADR-0402): "assign" means no session starts one; each slot runs from four staggered
-# scheduled starts an hour (`doctor.py` prints them and warns of a slot with none) and the conductor posts `Assign:` lines.
-builder_start = "assign"
+# How a builder starts (SPEC-0034): "start" by brief #2508 (ADR-1028), after "assign" by brief #776 (ADR-0402): the cloud launcher
+# starts builders by name from the plan, and no slot task runs, so an `Assign:` line to a slot would hold its brief forever.
+builder_start = "start"
 # Auto-start by the owner's direction of 2026-11-11 (brief #1030, ADR-0439): on the owner's Windows laptop the conductor's
 # re-plan starts each planned builder through this adapter, one Windows Terminal tab and worktree per session. The adapter
 # is this repository's own script (the kit installs no launcher) and needs PowerShell 7 (winget install Microsoft.PowerShell).
