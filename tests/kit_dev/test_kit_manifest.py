@@ -49,7 +49,11 @@ KIT_ONLY = {
     "scripts/agk/rehearsal_accept.py",  # the maintainers' yes to that proof (ADR-0936)
 }
 # Files under the law roots that belong to this repository only and are not installed in targets.
-REPO_ONLY = {".github/ISSUE_TEMPLATE/stuck.md", ".github/workflows/agk-tag.yml"}
+REPO_ONLY = {
+    ".github/ISSUE_TEMPLATE/stuck.md",
+    ".github/workflows/agk-tag.yml",
+    ".github/workflows/dependency-scan.yml",  # the kit's own dependency scan (ADR-1008)
+}
 RENDERED = {".github/CODEOWNERS"}
 SINGLES = {
     "CLAUDE.md",
