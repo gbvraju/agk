@@ -25,11 +25,13 @@ EVENTS = "vars.AGK_ACTIONS != 'events'"
 COMMENT_ONLY = "(vars.AGK_ACTIONS != 'events' || github.event_name == 'issue_comment')"
 # The two jobs a comment may still start under `events` (answer 2).
 COMMENT_JOBS = {("agk-route.yml", "agk-route"), ("merger.yml", "merger")}
-# The kit's workflows and their jobs as the brief traced them on main 3f7f4f79.
+# The kit's workflows and their jobs as the brief traced them on main 3f7f4f79, and the dependency
+# scan that main 307f281 added (brief #2434; gated here by answer 8, the class stays closed).
 KIT_JOBS = {
     "agk-brief.yml": ["agk-brief"],
     "agk-route.yml": ["agk-route"],
     "agk-tag.yml": ["agk-tag"],
+    "dependency-scan.yml": ["dependency-scan"],
     "drift-audit.yml": ["report", "file"],
     "governance.yml": ["governance"],
     "merger.yml": ["merger", "sweep-gate", "sweep"],
@@ -136,7 +138,8 @@ EVENTS_ALL = (
 
 
 def test_2411_the_kit_has_the_nine_workflows_and_their_jobs():
-    """REQ-039 AC1: brief #2411 evidence (nine workflows, the jobs the gate covers)."""
+    """REQ-039 AC1: brief #2411 evidence (the nine workflows the brief traced and the
+    dependency scan main added since, the jobs the gate covers)."""
     names = {p.name for p in WORKFLOWS.glob("*.yml")} | {p.name for p in PROPOSALS.glob("*.yml")}
     assert names == set(KIT_JOBS)
     for name, ids in KIT_JOBS.items():

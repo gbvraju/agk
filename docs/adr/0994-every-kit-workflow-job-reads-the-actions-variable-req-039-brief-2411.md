@@ -3,10 +3,10 @@
 - Status: Proposed
 - Date: 2026-12-13
 - Deciders: maintainers (the owner's yes on brief #2411, 2026-12-10T06:16Z; build (b) approved on #1565)
-- Related: ADR-0653, ADR-0654, ADR-0505, ADR-0997, SPEC-0032, SPEC-0071, brief #2411, brief #2410, #1555, plan #661
+- Related: ADR-0653, ADR-0654, ADR-0505, ADR-0997, ADR-1008, SPEC-0032, SPEC-0071, brief #2411, brief #2410, #1555, plan #661
 - Requirements: REQ-039
 
-Protected classes: `.github/`, `tests/kit/`, `agk.toml`
+Protected classes: `.github/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
 
 ## Context
 
@@ -19,9 +19,10 @@ job on `AGK_MERGER`; this ADR names `.github/` because session rule 36 makes eve
 
 ## Decision
 
-1. **`off`.** Every job of the 9 kit workflows (`agk-brief`, `agk-route`, `agk-tag`, `drift-audit` `report` and
-   `file`, `governance`, `merger` `merger`, `sweep-gate` and `sweep`, `metrics`, `product-report`, `proof`) has
-   `vars.AGK_ACTIONS != 'off'` as the first term of its job `if:`.
+1. **`off`.** Every job of the 10 kit workflows (`agk-brief`, `agk-route`, `agk-tag`, `dependency-scan`,
+   `drift-audit` `report` and `file`, `governance`, `merger` `merger`, `sweep-gate` and `sweep`, `metrics`,
+   `product-report`, `proof`) has `vars.AGK_ACTIONS != 'off'` as the first term of its job `if:`. The dependency scan
+   (brief #2434, ADR-1008) reached main after brief #2411 traced nine; decision 7 covers it too.
 2. **`events`.** The second term is `vars.AGK_ACTIONS != 'events'`, except in the router's `agk-route` job and the
    merger's `merger` job, where it is `(vars.AGK_ACTIONS != 'events' || github.event_name == 'issue_comment')`: under
    `events` only a comment that today's condition names starts either of them. The merger's `sweep-gate` and `sweep`
@@ -42,7 +43,8 @@ job on `AGK_MERGER`; this ADR names `.github/` because session rule 36 makes eve
    while one waits, else the installed file) and fails a job without its gate; it joins `[testing] whole_tests`, and
    the kit's `agk.toml` maps `.github/workflows/*.yml` to it. `test_route_triggers.py` and `test_merger_trigger.py`
    assert brief #1554's trigger sets under each value; `test_ci_saving.py` and `test_drift_workflow.py`, which pinned the
-   proof and drift-audit conditions as whole strings, read the condition after the gate.
+   proof and drift-audit conditions as whole strings, read the condition after the gate, and
+   `tests/kit_dev/test_dependency_scan_workflow.py` accepts the gate before the scan's default-branch condition.
 
 ## Consequences
 
@@ -63,3 +65,5 @@ tracks them, so they never reach the default branch unapplied.
   leaves those values out.
 - Q-2411-3 (2026-12-13): a job reads the variable when the job is evaluated, so a value changed while a run is queued
   applies to the jobs not yet started (verify).
+- Q-2411-4 (2026-12-14): the dependency scan workflow (brief #2434) came from main after the owner applied the nine
+  proposals; its gate is one more proposal for the owner to apply, as decision 6 reads.

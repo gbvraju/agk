@@ -84,7 +84,10 @@ def test_the_workflow_runs_on_a_push_to_main_weekly_and_by_hand():
     assert re.search(r"(?m)^  schedule:\n    - cron: \"[0-9 *]+\"$", head)
     assert "  workflow_dispatch:" in head
     assert "pull_request" not in head and "merge_group" not in head
-    assert "if: ${{ github.ref_name == github.event.repository.default_branch }}" in text()
+    # The job `if:` may carry the AGK_ACTIONS gate first (brief #2411, ADR-0994); the default-branch
+    # condition stays word for word.
+    condition = r"github\.ref_name == github\.event\.repository\.default_branch"
+    assert re.search(rf"(?m)^    if: \$\{{\{{ (.+ && \()?{condition}\)? \}}\}}$", text())
 
 
 def test_the_workflow_reads_contents_and_writes_issues_only():

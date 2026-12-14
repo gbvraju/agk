@@ -1,0 +1,124 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# The kit's dependency scan (SPEC-0054 build (d), rules 6 to 9; brief #2434, ADR-1008). This kit repository's own
+# workflow, not installed in a project. On each push to the default branch, once a week (Mondays 05:17 UTC) and by hand,
+# it makes the kit's bill of materials at the pushed commit (`sbom.py make`), scans it with OSV-Scanner pinned by
+# version and SHA-256 (ADR-0171's form) and keeps the one issue labelled `agk-supply-chain` with the body of
+# `sbom.py findings` only: counts and advisory ids. It blocks nothing: it is never a required check, never part of the
+# `governance` job and is in no ruleset. GitHub may disable a scheduled workflow after a period of repository
+# inactivity (verify); then run it by hand. Under `execution = "local"` no workflow runs, and the issue keeps its body.
+# Its only writes: the one issue and its label, with `issues: write` of the workflow token.
+name: dependency-scan
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# Fast CI (brief #283): it never runs on a pull request, so no draft rule applies; one concurrency group per ref
+# cancels an older push run; the scanner binary is cached by version and digest; documentation pushes are scanned too,
+# since the database changes when the pins do not; it uploads nothing, so no retention applies.
+concurrency:
+  group: dependency-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-scan:
+    if: ${{ vars.AGK_ACTIONS != 'off' && vars.AGK_ACTIONS != 'events' && (github.ref_name == github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    env:
+      # The one pin of the scanner, read by `sbom.py` as a `scanner` component of the bill (Q-2434-1: the release
+      # and its digest were read from the release's own asset list when the build started (verify)).
+      OSV_SCANNER_VERSION: 2.7.1
+      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - name: Restore the dependency scanner
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0
+        with:
+          # Saved at the end of a job that succeeded; the next step checks the digest on use.
+          path: ${{ runner.temp }}/osv-scanner-cache
+          key: osv-scanner-${{ env.OSV_SCANNER_VERSION }}-${{ env.OSV_SCANNER_SHA256 }}
+      - name: Fetch the dependency scanner
+        run: |
+          # One pinned release binary for linux x64. A cached copy is used only when it matches the digest; a download
+          # that fails prints one plain line and fails the run; a digest that differs fails it before the binary runs.
+          name=osv-scanner_linux_amd64
+          cache="$RUNNER_TEMP/osv-scanner-cache"
+          bin="$RUNNER_TEMP/osv-scanner"
+          mkdir -p "$cache"
+          if [ -f "$cache/$name" ] && echo "$OSV_SCANNER_SHA256  $cache/$name" | sha256sum --check --strict --status; then
+            echo "dependency scanner: the cached copy of $name"
+            cp "$cache/$name" "$bin"
+          else
+            rm -f "$cache/$name"
+            code="$(curl -sL --retry 3 -o "$bin" -w '%{http_code}' "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/${name}" 2>/dev/null)" || true
+            if [ "$code" != 200 ]; then
+              echo "could not download the dependency scanner from GitHub (HTTP ${code:-000}); re-run the job"
+              exit 1
+            fi
+          fi
+          echo "$OSV_SCANNER_SHA256  $bin" | sha256sum --check --strict
+          chmod +x "$bin"
+          cp -f "$bin" "$cache/$name"
+          "$bin" --version
+      - name: Scan and keep the one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bom="$RUNNER_TEMP/bom.json"
+          result="$RUNNER_TEMP/result.json"
+          body="$RUNNER_TEMP/body.md"
+          title="Known weaknesses in pinned components"
+          python3 scripts/agk/sbom.py make --ref "$GITHUB_SHA" --out "$bom"
+          # Every package of the bill in the result, so a pin with no advisory is not listed `unknown` (verify: the
+          # options of the pinned release). Exit 0 is no finding and 1 is findings (verify); any other exit is the
+          # scanner's failure (the database cannot be reached): the run fails and the issue keeps its body.
+          status=0
+          "$RUNNER_TEMP/osv-scanner" scan source -L "$bom" --all-packages --format json --output-file "$result" || status=$?
+          if [ "$status" != 0 ] && [ "$status" != 1 ]; then
+            echo "dependency scan: the scanner failed (exit $status); the issue is left unchanged"
+            exit 1
+          fi
+          read_status=0
+          python3 scripts/agk/sbom.py findings "$result" --bom "$bom" > "$body" || read_status=$?
+          open="$(gh issue list --label agk-supply-chain --state open --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"$title\") | .number] | min // empty")"
+          if [ "$read_status" != 0 ]; then
+            # Rule 7: never a clean report; an open issue says so and the run is red.
+            if [ -n "$open" ]; then gh issue edit "$open" --body-file "$body"; fi
+            cat "$body"
+            exit 1
+          fi
+          head -n 1 "$body"
+          if head -n 1 "$body" | grep -qx 'critical 0, high 0, medium 0, low 0, unknown 0'; then
+            # No finding: an open issue says so, with rule 7's unknown components kept; none is opened.
+            { echo "no known weakness at $(git rev-parse --short "$GITHUB_SHA")"; echo; cat "$body"; } > "$body.clean"
+            mv "$body.clean" "$body"
+            action="${open:+edit}"
+          else
+            # Findings: the lowest-numbered open issue of the title is edited, else one is opened.
+            action="${open:+edit}"
+            action="${action:-create}"
+          fi
+          if [ "$(wc -c < "$body")" -gt 65536 ]; then
+            echo "dependency scan: the body is over GitHub's limit of 65536 characters; nothing is cut and nothing is posted"
+            exit 1
+          fi
+          case "$action" in
+            create)
+              gh label create agk-supply-chain --description "Known weaknesses in pinned components" --color b60205 || true
+              gh issue create --title "$title" --label agk-supply-chain --body-file "$body"
+              ;;
+            edit)
+              gh issue edit "$open" --body-file "$body"
+              ;;
+          esac
