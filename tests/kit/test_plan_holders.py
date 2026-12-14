@@ -309,6 +309,7 @@ def test_this_repository_plans_up_to_twelve_builders(proj, stub):
     free(stub, *numbers)
     out = plan(proj, stub)
     assert out.returncode == 0, out.stdout + out.stderr
-    rows = [x for x in out.stdout.splitlines() if x.startswith("Assign ")]
+    # brief #2508 (ADR-1028): the repository starts builders by name, so its rows read `Start`
+    rows = [x for x in out.stdout.splitlines() if x.startswith(("Assign ", "Start "))]
     assert rows and not any(f"s{n} #" in row for row in rows for n in (13, 14, 15))
     assert any(x.startswith("Capacity: ") and " of 12 " in x for x in out.stdout.splitlines())
