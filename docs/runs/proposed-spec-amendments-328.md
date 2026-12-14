@@ -23,8 +23,7 @@ Follows: SPEC-0066 rule 5 (a cloud task's role is its environment's `AGK_AGENT`,
 (the launcher is the supervisor in CI mode).
 Lasting because: the launcher gets the one role it lacked, with an allow list of exactly its own steps, and the update
 names its folder in each command, so nothing depends on shell state the runtime does not keep.
-Rejected: the launcher in `AGK builder` (no role guard: it could edit and push, `Q-B39-1`); widening the conductor's list
-(the conductor would gain the supervisor's claims).
+Rejected: the launcher in `AGK builder` (no role guard, so it could edit and push, `Q-B39-1`); widening the conductor's list (the conductor would gain the supervisor's claims)
 
 ## Items
 
