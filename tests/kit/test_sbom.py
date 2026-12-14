@@ -522,7 +522,9 @@ def test_a_severity_is_read_or_unknown(
         {"results": [{"source": {}}]},
         {"results": [{"packages": [{"vulnerabilities": []}]}]},
         {"results": [{"packages": [{"package": {"name": "delta"}, "vulnerabilities": []}]}]},
-        {"results": [{"packages": [{"package": {"name": "delta", "version": "4.0"}}]}]},
+        result({**package("delta", "4.0", []), "vulnerabilities": "x"}),
+        result({**package("delta", "4.0", []), "vulnerabilities": {"id": GHSA_A}}),
+        result({**package("delta", "4.0", []), "vulnerabilities": None}),
         result(package("delta", "4.0", [{"summary": "no id"}])),
         result(package("delta", "4.0", [{"id": 7}])),
         result(package("delta", "4.0", [{"id": "two words"}])),
@@ -539,6 +541,41 @@ def test_a_severity_is_read_or_unknown(
 def test_a_result_of_another_form_is_never_clean(repo, tmp_path: Path, capsys, doc) -> None:
     """REQ-061 AC7: the one line and exit 1, for a result not JSON or not the scanner's form."""
     assert run_findings(tmp_path, capsys, doc) == (1, UNREADABLE + "\n")
+
+
+def scanned(*packages: dict) -> dict:
+    """A result in the scanner's real clean shape (brief #2519): a clean package carries no
+    `vulnerabilities` key, and the top level carries `experimental_config`."""
+    return {**result(*packages), "experimental_config": {"licenses": {"summary": False}}}
+
+
+def clean(found: dict) -> dict:
+    """FOUND as the scanner writes a package with no advisory: only its `package`."""
+    return {"package": found["package"]}
+
+
+def test_a_clean_result_in_the_scanners_shape_is_clean(repo, tmp_path: Path, capsys) -> None:
+    """REQ-061 AC4, brief #2519: no `vulnerabilities` key is no finding, never unreadable."""
+    code, out = run_findings(tmp_path, capsys, scanned(*map(clean, named_all_but())))
+    assert code == 0
+    lines = out.splitlines()
+    assert lines[0] == "critical 0, high 0, medium 0, low 0, unknown 0"
+    assert UNREADABLE not in out
+    assert "- python delta 4.0: unknown" not in lines
+    assert "- action actions/checkout v4.4.0: unknown" not in lines
+
+
+def test_one_advisory_in_the_scanners_clean_shape_is_one_finding(
+    repo, tmp_path: Path, capsys
+) -> None:
+    """REQ-061 AC4, brief #2519: the clean packages beside it change nothing."""
+    found = package("delta", "4.0", [advisory(GHSA_A, severity="HIGH")])
+    doc = scanned(*map(clean, named_all_but("delta")), found)
+    code, out = run_findings(tmp_path, capsys, doc)
+    assert code == 0
+    lines = out.splitlines()
+    assert lines[0] == "critical 0, high 1, medium 0, low 0, unknown 0"
+    assert f"- python delta 4.0 high: {GHSA_A}" in lines
 
 
 def test_a_missing_result_is_never_clean(repo, tmp_path: Path, capsys) -> None:
