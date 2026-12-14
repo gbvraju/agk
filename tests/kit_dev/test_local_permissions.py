@@ -92,7 +92,7 @@ def test_e_gitignore_names_the_local_settings():
 
 
 def test_f_this_repository_hands_the_next_brief_at_once():
-    """REQ-037 (brief #1029 answer 1, test f); `builder_start` is unchanged."""
+    """REQ-037 (brief #1029 answer 1, test f); `builder_start` "start" by brief #2508 (ADR-1028)."""
     data = tomllib.loads((KIT_ROOT / "agk.toml").read_text(encoding="utf-8"))
     assert data["flow"]["assign"] == "next"
-    assert data["flow"]["builder_start"] == "assign"
+    assert data["flow"]["builder_start"] == "start"

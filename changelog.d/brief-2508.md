@@ -1,0 +1,1 @@
+- The kit's own repository runs hosted again and starts its builders by name, so its cloud loop is planned by `cloud.py plan` and never held by an `Assign:` line to a slot that no task runs; the local-mode guide says why (brief #2508)
