@@ -189,6 +189,7 @@ whole_tests = [
   "tests/kit_dev/test_marker_hygiene.py",  # whole: every test file of the kit against its requirement markers
   "tests/kit/test_plan_body.py",  # whole: the plan tracker kept by the pass (brief #2444, ADR-1019)
   "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
+  "tests/kit_dev/test_dependency_scan_workflow.py",  # whole: the dependency scan workflow (or its proposal) keeps SPEC-0054 rule 6's form
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
