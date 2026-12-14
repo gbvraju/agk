@@ -183,6 +183,7 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
+  "tests/kit/test_signal_rows_required.py",  # whole: every ADR a kit pull request adds against the signal registry
   "tests/kit/test_steward_tells.py",  # whole: the steward role's start and refresh commands read its Tells
   "tests/kit/test_steward_times.py",  # whole: the steward's note writer and posted-body guard read its times
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
@@ -311,6 +312,7 @@ tests = ["tests/kit/test_acceptance_loop.py", "tests/kit/test_agk_mk.py", "tests
 [[testing.map]]
 code = "scripts/agk/check_adrs.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_signal_rows_required.py",
   "tests/kit/test_verdict_form_cleared.py",
   "tests/kit/test_check_adrs.py", "tests/kit/test_conductor_guard.py", "tests/kit/test_core_audit.py",
   "tests/kit/test_final_accepts.py", "tests/kit/test_personal_state.py", "tests/kit/test_review_context.py",
@@ -1000,6 +1002,7 @@ tests = [
   "tests/kit/test_ground_skill.py",
   "tests/kit/test_parts_weekly.py",
   "tests/kit/test_metrics_signals.py",
+  "tests/kit/test_signal_rows_required.py",
   "tests/kit/test_usage_split.py",
   "tests/kit/test_packs_stale.py",
   "tests/kit/test_checklist.py", "tests/kit/test_facts_shadow.py", "tests/kit/test_final_accepts.py", "tests/kit/test_forge.py",

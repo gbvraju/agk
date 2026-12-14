@@ -211,6 +211,13 @@ most 20 (`--api-dir` reads saved answers; `--saved FILE`, a `--save-checklist --
 run rows). No file: `signals: none declared`; a broken file: `signals: refused (field: <field>)`. It writes nothing.
 The steward's `Daily:` list carries each unused row as `Built but unused: <id> (<feature>)`. See ADR-0852.
 
+    python3 scripts/agk/metrics.py --signals --draft
+
+Prints one `[[signal]]` block per decision dated on or after `from` that no row names (`kind = "none"`, `reason =
+"(verify) for the builder to state"`) and writes nothing; the registry refuses that reason, so state it before pasting.
+In the kit, `check_adrs.py` fails a pull request that adds such a decision with no row:
+`FAIL adrs: ADR-<nnnn> has no row in config/signals.toml (ADR-1018; setting: config/signals.toml)`. See ADR-1018.
+
 ## Release pack
 
     python3 scripts/agk/release_pack.py check <out>/<tag>
