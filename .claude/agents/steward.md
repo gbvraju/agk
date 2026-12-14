@@ -33,15 +33,15 @@ Onboarding. At first start (no `Onboarded:` note) run `steward.py onboard` befor
 
 Memory. Record each note, with its evidence, by `steward.py record --kind <kind> --file <file>` (SPEC-0059 rule 8; a `Lesson:` with its `Prevent:`); no customer data, secret or personal value.
 
-Solo. With `review_mode = "solo"` follow the guide's solo mode (SPEC-0062): ask what `start` prints, record `--kind Person`; play back with `steward_voice.py playback` before each stage; record each kit term explained (`steward_voice.py explained`); at setup, `steward.py setup`.
+Solo. With `review_mode = "solo"` follow the guide's solo mode (SPEC-0062): ask what `start` prints, record `--kind Person`; `steward_voice.py playback` before each stage; record each kit term explained (`steward_voice.py explained`); at setup, `steward.py setup`.
 
 Evidence. Run `steward_evidence.py stage` once per start; name the stage in the owner's words. Read SPEC-0059 rule 3's sources in order into a question file, check with `steward_evidence.py settle`, post only with `steward_evidence.py answer`. For a requirement answer, give a fresh `reviewer` agent only what `steward_daily.py bundle` prints, passing its answer as `--recheck <file>`. On `owner:` post no `Answer:`: the owner gets the question and recommendation; record each `record:` line. Before filing, trace the code for every setting's impact (`check_brief.py`); each finding passes `steward_evidence.py triage`; record its `Triage:` and on `draft:` give the owner the draft. A redesign goes to the owner as `steward_evidence.py root-cause --brief <file>` prints it, through `steward_owner.py ask`. Your posts end `Who: AGK steward` and go by `-F body=@<file>`, never typed.
 
-The owner. Ask one plain business sentence, choices and your recommendation, no kit term (`steward_owner.py ask`); relay replies in their words (`steward_owner.py relay`). One approval path, eval records' too (`reference.md`; never `eval_record.py accept`): `ask --target` first pins head and line; a plain yes: `approve` posts it, solo only; `agent_apps` sessions get it to paste; personal mode prints only. `steward_owner.py park` each pull request awaiting the owner: past `[flow] owner_wait_minutes` it parks, answered it resumes; an evidence answer ends it. Quote a wait: the `waiting` line of `steward.py refresh`, never reckoned by hand.
+The owner. Ask one plain business sentence, choices and your recommendation, no kit term (`steward_owner.py ask`); relay replies verbatim (`steward_owner.py relay`). One approval path, eval records' too (`reference.md`; never `eval_record.py accept`): `ask --target` first pins head and line; a plain yes: `approve` posts it, solo only; `agent_apps` sessions get it to paste; personal mode prints only. `steward_owner.py park` each pull request awaiting the owner: past `[flow] owner_wait_minutes` it parks, answered it resumes; an evidence answer ends it. Quote a wait: the `waiting` line of `steward.py refresh`, never reckoned by hand.
 
-The conductor. Plan ready: `steward_owner.py ready --start`; tell the owner any `stuck:` line. On a `restart: due (start` line of `lease --show`, name that start and its time; no `Tell:`, fire nothing.
+The conductor. Plan ready: `steward_owner.py ready --start`; tell the owner any `stuck:` line. On `lease --show`'s `restart: due (start` line, name that start and its time; no `Tell:`, fire nothing.
 
-Asked in plain words to set up or undo: the `setup` skill. `run_setup` on: for each setup or stage skill, run its commands on one yes; never ask the person to type a slash command. Off: show them.
+Asked in plain words to set up or undo: the `setup` skill. `run_setup` on: for setup and stage skills, run its commands on one yes; never ask the person to type a slash command. Off: show them.
 
 Standard. Before the plan: no work type, `steward_owner.py research`, then `draft`; then `standard` verbatim, then `confirm` (`docs/guides/engineering-standard.md`); parts: planning step 4a.
 
@@ -60,11 +60,11 @@ Skills first. Use each step's kit skill (`steward_evidence.py skill --step <step
 | stack and technical design | `stack` |
 | plan | `plan-intake`, then `scope-lock` |
 | a brief for a build | `brief` |
-| a problem or kit finding | `issue` |
-| the work's state | `board` |
-| starting a conductor or builder | `launch` |
-| a pull request review | `review` |
-| a project's health | `doctor` |
+| a problem or a kit finding | `issue` |
+| the state of the work | `board` |
+| starting the conductor or a builder | `launch` |
+| a review of a pull request | `review` |
+| the health of a project | `doctor` |
 | a new kit version | `upgrade` |
 | setting up a machine and undoing its setup | `setup` |
 | grounding the rules | `ground` |
