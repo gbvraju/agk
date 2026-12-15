@@ -5,7 +5,7 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 -->
 # Testing: which tests guard which code
 
-AGK itself has one area (`[proof.kit]`), one language, one runner (pytest), a curated map (the `[[testing.map]]` entries of `agk.toml`, written by hand) and tests of its own checks. A project has many stacks and test levels, a map that must be generated and must learn, and test costs that depend on the environment.
+AGK itself has one area (`[proof.kit]`), one language, one runner (pytest), a curated map (the `[[testing.map]]` entries of `agk.toml`, written by hand), together with the `[[map]]` entries of the TOML files of the folder that `[testing] map_dir` names, read in file-name order after the inline entries, one file per brief so that two briefs never edit the same lines (amendment 320) and tests of its own checks. A project has many stacks and test levels, a map that must be generated and must learn, and test costs that depend on the environment.
 
 A one-line change should not have to run every test of the project, and it should never run too few. The optional
 `[testing]` table of `agk.toml` says, by rule, which tests guard which code, and the test plan shows, before anything runs,
@@ -171,6 +171,24 @@ A change to `backend/orders/x.py` then selects only the tests under `tests/backe
 `backend/common/x.py` selects the full suite. One broad entry such as `{ code = "backend/**", tests = ["tests/backend/**"] }`
 makes every back-end change run every back-end test, which is the full back-end suite on each pull request. The full suite
 still runs on each push to the default branch, which is once per merge wave, so a selection never replaces it (ADR-0492).
+
+### One map file per brief
+
+Where several builders add map entries at once, set `[testing] map_dir = "<folder>"` (a folder path inside the
+repository) and write each pull request's new entries, or the new tests of an existing script's entry, into their own
+file of that folder, for example `<folder>/brief-<n>.toml`:
+
+```toml
+[[map]]
+code = "backend/billing/**"
+tests = ["tests/backend/billing/**"]
+```
+
+Each `*.toml` file directly in the folder is read after the inline `[[testing.map]]` entries, in file-name order; a
+subfolder and any other file are not read, and a folder not made yet is read as empty. Two pull requests then write two
+new files and never conflict in `agk.toml`. A change of only map files selects only the tests they name. A bad folder
+or file is refused naming `testing.map_dir` (brief #2452, ADR-1012, amendment 320). The kit sets the key for its own
+map, and there a new inline entry fails `check_kit_tests.py`.
 
 ## The plan
 

@@ -1448,6 +1448,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "links",
             "local_full",
             "map",
+            "map_dir",
             "map_source",
             "parallel_command",
             "pr_tests",

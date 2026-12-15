@@ -1984,6 +1984,9 @@ The same check reads the root's `[testing]` table (rule 4c, brief #1856, ADR-077
 a body line that names an added test with `whole_tests` or `whole test`, warn and, from `[flow] brief_study_fails_from`,
 fail (`warning: rule 4c: ...`); an added test beside an answer `**The class stays closed.**`, a test outside the map entry
 of a code path `Touches:` names, and, in a project, a new file of a folder its curated map covers file by file only warn.
+With `[testing] map_dir` set, a `Touches:` or `Adds:` entry naming a file of that folder (a glob of it or the folder)
+stands for `agk.toml` in the map rules, whose messages then add `or a file of testing.map_dir`; a whole test still needs
+`agk.toml` (brief #2452, ADR-1012).
 A `Reserved:` line whose path classes leave out a named `agk.toml` warns as rule 4b. A `Touches:` entry naming a file
 of the root's `config/spec-paths.txt` (one line `<path> SPEC-<nnnn> rules <list>`, a glob entry matching it; brief #2143,
 ADR-0887) asks each listed rule of that Approved spec in its `Spec fit:` line: `spec fit: <path> is governed by
