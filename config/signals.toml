@@ -89,3 +89,10 @@ feature = "ADR-0871"
 since = "2026-11-28"
 kind = "comment"
 pattern = '^(Waiting decision|Ruling( expired)?): '
+
+[[signal]]
+id = "signal-row-required"
+feature = "ADR-1018"
+since = "2026-12-14"
+kind = "none"
+reason = "a governance check on a pull request that adds an ADR; no runtime event to count"
