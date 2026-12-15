@@ -5,7 +5,7 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 -->
 # Running AGK in the cloud, from a phone
 
-The loop of a project in hosted mode can run with no machine of its own: three cloud environments, five scheduled tasks
+The loop of a project in hosted mode can run with no machine of its own: four cloud environments, five scheduled tasks
 and the steward's chat. One command prints how it is wired and one command checks it (brief #2491, ADR-1026). The
 clean (plugin) layout and the installed layout are wired the same way; the AGK plugin is enabled on every task.
 
@@ -15,12 +15,12 @@ clean (plugin) layout and the installed layout are wired the same way; the AGK p
 
 From `agk.toml` and the runtime templates (`kit/templates/runtime/`) it prints:
 
-- **Three environments**, `AGK steward`, `AGK conductor` and `AGK builder`, each with `AGK_AGENT=<role>` (the role
-  the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>` `(verify: the folder a cloud session clones
+- **Four environments**, `AGK steward`, `AGK conductor`, `AGK builder` and `AGK launcher` (brief #2521, ADR-1029),
+  each with `AGK_AGENT=<role>` (the role the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>` `(verify: the folder a cloud session clones
   the repository into, Q-2491-3)`.
-- **One setup script** for the three: gitleaks at the version and checksum the governance workflow pins
+- **One setup script** for the four: gitleaks at the version and checksum the governance workflow pins
   (`.github/workflows/governance.yml`), then `pip install -r config/ci-tools.txt`, so no task text downloads a tool.
-- **The tasks**: `AGK launcher :11` and `AGK launcher :41` (the supervisor, mid tier, in `AGK conductor`),
+- **The tasks**: `AGK launcher :11` and `AGK launcher :41` (the supervisor, mid tier, in `AGK launcher`, whose guard allows only the launcher's own steps),
   `AGK conductor` (the review job, strongest), `AGK builder strongest` and `AGK builder mid` (in `AGK builder`), and
   the steward's own scheduled task beside the owner's chat, both in `AGK steward`.
 - One line naming what the launcher's script reads at run time (`[autopilot]`, `[flow] max_builders`), the approvers
@@ -40,6 +40,28 @@ with the id in brackets. Create those three tasks first, save the task list, the
 
 print the ids and the launcher's text with them filled in. A renamed or re-created task is then caught by the check,
 never fired blind.
+
+## The launcher's guard and the cloud update
+
+A cloud shell returns to its working folder after each command, so a `cd` is not kept (brief #2521, ADR-1029). Every
+cloud job updates its clone with commands that name the folder: `git -C <folder> fetch -q origin` and `git -C <folder>
+checkout -q --detach origin/<default branch>`, `<folder>` a clone of the project's own repository outside the project
+that runs no code of its own; a `git -C` naming any other folder is refused. On a laptop `cd <folder>` and the bare forms
+stay allowed.
+
+`AGK_AGENT=launcher` is the launcher's own role. Its guard allows exactly the launcher's steps, each a command of its
+own: the clone and the two `git -C` forms; `agk-guard-canary` (refused with `guard active: launcher, project <path>`);
+`python3 <kit>/doctor.py --paused --ref origin/<default branch>`, `python3 <kit>/session.py plan`,
+`python3 <kit>/autopilot.py jobs --claim`, `python3 <kit>/session.py kind --brief <n>` and
+`python3 <kit>/conductor.py sweep`, `<kit>` the clone's `scripts/agk` (or the project's, or the plugin's folder in a
+clean project); `date -u`; and the one `Started:` comment of its safety net, `gh api --method POST
+repos/<owner>/<repo>/issues/<pr>/comments -f "body=Started: cb<brief>r <UTC time> by the launcher (handover)"` (or
+`(silent)`). Every other command, write and edit is refused naming the setting `AGK_AGENT`. Firing the conductor and
+builder tasks is a tool of the runtime, not a command, and is not judged by the guard.
+
+A launcher task left in `AGK conductor` replies `guard active: conductor, ...` and fires nothing; `cloud.py check`
+names it with a `role:` line. The owner creates `AGK launcher` and moves both launcher tasks into it; the old unguarded
+tasks of the default environment can then be retired.
 
 ## The check
 

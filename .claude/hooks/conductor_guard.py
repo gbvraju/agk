@@ -164,6 +164,19 @@ by name in both modes: only the person posts it, from the browser or the GitHub 
 A comment `POST` whose `body=@` file is not an absolute path is refused with a message that names
 the likely cause (a backslash path loses its backslashes in a POSIX shell such as Git Bash), so
 that the conductor writes the forward-slash form; nothing more is allowed by it.
+Brief #2521 (ADR-1029, amendment 328): every cloud job also updates its clone with `git -C <folder>
+fetch -q origin` and `git -C <folder> checkout -q --detach origin/<default branch>`, <folder> a
+clone that the checkout above accepts (`same_repo`), since a cloud shell keeps no `cd`; a `git -C`
+naming any other folder stays refused, and the bare forms stay for a laptop. With the argument
+`--launcher` (the cloud launcher, `AGK_AGENT=launcher`, the supervisor of SPEC-0064 rule 13) the
+guard allows exactly the launcher's steps, each alone: the clone and the two `git -C` forms;
+`python3 <kit>/doctor.py --paused --ref origin/<default branch>`, `... session.py plan`, `...
+autopilot.py jobs --claim`, `... session.py kind --brief <n>` and `... conductor.py sweep`, <kit>
+the project's own `scripts/agk`, the plugin's folder in a clean project, or the `scripts/agk` of
+such a clone, each script its regular file; `date -u [+FORMAT]`; and the one comment `POST` of
+`Started: cb<brief>[<build>]r <UTC time> by the launcher (handover|silent)` given inline with one
+`-f body=` on the issue-comment endpoint of the origin repository. Every other command, write and
+edit is refused naming the setting `AGK_AGENT`.
 The message names the rule, never the command or the path. Standard library only; no network but
 the reads of `check-verdict` and of local mode (the router and the evidence check) named above.
 """
@@ -234,6 +247,18 @@ DEPTH = re.compile(r"[1-9][0-9]{0,5}")  # `--depth <n>` of the cloud job's clone
 SCRIPT = re.compile(r"(\w+)\.py")
 WRITE_RULE = "conductor guard rule 6: the conductor writes only in a scratch directory"
 BASH_RULE = "conductor guard rule 6: this command is not on the conductor's list"
+LAUNCHER_RULE = (  # brief #2521 (ADR-1029): the setting, never a value
+    "launcher guard: the launcher runs only its own steps (setting: AGK_AGENT)"
+)
+LAUNCHER_FORMS = {  # brief #2521 answer 1: the launcher's scripts and their exact arguments
+    "session.py": (["plan"],),
+    "autopilot.py": (["jobs", "--claim"],),
+    "conductor.py": (["sweep"],),
+}
+LAUNCHER_STARTED = re.compile(
+    r"Started: cb[1-9][0-9]{0,9}[a-z]?r \d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z by the launcher "
+    r"\((?:handover|silent)\)"
+)
 POWERSHELL_RULE = "conductor guard: rule 6 denies the PowerShell tool; use Bash (tool: PowerShell)"
 SHADOW_BODY = re.compile(
     r"body=Shadow: #\d+ [0-9a-f]{7,40} (?:cleared|fix list|rejected)(?:\s.*)?", re.S
@@ -508,6 +533,8 @@ def git_judged(words: list[str], cwd: object = None) -> bool:
     (brief #2490, Q-2490-1 A), or a read-only `git` command."""
     if words[1:] in (["fetch", "origin"], ["fetch", "-q", "origin"]):
         return True
+    if words[1:2] == ["-C"]:  # brief #2521 answer 2: the cloud update names its folder
+        return git_c_allowed(words)
     if words[1:2] == ["clone"]:
         return clone_allowed(words)
     if words[1:2] == ["checkout"]:
@@ -525,6 +552,81 @@ def git_judged(words: list[str], cwd: object = None) -> bool:
             return exact_scratch(rest[-1]) and rest[1:-1] in ([], ["--force"])
         return False
     return git_allowed(words)
+
+
+def git_c_allowed(words: list[str]) -> bool:
+    """`git -C <folder> fetch -q origin` or `git -C <folder> checkout -q --detach origin/<default
+    branch>`, <folder> a clone `same_repo` accepts (brief #2521 answer 2, ADR-1029): the cloud
+    update with no `cd`, which a cloud shell does not keep. Any other `git -C` form is refused."""
+    if len(words) < 4 or words[1] != "-C" or not same_repo(words[2]):
+        return False
+    rest = words[3:]
+    if rest == ["fetch", "-q", "origin"]:
+        return True
+    branch = default_branch()
+    return branch is not None and rest == ["checkout", "-q", "--detach", f"origin/{branch}"]
+
+
+def clone_script(path: str, script: str) -> bool:
+    """`path` is `<folder>/scripts/agk/<name>.py`, the regular file `script` of a clone that
+    `same_repo` accepts, never a link (brief #2521 answer 2: the launcher runs the clone's
+    scripts)."""
+    if not path or "\0" in path or not os.path.isabs(path):
+        return False
+    tail = os.sep + script
+    if not path.endswith(tail) or os.path.islink(path) or not os.path.isfile(path):
+        return False
+    folder = path[: -len(tail)]
+    real = os.path.realpath(path)
+    return same_repo(folder) and real == os.path.join(os.path.realpath(folder), script)
+
+
+def launcher_script(words: list[str], cwd: object) -> bool:
+    """The launcher's scripts with their exact arguments (brief #2521 answer 1), each the project's
+    own regular file, the plugin's form, or the file of a clone `same_repo` accepts."""
+    if len(words) < 3 or words[0] != "python3":
+        return False
+    found = SCRIPT.fullmatch(os.path.basename(words[1]))
+    name = f"{found.group(1)}.py" if found else ""
+    rest = words[2:]
+    if name == "doctor.py":
+        branch = default_branch()
+        if branch is None or rest != ["--paused", "--ref", f"origin/{branch}"]:
+            return False
+    elif name == "session.py" and rest[:2] == ["kind", "--brief"]:
+        if len(rest) != 3 or not MERGE_PR.fullmatch(rest[2]):
+            return False
+    elif rest not in LAUNCHER_FORMS.get(name, ()):
+        return False
+    script = os.path.join("scripts", "agk", name)
+    return own_script(words[1], cwd, script) or clone_script(words[1], script)
+
+
+def launcher_post(words: list[str]) -> bool:
+    """The one `Started:` comment of the launcher's step 6 (brief #2521 answer 1): `gh api --method
+    POST repos/<origin>/issues/<n>/comments -f body=<one Started: line>`, exactly this form."""
+    if len(words) != 7 or words[:2] != ["gh", "api"]:
+        return False
+    if words[2:4] not in (["--method", "POST"], ["-X", "POST"]) or words[5] not in FIELDS:
+        return False
+    if not ISSUE_COMMENTS.fullmatch(words[4].lstrip("/")) or not comment_target_ok(words[4]):
+        return False
+    body = words[6]
+    return body.startswith("body=") and bool(LAUNCHER_STARTED.fullmatch(body[len("body="):]))
+
+
+def launcher_bash(command: object, cwd: object) -> bool:
+    """The launcher's own steps, each a command of its own (brief #2521 answer 1, ADR-1029)."""
+    words = tokens_of(command) if isinstance(command, str) else None
+    if not words:
+        return False
+    if words[0] == "git":
+        return (words[1:2] == ["clone"] and clone_allowed(words)) or git_c_allowed(words)
+    if words[0] == "date":  # `date -u [+FORMAT]`: the <UTC time> of the launcher's texts
+        return words[1:2] == ["-u"] and all(w.startswith("+") for w in words[2:])
+    if words[0] == "gh":
+        return launcher_post(words)
+    return launcher_script(words, cwd)
 
 
 def is_post(words: list[str]) -> bool:
@@ -1161,6 +1263,18 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
     return False
 
 
+def decide_launcher(payload: dict) -> str | None:
+    """The launcher's denial text, or None to allow (brief #2521 answer 1): its own steps only."""
+    tool = payload.get("tool_name")
+    data = payload.get("tool_input")
+    data = data if isinstance(data, dict) else {}
+    if str(tool or "").casefold() == "powershell" or tool in WRITE_TOOLS:
+        return LAUNCHER_RULE
+    if tool == "Bash":
+        return None if launcher_bash(data.get("command"), payload.get("cwd")) else LAUNCHER_RULE
+    return None
+
+
 def decide(payload: dict, shadow: bool = False) -> str | None:
     """A denial text, or None to allow."""
     tool = payload.get("tool_name")
@@ -1196,15 +1310,17 @@ def main() -> int:
         payload = None
     arguments = sys.argv[1:]
     decision = "deny"
-    if arguments not in ([], ["--shadow"]):  # an unknown argument fails closed
+    if arguments not in ([], ["--shadow"], ["--launcher"]):  # an unknown argument fails closed
         reason = BASH_RULE
+    elif arguments == ["--launcher"]:  # brief #2521 (ADR-1029): the cloud launcher's own list
+        reason = decide_launcher(payload) if isinstance(payload, dict) else LAUNCHER_RULE
     else:
         shadow = arguments == ["--shadow"]
         reason = decide(payload, shadow) if isinstance(payload, dict) else BASH_RULE
         if reason is None and not shadow and guarded_merge(payload):
             decision, reason = "allow", ALLOW_RULE  # lifts the builders' ask entries (verify)
     if reason and decision == "deny":  # brief #1410: each denial is kept, redacted
-        role = "shadow" if arguments == ["--shadow"] else "conductor"
+        role = {"--shadow": "shadow", "--launcher": "launcher"}.get("".join(arguments), "conductor")
         keep_refusal(payload, "conductor guard", reason, role, globals())
     if reason:
         print(

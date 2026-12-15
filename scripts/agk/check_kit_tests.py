@@ -88,6 +88,11 @@ MISSING = (
 GONE = "testing.map names a test file that does not exist for the gate steps (setting: testing.map)"
 UNREADABLE = "a test file of {folder}/ cannot be read (path class: {folder}/)"
 STALE = "{n} testing.map test names match no test file (setting: testing.map)"
+GROWS = (
+    "a new map entry or test goes into a file of testing.map_dir, not agk.toml "
+    "(setting: testing.map_dir)"
+)
+CONFIG = "agk.toml"
 
 
 def references(source: str, stem: str) -> bool:
@@ -321,14 +326,33 @@ def kit_map_problems(root: Path, argv: list[str] | None, kit_tests: str) -> list
     if table is None:
         return []
     base = resolve_base(root, base_arg(argv))
-    only = None
+    only, grows = None, []
     if base is not None:
-        changed = changed_files(root, merge_base(root, base))
-        if "agk.toml" not in changed:
+        start = merge_base(root, base)
+        changed = changed_files(root, start)
+        folder = table.get("map_dir")
+        if CONFIG not in changed and not any(selection.in_map_dir(p, folder) for p in changed):
             only = {p for p, status in changed.items() if status in ("A", "M")}
+        grows = growth_problems(root, start) if folder else []
     folders = folders_of(kit_tests)
     entries = table["map"]
-    return runner_problems(root, entries, folders, only) + stale_problems(root, entries, folders)
+    found = runner_problems(root, entries, folders, only) + stale_problems(root, entries, folders)
+    return found + grows
+
+
+def growth_problems(root: Path, start: str) -> list[str]:
+    """Brief #2452 answer 4: with `[testing] map_dir` set, a (code, test) pair of the inline
+    `[[testing.map]]` that the base's inline map lacks fails; a removal or a move passes, and an
+    end that does not parse is not compared."""
+    found = selection._blobs(root, start, [CONFIG])
+    old = selection._map_split(found[0][1] if found else None)
+    try:
+        new = selection._map_split((root / CONFIG).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return []
+    if old is None or new is None:
+        return []
+    return [GROWS] if new[1] - old[1] else []
 
 
 def main(argv: list[str] | None = None) -> int:

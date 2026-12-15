@@ -70,7 +70,8 @@ USAGE = (
     "       metrics.py --report-sums FACTS [--after YYYY-MM-DD] [--model ID] [--repo OWNER/REPO] "
     "[--api-dir DIR]\n"
     "       metrics.py --signals [--today YYYY-MM-DD] [--days N] [--repo OWNER/REPO] "
-    "[--api-dir DIR] [--saved FILE]"
+    "[--api-dir DIR] [--saved FILE]\n"
+    "       metrics.py --signals --draft"
 )
 UNKNOWN = "unknown"
 NONE = "-"
@@ -1736,6 +1737,9 @@ SIGNAL_EVENT = re.compile(r"[a-z_]+")
 SIGNAL_SETTING = re.compile(r"(?:(?P<table>[a-z_]+)\.)?(?P<key>[a-z_]+)")
 ADR_NUMBERED = re.compile(r"(\d{4})-[^/]+\.md")
 ADR_DATE = re.compile(r"^- Date: (\d{4}-\d{2}-\d{2})", re.M)
+ADR_TITLE = re.compile(r"^# ADR-\d{4}: (.*)$", re.M)
+# Brief #2424 answer 2: the reason a drafted row carries; `signal_rows` refuses it as a reason.
+DRAFT_REASON = "(verify) for the builder to state"
 
 
 class SignalRefused(Exception):
@@ -1790,6 +1794,8 @@ def signal_rows(text: str) -> tuple[date, list[dict]]:
         for field in (*needed, *(f for f in SIGNAL_PATTERNS if f in item and f not in needed)):
             value = item.get(field)
             if not isinstance(value, str) or not value.strip():
+                raise SignalRefused(field)
+            if field == "reason" and "(verify)" in value:  # brief #2424: a pasted draft
                 raise SignalRefused(field)
             if field in SIGNAL_PATTERNS:
                 try:
@@ -1965,18 +1971,60 @@ def signal_count(ctx: dict, item: dict) -> tuple[int | None, str]:
     ), ""
 
 
-def unrowed(root: Path, since: date, rows: list[dict]) -> str:
+def unrowed_adrs(root: Path, since: date, rows: list[dict]) -> list[tuple[str, str, str]]:
+    """(number, day, text) of each ADR dated on or after SINCE that no row names."""
     named = {r["feature"] for r in rows}
     found = []
     folder = root / "docs" / "adr"
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
         number = ADR_NUMBERED.fullmatch(path.name)
-        day = (
-            ADR_DATE.search(path.read_text(encoding="utf-8", errors="replace")) if number else None
-        )
+        text = path.read_text(encoding="utf-8", errors="replace") if number else ""
+        day = ADR_DATE.search(text) if number else None
         if number and day and day[1] >= since.isoformat() and f"ADR-{number[1]}" not in named:
-            found.append(f"ADR-{number[1]}")
+            found.append((number[1], day[1], text))
+    return found
+
+
+def unrowed(root: Path, since: date, rows: list[dict]) -> str:
+    found = [f"ADR-{number}" for number, _, _ in unrowed_adrs(root, since, rows)]
     return f"signals: decisions since {since} with no row: {', '.join(found) or 'none'}"
+
+
+def added_row_problems(root: Path, added: list[tuple[str, str]]) -> list[str]:
+    """Brief #2424 answer 1 (ADR-1018), for `check_adrs.py`: each ADR of ADDED (number, text) dated
+    on or after the registry's `from` needs a row whose `feature` is `ADR-<nnnn>`; a refused
+    registry fails once, naming the field. No registry (every project): nothing is read."""
+    path = root / SIGNALS_FILE
+    if not path.is_file():
+        return []
+    rule = f"ADR-1018; setting: {SIGNALS_FILE}"
+    try:
+        since, rows = signal_rows(path.read_text(encoding="utf-8"))
+    except (SignalRefused, UnicodeDecodeError) as exc:
+        field = exc if isinstance(exc, SignalRefused) else "file"
+        return [f"{SIGNALS_FILE} refused (field: {field}; {rule})"]
+    named = {r["feature"] for r in rows}
+    return [
+        f"ADR-{number} has no row in {SIGNALS_FILE} ({rule})"
+        for number, text in added
+        if (day := ADR_DATE.search(text))
+        and day[1] >= since.isoformat()
+        and f"ADR-{number}" not in named
+    ]
+
+
+def draft_blocks(root: Path, since: date, rows: list[dict]) -> list[str]:
+    """Brief #2424 answer 2: one `[[signal]]` block of kind `none` per unrowed ADR."""
+    blocks = []
+    for number, day, text in unrowed_adrs(root, since, rows):
+        title = ADR_TITLE.search(text)
+        words = re.sub(r"[^a-z0-9]+", "-", (title[1] if title else "").lower()).strip("-")
+        slug = words[:40].rstrip("-") or f"adr-{number}"
+        blocks.append(
+            f'[[signal]]\nid = "{slug}"\nfeature = "ADR-{number}"\nsince = "{day}"\n'
+            f'kind = "none"\nreason = "{DRAFT_REASON}"\n'
+        )
+    return blocks
 
 
 def signal_lines(
@@ -2748,7 +2796,7 @@ def parse_args(args: list[str]) -> dict | None:
     options |= {"usage": None, "before": None, "after": None, "sums": None, "model": None}
     options |= {"save": False, "to": None, "days": 7}
     options |= {"cost": False, "day": None, "records": None, "save_cost": False, "days_set": False}
-    options |= {"signals": False, "saved": None, "reads": False}
+    options |= {"signals": False, "saved": None, "reads": False, "draft": False}
     i = 0
     while i < len(args):
         arg = args[i]
@@ -2780,8 +2828,8 @@ def parse_args(args: list[str]) -> dict | None:
             options["save"] = True
             i += 1
             continue
-        if arg == "--signals":
-            options["signals"] = True
+        if arg in ("--signals", "--draft"):
+            options[arg[2:]] = True
             i += 1
             continue
         if arg == "--saved" and i + 1 < len(args):
@@ -2829,7 +2877,7 @@ def parse_args(args: list[str]) -> dict | None:
             return None
     if options["reads"] and not options["usage"]:  # `--reads` goes with `--usage-by-kind` alone
         return None
-    if options["signals"] or options["saved"]:
+    if options["signals"] or options["saved"] or options["draft"]:
         return signals_options(options)
     if options["sums"] or options["model"]:
         return sums_options(options)
@@ -2847,14 +2895,35 @@ def signals_options(options: dict) -> dict | None:
     other = other or options["model"] or options["cost"] or options["day"] or options["records"]
     if not options["signals"] or other or options["save_cost"]:
         return None
+    if options["draft"]:  # brief #2424: `--draft` goes with `--signals` alone
+        draft_other = options["today"] or options["days_set"] or options["repo"]
+        return None if draft_other or options["api"] or options["saved"] else options
     if not options["days_set"]:
         options["days"] = SIGNAL_DAYS
     return options
 
 
+def draft_main(root: Path) -> int:
+    """Brief #2424 answer 2: the missing rows as TOML to paste and finish; it writes nothing."""
+    path = root / SIGNALS_FILE
+    if not path.is_file():
+        print("signals: none declared (path class: config/)")
+        return 0
+    try:
+        since, rows = signal_rows(path.read_text(encoding="utf-8"))
+    except (SignalRefused, UnicodeDecodeError) as exc:
+        print(f"signals: refused (field: {exc if isinstance(exc, SignalRefused) else 'file'})")
+        return 1
+    blocks = draft_blocks(root, since, rows)
+    print("\n".join(blocks) if blocks else f"# signals: every decision since {since} has a row")
+    return 0
+
+
 def signals_main(options: dict) -> int:
     """Answer 3: the section alone, for the window of `--today`; it writes nothing."""
     root = repo_root()
+    if options["draft"]:
+        return draft_main(root)
     saved = None
     if options["saved"]:
         try:

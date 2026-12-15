@@ -108,7 +108,7 @@ from common import (
     utf8_output,
 )
 from gates.layers import architecture
-from impact import is_test_file, matches, testing_table
+from impact import in_map_dir, is_test_file, matches, testing_table
 from rules import IMPORTS_PHRASE, IMPORTS_WARNING
 from session import (
     ADDS,
@@ -329,7 +329,7 @@ KIT_MAKE = brief_study.KIT_MAKE  # brief #2052: the kit marker lives in the stud
 KIT_SCRIPT = "scripts/agk/*.py"  # one level, as the kit's coverage test globs
 NEW_FILE = (
     "rule 4c: Adds names a new {} of the class {} that no [[testing.map]] entry or always_full "
-    "covers, and Touches does not name agk.toml (setting: testing.map)"
+    "covers, and Touches does not name agk.toml{} (setting: testing.map)"
 )
 WHOLE = (
     "rule 4c: line {} adds a whole test and Touches does not name agk.toml "
@@ -342,11 +342,18 @@ CLOSED = (
 JOINS = (
     "rule 4c: a test file of the class {} is not among the tests of the [[testing.map]] entry of a "
     "code path Touches names; a test that names that code joins the entry in agk.toml, which "
-    "Touches does not name (setting: testing.map)"
+    "Touches does not name{} (setting: testing.map)"
 )
+MAP_DIR_SAID = " or a file of testing.map_dir"  # brief #2452 answer 6, with `map_dir` set
 WHOLE_SAID = re.compile(r"whole_tests|whole test", re.I)
 CLASSES_LINE = re.compile(r"names the path class(es)?\b")
 WARN_4B_TOML = "rule 4b: Touches names agk.toml and the Reserved line's path classes leave it out"
+
+
+def _names_map_file(entry: str, folder: str | None) -> bool:
+    """Brief #2452 answer 6: a Touches or Adds ENTRY that names a file of the `map_dir` FOLDER,
+    a glob of it or the folder."""
+    return bool(folder) and (matches(f"{folder}/x.toml", entry) or in_map_dir(entry, folder))
 
 
 def _folder(path: str) -> str:
@@ -386,6 +393,9 @@ def testing_problems(
     if table is None or any(matches("agk.toml", t) for t in touches):
         return [], reserved_warnings(body, root, touches)
     adds = [a for a in line_entries(body, ADDS) if a]
+    folder = table.get("map_dir")
+    dir_said = MAP_DIR_SAID if folder else ""
+    in_file = any(_names_map_file(t, folder) for t in touches + adds)  # a map file holds it
     codes = [e["code"] for e in table["map"]]
     covered = codes + table["always_full"]
     cfg = load_config(root)
@@ -394,11 +404,11 @@ def testing_problems(
     fails, warns = [], []
     new = [a for a in adds if a not in tests and not any(matches(a, g) for g in covered)]
     if (root / KIT_MAKE).is_file():
-        if any(matches(a, KIT_SCRIPT) for a in new):
-            fails.append(NEW_FILE.format("script", "scripts/agk/"))
+        if any(matches(a, KIT_SCRIPT) for a in new) and not in_file:
+            fails.append(NEW_FILE.format("script", "scripts/agk/", dir_said))
     elif table["profile"] != "thorough" and table.get("map_source", "curated") == "curated":
         folders = dict.fromkeys(_folder(a) for a in new if _sibling_mapped(root, a, codes))
-        warns += [NEW_FILE.format("file", f) for f in folders]
+        warns += [NEW_FILE.format("file", f, dir_said) for f in folders if not in_file]
     added = [t for t in tests if t in adds]
     if table.get("whole_tests") and added:
         said = [
@@ -413,8 +423,8 @@ def testing_problems(
         if any(matches(t, e["code"]) or matches(e["code"], t) for t in touches if t not in tests)
     ]  # fmt: skip
     outside = [t for t in tests if not any(matches(t, g) for e in entries for g in e["tests"])]
-    if entries and outside:
-        warns.append(JOINS.format(", ".join(dict.fromkeys(_folder(t) for t in outside))))
+    if entries and outside and not in_file:
+        warns.append(JOINS.format(", ".join(dict.fromkeys(_folder(t) for t in outside)), dir_said))
     if not brief_study.enforced(root, today, filed):
         fails, warns = [], fails + warns
     return fails, warns

@@ -1,0 +1,1 @@
+- Signals: in the kit, a pull request that adds an ADR dated on or after `config/signals.toml`'s `from` adds its row or `check_adrs.py` fails naming the ADR; `metrics.py --signals --draft` prints the missing rows, whose `(verify)` reason the registry refuses until it is stated; no registry, as in every project, reads nothing (brief #2424, ADR-1018)

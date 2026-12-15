@@ -32,6 +32,8 @@ that is empty or the session runs in the cloud (`CLAUDE_CODE_REMOTE=true`), also
 every guard a project registers runs from the plugin, the floor too; an unknown `AGK_AGENT` refuses
 every call naming the setting. The command `agk-guard-canary` is refused in every session with
 `guard active: <role or none>, project <path or none>`: the one-call proof a job runs guarded.
+`AGK_AGENT=launcher` (brief #2521, ADR-1029) is the cloud launcher's role, with no agent file: its
+guard is `conductor_guard.py --launcher`, which allows only the launcher's own steps.
 
 The project is `AGK_PROJECT` when set (a git clone holding `agk.toml`, else refused naming the
 setting); else the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`); in the cloud, a
@@ -61,6 +63,7 @@ ROLE_GUARDS = {
     "architect": ("architect_guard.py",),
     "architect-review": ("architect_guard.py", "--review"),
     "conductor": ("conductor_guard.py",),
+    "launcher": ("conductor_guard.py", "--launcher"),  # brief #2521 (ADR-1029): no agent file
     "shadow": ("conductor_guard.py", "--shadow"),
     "steward": ("steward_guard.py",),
 }

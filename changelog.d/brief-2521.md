@@ -1,0 +1,1 @@
+- Cloud loop: `AGK_AGENT=launcher` is the cloud launcher's own role, whose guard (`conductor_guard.py --launcher`) allows only the launcher's steps; cloud jobs update their clone with `git -C <folder>` forms, never a `cd` the cloud shell does not keep; `cloud.py plan` adds the `AGK launcher` environment and places both launchers there (brief #2521, ADR-1029, amendment 328)
