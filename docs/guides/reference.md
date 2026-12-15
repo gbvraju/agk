@@ -211,6 +211,13 @@ most 20 (`--api-dir` reads saved answers; `--saved FILE`, a `--save-checklist --
 run rows). No file: `signals: none declared`; a broken file: `signals: refused (field: <field>)`. It writes nothing.
 The steward's `Daily:` list carries each unused row as `Built but unused: <id> (<feature>)`. See ADR-0852.
 
+    python3 scripts/agk/metrics.py --signals --draft
+
+Prints one `[[signal]]` block per decision dated on or after `from` that no row names (`kind = "none"`, `reason =
+"(verify) for the builder to state"`) and writes nothing; the registry refuses that reason, so state it before pasting.
+In the kit, `check_adrs.py` fails a pull request that adds such a decision with no row:
+`FAIL adrs: ADR-<nnnn> has no row in config/signals.toml (ADR-1018; setting: config/signals.toml)`. See ADR-1018.
+
 ## Release pack
 
     python3 scripts/agk/release_pack.py check <out>/<tag>
@@ -644,12 +651,15 @@ exist when the session starts (while it is missing every call, the clone too, is
 environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
 refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
 repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
---detach origin/<default branch>` (Q-2490-1), never in the project folder or inside it, nor in a clone with a hook
+--detach origin/<default branch>` (Q-2490-1), and in the cloud `git -C <folder> fetch -q origin` and `git -C <folder>
+checkout -q --detach origin/<default branch>` with no `cd` (brief #2521, ADR-1029), never in the project folder or inside it, nor in a clone with a hook
 other than `*.sample`, a `.git/commondir`, a non-empty `.git/info/attributes` or a git config key outside the ones
 `git clone` writes (`core.repositoryformatversion`, `filemode`, `bare`, `logallrefupdates`, `ignorecase`,
 `precomposeunicode`, `remote.origin.url` and `fetch`, `branch.<default branch>.remote` and `merge`). Each cloud job's first command after its clone is `agk-guard-canary`:
 the hook refuses it with `guard active: <role>, project <path>`, and `command not found` means no guard runs, so the
-job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
+job posts nothing and ends (brief #2490, ADR-1025, amendment 326). `AGK_AGENT=launcher` runs `conductor_guard.py
+--launcher`, which allows only the cloud launcher's own steps and refuses everything else naming `AGK_AGENT` (brief
+#2521, ADR-1029, amendment 328; [cloud.md](cloud.md)).
 
 ## The cloud loop's plan and check
 
@@ -657,8 +667,8 @@ job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
     python3 scripts/agk/cloud.py ids --tasks FILE
     python3 scripts/agk/cloud.py check --tasks FILE
 
-`plan` prints, from `agk.toml` and `kit/templates/runtime/`, the three cloud environments (`AGK steward`, `AGK
-conductor`, `AGK builder`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
+`plan` prints, from `agk.toml` and `kit/templates/runtime/`, the four cloud environments (`AGK steward`, `AGK
+conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
 workflow's pin and checksum, then `config/ci-tools.txt`) and the tasks bound to them; `--task NAME` prints one task's
 filled text, its first line a `Source:` line with the template's seal. The launcher names the tasks it fires by name;
 `ids` and `plan --tasks` take their ids from a saved task list. `plan` refuses `execution = "local"` naming
@@ -1986,6 +1996,9 @@ The same check reads the root's `[testing]` table (rule 4c, brief #1856, ADR-077
 a body line that names an added test with `whole_tests` or `whole test`, warn and, from `[flow] brief_study_fails_from`,
 fail (`warning: rule 4c: ...`); an added test beside an answer `**The class stays closed.**`, a test outside the map entry
 of a code path `Touches:` names, and, in a project, a new file of a folder its curated map covers file by file only warn.
+With `[testing] map_dir` set, a `Touches:` or `Adds:` entry naming a file of that folder (a glob of it or the folder)
+stands for `agk.toml` in the map rules, whose messages then add `or a file of testing.map_dir`; a whole test still needs
+`agk.toml` (brief #2452, ADR-1012).
 A `Reserved:` line whose path classes leave out a named `agk.toml` warns as rule 4b. A `Touches:` entry naming a file
 of the root's `config/spec-paths.txt` (one line `<path> SPEC-<nnnn> rules <list>`, a glob entry matching it; brief #2143,
 ADR-0887) asks each listed rule of that Approved spec in its `Spec fit:` line: `spec fit: <path> is governed by

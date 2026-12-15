@@ -1,7 +1,8 @@
 """Tests of scripts/agk/cloud.py: the cloud loop planned and checked by one command (brief #2491,
 ADR-1026; REQ-073).
 
-`cloud.py plan` prints the three cloud environments and every AGK task bound to its environment,
+`cloud.py plan` prints the cloud environments (four since brief #2521) and every AGK task bound
+to its environment,
 filled from the runtime templates; `cloud.py ids` resolves the task names to ids from a saved task
 list; `cloud.py check` reads a saved task list and prints one line per finding. Saved files only:
 invented ids, `example.com` and an invented repository; no network.
@@ -110,6 +111,7 @@ ENVS = [
     env("env_s", "AGK steward", AGK_AGENT="steward", AGK_PROJECT="/home/user/demo"),
     env("env_c", "AGK conductor", AGK_AGENT="conductor", AGK_PROJECT="/home/user/demo"),
     env("env_b", "AGK builder", AGK_AGENT="builder", AGK_PROJECT="/home/user/demo"),
+    env("env_l", "AGK launcher", AGK_AGENT="launcher", AGK_PROJECT="/home/user/demo"),
 ]
 
 
@@ -130,19 +132,21 @@ def healthy(root: Path) -> list[dict]:
         name = f"AGK launcher :{minute}"
         proc = run(root, "plan", "--task", name, "--tasks", str(listed))
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        out.append(task(tid, name, proc.stdout, env="env_c", cron=f"{minute} * * * *"))
+        out.append(task(tid, name, proc.stdout, env="env_l", cron=f"{minute} * * * *"))
     return out
 
 
 # --- answer 1: the plan ---------------------------------------------------------------------------
 
 
-def test_req073_plan_three_environments(project):
-    """REQ-073: answer 1, the three environments with `AGK_AGENT=<role>` and `AGK_PROJECT`."""
+def test_req073_plan_four_environments(project):
+    """REQ-073: answer 1, the environments with `AGK_AGENT=<role>` and `AGK_PROJECT`; brief #2521
+    answer 3 (ADR-1029) adds the fourth, `AGK launcher`."""
     data = plan_json(project)
     names = [e["name"] for e in data["environments"]]
-    assert names == ["AGK steward", "AGK conductor", "AGK builder"]
-    for item, role in zip(data["environments"], ("steward", "conductor", "builder"), strict=True):
+    assert names == ["AGK steward", "AGK conductor", "AGK builder", "AGK launcher"]
+    roles = ("steward", "conductor", "builder", "launcher")
+    for item, role in zip(data["environments"], roles, strict=True):
         assert item["variables"]["AGK_AGENT"] == role
         assert item["variables"]["AGK_PROJECT"].endswith("/demo")
 
@@ -178,8 +182,8 @@ def test_req073_plan_five_tasks_each_bound_to_its_environment(project):
         "AGK steward",
     ]
     expect = {
-        "AGK launcher :11": ("AGK conductor", "mid", "launcher.txt"),
-        "AGK launcher :41": ("AGK conductor", "mid", "launcher.txt"),
+        "AGK launcher :11": ("AGK launcher", "mid", "launcher.txt"),  # brief #2521 answer 3
+        "AGK launcher :41": ("AGK launcher", "mid", "launcher.txt"),
         "AGK conductor": ("AGK conductor", "strongest", "conductor.txt"),
         "AGK builder strongest": ("AGK builder", "strongest", "builder.txt"),
         "AGK builder mid": ("AGK builder", "mid", "builder.txt"),
@@ -362,6 +366,28 @@ def test_req073_check_finds_an_environment_without_agk_agent(project):
     assert "no role: AGK builder of AGK builder strongest sets no AGK_AGENT" in proc.stdout
 
 
+def test_2521_check_names_a_launcher_left_in_the_conductor_environment(project):
+    """REQ-073: brief #2521 answer 3 and edge case 1 (a launcher in another environment:
+    `role:`)."""
+    tasks = healthy(project)
+    launcher = next(t for t in tasks if t["name"] == "AGK launcher :41")
+    launcher["job_config"]["ccr"]["environment_id"] = "env_c"
+    proc = run(project, "check", "--tasks", str(saved(project, tasks, ENVS)))
+    assert proc.returncode == 1
+    assert (
+        "role: AGK launcher :41 is launcher; its environment's AGK_AGENT names another role"
+        in proc.stdout
+    )
+
+
+def test_2521_plan_prints_the_launcher_environment(project):
+    """REQ-073: brief #2521 answer 3 (`cloud.py plan` prints the fourth environment)."""
+    proc = run(project, "plan")
+    assert proc.returncode == 0
+    assert "environment: AGK launcher: AGK_AGENT=launcher AGK_PROJECT=" in proc.stdout
+    assert "task: AGK launcher :11: environment AGK launcher," in proc.stdout
+
+
 def test_req073_check_finds_a_stale_text(project):
     """REQ-073: answers 2 and 7, a text filled from an older template: `stale`, with the line."""
     tasks = healthy(project)
@@ -470,3 +496,83 @@ def test_req073_the_guide_and_reference_name_the_command():
     assert "python3 scripts/agk/cloud.py check --tasks FILE" in reference
     readme = (ROOT / "kit" / "templates" / "runtime" / "README.md").read_text(encoding="utf-8")
     assert "cloud.py plan" in readme and "cloud.py check" in readme
+
+
+# --- the kit's own repository runs hosted and starts builders by name (brief #2508, ADR-1028) ----
+
+OWN_TOML = ROOT / "agk.toml"
+
+
+def own_settings() -> dict:
+    import tomllib
+
+    return tomllib.loads(OWN_TOML.read_text(encoding="utf-8"))
+
+
+def test_req073_the_kits_own_settings_are_planned_by_the_cloud_loop(project):
+    """REQ-073: brief #2508 answer 8, this repository's own `agk.toml` is not refused by
+    `cloud.py plan`, and no builder waits on a slot task that the cloud loop never runs."""
+    own = own_settings()
+    flow = own.get("flow", {})
+    settings(project, f'execution = "{own.get("execution", "hosted")}"\n' + BASE_TOML)
+    proc = run(project, "plan")
+    assert proc.returncode == 0 and "environment: AGK builder" in proc.stdout, (
+        "brief #2508: the kit's own repository runs its loop in the cloud, so `cloud.py plan` "
+        "must not refuse its agk.toml (setting: execution); " + proc.stdout
+    )
+    assert flow.get("builder_start", "start") != "assign", (
+        "brief #2508: no `[flow] builder_slots` task runs in the cloud, so an `Assign:` line "
+        "would hold its brief forever (setting: flow.builder_start)"
+    )
+
+
+def test_req073_the_kits_own_settings_pass_the_slot_schedule_check(tmp_path):
+    """REQ-073: brief #2508 answer 7, the `slot-schedule` FAIL of `doctor.py` goes away."""
+    sys.path.insert(0, str(ROOT / "scripts" / "agk"))
+    import doctor
+
+    flow = own_settings().get("flow", {})
+    (tmp_path / "agk.toml").write_text(
+        f'[flow]\nbuilder_start = "{flow.get("builder_start", "start")}"\nbuilder_slots = 2\n',
+        encoding="utf-8",
+    )
+
+    class NoReads:
+        repo = REPO
+
+        def get(self, name: str, path: str, not_found=None):
+            raise AssertionError(f"brief #2508: read {path} under builder_start start")
+
+    assert doctor.slot_schedule_result(tmp_path, NoReads()).status == "ok"
+
+
+@pytest.fixture
+def plan_proj(repo, tmp_path):
+    from test_session import REPO as PLAN_REPO
+    from test_session import Stub
+
+    repo.git("remote", "add", "origin", f"https://github.com/{PLAN_REPO}.git")
+    repo.write("config/reviewers.yaml", "version: 1\nverdict_authors: [boss, second]\n")
+    repo.write("config/protected-paths.txt", "config/\nscripts/agk/\n")
+    return repo, Stub(tmp_path)
+
+
+def test_req073_a_pending_assign_holds_no_brief_under_the_kits_own_builder_start(plan_proj):
+    """REQ-073: brief #2508 answer 5, with this repository's `builder_start`, a pending
+    `Assign:` line to a slot that no task runs still leaves its brief in the plan."""
+    from test_session import ISSUES, comment, issue, listing
+    from test_session_flow import brief
+    from test_session_plan import data, free
+
+    proj, stub = plan_proj
+    start = own_settings().get("flow", {}).get("builder_start", "start")
+    proj.write("agk.toml", f'[flow]\nbuilder_start = "{start}"\nbuilder_slots = 2\n')
+    labels = [{"name": "agk-conductor"}]
+    board = {"number": 61, "title": "assignments", "body": "", "labels": labels}
+    listing(stub, [issue(7, brief("src/f7.py")), board])
+    free(stub, 7)
+    stub.serve(f"{ISSUES}/61/comments", [comment(11, "boss", "Assign: s2 #7")])
+    found = data(proj, stub)
+    assert [s["brief"] for s in found["start"]] == [7], (
+        "brief #2508: a pending `Assign:` held the brief (setting: flow.builder_start)"
+    )

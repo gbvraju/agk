@@ -148,14 +148,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
 from common import (
+    MAP_DIR,
     CheckError,
+    MapDirError,
     area_levels,
     available_memory,
     config_source,
     git,
     load_config,
+    map_dir_of,
+    map_file_entries,
     proof_areas,
     read_list,
+    settings_file,
     show,
 )
 
@@ -189,6 +194,7 @@ KEYS = {
     "links",
     "smoke",
     "quick_selection",  # brief #2200 (ADR-0910); agrees with TABLE_KEYS
+    "map_dir",  # brief #2452 (ADR-1012); agrees with TABLE_KEYS
 }
 MAP_SOURCES = ("curated", "generated")  # SPEC-0055 rule 1: data, never a code path
 TEST_ENV = "AGK_TEST_ENV"  # what a machine has (SPEC-0055 rule 4)
@@ -268,6 +274,7 @@ SWEEP = "(sweeps its folder)"  # the `code` of a test selected as a sweep of the
 IMPORTER = "(imports it)"  # the `code` of a test selected through a file that imports the change
 CONFIG = "agk.toml"
 MAP_ONLY = "agk.toml (testing map only)"  # the `code` of a test that a map-only change names
+MAP_FILE_ONLY = "testing.map_dir (testing map only)"  # the same for a map file (brief #2452)
 # Brief #1648: a kit test file read at import breaks the collection of the kit's test folder in a
 # copy that holds only the kit's scripts and that folder; the test that collects there runs on any
 # such change. A lean install names no kit test path, so the folder is joined here, not written.
@@ -438,7 +445,11 @@ def testing_table(root: Path) -> dict | None:
     """The `[testing]` settings with their defaults, or None without the table; a bad one is
     refused (CheckError) naming the setting."""
     try:
-        table = config_source(root).get("testing")
+        written = settings_file(root)
+        table = written.get("testing")
+        files = map_file_entries(root, written)  # brief #2452: checked by their own setting
+    except MapDirError as exc:
+        raise CheckError(str(exc)) from None
     except (OSError, UnicodeDecodeError, ValueError):
         raise CheckError("agk.toml cannot be read (setting: testing)") from None
     if table is None:
@@ -464,7 +475,7 @@ def testing_table(root: Path) -> dict | None:
             "always_full must be a list of path globs inside the repository "
             "(setting: testing.always_full)"
         )
-    mapped = check_map(table.get("map", []))
+    mapped = check_map(table.get("map", [])) + check_map(files, MAP_DIR)
     budget = table.get("budget_seconds", DEFAULT_BUDGET)
     if isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0:
         raise CheckError(
@@ -548,6 +559,7 @@ def testing_table(root: Path) -> dict | None:
         "always_full": list(always_full),
         "map": mapped,
         "budget_seconds": budget,
+        **({"map_dir": map_dir_of(written)} if "map_dir" in table else {}),
         **({"map_source": source} if "map_source" in table else {}),
         **({WHOLE_KEY: whole} if whole else {}),
         **({"links": links} if links else {}),
@@ -556,15 +568,16 @@ def testing_table(root: Path) -> dict | None:
     }
 
 
-def check_map(entries: object) -> list[dict]:
-    """`[testing] map`, or the same shape in the generated file; a bad one is refused."""
+def check_map(entries: object, name: str = "testing.map") -> list[dict]:
+    """`[testing] map`, or the same shape in the generated file or the `map_dir` files (NAME);
+    a bad one is refused."""
     if not isinstance(entries, list):
         raise CheckError(
-            "map must be a list of { code = <glob>, tests = [<glob>, ...] } (setting: testing.map)"
+            f"map must be a list of {{ code = <glob>, tests = [<glob>, ...] }} (setting: {name})"
         )
     mapped = []
     for n, entry in enumerate(entries, 1):
-        setting = f"testing.map[{n}]"
+        setting = f"{name}[{n}]"
         if not isinstance(entry, dict) or set(entry) - ENTRY_KEYS:
             raise CheckError(f"a map entry is a table of code and tests (setting: {setting})")
         if not _glob_ok(entry.get("code")):
@@ -1267,6 +1280,12 @@ def select(root: Path, base: str, head: str) -> Impact:
                 for test in only:
                     chosen.setdefault(test, Selected(test, path, MAP_ONLY, []))
                 continue
+        if not guarded and not covering and in_map_dir(path, table.get("map_dir")):
+            only = map_file_tests(root, (base, head), path, tests)
+            if only is not None:  # brief #2452 answer 5: as brief #1198 for agk.toml
+                for test in only:
+                    chosen.setdefault(test, Selected(test, path, MAP_FILE_ONLY, []))
+                continue
         if not guarded and not is_doc(path) and not is_test_file(path, dirs, patterns):
             unmapped.append(path)
             if profile == "balanced" and not hit and not covering:  # SPEC-0055 rule 6
@@ -1435,10 +1454,57 @@ def map_only_tests(root: Path, base: str, head: str, tests: list[str]) -> list[s
         ends.append(_map_split(found[0][1] if found else None))
     if ends[0] is None or ends[1] is None or ends[0][0] != ends[1][0]:
         return None
-    names = {t for _code, t in ends[0][1] ^ ends[1][1]}
+    return _named_tests({t for _code, t in ends[0][1] ^ ends[1][1]}, tests)
+
+
+def _named_tests(names: set[str], tests: list[str]) -> list[str]:
+    """The TESTS that a changed map name matches, and each one named `MAP_INFRA`."""
     return [
         t for t in tests if t.rsplit("/", 1)[-1] == MAP_INFRA or any(matches(t, g) for g in names)
     ]
+
+
+def in_map_dir(path: str, folder: str | None) -> bool:
+    """PATH is a `*.toml` file directly in the `[testing] map_dir` FOLDER (brief #2452)."""
+    rest = path.removeprefix(f"{folder}/") if folder else path
+    return rest != path and "/" not in rest and rest.endswith(".toml")
+
+
+def _map_file_pairs(text: str | None) -> set[tuple[str, str]] | None:
+    """The (code, test) pairs of a map file's text, none for an absent file; None when it does
+    not parse or is not a list of `[[map]]` tables."""
+    if text is None:
+        return set()
+    try:
+        data = tomllib.loads(text.removeprefix("\ufeff"))
+    except tomllib.TOMLDecodeError:
+        return None
+    entries = data.get("map", [])
+    if set(data) - {"map"} or not isinstance(entries, list):
+        return None
+    if not all(isinstance(e, dict) for e in entries):
+        return None
+    return {
+        (repr(e.get("code")), t)
+        for e in entries
+        for t in e.get("tests") or []
+        if isinstance(t, str)
+    }
+
+
+def map_file_tests(
+    root: Path, ends: tuple[str, str], path: str, tests: list[str]
+) -> list[str] | None:
+    """Brief #2452 answer 5: the head's test files whose names a map file PATH added, removed or
+    moved between the two ENDS, and each one named `MAP_INFRA`; None when either end does not
+    parse, and today's rule holds."""
+    pairs = []
+    for rev in ends:
+        found = _blobs(root, rev, [path])
+        pairs.append(_map_file_pairs(found[0][1] if found else None))
+    if pairs[0] is None or pairs[1] is None:
+        return None
+    return _named_tests({t for _code, t in pairs[0] ^ pairs[1]}, tests)
 
 
 def add_importers(
@@ -1603,8 +1669,8 @@ def file_line(s: Selected) -> str:
         return f"  file: {s.test} (sweeps the folder of {s.changed})"
     if s.code == INSTALLED:
         return f"  file: {s.test} (reads the installed set: {s.changed})"
-    if s.code == MAP_ONLY:
-        return f"  file: {s.test} ({MAP_ONLY})"
+    if s.code in (MAP_ONLY, MAP_FILE_ONLY):
+        return f"  file: {s.test} ({s.code})"
     if s.code == STRIPPED:
         return f"  file: {s.test} ({STRIPPED}: {s.changed})"
     if s.code == IMPORTER:

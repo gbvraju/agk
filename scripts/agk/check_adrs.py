@@ -854,12 +854,15 @@ def main(argv: list[str] | None = None) -> int:
     else:
         mb = merge_base(root, base)
         recorded = accepted_by_final(root, mb)
+        added: list[tuple[str, str]] = []
         for path, status in sorted(changed_files(root, mb).items()):
             if not path.startswith("docs/adr/") or path.endswith("/TEMPLATE.md"):
                 continue
             old = show(root, mb, path)
             number = FILE_RE.match(path.rsplit("/", 1)[-1])
             final = bool(number) and number.group(1) in recorded  # rule 3a
+            if status == "A" and old is None and number:
+                added.append((number.group(1), show_work(root, path) or ""))
             if (
                 status == "A"
                 and old is None
@@ -875,6 +878,10 @@ def main(argv: list[str] | None = None) -> int:
             ):
                 problems.append(f"{path}: an Accepted ADR may change only its Status line")
         problems += terminal_failures(root, mb, args)
+        if added:  # brief #2424, ADR-1018: the kit's signal registry, read by metrics alone
+            from metrics import added_row_problems  # noqa: PLC0415
+
+            problems += added_row_problems(root, added)
     for problem in problems:
         print(f"FAIL {NAME}: {problem}")
     if not problems:

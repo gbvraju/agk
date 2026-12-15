@@ -25,8 +25,8 @@ experimental_reviewer = true
 pr_mode = "flow"
 # The checks the router judges a pull request (and the default branch) by: the latest run of each listed check, and the latest status of each listed context. A check that is not listed (a preview build of a hosting service, say) never labels a pull request red; a listed check that has not reported keeps it running. A change needs an ADR.
 required_checks = ["proof", "governance"]
-# Where the heavy checks run (ADR-0237): "local" by the owner's direction of 2026-11-17 (brief #1471): every gate runs on the builder's and the conductor's machines and is recorded as evidence (prepush.py --record, evidence.py check --head), and required_checks is read from that evidence; the owner's switch-over steps are in docs/guides/local-mode.md. A change needs an ADR (ADR-0626).
-execution = "local"
+# Where the heavy checks run (ADR-0237): "hosted" again by brief #2508 (ADR-1028), after "local" by brief #1471 (ADR-0626): the repository is public and its loop runs in the cloud, which needs `cloud.py plan` (refused in local mode) and keeps no local record, so CI's proof and governance are the gate again. A change needs an ADR.
+execution = "hosted"
 # The GitHub Apps an agent posts through (slugs). A comment GitHub records as posted through one of them never counts as a person's approval, and while the list is not empty a review never counts either (a review shows no app); a project that wants reviews to count sets an empty list. A change needs an ADR.
 agent_apps = ["claude"]
 # Who reviews a pull request: "team" (the default: a verdict by a listed author, and a separate Approve: by a spec approver) or "solo"
@@ -81,9 +81,9 @@ merge_queue = false  # brief #972, ADR-0417
 # The builder capacity (SPEC-0034 rule 1): twelve builder sessions at once, so a team of four can run three each, by the
 # owner's answer Q-1145-1 of 2026-11-12 (brief #1148, ADR-0487); it was six under brief #1009 (ADR-0341).
 max_builders = 12
-# How a builder starts (SPEC-0034, brief #776, ADR-0402): "assign" means no session starts one; each slot runs from four staggered
-# scheduled starts an hour (`doctor.py` prints them and warns of a slot with none) and the conductor posts `Assign:` lines.
-builder_start = "assign"
+# How a builder starts (SPEC-0034): "start" by brief #2508 (ADR-1028), after "assign" by brief #776 (ADR-0402): the cloud launcher
+# starts builders by name from the plan, and no slot task runs, so an `Assign:` line to a slot would hold its brief forever.
+builder_start = "start"
 # Auto-start by the owner's direction of 2026-11-11 (brief #1030, ADR-0439): on the owner's Windows laptop the conductor's
 # re-plan starts each planned builder through this adapter, one Windows Terminal tab and worktree per session. The adapter
 # is this repository's own script (the kit installs no launcher) and needs PowerShell 7 (winget install Microsoft.PowerShell).
@@ -143,6 +143,9 @@ shared_indexes = ["kit/manifest.json", "agk.toml", "config/rule-budget.txt", "do
 # as `<script>.py`, closed over the scripts' own imports. A change of any of this needs an ADR (agk.toml is protected).
 [testing]
 map_source = "curated"
+# One small map file per brief (brief #2452, ADR-1012, amendment 320): a new entry, or a test that joins a script's entry,
+# goes into tests/kit/testing-map/brief-<n>.toml as [[map]] tables, never into the inline map below (check_kit_tests.py).
+map_dir = "tests/kit/testing-map"
 # merge_cleared.py runs these on the would-be merge after governance (brief #667, ADR-0320); the reference guide's whole-file
 # command test joins them because the guide is a shared index (brief #1873, ADR-0775)
 pre_merge_tests = ["tests/kit/test_rule_budget.py", "tests/kit_dev/test_intelligent_testing.py", "tests/kit_dev/test_kit_manifest.py",
@@ -183,6 +186,7 @@ whole_tests = [
   "tests/kit/test_common_option_pairs.py",  # whole: every kit script's option pairs
   "tests/kit/test_playbook_default.py",  # whole: the shipped default playbook's words
   "tests/kit/test_role_commands.py",  # whole: every role file's commands against its guard and start prompt
+  "tests/kit/test_signal_rows_required.py",  # whole: every ADR a kit pull request adds against the signal registry
   "tests/kit/test_steward_tells.py",  # whole: the steward role's start and refresh commands read its Tells
   "tests/kit/test_steward_times.py",  # whole: the steward's note writer and posted-body guard read its times
   "tests/kit/test_prepush_lock_isolation.py",  # whole: every test file that starts prepush.py, under a held heavy lock
@@ -311,6 +315,7 @@ tests = ["tests/kit/test_acceptance_loop.py", "tests/kit/test_agk_mk.py", "tests
 [[testing.map]]
 code = "scripts/agk/check_adrs.py"
 tests = ["tests/kit/test_stage_pulls.py",
+  "tests/kit/test_signal_rows_required.py",
   "tests/kit/test_verdict_form_cleared.py",
   "tests/kit/test_check_adrs.py", "tests/kit/test_conductor_guard.py", "tests/kit/test_core_audit.py",
   "tests/kit/test_final_accepts.py", "tests/kit/test_personal_state.py", "tests/kit/test_review_context.py",
@@ -1000,6 +1005,7 @@ tests = [
   "tests/kit/test_ground_skill.py",
   "tests/kit/test_parts_weekly.py",
   "tests/kit/test_metrics_signals.py",
+  "tests/kit/test_signal_rows_required.py",
   "tests/kit/test_usage_split.py",
   "tests/kit/test_packs_stale.py",
   "tests/kit/test_checklist.py", "tests/kit/test_facts_shadow.py", "tests/kit/test_final_accepts.py", "tests/kit/test_forge.py",
@@ -1464,6 +1470,7 @@ tests = [
 code = "scripts/agk/session.py"
 tests = [
   "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
+  "tests/kit/test_launcher_guard.py",  # brief #2521 (ADR-1029)
   "tests/kit/test_after_merge_pass.py",
   "tests/kit/test_plan_body.py",
   "tests/kit/test_steward_tells.py",  # brief #2447 (ADR-0953)
@@ -1607,6 +1614,7 @@ tests = [
   "tests/kit/test_conductor_guard_launch.py", "tests/kit/test_conductor_guard_queue.py",
   "tests/kit/test_conductor_guard_tell.py", "tests/kit/test_conductor_guard_verdict.py",
   "tests/kit/test_guard_plugin_forms.py",
+  "tests/kit/test_launcher_guard.py",
 ]
 [[testing.map]]
 code = ".claude/hooks/stop_check.py"
@@ -1616,7 +1624,10 @@ code = ".claude/hooks/branch_check.py"
 tests = ["tests/kit/test_first_open.py", "tests/kit_dev/test_kit_manifest.py"]
 [[testing.map]]
 code = ".claude/hooks/plugin_hooks.py"
-tests = ["tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py"]
+tests = [
+  "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py", "tests/kit/test_read_nudge.py",
+  "tests/kit/test_launcher_guard.py",
+]
 [[testing.map]]
 code = ".claude/hooks/read_nudge.py"
 tests = ["tests/kit/test_read_nudge.py", "tests/kit/test_plugin_hooks.py", "tests/kit_dev/test_kit_manifest.py"]
@@ -1631,10 +1642,10 @@ code = ".claude-plugin/plugin.json"
 tests = ["tests/kit/test_plugin_hooks.py"]
 [[testing.map]]
 code = "kit/templates/runtime/conductor.txt"
-tests = ["tests/kit/test_runtime_templates.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/launcher.txt"
-tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/README.md"
 tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]

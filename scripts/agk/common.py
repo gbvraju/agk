@@ -1018,8 +1018,8 @@ def utc_day() -> str:
     return datetime.now(UTC).date().isoformat()
 
 
-def config_source(root: Path) -> dict:
-    """The settings as written: agk.toml first, then [tool.agk] in pyproject.toml."""
+def settings_file(root: Path) -> dict:
+    """The settings file as written: agk.toml first, then [tool.agk] in pyproject.toml."""
     agk_toml = root / "agk.toml"
     pyproject = root / "pyproject.toml"
     if agk_toml.is_file():
@@ -1027,6 +1027,72 @@ def config_source(root: Path) -> dict:
     if pyproject.is_file():
         return tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {}).get("agk", {})
     return {}
+
+
+# Brief #2452 (amendment 320, ADR-1012): `[testing] map_dir`, one small map file per brief.
+MAP_DIR = "testing.map_dir"
+MAP_DIR_BAD = f"map_dir must be a folder path inside the repository (setting: {MAP_DIR})"
+MAP_DIR_PERSONAL = f"personal mode writes no map file (setting: {MAP_DIR}, personal.forge)"
+MAP_FILE_UNREAD = "a map file of the folder cannot be read: {} (setting: " + MAP_DIR + ")"
+MAP_FILE_SHAPE = (
+    "a map file holds only [[map]] tables of code and tests: {} (setting: " + MAP_DIR + ")"
+)
+
+
+class MapDirError(ValueError):
+    """A refusal of `[testing] map_dir` or of one of its files, naming the setting."""
+
+
+def map_dir_of(data: dict) -> str | None:
+    """The `[testing] map_dir` folder of the settings DATA, None when it is not set."""
+    testing = data.get("testing")
+    if not isinstance(testing, dict) or "map_dir" not in testing:
+        return None
+    value = testing["map_dir"]
+    if not isinstance(value, str) or not value.strip() or value.startswith("/"):
+        raise MapDirError(MAP_DIR_BAD)
+    parts = value.rstrip("/").split("/")
+    if any(c in value for c in "\\:*?[") or any(p in ("", ".", "..") for p in parts):
+        raise MapDirError(MAP_DIR_BAD)
+    personal = data.get("personal")
+    if isinstance(personal, dict) and personal.get("forge") == "files":  # session rule 37
+        raise MapDirError(MAP_DIR_PERSONAL)
+    return "/".join(parts)
+
+
+def map_file_entries(root: Path, data: dict) -> list:
+    """The `[[map]]` entries of each `*.toml` file directly in the `map_dir` folder, in file-name
+    order (sorted here, never the file system's); none when the key or the folder is absent."""
+    folder = map_dir_of(data)
+    where = root / folder if folder else None
+    if where is None or not where.is_dir():
+        return []
+    out: list = []
+    for path in sorted((p for p in where.glob("*.toml") if p.is_file()), key=lambda p: p.name):
+        try:
+            found = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            raise MapDirError(MAP_FILE_UNREAD.format(path.name)) from None
+        entries = found.get("map", [])
+        if set(found) - {"map"} or not isinstance(entries, list):
+            raise MapDirError(MAP_FILE_SHAPE.format(path.name))
+        if not all(isinstance(e, dict) and not set(e) - {"code", "tests"} for e in entries):
+            raise MapDirError(MAP_FILE_SHAPE.format(path.name))
+        out.extend(entries)
+    return out
+
+
+def config_source(root: Path) -> dict:
+    """The settings as written (`settings_file`), with the entries of the `[testing] map_dir`
+    files after the inline `[testing] map` (brief #2452), so every reader sees one map."""
+    data = settings_file(root)
+    extra = map_file_entries(root, data)
+    if not extra:
+        return data
+    testing = data["testing"]
+    inline = testing.get("map", [])
+    joined = [*inline, *extra] if isinstance(inline, list) else inline
+    return {**data, "testing": {**testing, "map": joined}}
 
 
 # Personal mode (SPEC-0041 rule 1): a sidecar is a root whose agk.toml has a `[personal]` table.
