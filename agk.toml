@@ -1904,9 +1904,6 @@ tests = [
   "tests/kit/test_ground_skill.py",
 ]
 [[testing.map]]
-code = ".github/workflows/*.yml"
-tests = ["tests/kit/test_actions_gates.py"]
-[[testing.map]]
 code = ".claude/agents/*.md"
 tests = [
   "tests/kit/test_ground_skill.py",

@@ -6,7 +6,7 @@
 - Related: ADR-0653, ADR-0654, ADR-0505, ADR-0997, ADR-1008, SPEC-0032, SPEC-0071, brief #2411, brief #2410, #1555, plan #661
 - Requirements: REQ-039
 
-Protected classes: `.github/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`
+Protected classes: `.github/`, `tests/kit/`, `tests/kit_dev/`, `agk.toml`, `config/`
 
 ## Context
 
@@ -41,7 +41,7 @@ job on `AGK_MERGER`; this ADR names `.github/` because session rule 36 makes eve
    `.github/workflows/` (ADR-0505); the owner applies them with `/agk:workflow-apply <pr>` and merges by hand.
 7. **The class stays closed.** `tests/kit/test_actions_gates.py` reads every job of every kit workflow (the proposal
    while one waits, else the installed file) and fails a job without its gate; it joins `[testing] whole_tests`, and
-   the kit's `agk.toml` maps `.github/workflows/*.yml` to it. `test_route_triggers.py` and `test_merger_trigger.py`
+   `tests/kit/testing-map/brief-2411.toml` (a file of `testing.map_dir`) maps `.github/workflows/*.yml` to it, and `config/signals.toml` gives ADR-0994 its row (kind `none`: a skipped job leaves nothing to count). `test_route_triggers.py` and `test_merger_trigger.py`
    assert brief #1554's trigger sets under each value; `test_ci_saving.py` and `test_drift_workflow.py`, which pinned the
    proof and drift-audit conditions as whole strings, read the condition after the gate, and
    `tests/kit_dev/test_dependency_scan_workflow.py` accepts the gate before the scan's default-branch condition.

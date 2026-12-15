@@ -96,3 +96,10 @@ feature = "ADR-1018"
 since = "2026-12-14"
 kind = "none"
 reason = "a governance check on a pull request that adds an ADR; no runtime event to count"
+
+[[signal]]
+id = "actions-gate"
+feature = "ADR-0994"
+since = "2026-12-15"
+kind = "none"
+reason = "a job if: that reads AGK_ACTIONS; a skipped job posts no line or comment to count, and nothing changes until the owner sets the variable"
