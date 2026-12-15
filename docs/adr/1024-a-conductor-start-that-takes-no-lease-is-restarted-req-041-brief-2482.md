@@ -6,7 +6,7 @@
 - Related: ADR-0368, ADR-0554, ADR-1014, SPEC-0034, REQ-041, brief #2482, plan #661
 - Requirements: REQ-041
 
-Protected classes: `scripts/agk/`, `.claude/`, `tests/kit/`, `docs/`, `agk.toml`
+Protected classes: `scripts/agk/`, `.claude/`, `tests/kit/`, `docs/`, `config/`, `agk.toml`
 
 ## Context
 
@@ -35,7 +35,8 @@ rule (`job_running`, ADR-0554), but it is private to that pass and never printed
 5. **The steward and the launcher.** The steward names a `restart: due (start ...` line and its time to the owner,
    sends no `Tell:` and fires nothing. `docs/guides/reference.md` gives a launcher the rule: restart on
    `restart: due`, never on a time window of its own. Changing the cloud launcher tasks is the owner's step (Q-2482-3).
-6. **Unchanged.** `job_running` and the plain `watchdog` stay as they are (Q-2482-2). `setup.py` reads only the first
+6. **The signal.** `config/signals.toml` gets the row `conductor-restart-line`, kind `none`, because the line is printed and never posted (ADR-1018).
+7. **Unchanged.** `job_running` and the plain `watchdog` stay as they are (Q-2482-2). `setup.py` reads only the first
    line of `lease --show`.
 
 ## Consequences
