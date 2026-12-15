@@ -642,12 +642,15 @@ exist when the session starts (while it is missing every call, the clone too, is
 environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
 refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
 repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
---detach origin/<default branch>` (Q-2490-1), never in the project folder or inside it, nor in a clone with a hook
+--detach origin/<default branch>` (Q-2490-1), and in the cloud `git -C <folder> fetch -q origin` and `git -C <folder>
+checkout -q --detach origin/<default branch>` with no `cd` (brief #2521, ADR-1029), never in the project folder or inside it, nor in a clone with a hook
 other than `*.sample`, a `.git/commondir`, a non-empty `.git/info/attributes` or a git config key outside the ones
 `git clone` writes (`core.repositoryformatversion`, `filemode`, `bare`, `logallrefupdates`, `ignorecase`,
 `precomposeunicode`, `remote.origin.url` and `fetch`, `branch.<default branch>.remote` and `merge`). Each cloud job's first command after its clone is `agk-guard-canary`:
 the hook refuses it with `guard active: <role>, project <path>`, and `command not found` means no guard runs, so the
-job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
+job posts nothing and ends (brief #2490, ADR-1025, amendment 326). `AGK_AGENT=launcher` runs `conductor_guard.py
+--launcher`, which allows only the cloud launcher's own steps and refuses everything else naming `AGK_AGENT` (brief
+#2521, ADR-1029, amendment 328; [cloud.md](cloud.md)).
 
 ## The cloud loop's plan and check
 
@@ -655,8 +658,8 @@ job posts nothing and ends (brief #2490, ADR-1025, amendment 326).
     python3 scripts/agk/cloud.py ids --tasks FILE
     python3 scripts/agk/cloud.py check --tasks FILE
 
-`plan` prints, from `agk.toml` and `kit/templates/runtime/`, the three cloud environments (`AGK steward`, `AGK
-conductor`, `AGK builder`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
+`plan` prints, from `agk.toml` and `kit/templates/runtime/`, the four cloud environments (`AGK steward`, `AGK
+conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
 workflow's pin and checksum, then `config/ci-tools.txt`) and the tasks bound to them; `--task NAME` prints one task's
 filled text, its first line a `Source:` line with the template's seal. The launcher names the tasks it fires by name;
 `ids` and `plan --tasks` take their ids from a saved task list. `plan` refuses `execution = "local"` naming

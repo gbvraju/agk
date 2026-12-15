@@ -1,7 +1,8 @@
 """Tests of scripts/agk/cloud.py: the cloud loop planned and checked by one command (brief #2491,
 ADR-1026; REQ-073).
 
-`cloud.py plan` prints the three cloud environments and every AGK task bound to its environment,
+`cloud.py plan` prints the cloud environments (four since brief #2521) and every AGK task bound
+to its environment,
 filled from the runtime templates; `cloud.py ids` resolves the task names to ids from a saved task
 list; `cloud.py check` reads a saved task list and prints one line per finding. Saved files only:
 invented ids, `example.com` and an invented repository; no network.
@@ -110,6 +111,7 @@ ENVS = [
     env("env_s", "AGK steward", AGK_AGENT="steward", AGK_PROJECT="/home/user/demo"),
     env("env_c", "AGK conductor", AGK_AGENT="conductor", AGK_PROJECT="/home/user/demo"),
     env("env_b", "AGK builder", AGK_AGENT="builder", AGK_PROJECT="/home/user/demo"),
+    env("env_l", "AGK launcher", AGK_AGENT="launcher", AGK_PROJECT="/home/user/demo"),
 ]
 
 
@@ -130,19 +132,21 @@ def healthy(root: Path) -> list[dict]:
         name = f"AGK launcher :{minute}"
         proc = run(root, "plan", "--task", name, "--tasks", str(listed))
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        out.append(task(tid, name, proc.stdout, env="env_c", cron=f"{minute} * * * *"))
+        out.append(task(tid, name, proc.stdout, env="env_l", cron=f"{minute} * * * *"))
     return out
 
 
 # --- answer 1: the plan ---------------------------------------------------------------------------
 
 
-def test_req073_plan_three_environments(project):
-    """REQ-073: answer 1, the three environments with `AGK_AGENT=<role>` and `AGK_PROJECT`."""
+def test_req073_plan_four_environments(project):
+    """REQ-073: answer 1, the environments with `AGK_AGENT=<role>` and `AGK_PROJECT`; brief #2521
+    answer 3 (ADR-1029) adds the fourth, `AGK launcher`."""
     data = plan_json(project)
     names = [e["name"] for e in data["environments"]]
-    assert names == ["AGK steward", "AGK conductor", "AGK builder"]
-    for item, role in zip(data["environments"], ("steward", "conductor", "builder"), strict=True):
+    assert names == ["AGK steward", "AGK conductor", "AGK builder", "AGK launcher"]
+    roles = ("steward", "conductor", "builder", "launcher")
+    for item, role in zip(data["environments"], roles, strict=True):
         assert item["variables"]["AGK_AGENT"] == role
         assert item["variables"]["AGK_PROJECT"].endswith("/demo")
 
@@ -178,8 +182,8 @@ def test_req073_plan_five_tasks_each_bound_to_its_environment(project):
         "AGK steward",
     ]
     expect = {
-        "AGK launcher :11": ("AGK conductor", "mid", "launcher.txt"),
-        "AGK launcher :41": ("AGK conductor", "mid", "launcher.txt"),
+        "AGK launcher :11": ("AGK launcher", "mid", "launcher.txt"),  # brief #2521 answer 3
+        "AGK launcher :41": ("AGK launcher", "mid", "launcher.txt"),
         "AGK conductor": ("AGK conductor", "strongest", "conductor.txt"),
         "AGK builder strongest": ("AGK builder", "strongest", "builder.txt"),
         "AGK builder mid": ("AGK builder", "mid", "builder.txt"),
@@ -360,6 +364,28 @@ def test_req073_check_finds_an_environment_without_agk_agent(project):
     proc = run(project, "check", "--tasks", str(saved(project, healthy(project), envs)))
     assert proc.returncode == 1
     assert "no role: AGK builder of AGK builder strongest sets no AGK_AGENT" in proc.stdout
+
+
+def test_2521_check_names_a_launcher_left_in_the_conductor_environment(project):
+    """REQ-073: brief #2521 answer 3 and edge case 1 (a launcher in another environment:
+    `role:`)."""
+    tasks = healthy(project)
+    launcher = next(t for t in tasks if t["name"] == "AGK launcher :41")
+    launcher["job_config"]["ccr"]["environment_id"] = "env_c"
+    proc = run(project, "check", "--tasks", str(saved(project, tasks, ENVS)))
+    assert proc.returncode == 1
+    assert (
+        "role: AGK launcher :41 is launcher; its environment's AGK_AGENT names another role"
+        in proc.stdout
+    )
+
+
+def test_2521_plan_prints_the_launcher_environment(project):
+    """REQ-073: brief #2521 answer 3 (`cloud.py plan` prints the fourth environment)."""
+    proc = run(project, "plan")
+    assert proc.returncode == 0
+    assert "environment: AGK launcher: AGK_AGENT=launcher AGK_PROJECT=" in proc.stdout
+    assert "task: AGK launcher :11: environment AGK launcher," in proc.stdout
 
 
 def test_req073_check_finds_a_stale_text(project):
