@@ -1,0 +1,13 @@
+# The testing map entries of brief #2534 (found-bug #2528, built under brief #2533): read after the inline map of agk.toml.
+# A change to a session prompt runs the test that reads its one KIT line (REQ-078 AC1).
+[[map]]
+code = "kit/templates/runtime/builder.txt"
+tests = ["tests/kit/test_kit_root.py"]
+
+[[map]]
+code = "kit/templates/runtime/conductor.txt"
+tests = ["tests/kit/test_kit_root.py"]
+
+[[map]]
+code = "kit/templates/runtime/launcher.txt"
+tests = ["tests/kit/test_kit_root.py"]
