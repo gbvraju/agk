@@ -105,8 +105,13 @@ def test_ac3_only_the_workflow_token_is_used():
 
 def test_ac1_job_runs_on_the_default_branch_with_full_history():
     """REQ-011 AC1: rule 4."""
+    from test_actions_gates import today
+
     body = text()
-    assert "if: ${{ github.ref_name == github.event.repository.default_branch }}" in body
+    # the condition after the `AGK_ACTIONS` gate (brief #2411, ADR-0994)
+    assert today("drift-audit.yml", "report") == (
+        "${{ github.ref_name == github.event.repository.default_branch }}"
+    )
     assert re.search(r"fetch-depth:\s*0\b", body)
 
 
