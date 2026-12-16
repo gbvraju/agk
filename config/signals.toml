@@ -96,3 +96,10 @@ feature = "ADR-1018"
 since = "2026-12-14"
 kind = "none"
 reason = "a governance check on a pull request that adds an ADR; no runtime event to count"
+
+[[signal]]
+id = "launcher-guard"
+feature = "ADR-1029"
+since = "2026-12-14"
+kind = "none"
+reason = "a guard role and a git -C form; it posts no line of its own (the launcher's Started line is ADR-0922's)"
