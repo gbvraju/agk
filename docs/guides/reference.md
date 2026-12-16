@@ -99,7 +99,7 @@ them with `--comments FILE`, so a valid release is no finding. An installed copy
 
 ## Per-PR metrics
 
-    python3 scripts/agk/metrics.py [--today YYYY-MM-DD] [--repo OWNER/REPO]
+    python3 scripts/agk/metrics.py [--today YYYY-MM-DD] [--repo OWNER/REPO] [--print-body [--full]]
 
 Reads the GitHub REST API (`gh api`, GET only) and local git objects, and prints the report for the ISO week before
 `--today`: one derived record per closed pull request (rejections, blocked weakenings, deviations, cost class, review
@@ -107,7 +107,9 @@ rounds, protected classes, ADRs added, tests before and after, hours open to mer
 cleared). Review rounds, rejection and the cleared head come from comments whose first line is `Verdict: cleared <short
 sha>`, `Verdict: fix list` or `Verdict: rejected`. The installed workflow `.github/workflows/metrics.yml` runs every
 Monday and files one issue per week labelled `agk-metrics` (it needs `issues: write`); a week with no closed pull
-request is still written. See `docs/specs/0007-metrics.md` and ADR-0016.
+request is still written. A body that would pass 60,000 characters keeps only `number` and the four core fields in its
+table, with one line saying so; `--print-body --full` prints every column, and a body still over exits 4 (ADR-1010).
+See `docs/specs/0007-metrics.md` and ADR-0016.
 
 ## Measures for a date range
 

@@ -61,7 +61,7 @@ from config import model_prices, model_settings
 NAME = "metrics"
 USAGE = (
     "usage: metrics.py [--today YYYY-MM-DD] [--repo OWNER/REPO] [--api-dir DIR] [--issues FILE] "
-    "[--print-action | --print-title | --print-body]\n"
+    "[--print-action | --print-title | --print-body [--full]]\n"
     "       metrics.py --save-checklist [--to FILE] [--days N] [--repo OWNER/REPO] "
     "[--api-dir DIR]\n"
     "       metrics.py --usage-by-kind FACTS [--before YYYY-MM-DD] [--after YYYY-MM-DD] "
@@ -106,6 +106,11 @@ COLUMNS = (
     "tests_after project_test_seconds proof_seconds minutes pool_minutes wait_minutes reruns"
 ).split()
 CI_FIELDS = ("minutes", "pool_minutes", "wait_minutes", "reruns")
+# Brief #2423 (amendment 318): a body over BODY_LIMIT characters, a margin under GitHub's 65,536,
+# keeps only CORE_COLUMNS in its table; `--print-body --full` prints every column.
+BODY_LIMIT = 60000
+CORE_COLUMNS = ("number", "rejected", "blocked_weakenings", "deviations", "cost_class")
+OVER_LIMIT = "FAIL metrics: the body is over the body limit after shortening (limit: BODY_LIMIT)"
 PAGE = 100
 
 
@@ -2088,13 +2093,39 @@ def render(
     flags: list[str],
     testing: tuple[str, ...] = (),
     reads: str | None = None,
+    today: date | None = None,
+    full: bool = False,
+) -> str:
+    """The body (rule 14); over `BODY_LIMIT` and without `full`, the table keeps the core fields
+    and one line says so (amendment 318); under it, byte for byte the full body."""
+    text = render_table(week, start, end, records, listed, flags, testing, reads, COLUMNS, [])
+    if full or len(text) <= BODY_LIMIT:
+        return text
+    day = (today or end).isoformat()
+    note = [f"table: core fields only (body limit); metrics.py --today {day} prints every field"]
+    core = CORE_COLUMNS
+    return render_table(week, start, end, records, listed, flags, testing, reads, core, note)
+
+
+def render_table(
+    week: str,
+    start: date,
+    end: date,
+    records: list[dict[str, str]],
+    listed: int,
+    flags: list[str],
+    testing: tuple[str, ...],
+    reads: str | None,
+    columns: list[str] | tuple[str, ...],
+    note: list[str],
 ) -> str:
     unknown_cells = sum(1 for r in records for v in r.values() if v == UNKNOWN)
     lines = [*flags, f"agk metrics {week} (window {start} to {end})", ""]
-    lines += ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
-    lines += ["| " + " | ".join(r[c] for c in COLUMNS) + " |" for r in records]
+    lines += ["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
+    lines += ["| " + " | ".join(r[c] for c in columns) + " |" for r in records]
     lines += [
         "",
+        *note,
         totals(records),
         ci_totals(records),
         f"closed in window: {listed}; recorded: {len(records)}; unknown cells: {unknown_cells}",
@@ -2107,7 +2138,9 @@ def render(
     return "\n".join(lines) + "\n"
 
 
-def report(ctx: Context, today: date, issues: list[dict]) -> tuple[str, bool]:
+def report(
+    ctx: Context, today: date, issues: list[dict], full: bool = False
+) -> tuple[str, bool]:
     start, end = window(today)
     week = week_label(start)
     cutoff = start_of(start)
@@ -2154,7 +2187,10 @@ def report(ctx: Context, today: date, issues: list[dict]) -> tuple[str, bool]:
         flags.append(f"INCOMPLETE: closed in window {len(in_window)}, recorded {len(records)}")
     reads_line = getattr(ctx.src, "reads_line", None)
     reads = reads_line() if callable(reads_line) else None
-    return render(week, start, end, records, len(in_window), flags, testing, reads), incomplete
+    body = render(
+        week, start, end, records, len(in_window), flags, testing, reads, today=today, full=full
+    )
+    return body, incomplete
 
 
 # --- command line -----------------------------------------------------------------------------
@@ -2797,11 +2833,16 @@ def parse_args(args: list[str]) -> dict | None:
     options |= {"save": False, "to": None, "days": 7}
     options |= {"cost": False, "day": None, "records": None, "save_cost": False, "days_set": False}
     options |= {"signals": False, "saved": None, "reads": False, "draft": False}
+    options["full"] = False
     i = 0
     while i < len(args):
         arg = args[i]
         if arg in ("--cost", "--save"):
             options["cost" if arg == "--cost" else "save_cost"] = True
+            i += 1
+            continue
+        if arg == "--full":  # brief #2423: every column, whatever the body's length
+            options["full"] = True
             i += 1
             continue
         if arg == "--reads":
@@ -2875,6 +2916,9 @@ def parse_args(args: list[str]) -> dict | None:
             i += 1
         else:
             return None
+    other = ("signals", "saved", "draft", "sums", "model", "usage", "cost", "save", "save_cost")
+    if options["full"] and (options["mode"] != "body" or any(options[k] for k in other)):
+        return None  # `--full` goes with the weekly body alone (brief #2423)
     if options["reads"] and not options["usage"]:  # `--reads` goes with `--usage-by-kind` alone
         return None
     if options["signals"] or options["saved"] or options["draft"]:
@@ -3006,8 +3050,11 @@ def main(argv: list[str] | None = None) -> int:
     ctx = Context(
         src, root, test_dirs(root), verdict_authors(root), person, tuple(agent_apps(root))
     )
-    body, incomplete = report(ctx, today, issues)
+    body, incomplete = report(ctx, today, issues, full=options["full"])
     sys.stdout.write(body)
+    if len(body) > BODY_LIMIT:  # brief #2423 answer 4: never a cut body posted as whole
+        print(OVER_LIMIT, file=sys.stderr)
+        return 4
     return 1 if incomplete else 0
 
 

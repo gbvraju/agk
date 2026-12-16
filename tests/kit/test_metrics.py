@@ -389,7 +389,9 @@ def test_a_job_whose_steps_are_not_a_list_has_no_tests_step():
 
 GITHUB_LIMIT = 65536  # GitHub's limit for an issue body, in characters
 CORE = ["number", "rejected", "blocked_weakenings", "deviations", "cost_class"]
-SHORT_LINE = "table: core fields only (body limit); metrics.py --today 2026-10-14 prints every field"
+SHORT_LINE = (
+    "table: core fields only (body limit); metrics.py --today 2026-10-14 prints every field"
+)
 
 
 def invented_records(count: int) -> list[dict[str, str]]:

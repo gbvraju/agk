@@ -71,7 +71,7 @@ were read on 2026-10-16.
      (`not-proven`; followed by the reason in parentheses, `(not-proven: red-on-head, the tests fail on the change itself)`, or `(not-proven: reason unknown)`); `the last change (PR #44) has an unknown proof` (`unknown`; the same form); `no merged change was found` (no related pull request).
      `skipped` is printed as `skipped (declared unchanged)`. `planned` requirements are counted in one closing line, not listed.
 10. **Needs you, At risk, Cost.**
-    - *Needs you.* The inbox of rule 3, all items, grouped by kind in the order of the table, each group headed by its count.
+    - *Needs you.* The inbox of rule 3, all items, grouped by kind in the order of the table, each group headed by its count. When the rendered body would pass 60,000 characters, each group shows its first 20 items and one line `- and <k> more in report.json (artifact agk-facts-<week>)` ending with the link `<repo URL>/actions/workflows/product-report.yml`; when it would still pass, each group shows only its heading and that line; `report.json` always holds every item (amendment 317).
     - *At risk.* (i) each overdue residual (rule 3's kind, with its days overdue = `today - due`); (ii) each open pull request older
       than 7 days (days = `today - date(created_at)`); (iii) each pull request merged or closed in the week with two or more `fix`
       verdicts or any `rejected` verdict (`was sent back N times`); (iv) the drift counts of the facts' `drift` section (SPEC-0009 rule 15): `drift audit: N findings (D1 a, D2 b, ...)`, one count for every kind that `drift.counts` holds (`D1` to `D7` today), in order,
