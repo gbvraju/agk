@@ -156,7 +156,7 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
 ## Contexts
 
 - kit: `scripts/agk/drift_audit.py` reads git and files only, and `--print-record-ids` names the Final record comments of the window's release commits for rule 6's exemption (rules 3, 6 and 19)
-- github: the weekly workflow reads each named record comment with one GET, leaves out one it cannot read, and passes them with `--comments` (rules 6 and 21); its report job runs the scorecard with GETs only before any project command and its file job makes the scorecard's `agk-scorecard` issue writes (rules 2, 3, 13, 14 and 21, amendment 128)
-- local: not applicable: no workflow runs the audit in local mode, so no record comment is read (rule 6) and a person runs `scorecard.py` (amendment 128)
+- github: the weekly workflow reads each named record comment with one GET, leaves out one it cannot read, and passes them with `--comments` (rules 6 and 21), and its report job runs the scorecard with GETs only before any project command and its file job makes the scorecard's `agk-scorecard` issue writes (rules 2, 3, 13, 14 and 21, amendment 128)
+- local: not applicable: no workflow runs the audit in local mode, so no record comment is read (rule 6)
 - personal: not applicable: a sidecar has no workflow, so no record comment is read (rule 6)
 - stacks: the audit reads the repository's history and files whatever its stack, and an installed copy names no record comment (rule 6)
