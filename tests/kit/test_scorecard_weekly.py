@@ -11,24 +11,34 @@ audit action, which keeps the weeks in the open audit issue on a clean week (ame
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
+import pytest
 import scorecard
 from test_scorecard import TODAY, previous_body, writer
 
-from drift_audit import MARKER, NOTICE
+NOTICE = scorecard.NOTICE  # the note of SPEC-0004 rule 23, from drift_audit.py
+MARKER = "<!-- agk-drift-audit -->"
 
 OPEN_ONE = [{"number": 41, "title": "scorecard: rule_words", "labels": [{"name": "agk-scorecard"}]}]
-REPORT = f"# agk drift audit {TODAY}\n\n- D3 docs/specs/0001-a.md | SPEC-0004 rule 8 | stale\n\n{NOTICE}\n{MARKER}\n"
+REPORT = (
+    f"# agk drift audit {TODAY}\n\n- D3 docs/specs/0001-a.md | SPEC-0004 rule 8 | stale\n\n"
+    f"{NOTICE}\n{MARKER}\n"
+)
 SECTION = "<!-- scorecard weeks -->\n| metric | line | 2026-11-07 |\n<!-- /scorecard weeks -->\n"
 
 
 def plan_of(repo, tmp_path_factory, *, toml: str = "", issues=(), previous=None):
     out = tmp_path_factory.mktemp("plan") / "plan.json"
     proc, calls = writer(
-        repo, tmp_path_factory, "plan", "--out", str(out), toml=toml, issues=issues, previous=previous
+        repo,
+        tmp_path_factory,
+        "plan",
+        "--out",
+        str(out),
+        toml=toml,
+        issues=issues,
+        previous=previous,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     return proc, calls, json.loads(out.read_text(encoding="utf-8"))
@@ -71,9 +81,7 @@ def test_a_withheld_body_is_left_out_and_counted(monkeypatch):
     """REQ-054 AC8: answer 10, a body the guard withholds is no item, and the count is noted."""
     monkeypatch.setattr(scorecard, "guarded", lambda text: (None, "withheld: EMAIL 1"))
     found = [("rule_words", "level", ["3"], "2")]
-    items, notes = scorecard.plan_issues(
-        {"rule_words": []}, scorecard.date(2026, 11, 7), found, {}
-    )
+    items, notes = scorecard.plan_issues({"rule_words": []}, scorecard.date(2026, 11, 7), found, {})
     assert items == [] and notes == ["withheld: EMAIL 1"]
 
 
@@ -87,23 +95,28 @@ def test_out_inside_the_repository_is_refused_naming_the_path_class(repo, tmp_pa
     assert not inside.exists()
 
 
-def splice(tmp_path: Path, *args: str, section: str = SECTION) -> subprocess.CompletedProcess:
-    report, part = tmp_path / "report.md", tmp_path / "section.md"
-    report.write_text(REPORT, encoding="utf-8")
-    part.write_text(section, encoding="utf-8")
-    script = Path(scorecard.__file__)
-    return subprocess.run(
-        [sys.executable, str(script), "splice", "--report", str(report), "--section", str(part), *args],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
+class Done:
+    def __init__(self, returncode: int, stdout: str) -> None:
+        self.returncode, self.stdout = returncode, stdout
 
 
-def test_splice_puts_the_section_right_before_the_notice(tmp_path):
+@pytest.fixture
+def splice(tmp_path: Path, capsys):
+    """Run `scorecard.py splice` over a saved report and section."""
+
+    def call(*args: str, section: str = SECTION) -> Done:
+        report, part = tmp_path / "report.md", tmp_path / "section.md"
+        report.write_text(REPORT, encoding="utf-8")
+        part.write_text(section, encoding="utf-8")
+        code = scorecard.main(["splice", "--report", str(report), "--section", str(part), *args])
+        return Done(code, capsys.readouterr().out)
+
+    return call
+
+
+def test_splice_puts_the_section_right_before_the_notice(splice):
     """REQ-054 AC8: amendment 128 item 3, the section stands last before the note of rule 23."""
-    proc = splice(tmp_path)
+    proc = splice()
     assert proc.returncode == 0, proc.stdout + proc.stderr
     lines = proc.stdout.splitlines()
     assert lines[-2:] == [NOTICE, MARKER]
@@ -111,28 +124,28 @@ def test_splice_puts_the_section_right_before_the_notice(tmp_path):
     assert proc.stdout.startswith(f"# agk drift audit {TODAY}")
 
 
-def test_splice_of_an_empty_section_leaves_the_report(tmp_path):
+def test_splice_of_an_empty_section_leaves_the_report(splice):
     """REQ-054 AC8: answer 10, a failed scorecard step leaves the audit report as it was."""
-    proc = splice(tmp_path, section="")
+    proc = splice(section="")
     assert proc.returncode == 0 and proc.stdout == REPORT
 
 
-def test_a_clean_audit_with_an_open_issue_updates_the_lowest(tmp_path):
+def test_a_clean_audit_with_an_open_issue_updates_the_lowest(splice):
     """REQ-054 AC8: amendment 128 item 4, the weeks are kept in the open audit issue."""
-    proc = splice(tmp_path, "--audit-action", "none", "--open-issues", "152 150", "--print-action")
+    proc = splice("--audit-action", "none", "--open-issues", "152 150", "--print-action")
     assert proc.returncode == 0 and proc.stdout.strip() == "update 150"
 
 
-def test_a_clean_audit_with_no_open_issue_creates_nothing(tmp_path):
+def test_a_clean_audit_with_no_open_issue_creates_nothing(splice):
     """REQ-054 AC8: amendment 128 item 4, no audit issue is created for the section."""
-    proc = splice(tmp_path, "--audit-action", "none", "--open-issues", "", "--print-action")
+    proc = splice("--audit-action", "none", "--open-issues", "", "--print-action")
     assert proc.returncode == 0 and proc.stdout.strip() == "none"
-    empty = splice(tmp_path, "--audit-action", "none", "--open-issues", "150", "--print-action", section="")
+    empty = splice("--audit-action", "none", "--open-issues", "150", "--print-action", section="")
     assert empty.stdout.strip() == "none"
 
 
-def test_an_audit_with_findings_keeps_its_own_action(tmp_path):
+def test_an_audit_with_findings_keeps_its_own_action(splice):
     """REQ-054 AC8: the audit's own `create` or `update N` is never changed."""
     for action in ("create", "update 152"):
-        proc = splice(tmp_path, "--audit-action", action, "--open-issues", "150", "--print-action")
+        proc = splice("--audit-action", action, "--open-issues", "150", "--print-action")
         assert proc.stdout.strip() == action

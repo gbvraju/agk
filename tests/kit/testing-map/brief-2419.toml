@@ -2,3 +2,6 @@
 [[map]]
 code = "scripts/agk/scorecard.py"
 tests = ["tests/kit/test_scorecard_weekly.py"]
+[[map]]
+code = "scripts/agk/drift_audit.py"
+tests = ["tests/kit/test_scorecard_weekly.py"]

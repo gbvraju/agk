@@ -56,7 +56,8 @@ def job_permissions(name: str) -> list[str]:
 def test_ac3_permissions_are_contents_read_and_each_job_gets_only_what_it_needs():
     """REQ-011 AC3: rules 2 and 21, as amendment 87 (ADR-0177, the verdict on c733d86) narrows
     them: contents read for the workflow; the report job, which runs the project's commands, only
-    reads (and `actions: read` for the scorecard, amendment 128); the file job alone writes issues."""
+    reads (and `actions: read` for the scorecard, amendment 128); the file job alone writes
+    issues."""
     lines = [ln.strip() for ln in top_block("permissions").splitlines() if ln.strip()]
     assert lines == ["contents: read"]
     assert job_permissions("report") == ["contents: read", "issues: read", "actions: read"]
@@ -190,7 +191,7 @@ def test_the_scorecard_step_reads_before_any_project_command_and_never_blocks():
     assert re.search(r"continue-on-error:\s*true\b", step)
     assert "GH_TOKEN" in step and "drift_audit.py" not in step
     assert re.findall(r"python3 (\S+)", step) == ["scripts/agk/scorecard.py"]
-    assert "--out \"$RUNNER_TEMP/plan.json\"" in step
+    assert '--out "$RUNNER_TEMP/plan.json"' in step
     assert re.search(r"^    outputs:\s*\n(?:      .*\n)*?      plan: ", report, flags=re.M)
     (audit,) = [st for st in steps if "--previous" in st and "drift_audit.py" in st]
     assert "scorecard.py splice" in audit and "--print-action" in audit

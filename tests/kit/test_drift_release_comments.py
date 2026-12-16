@@ -222,7 +222,8 @@ def test_ac2_the_ids_are_named_without_a_token_and_read_in_one_step_with_it():
     assert calls
     for call in calls:
         assert re.match(
-            r'gh api --method (GET "repos/\$REPO/issues/comments/\$id"|(POST|PATCH) "repos/\$GH_REPO/issues)',
+            r'gh api --method (GET "repos/\$REPO/issues/comments/\$id"'
+            r'|(POST|PATCH) "repos/\$GH_REPO/issues)',
             call,
         ), call
 
