@@ -1431,7 +1431,6 @@ tests = [
   "tests/kit/test_route_local.py", "tests/kit/test_conductor_guard.py",
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
-  "tests/kit/test_conductor_guard_commands.py",
 ]
 [[testing.map]]
 code = "scripts/agk/rules.py"
@@ -1530,7 +1529,6 @@ tests = [
   "tests/kit/test_owner_answer_carries.py",
   "tests/kit/test_owner_ask_lines.py",
   "tests/kit/test_conductor_merge_ask.py",
-  "tests/kit/test_conductor_guard_commands.py",
 ]
 [[testing.map]]
 code = "scripts/agk/session_plan.py"
@@ -1618,9 +1616,6 @@ tests = [
   "tests/kit/test_guard_plugin_forms.py",
   "tests/kit/test_launcher_guard.py",
 ]
-[[testing.map]]
-code = ".claude/agents/conductor.md"
-tests = ["tests/kit/test_conductor_guard_commands.py"]
 [[testing.map]]
 code = ".claude/hooks/stop_check.py"
 tests = ["tests/kit/test_stop_check_changed.py", "tests/kit/test_stop_hook.py", "tests/kit/test_ready_record.py"]

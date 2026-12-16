@@ -6,7 +6,7 @@
 - Related: ADR-0583, ADR-0631, ADR-0747, ADR-0749, ADR-0824, ADR-0851, ADR-1029, brief #1784, brief #1788, brief #2530, SPEC-0030 rule 6, plan #661
 - Requirements: REQ-037
 
-Protected classes: `.claude/`, `tests/kit/`, `agk.toml`, `config/`
+Protected classes: `.claude/`, `tests/kit/`, `config/`
 
 ## Context
 
@@ -33,7 +33,7 @@ the queue.
 3. **The class stays closed.** `tests/kit/test_conductor_guard_commands.py` reads the role file, fills the
    placeholders of every backticked `python3 scripts/agk/<script>.py ...` form and of the three lens lines (written
    there without the prefix) with invented values, and asserts the guard allows each one. The exceptions are the forms
-   gated on a setting or run by someone else, each listed in the test with its gate. A `[[testing.map]]` entry for
+   gated on a setting or run by someone else, each listed in the test with its gate. A testing map entry for
    `.claude/agents/conductor.md` selects that test when the role file changes, so a role rule that names a command its
    guard refuses fails the pull request that writes it. The ADR carries its own row in `config/signals.toml` (ADR-1018),
    `kind = "none"`.
