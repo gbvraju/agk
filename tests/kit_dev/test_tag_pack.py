@@ -34,7 +34,12 @@ PROPOSAL = KIT / ".agk" / "workflow-proposals" / "agk-tag.yml"
 INSTALLED = KIT / ".github" / "workflows" / "agk-tag.yml"
 SCRIPTS = KIT / "scripts" / "agk"
 UPLOAD = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
-NEW = ("Make the evidence pack", "Make the bill of materials", "Keep the evidence", "Record the digests")
+NEW = (
+    "Make the evidence pack",
+    "Make the bill of materials",
+    "Keep the evidence",
+    "Record the digests",
+)
 GATE = "steps.check.outcome == 'success' && hashFiles('scripts/agk/release_pack.py') != ''"
 
 
@@ -84,16 +89,18 @@ def test_ac1_the_pack_is_made_then_checked_with_get_reads_only():
     block = step("Make the evidence pack")
     script = run_script(block)
     assert "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in block
-    make = 'python3 scripts/agk/release_pack.py make --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/evidence"'
-    check = 'python3 scripts/agk/release_pack.py check "$RUNNER_TEMP/evidence/$GITHUB_REF_NAME"'
+    pack = "python3 scripts/agk/release_pack.py"
+    make = f'{pack} make --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/evidence"'
+    check = f'{pack} check "$RUNNER_TEMP/evidence/$GITHUB_REF_NAME"'
     assert make in script and check in script and script.index(make) < script.index(check)
 
 
 def test_req061_the_bill_is_made_then_checked_beside_the_pack():
     """REQ-061: answer 2 (the CycloneDX bill of the tag, checked against its commit)."""
     script = run_script(step("Make the bill of materials"))
-    make = 'python3 scripts/agk/sbom.py make --ref "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/evidence/bom.cdx.json"'
-    check = 'python3 scripts/agk/sbom.py check "$RUNNER_TEMP/evidence/bom.cdx.json" --ref "$GITHUB_REF_NAME"'
+    bill = '"$RUNNER_TEMP/evidence/bom.cdx.json"'
+    make = f'python3 scripts/agk/sbom.py make --ref "$GITHUB_REF_NAME" --out {bill}'
+    check = f'python3 scripts/agk/sbom.py check {bill} --ref "$GITHUB_REF_NAME"'
     assert make in script and check in script and script.index(make) < script.index(check)
 
 
@@ -111,7 +118,7 @@ def test_ac1_the_digests_go_to_the_run_summary():
     """REQ-059 AC1: answer 2 (the copy of the digests kept outside the pack)."""
     script = run_script(step("Record the digests"))
     assert "$GITHUB_STEP_SUMMARY" in script
-    assert 'evidence/$GITHUB_REF_NAME/pack.json' in script and "evidence/bom.cdx.json" in script
+    assert "evidence/$GITHUB_REF_NAME/pack.json" in script and "evidence/bom.cdx.json" in script
     assert "sha256sum" in script
 
 
@@ -145,13 +152,23 @@ def test_ac1_the_header_names_the_upload_and_its_retention():
 def test_ac1_the_proposal_is_the_whole_installed_file_changed():
     """REQ-059 AC1: answer 5 (ADR-0505: the whole file, which the tag check keeps)."""
     text = workflow()
-    for kept in ("tags: ['v*']", "scripts/agk/check_tag.py", "Open or update the issue", "fetch-depth: 0"):
+    for kept in (
+        "tags: ['v*']",
+        "scripts/agk/check_tag.py",
+        "Open or update the issue",
+        "fetch-depth: 0",
+    ):
         assert kept in text, kept
     assert "if: ${{ vars.AGK_ACTIONS != 'off' && vars.AGK_ACTIONS != 'events' }}" in text
 
 
 def runner_env(runner: Path, summary: Path) -> dict[str, str]:
-    return {**env(), "RUNNER_TEMP": str(runner), "GITHUB_REF_NAME": TAG, "GITHUB_STEP_SUMMARY": str(summary)}
+    return {
+        **env(),
+        "RUNNER_TEMP": str(runner),
+        "GITHUB_REF_NAME": TAG,
+        "GITHUB_STEP_SUMMARY": str(summary),
+    }
 
 
 def test_ac1_make_and_check_give_ok_pack_and_ok_bom_and_write_only_the_folder(billed, tmp_path):
@@ -176,7 +193,9 @@ def test_ac1_make_and_check_give_ok_pack_and_ok_bom_and_write_only_the_folder(bi
     assert done.returncode == 0 and done.stdout.splitlines()[-1] == "ok pack", done.stdout
     # The bill and digest steps' own scripts, as the runner starts them.
     for name in ("Make the bill of materials", "Record the digests"):
-        script = run_script(step(name)).replace("python3 scripts/agk/", f"{sys.executable} {SCRIPTS}/")
+        script = run_script(step(name)).replace(
+            "python3 scripts/agk/", f"{sys.executable} {SCRIPTS}/"
+        )
         done = subprocess.run(  # nosec B603 B607 - the step's own script, fixture data only
             ["bash", "-euo", "pipefail", "-c", script],
             cwd=root, capture_output=True, text=True, env=runner_env(runner, summary),
@@ -199,4 +218,3 @@ def test_ac1_the_new_test_is_mapped_to_both_scripts():
     for code in ("scripts/agk/release_pack.py", "scripts/agk/sbom.py"):
         entries = [e for e in data["testing"]["map"] if e["code"] == code]
         assert len(entries) == 1 and "tests/kit_dev/test_tag_pack.py" in entries[0]["tests"], code
-
