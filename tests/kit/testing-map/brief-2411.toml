@@ -1,0 +1,4 @@
+# The testing map entries of brief #2411 (ADR-0994): read after the inline map of agk.toml.
+[[map]]
+code = ".github/workflows/*.yml"
+tests = ["tests/kit/test_actions_gates.py"]

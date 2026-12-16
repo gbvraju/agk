@@ -184,7 +184,10 @@ def test_the_router_names_the_merger_workflow():
 
 
 def text(name: str) -> str:
-    return (WORKFLOWS / name).read_text(encoding="utf-8")
+    """The workflow as it will be: a waiting proposal (ADR-0505, Q-1555b-2), else the file."""
+    from test_actions_gates import workflow_text
+
+    return workflow_text(name)
 
 
 def job_if(name: str, job: str) -> str:
@@ -445,3 +448,20 @@ def test_1554_an_owner_line_under_another_first_line_starts_and_unparks_nothing(
     assert not route.owner_answer_event("issue_comment", payload)
     payload["comment"] = {"body": "Maintainer answer: yes\nThanks"}
     assert route.owner_answer_event("issue_comment", payload)
+
+
+# --- brief #2411 (ADR-0994): the `AGK_ACTIONS` gate keeps the trigger sets whole ------------------
+
+
+@pytest.mark.parametrize("value", [None, "full", "events", "typo", "off"])
+def test_2411_the_merger_starts_on_its_reader_lines_under_every_value_but_off(value):
+    """REQ-039 AC1: brief #2411 answers 2 and 7 (the ADR-0654 sets stay equal under `full`,
+    `events` and unset; `off` starts the merger on no line)."""
+    from test_route_triggers import acting_lines
+
+    variables = {} if value is None else {"AGK_ACTIONS": value}
+    cond = merger_if()
+    created = set() if value == "off" else set(merge_cleared.MERGER_CREATED)
+    edited = set() if value == "off" else set(merge_cleared.MERGER_EDITED)
+    assert acting_lines(cond, "created", variables) == created
+    assert acting_lines(cond, "edited", variables) == edited
