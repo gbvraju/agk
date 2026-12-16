@@ -6,7 +6,7 @@
 - Related: ADR-0016, ADR-0029, ADR-1009, SPEC-0007, SPEC-0011, SPEC-0009, REQ-012, REQ-018, brief #2423, brief #1566, plan #661
 - Requirements: REQ-012, REQ-018
 
-Protected classes: `scripts/agk/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `config/`
 
 ## Context
 
@@ -35,6 +35,8 @@ of 30 columns per record (SPEC-0007 rule 14), and W46 was 60,971 characters. Not
 5. **No setting.** GitHub's limit is not a project's choice. `execution = "local"`, `[kit] layout = "plugin"` and
    `[personal] forge = "files"` run no workflow; by hand the same rule applies. `--inbox` is not a body and is never
    shortened.
+6. **Its signal row.** `config/signals.toml` gains the row `weekly-body-limit` of kind `none` (ADR-1018: a kit ADR
+   without its signal row fails), so this decision also names `config/`.
 
 ## Consequences
 
