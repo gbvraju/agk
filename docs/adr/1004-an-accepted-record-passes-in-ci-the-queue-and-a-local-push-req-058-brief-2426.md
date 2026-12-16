@@ -6,7 +6,7 @@
 - Related: ADR-0340, ADR-0381, ADR-0505, ADR-0973, ADR-1005, SPEC-0051, SPEC-0032, REQ-058, brief #2426, brief #2420, brief #2411, plan #661
 - Requirements: REQ-058
 
-Protected classes: `.github/`, `scripts/agk/`, `tests/kit/`, `agk.toml`
+Protected classes: `.github/`, `scripts/agk/`, `tests/kit/`, `agk.toml`, `config/`
 
 ## Context
 
@@ -41,6 +41,8 @@ base. Rule 12 build (c) leaves the workflow line that passes the saved comments 
    JSON list) stops the run with `prepush: the option is refused (option: --pr-comments)`. The heavy queue keeps the option.
 6. **The test map.** The new test, `tests/kit/test_acceptance_comments.py`, is mapped to both scripts in
    `tests/kit/testing-map/brief-2426.toml` (ADR-1012), not in the inline map of `agk.toml`.
+7. **The signal.** `config/signals.toml` gains the row ADR-1018 asks for: `accepted-records`, kind `none`: the check's
+   `ok` line is the same with or without this change. `agk.toml` itself is not changed.
 
 ## Consequences
 
