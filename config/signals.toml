@@ -110,3 +110,11 @@ feature = "ADR-0994"
 since = "2026-12-15"
 kind = "none"
 reason = "a job if: that reads AGK_ACTIONS; a skipped job posts no line or comment to count, and nothing changes until the owner sets the variable"
+
+[[signal]]
+id = "releases-with-pack"
+feature = "ADR-1003"
+since = "2026-12-16"
+kind = "log"
+step = "Make the evidence pack"
+pattern = '^ok pack$'

@@ -228,6 +228,12 @@ Checks one release's evidence pack: a folder named by its tag with exactly `test
 check or scan is a `warn pack:` line and passes. A tag that is not a release, or a repository with no release test, is one
 `refused:` line. No governance step runs it. See `docs/specs/0052-every-release-carries-one-evidence-pack-named-by-its-tag.md`.
 
+In this repository the tag workflow `agk-tag.yml`, on each pushed tag that passes `check_tag.py`, runs
+`release_pack.py make --tag <tag> --out <out>` and `check`, then `sbom.py make --ref <tag> --out <out>/bom.cdx.json` and
+`check`, keeps the folder as one workflow artifact `agk-evidence-<tag>` for 90 days and writes the SHA-256 of `pack.json`
+and of the bill in the run's summary; it attaches nothing to a release and commits nothing. Under `execution = "local"`
+no workflow runs, so a person runs the same two `make` commands with an `<out>` outside the repository. See ADR-1003.
+
 ## Doctor
 
     python3 scripts/agk/doctor.py [--kit-root PATH] [--repo OWNER/REPO] [--json] [ROOT]
