@@ -44,7 +44,10 @@ cause: its key holds the default branch's commit, so a result from before a move
    paths with a moved branch and asserts no merge or queue call, and reads `merge_cleared.py` to assert that every
    function that runs a would-be-merge check and then calls `merge_pull` or `enqueue` calls the re-read first. A later
    merge path without it fails the kit suite. The fake `gh` of `tests/kit/test_merge_cleared_verdict.py` answers the
-   new GET with the test remote's own branch, as GitHub would.
+   new GET with the test remote's own branch, as GitHub would. Two tests change with this decision: the read budget
+   of one cleared merge (`MERGE_READS` in `tests/kit/test_github_direct_transport.py`) goes from 10 to 11 for the one
+   GET, and `tests/kit/test_metrics_signals.py` counts the shipped rows dated inside its window as `new`, as it already
+   counts them as `declared`, since this ADR's row is the first such row.
 6. `docs/guides/auto-merge.md` names the new hold. `config/signals.toml` gets the row ADR-1018 requires: the merger's
    `merger: ... held: default branch moved during the check` comment.
 

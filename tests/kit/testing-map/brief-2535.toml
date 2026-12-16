@@ -3,3 +3,8 @@
 [[map]]
 code = "scripts/agk/merge_cleared.py"
 tests = ["tests/kit/test_merge_cleared_moved.py"]
+
+# A new signal row runs the test that counts the shipped registry (ADR-1018, ADR-1033).
+[[map]]
+code = "config/signals.toml"
+tests = ["tests/kit/test_metrics_signals.py"]
