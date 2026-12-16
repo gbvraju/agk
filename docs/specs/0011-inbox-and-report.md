@@ -385,7 +385,7 @@ facts commit; no field is read from a PR body except the `Behaviour:` and `Verdi
 
 - kit: `product_report.py` renders the report and the inbox from the facts alone, in every project with the kit, and shortens an oversized body by rule 10 (amendment 317)
 - github: the weekly product-report workflow files one issue a week whose body fits GitHub's limit, with `report.json` in its artifact
-- local: the workflow does not run; by hand the same body is printed
+- local: the workflow does not run, and by hand the same body is printed
 - personal: the body is printed, not posted, by the same rule
 - stacks: not applicable: no stack is read
 
