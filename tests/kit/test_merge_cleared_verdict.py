@@ -178,8 +178,9 @@ GREEN_RUNS = [
 def world(**saved: object) -> dict:
     """The saved GitHub answers of a pull request that the command may merge; SAVED replaces any
     of them: `pull`, `comments`, `issues` (the open ones), `runs` (the check runs of the head),
-    `files`, `items` (issue or pull number -> its JSON, for `Depends-on`) and `merge` (the answer
-    of the merge call: a JSON object, or {"http": <code>} for a failure)."""
+    `files`, `items` (issue or pull number -> its JSON, for `Depends-on`), `merge` (the answer
+    of the merge call: a JSON object, or {"http": <code>} for a failure) and `branch_ref` (the
+    answer of the default branch's ref, read again before the merge, brief #2535)."""
     base = {
         "pull": {
             "number": 7,
@@ -198,6 +199,9 @@ def world(**saved: object) -> dict:
         "items": {},
         "commits": [{"sha": HEAD, "commit": {"message": "Example change\n\nA body.\n"}}],
         "merge": {"sha": MERGE, "merged": True, "message": "Pull Request successfully merged"},
+        # brief #2535: the default branch's commit read again before the merge; the remote's
+        # `main` is MERGE, the commit the would-be merge is built on, so the branch has not moved
+        "branch_ref": {"ref": "refs/heads/main", "object": {"type": "commit", "sha": MERGE}},
     }
     base.update({k: v for k, v in saved.items() if v is not None})
     return base
@@ -295,6 +299,11 @@ elif parts[0] in ('issues', 'pulls') and len(parts) == 2 and parts[1] in data['i
         out = item['pull']
     else:
         out = {k: v for k, v in item.items() if k != 'pull'}
+elif parts[:3] == ['git', 'ref', 'heads']:  # the default branch read again (brief #2535)
+    answer = data.get('branch_ref', {})
+    if 'http' in answer:
+        fail(answer['http'])
+    out = answer
 elif parts[0] == 'contents' and '/'.join(parts[1:]) in data.get('contents', {}):
     out = data['contents']['/'.join(parts[1:])]
 else:
