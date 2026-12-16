@@ -43,8 +43,8 @@ that yes on the gap plan and approved amendments 314 and 315 (2026-12-10). A wor
 6. **The test.** `tests/kit_dev/test_tag_pack.py` reads the proposal while it waits, else the installed file, and fails
    when the workflow drops either `make`, either `check`, the upload, the gate or the digests, or gains a write; it runs
    the steps' commands on a fixture tag with saved responses. The map file `tests/kit/testing-map/brief-2431.toml`
-   adds it to `release_pack.py` and `sbom.py` (`[testing] map_dir`, ADR-1012), and `config/signals.toml` counts its
-   `ok pack` line as the signal `releases-with-pack` (ADR-1018).
+   adds it to `release_pack.py` and `sbom.py` (`[testing] map_dir`, ADR-1012), and `config/signals.toml` gives the
+   decision the row `releases-with-pack` (ADR-1018).
 
 ## Consequences
 
