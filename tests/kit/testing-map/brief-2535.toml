@@ -1,0 +1,5 @@
+# The testing map entries of brief #2535 (found-bug #2529): read after the inline map of agk.toml.
+# A change to the guarded merge runs the test of the re-read before the merge call (REQ-046).
+[[map]]
+code = "scripts/agk/merge_cleared.py"
+tests = ["tests/kit/test_merge_cleared_moved.py"]
