@@ -381,6 +381,14 @@ Exit criterion d: *on two weekly hand counts in this repository and two in the p
 Exit criterion e: *a test shows every number and every status in the report is computed from the facts document, and the report names the
 facts commit; no field is read from a PR body except the `Behaviour:` and `Verdict:` lines.* Rules 2, 13, 21, with SPEC-0009.
 
+## Contexts
+
+- kit: `product_report.py` renders the report and the inbox from the facts alone, in every project with the kit, and shortens an oversized body by rule 10 (amendment 317)
+- github: the weekly product-report workflow files one issue a week whose body fits GitHub's limit, with `report.json` in its artifact
+- local: the workflow does not run; by hand the same body is printed
+- personal: the body is printed, not posted, by the same rule
+- stacks: not applicable: no stack is read
+
 ## Residual
 
 - 2026-10-16: the report links last change to requirement through files that carry a marker; a requirement whose tests live in a file
