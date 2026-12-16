@@ -5,8 +5,10 @@
 """The weekly scorecard: one table of this repository's level numbers (SPEC-0047 rules 1 to 3,
 brief #713, build (b), ADR-0311).
 
-    python3 scripts/agk/scorecard.py [findings | issues] [--today YYYY-MM-DD] [--repo OWNER/REPO]
-        [--api-dir DIR] [--previous FILE]
+    python3 scripts/agk/scorecard.py [findings | issues | plan --out FILE] [--today YYYY-MM-DD]
+        [--repo OWNER/REPO] [--api-dir DIR] [--previous FILE]
+    python3 scripts/agk/scorecard.py splice --report FILE --section FILE
+        [--audit-action ACTION --open-issues 'N N' --print-action]
 
 The week is the seven days before the run date (`--today`, default `date -u`). Each row is a
 level metric of rule 1, its value and its line (the `[scorecard]` table of agk.toml or the kit
@@ -26,12 +28,19 @@ copy of that branch, or the checkout when it has no default branch. `shallow_fil
 `Shallow candidates:` note (amendment 239, brief #2401) come from `shallow.py`, git and files
 only. `issues` (rule 5) then reads
 the open `agk-scorecard` issues (`issues-scorecard`) and opens, comments on or closes one issue per
-metric with `gh api`; the weekly wiring is build (e).
+metric with `gh api`. The weekly wiring is build (e) (brief #2419, ADR-1002, amendment 128 to
+SPEC-0004): `plan` reads as `issues` does, writes no issue and writes the list of the writes
+`issues` would make to `--out` (outside the repository or git-ignored), one JSON object
+`{"verb", "number", "metric", "body"}` each, for the drift audit's file job, and prints the
+section; `splice` prints the audit report with the section right before the note of SPEC-0004
+rule 23, or with `--print-action` the audit action, `update <lowest open>` on a clean audit with
+an open audit issue and a section, so its weeks are kept (amendment 128 item 4).
 """
 
 from __future__ import annotations
 
 import io
+import json
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
@@ -51,7 +60,7 @@ import metrics
 import shallow as shallow_reader
 from common import CheckError, git, installed_version, load_config, repo_root, run, utf8_output
 from doctor import kit_repo, version_numbers
-from drift_audit import d4_documents, d4_register
+from drift_audit import NOTICE, d4_documents, d4_register
 from full_run import FULL
 from guard import scan_text
 from minutes import estimate
@@ -61,10 +70,12 @@ from config import scorecard_settings
 
 NAME = "scorecard"
 USAGE = (
-    "usage: scorecard.py [findings | issues] [--today YYYY-MM-DD] [--repo OWNER/REPO] "
-    "[--api-dir DIR] [--previous FILE]"
+    "usage: scorecard.py [findings | issues | plan --out FILE] [--today YYYY-MM-DD] "
+    "[--repo OWNER/REPO] [--api-dir DIR] [--previous FILE] | splice --report FILE --section FILE "
+    "[--audit-action ACTION --open-issues 'N N' --print-action]"
 )
-COMMANDS = ("findings", "issues")
+COMMANDS = ("findings", "issues", "plan")
+OUT_REFUSED = "--out is in the working tree and not ignored (path class: the repository's files)"
 LABEL = "agk-scorecard"  # never agk-brief or found-bug (Q-S0047-4)
 WEEKS_START, WEEKS_END = "<!-- scorecard weeks -->", "<!-- /scorecard weeks -->"
 NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
@@ -753,8 +764,8 @@ def findings(root: Path, src: Any, today: date, previous: str | None) -> tuple[s
     return f"{weeks_section(today, lines, table)}\n\n{notes[-1]}", found, close
 
 
-def write_issues(src: Any, repo: str, today: date, found: list, close: dict) -> list[str]:
-    """Open, comment on or close one `agk-scorecard` issue per metric (rule 5)."""
+def open_issues(src: Any) -> dict[str, list[int]]:
+    """Each metric's open `agk-scorecard` issue numbers (rule 5)."""
     listing = listed(
         src.get("issues-scorecard", f"repos/{{repo}}/issues?state=open&labels={LABEL}")
     )
@@ -765,8 +776,16 @@ def write_issues(src: Any, repo: str, today: date, found: list, close: dict) -> 
         title, n = str(item.get("title") or ""), item.get("number")
         if "pull_request" not in item and title.startswith("scorecard: ") and isinstance(n, int):
             numbers.setdefault(title.removeprefix("scorecard: "), []).append(n)
+    return numbers
+
+
+def plan_issues(
+    numbers: dict[str, list[int]], today: date, found: list, close: dict
+) -> tuple[list[dict], list[str]]:
+    """The writes of rule 5, one `{"verb", "number", "metric", "body"}` each, and the notes of
+    the bodies the guard withheld, which are no write (brief #2419 answer 2)."""
     by_metric = {f[0]: f for f in found}
-    done = []
+    items, notes = [], []
     for metric in METRICS:
         action = choose_issue(
             numbers.get(metric, []), metric in by_metric, close.get(metric, False)
@@ -774,14 +793,27 @@ def write_issues(src: Any, repo: str, today: date, found: list, close: dict) -> 
         if action == "none":
             continue
         verb, _, n = action.partition(" ")
+        number = int(n) if n else None
         if verb == "close":
-            gh_write("PATCH", f"repos/{repo}/issues/{n}", "state=closed", "state_reason=completed")
-            done.append(f"issue: close {n} {metric}")
+            items.append({"verb": verb, "number": number, "metric": metric, "body": None})
             continue
         _, kind, values, line = by_metric[metric]
         text, note = guarded(issue_text(metric, kind, values, line, today))
         if text is None:
-            done.append(note)
+            notes.append(note)
+        else:
+            items.append({"verb": verb, "number": number, "metric": metric, "body": text})
+    return items, notes
+
+
+def write_issues(src: Any, repo: str, today: date, found: list, close: dict) -> list[str]:
+    """Open, comment on or close one `agk-scorecard` issue per metric (rule 5)."""
+    items, done = plan_issues(open_issues(src), today, found, close)
+    for item in items:
+        verb, n, metric, text = item["verb"], item["number"], item["metric"], item["body"]
+        if verb == "close":
+            gh_write("PATCH", f"repos/{repo}/issues/{n}", "state=closed", "state_reason=completed")
+            done.append(f"issue: close {n} {metric}")
         elif verb == "create":
             ensure_label(repo)
             title = f"title=scorecard: {metric}"
@@ -793,22 +825,95 @@ def write_issues(src: Any, repo: str, today: date, found: list, close: dict) -> 
     return done
 
 
+def out_allowed(root: Path, out: Path) -> bool:
+    """`--out` outside the repository, or inside it and ignored by git (answer 2)."""
+    where = out.resolve()
+    if not where.is_relative_to(root.resolve()):
+        return True
+    rel = where.relative_to(root.resolve()).as_posix()
+    return bool(git(root, "check-ignore", "--", rel, check=False).strip())
+
+
+def write_plan(root: Path, out: str, items: list[dict]) -> None:
+    if not out_allowed(root, Path(out)):
+        raise CheckError(OUT_REFUSED)
+    try:
+        Path(out).write_text(json.dumps(items, indent=1) + "\n", encoding="utf-8")
+    except OSError:
+        raise CheckError("--out cannot be written (setting: --out)") from None
+
+
+def spliced(report: str, section: str) -> str:
+    """REPORT with SECTION right before the note of SPEC-0004 rule 23 (amendment 128 item 3)."""
+    if not section.strip():
+        return report
+    lines = report.splitlines(keepends=True)
+    at = next((i for i, ln in enumerate(lines) if ln.rstrip("\n") == NOTICE), len(lines))
+    return "".join([*lines[:at], section.rstrip("\n") + "\n\n", *lines[at:]])
+
+
+def audit_action(action: str, open_numbers: str, section: str) -> str:
+    """The audit's own action, or on a clean audit `update <lowest open>` when an audit issue is
+    open and the section is not empty, so the weeks are kept (amendment 128 item 4)."""
+    numbers = [int(n) for n in open_numbers.split() if n.isdigit()]
+    if action != "none" or not numbers or not section.strip():
+        return action
+    return f"update {min(numbers)}"
+
+
+def splice(args: list[str]) -> int:
+    opts: dict[str, str] = {}
+    flags = ("--report", "--section", "--audit-action", "--open-issues")
+    while args:
+        flag = args.pop(0)
+        if flag == "--print-action" and "print" not in opts:
+            opts["print"] = "yes"
+            continue
+        if flag not in flags or not args or flag[2:] in opts:
+            print(USAGE)
+            return 2
+        opts[flag[2:]] = args.pop(0)
+    if "report" not in opts or "section" not in opts:
+        print(USAGE)
+        return 2
+
+    def text(name: str) -> str:
+        try:
+            return Path(opts[name]).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return ""  # a failed scorecard step leaves the report as it was (answer 10)
+
+    section = text("section")
+    if "print" in opts:
+        action = opts.get("audit-action", "none")
+        print(audit_action(action, opts.get("open-issues", ""), section))
+        return 0
+    sys.stdout.write(spliced(text("report"), section))
+    return 0
+
+
 def parse_args(args: list[str]) -> dict | None:
     opts: dict[str, str] = {}
     if args and args[0] in COMMANDS:
         opts["command"] = args.pop(0)
     flags = ("--today", "--repo", "--api-dir") + (("--previous",) if "command" in opts else ())
+    flags += ("--out",) if opts.get("command") == "plan" else ()
     while args:
         flag = args.pop(0)
         if flag not in flags or not args or flag[2:] in opts:
             return None
         opts[flag[2:]] = args.pop(0)
+    if opts.get("command") == "plan" and "out" not in opts:
+        return None
     return opts
 
 
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
-    opts = parse_args(list(sys.argv[1:] if argv is None else argv))
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["splice"]:
+        return splice(args[1:])
+    opts = parse_args(args)
     if opts is None:
         print(USAGE)
         return 2
@@ -831,6 +936,14 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, UnicodeDecodeError):
             previous = None  # every earlier week is unknown (rule 7)
     section, found, close = findings(root, src, today, previous)
+    if opts["command"] == "plan":
+        items, notes = plan_issues(open_issues(src), today, found, close)
+        write_plan(root, opts["out"], items)
+        print(section)
+        print(f"scorecard plan: {len(items)} writes, {len(notes)} withheld", file=sys.stderr)
+        for note in notes:
+            print(note, file=sys.stderr)
+        return 0
     out = [section, "", f"findings: {len(found)}"]
     out += [f"finding: {m} {k} value {v[-1]} line {line}" for m, k, v, line in found]
     if opts["command"] == "issues":

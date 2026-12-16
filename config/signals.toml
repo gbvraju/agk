@@ -110,3 +110,10 @@ feature = "ADR-0994"
 since = "2026-12-15"
 kind = "none"
 reason = "a job if: that reads AGK_ACTIONS; a skipped job posts no line or comment to count, and nothing changes until the owner sets the variable"
+
+[[signal]]
+id = "scorecard-weekly"
+feature = "ADR-1002"
+since = "2026-12-16"
+kind = "none"
+reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"
