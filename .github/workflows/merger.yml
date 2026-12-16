@@ -69,7 +69,7 @@ concurrency:
 
 jobs:
   merger:
-    if: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request && vars.AGK_MERGER != 'off' && (startsWith(github.event.comment.body, 'Verdict:') || startsWith(github.event.comment.body, 'Approve:') || (github.event.action == 'edited' && startsWith(github.event.comment.body, 'Final:')))) || (github.event_name == 'workflow_dispatch' && github.event.inputs.pr != '') || (github.event_name == 'status' && github.event.context == 'agk/verdict' && github.event.state == 'success') || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.conclusion == 'failure') }}
+    if: ${{ vars.AGK_ACTIONS != 'off' && (vars.AGK_ACTIONS != 'events' || github.event_name == 'issue_comment') && ((github.event_name == 'issue_comment' && github.event.issue.pull_request && vars.AGK_MERGER != 'off' && (startsWith(github.event.comment.body, 'Verdict:') || startsWith(github.event.comment.body, 'Approve:') || (github.event.action == 'edited' && startsWith(github.event.comment.body, 'Final:')))) || (github.event_name == 'workflow_dispatch' && github.event.inputs.pr != '') || (github.event_name == 'status' && github.event.context == 'agk/verdict' && github.event.state == 'success') || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.conclusion == 'failure')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: merge
@@ -127,7 +127,7 @@ jobs:
 
   sweep-gate:
     needs: merger
-    if: ${{ !cancelled() && ((github.event_name == 'schedule' && vars.AGK_MERGER != 'off') || (github.event_name == 'workflow_dispatch' && github.event.inputs.pr == '')) }}
+    if: ${{ vars.AGK_ACTIONS != 'off' && vars.AGK_ACTIONS != 'events' && (!cancelled() && ((github.event_name == 'schedule' && vars.AGK_MERGER != 'off') || (github.event_name == 'workflow_dispatch' && github.event.inputs.pr == ''))) }}
     runs-on: ubuntu-latest
     outputs:
       sweep: ${{ steps.gate.outputs.sweep }}
@@ -145,7 +145,7 @@ jobs:
 
   sweep:
     needs: sweep-gate
-    if: ${{ !cancelled() && needs.sweep-gate.outputs.sweep == 'on' }}
+    if: ${{ vars.AGK_ACTIONS != 'off' && vars.AGK_ACTIONS != 'events' && (!cancelled() && needs.sweep-gate.outputs.sweep == 'on') }}
     concurrency:
       group: agk-merger-sweep-job-2
       cancel-in-progress: false
