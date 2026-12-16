@@ -106,7 +106,7 @@ def test_an_accepted_record_passes_on_the_default_branch_with_no_comments(tmp_pa
 
 
 def test_an_unchanged_accepted_record_passes_on_a_later_pull_request(tmp_path: Path):
-    """REQ-058 AC3: answer 1, byte-equal at the merge base: its yes was read when it was accepted."""
+    """REQ-058 AC3: answer 1, the same text at the merge base: its yes was read at acceptance."""
     accepted_on_main(tmp_path)
     branch_off(tmp_path)
     write(tmp_path, "an unrelated change\n", "docs/notes.md")
@@ -240,8 +240,9 @@ def test_the_queue_still_fails_a_stale_record(tmp_path: Path):
 
 
 def test_the_queue_is_a_usage_error_elsewhere():
-    """REQ-058 AC3: answer 3, `--queue` belongs to the check, not to status or draft."""
-    for args in (["status", "--queue"], ["draft", "example-signup", "--queue"]):
+    """REQ-058 AC3: answer 3, `--queue` belongs to the check alone, and reads no comments."""
+    both = ["--queue", "--comments", "x.json"]
+    for args in (["status", "--queue"], ["draft", "example-signup", "--queue"], both):
         result = subprocess.run(  # nosec B603 - fixed argument list, no shell
             [sys.executable, str(SCRIPT), *args], capture_output=True, text=True, timeout=60
         )
@@ -262,7 +263,8 @@ def test_the_step_passes_the_comments_by_event():
     assert "EVENT: ${{ github.event_name }}" in step
     assert (
         'if [ "$EVENT" = pull_request ]; then\n'
-        '            python scripts/agk/check_acceptance.py --comments "$RUNNER_TEMP/comments.json"\n'
+        "            python scripts/agk/check_acceptance.py"
+        ' --comments "$RUNNER_TEMP/comments.json"\n'
         '          elif [ "$EVENT" = merge_group ]; then\n'
         "            python scripts/agk/check_acceptance.py --queue\n"
         "          else\n"
@@ -296,7 +298,9 @@ def test_prepush_sets_the_variable_for_the_governance_run_only(tmp_path: Path, m
     """REQ-058 AC3: answer 5, the absolute path, in the governance step's environment."""
     seen: list[dict] = []
     monkeypatch.setattr(prepush.kit_root, "gate", lambda _root: ["governance-gate"])
-    monkeypatch.setattr(prepush, "ran_step", lambda c, r, e=None: seen.append(e) or prepush.Step("ok", ""))
+    monkeypatch.setattr(
+        prepush, "ran_step", lambda c, r, e=None: seen.append(e) or prepush.Step("ok", "")
+    )
     monkeypatch.delenv(VARIABLE, raising=False)
     path = tmp_path / "pr.json"
     path.write_text("[]", encoding="utf-8")
@@ -349,9 +353,9 @@ def test_a_queued_run_keeps_the_option(tmp_path: Path, monkeypatch):
 
 def test_the_new_test_is_mapped():
     """REQ-058 AC3: answer 10, the testing map names this file for both scripts."""
-    import tomllib
+    from impact import testing_table
 
-    table = tomllib.loads((ROOT / "agk.toml").read_text(encoding="utf-8"))
+    table = testing_table(ROOT) or {}
     for code in ("scripts/agk/check_acceptance.py", "scripts/agk/prepush.py"):
-        tests = [t for e in table["testing"]["map"] if e["code"] == code for t in e["tests"]]
+        tests = [t for e in table.get("map", []) if e["code"] == code for t in e["tests"]]
         assert "tests/kit/test_acceptance_comments.py" in tests, code

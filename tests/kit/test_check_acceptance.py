@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
@@ -29,6 +30,10 @@ HIDDEN = ("Zanzibar", "Quokka", "signups", "weekly")
 DEFINED = "test tests/test_example.py::test_signup"
 
 
+# A CI job's base and a person's comments file are not the fixture's (brief #2426, ADR-1004).
+SCRUBBED = ("AGK_BASE", "GITHUB_BASE_REF", "CI", "AGK_PR_COMMENTS")
+
+
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, str(SCRIPT), *args, "--root", str(root)],
@@ -36,6 +41,7 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess:
         text=True,
         encoding="utf-8",
         timeout=60,
+        env={k: v for k, v in os.environ.items() if k not in SCRUBBED},
     )
 
 
@@ -551,7 +557,7 @@ def proposed_then_accepted(root: Path, toml: str = TEAM_TOML) -> str:
     people(root, toml)
     text = record(discovery(root, ANSWER))
     write(root, text)
-    git(root, "init", "-q")
+    git(root, "init", "-q", "-b", "example-work")  # not the default branch: no base (brief #2426)
     head = commit(root)
     write(root, text.replace("- Status: proposed", "- Status: accepted"))
     commit(root)
@@ -659,7 +665,7 @@ def test_ac3_a_yes_at_a_head_where_the_record_differs_fails(project: Path):
     digest = discovery(project, ANSWER)
     goals = [f'- G-1: "{Q1}" -> run docs/runs/run-1.md', f'- G-2: "{Q2}" -> not met']
     write(project, record(digest, goals))
-    git(project, "init", "-q")
+    git(project, "init", "-q", "-b", "example-work")
     early = commit(project)
     write(project, record(digest, status="accepted"))
     commit(project)
