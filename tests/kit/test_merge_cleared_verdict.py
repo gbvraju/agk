@@ -180,7 +180,8 @@ def world(**saved: object) -> dict:
     of them: `pull`, `comments`, `issues` (the open ones), `runs` (the check runs of the head),
     `files`, `items` (issue or pull number -> its JSON, for `Depends-on`), `merge` (the answer
     of the merge call: a JSON object, or {"http": <code>} for a failure) and `branch_ref` (the
-    answer of the default branch's ref, read again before the merge, brief #2535)."""
+    answer of the default branch's ref, read again before the merge, brief #2535; without it the
+    fake answers the bare remote's own branch, as GitHub would)."""
     base = {
         "pull": {
             "number": 7,
@@ -199,9 +200,6 @@ def world(**saved: object) -> dict:
         "items": {},
         "commits": [{"sha": HEAD, "commit": {"message": "Example change\n\nA body.\n"}}],
         "merge": {"sha": MERGE, "merged": True, "message": "Pull Request successfully merged"},
-        # brief #2535: the default branch's commit read again before the merge; the remote's
-        # `main` is MERGE, the commit the would-be merge is built on, so the branch has not moved
-        "branch_ref": {"ref": "refs/heads/main", "object": {"type": "commit", "sha": MERGE}},
     }
     base.update({k: v for k, v in saved.items() if v is not None})
     return base
@@ -300,10 +298,22 @@ elif parts[0] in ('issues', 'pulls') and len(parts) == 2 and parts[1] in data['i
     else:
         out = {k: v for k, v in item.items() if k != 'pull'}
 elif parts[:3] == ['git', 'ref', 'heads']:  # the default branch read again (brief #2535)
-    answer = data.get('branch_ref', {})
-    if 'http' in answer:
-        fail(answer['http'])
-    out = answer
+    if 'branch_ref' in data:
+        answer = data['branch_ref']
+        if 'http' in answer:
+            fail(answer['http'])
+        out = answer
+    else:  # as GitHub answers: the branch's commit on the bare remote standing for it (remote())
+        import pathlib, subprocess
+        name = route.split('/', 1)[1].split('/git/')[0] + '.git'
+        bare = pathlib.Path(SAVED).parent / 'remote' / 'github.com' / name
+        branch = 'refs/heads/' + '/'.join(parts[3:])
+        found = subprocess.run(
+            ['git', 'rev-parse', '-q', '--verify', branch], cwd=bare, capture_output=True, text=True
+        ) if bare.is_dir() else None
+        if found is None or found.returncode != 0:
+            fail(404)
+        out = {'ref': branch, 'object': {'type': 'commit', 'sha': found.stdout.strip()}}
 elif parts[0] == 'contents' and '/'.join(parts[1:]) in data.get('contents', {}):
     out = data['contents']['/'.join(parts[1:])]
 else:
@@ -836,6 +846,8 @@ def test_the_reads_are_rest_gets_as_argument_lists_with_no_jq(tmp_path):
         ["api", "--method", "GET", f"repos/{REPO}/collaborators/{BUILDER}/permission", "-i"],
         # brief #2173 answer 2: the brief's comments, page by page
         ["api", "--method", "GET", f"repos/{REPO}/issues/500/comments?per_page=100&page=1", "-i"],
+        # brief #2535 answer 1: the default branch read again after the check, before the merge
+        ["api", "--method", "GET", f"repos/{REPO}/git/ref/heads/main", "-i"],
         merge_call(),
         made[-2],
         ["api", "--method", "GET", f"repos/{REPO}/issues/500", "-i"],

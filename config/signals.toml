@@ -103,3 +103,10 @@ feature = "ADR-1029"
 since = "2026-12-14"
 kind = "none"
 reason = "a guard role and a git -C form; it posts no line of its own (the launcher's Started line is ADR-0922's)"
+
+[[signal]]
+id = "merge-base-moved"
+feature = "ADR-1033"
+since = "2026-12-16"
+kind = "comment"
+pattern = '^merger: merge-cleared #\d+ \S+: held: default branch moved during the check'
