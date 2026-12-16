@@ -75,3 +75,11 @@ Each is a point the brief leaves open; the reading after it is the most conserva
 - Q-S0052-13: does the pack check refuse a release whose required check failed? Reading: no; it refuses a pack that is missing or altered and a tag that is not a release, as the brief says, and prints a `warn pack:` line for a failed or unknown check or scan, because refusing a release on its results is a new gate the brief does not give (rule 10).
 - Q-S0052-14: may the pack hold a test's output or a person's login? Reading: no; counts, ids, names, statuses and digests only, and the data guard refuses a part with a finding (rule 11).
 - Q-S0052-15: does a project get a pack? Reading: not yet; a project's `version` names the installed kit, so the kit's release test does not fit it, and the command refuses there naming the path class until a later intake gives a project's release test (rule 4).
+
+## Contexts
+
+- kit: `scripts/agk/release_pack.py make` and `check` read the tagged commit with local `git` and write only `<out>/<tag>/`, refusing a tag that is not a release (rules 2 to 4 and 10)
+- github: `make` reads GitHub with GET only, and the kit's tag workflow `agk-tag.yml` runs `make` and `check` on each tag that passes rule 4 with read permissions only and keeps the pack as one workflow artifact, attaching nothing to a release (rules 2, 3 and 11, amendment 314)
+- local: `check` opens no socket, and with `execution = "local"` no workflow runs, so a person runs `make` with an `<out>` outside the repository (rules 2 and 10)
+- personal: not applicable: a pack is made from a release tag of the kit's own repository, and a project with no release test is refused (rule 4, `Q-S0052-15`)
+- stacks: not applicable: the pack reads the kit's release files, never a product's stack (rules 3 and 4)

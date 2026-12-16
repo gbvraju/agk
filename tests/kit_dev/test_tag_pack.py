@@ -17,6 +17,7 @@ import importlib.util
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -211,10 +212,11 @@ def test_ac1_make_and_check_give_ok_pack_and_ok_bom_and_write_only_the_folder(bi
 
 
 def test_ac1_the_new_test_is_mapped_to_both_scripts():
-    """The kit's `[[testing.map]]` entries of `release_pack.py` and `sbom.py` name this test."""
-    import tomllib
-
+    """The testing map (`agk.toml` and its `map_dir` files) lists this test for both scripts."""
     data = tomllib.loads((KIT / "agk.toml").read_text(encoding="utf-8"))
+    entries = list(data["testing"]["map"])
+    for path in sorted((KIT / data["testing"]["map_dir"]).glob("*.toml")):
+        entries += tomllib.loads(path.read_text(encoding="utf-8")).get("map", [])
     for code in ("scripts/agk/release_pack.py", "scripts/agk/sbom.py"):
-        entries = [e for e in data["testing"]["map"] if e["code"] == code]
-        assert len(entries) == 1 and "tests/kit_dev/test_tag_pack.py" in entries[0]["tests"], code
+        tests = [t for e in entries if e["code"] == code for t in e["tests"]]
+        assert "tests/kit_dev/test_tag_pack.py" in tests, code

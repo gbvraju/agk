@@ -6,7 +6,7 @@
 - Related: ADR-0343, ADR-0349, ADR-0505, ADR-0133, SPEC-0052, SPEC-0054, REQ-059, REQ-061, brief #2431, brief #2411, plan #661
 - Requirements: REQ-059, REQ-061
 
-Protected classes: `.github/`, `tests/kit_dev/`, `agk.toml`, `config/`, `docs/specs/`, `docs/runs/`
+Protected classes: `.github/`, `tests/kit_dev/`, `tests/kit/`, `agk.toml`, `config/`, `docs/specs/`, `docs/runs/`
 
 ## Context
 
@@ -42,9 +42,9 @@ that yes on the gap plan and approved amendments 314 and 315 (2026-12-10). A wor
    `agk-tag.yml` stays kit-only (not in `kit/manifest.json`): projects get nothing new and no setting is added.
 6. **The test.** `tests/kit_dev/test_tag_pack.py` reads the proposal while it waits, else the installed file, and fails
    when the workflow drops either `make`, either `check`, the upload, the gate or the digests, or gains a write; it runs
-   the steps' commands on a fixture tag with saved responses. The kit's `[[testing.map]]` entries of `release_pack.py`
-   and `sbom.py` list it, and `config/signals.toml` counts its `ok pack` line as the signal `releases-with-pack`
-   (ADR-1018).
+   the steps' commands on a fixture tag with saved responses. The map file `tests/kit/testing-map/brief-2431.toml`
+   adds it to `release_pack.py` and `sbom.py` (`[testing] map_dir`, ADR-1012), and `config/signals.toml` counts its
+   `ok pack` line as the signal `releases-with-pack` (ADR-1018).
 
 ## Consequences
 
