@@ -1,0 +1,1 @@
+- Cloud launcher: its prompt names its kit folder in the one `KIT:` line again, so the prompt test passes on the default branch, and a change to any session prompt now runs that test (brief #2533, found-bug #2528, ADR-1029)
