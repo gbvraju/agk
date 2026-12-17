@@ -131,3 +131,10 @@ feature = "ADR-1033"
 since = "2026-12-16"
 kind = "comment"
 pattern = '^merger: merge-cleared #\d+ \S+: held: default branch moved during the check'
+
+[[signal]]
+id = "laptop-standby"
+feature = "ADR-1027"
+since = "2026-12-17"
+kind = "none"
+reason = "a local supervisor's takeover line on the owner's laptop; nothing is posted to GitHub to count"
