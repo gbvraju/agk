@@ -421,3 +421,202 @@ def test_req078_every_neighbour_of_the_scratch_governance_stays_denied(tmp_path,
         (clean_env(s) + f'python3 "{ROOT}/scripts/agk/traceability.py"', s),
     ):
         assert not conductor_allows(root, command, cwd, flags), (command, cwd)
+
+
+# --- the review lens commands (brief #2530, ADR-1032) ---------------------------------------
+# REQ-037. The role file's size, imports and owner-ask lines are only what `rules.py size --pr <n>`,
+# `rules.py imports <script>` and `session.py ask-lines --pr <n>` print, and the conductor reads
+# its repository with `git remote get-url origin`; each is a read, allowed alone, and no other
+# form of the two scripts or of `git remote` is. Invented data only, no network.
+
+import re  # noqa: E402
+
+RULES = "scripts/agk/rules.py"
+SESSION = "scripts/agk/session.py"
+LENS = [
+    f"python3 {RULES} size --pr 7",
+    f"python3 {RULES} size --pr 2527",
+    f"python3 {RULES} imports scripts/agk/example_tool.py",
+    f"python3 {SESSION} ask-lines --pr 7",
+    f"python {RULES} size --pr 7",
+    f"python {RULES} imports scripts/agk/example_tool.py",
+    f"python {SESSION} ask-lines --pr 7",
+    "git remote get-url origin",
+]
+
+
+@pytest.fixture
+def lens(tmp_path):
+    root = tmp_path / "project"
+    (root / "scripts" / "agk").mkdir(parents=True)
+    for name in ("rules.py", "session.py", "conductor.py"):
+        (root / "scripts" / "agk" / name).write_text("print('x')\n", encoding="utf-8")
+    (root / ".git").mkdir()
+    return root
+
+
+@pytest.mark.parametrize("command", LENS)
+def test_req037_the_lens_commands_are_allowed_alone(lens, command):
+    result = run_hook(command, lens)
+    assert result.returncode == 0 and result.stdout == "", (command, result.stdout)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"python3 {RULES} size --pr 7 --repo o/r",
+        f"python3 {RULES} size --pr 7 --api https://example.com",
+        f"python3 {RULES} size --repo o/r --pr 7",
+        f"python3 {RULES} size --pr x",
+        f"python3 {RULES} size --pr 0",
+        f"python3 {RULES} size --pr 12345678901",
+        f"python3 {RULES} size --pr 7 --pr 8",
+        f"python3 {RULES} size",
+        f"python3 {RULES} size 7",
+        f"python3 {RULES} budget",
+        f"python3 {RULES} consolidate",
+        f"python3 {RULES} dropped",
+        f"python3 {RULES} imports",
+        f"python3 {RULES} imports scripts/other/example_tool.py",
+        f"python3 {RULES} imports /elsewhere/scripts/agk/example_tool.py",
+        f"python3 {RULES} imports scripts/agk/../agk/example_tool.py",
+        f"python3 {RULES} imports scripts/agk/Example.py",
+        f"python3 {RULES} imports scripts/agk/example_tool.py --repo o/r",
+        f"python3 {RULES} imports scripts/agk/a.py scripts/agk/b.py",
+        f"python3 {SESSION} ask-lines --pr x",
+        f"python3 {SESSION} ask-lines --pr 7 --pr 8",
+        f"python3 {SESSION} ask-lines",
+        f"python3 {SESSION} ask-lines --pr 7 --repo o/r",
+        f"python3 {RULES} size --pr 7; gh pr merge 7",
+        f"python3 {RULES} size --pr 7 && rm -rf x",
+        f"python3 {RULES} size --pr 7 | tee out.txt",
+        f"python3 {SESSION} ask-lines --pr 7 && date -u",
+        f"python3 -I {RULES} size --pr 7",
+        "python3 /elsewhere/scripts/agk/rules.py size --pr 7",
+        "python3 /elsewhere/scripts/agk/session.py ask-lines --pr 7",
+        "git remote get-url upstream",
+        "git remote get-url --push origin",
+        "git remote get-url origin extra",
+        "git remote set-url origin https://example.com/o/r.git",
+        "git remote add other https://example.com/o/r.git",
+        "git remote remove origin",
+        "git remote get-url origin; rm -rf x",
+    ],
+)
+def test_req037_every_other_form_of_the_lens_commands_is_refused(lens, command):
+    assert reason(run_hook(command, lens).stdout) == RULE, command
+
+
+def test_req037_a_foreign_rules_script_of_the_same_name_is_refused(lens, tmp_path):
+    other = tmp_path / "foreign" / "scripts" / "agk"
+    other.mkdir(parents=True)
+    (other / "rules.py").write_text("print(1)\n", encoding="utf-8")
+    found = run_hook(f"python3 {RULES} size --pr 7", lens, cwd=other.parents[1])
+    assert reason(found.stdout) == RULE
+    (lens / RULES).unlink()
+    (lens / RULES).symlink_to(other / "rules.py")
+    assert reason(run_hook(f"python3 {RULES} size --pr 7", lens).stdout) == RULE
+
+
+@pytest.mark.parametrize("command", LENS)
+def test_req037_the_shadow_runs_none_of_the_lens_commands(lens, command):
+    assert reason(run_hook(command, lens, shadow=True).stdout) is not None, command
+
+
+@pytest.mark.parametrize(
+    "args", ["size --pr 7", "imports scripts/agk/example_tool.py", "ask-lines --pr 7"]
+)
+def test_req037_the_lens_commands_pass_in_the_plugin_form(tmp_path, args):
+    """`[kit] layout = "plugin"`: the plugin's own script, its folder written out (ADR-0631)."""
+    root = make_project(tmp_path, CLEAN)
+    script = "session.py" if args.startswith("ask-lines") else "rules.py"
+    command = f'python3 "{ROOT}/scripts/agk/{script}" {args}'
+    assert conductor_allows(root, command, str(root), []), command
+    assert not conductor_allows(root, command, str(root), ["--shadow"]), command
+    assert not conductor_allows(root, f"{command} --repo o/r", str(root), []), command
+
+
+# --- the class stays closed (brief #2530 answer 7) --------------------------------------------
+# Every backticked `python3 scripts/agk/<script>.py ...` form of the conductor's role file, its
+# placeholders filled with invented values, passes the conductor's guard, except a form gated on a
+# setting or run by someone else, each listed here with its gate. The three lens lines, which the
+# role file names without `python3 scripts/agk/`, are pinned by name below them.
+
+ROLE_FILE = ROOT / ".claude" / "agents" / "conductor.md"
+ROLE_FORM = re.compile(r"`(python3 scripts/agk/([a-z_]+\.py)(?: [^`]*)?)`")
+PLACEHOLDER = re.compile(r"<([^<>]+)>")
+FILLED = {
+    "n": "7",
+    "sha": FULL,
+    "head": FULL,
+    "that sha": FULL,
+    "name": "c1",
+    "id": "s1",
+    "one line": "an invented line",
+    "used": "3",
+    "cap": "5",
+    "unit": "tokens",
+}
+GATED = (  # (script, words the form holds, the gate): never run on the pass's own say
+    ("merge_cleared.py", "", "[flow] auto_merge on in both places, or the owner's --owner run"),
+    ("route.py", "", "execution = local (the router moves labels in CI mode)"),
+    ("evidence.py", "", "execution = local"),
+    ("launch.py", "--plan", "a scratch plan file; --adapter needs auto_start and launch_adapter"),
+    ("session.py", "plan --what-if", "a scratch directory that exists"),
+    ("conductor.py", "watchdog --pass", "run by the scheduler, not by the pass"),
+    ("checklist.py", "", "the role file runs it once the guard allows it (an open gap)"),
+    ("check_brief.py", "", "the guard runs it itself on the brief's filing POST (brief 276)"),
+)
+NAMED_LENS = [
+    "rules.py size --pr <n>",
+    "rules.py imports <script>",
+    "session.py ask-lines --pr <n>",
+]
+
+
+def gate_of(script: str, form: str) -> str | None:
+    for name, words, gate in GATED:
+        if script == name and words in form:
+            return gate
+    return None
+
+
+def role_forms() -> list[str]:
+    text = ROLE_FILE.read_text(encoding="utf-8")
+    forms = {m.group(1) for m in ROLE_FORM.finditer(text) if not gate_of(m.group(2), m.group(1))}
+    found = sorted(forms)
+    named = [f"python3 scripts/agk/{f}" for f in NAMED_LENS if f"`{f}`" in text]
+    assert len(named) == len(NAMED_LENS), "the role file no longer names a lens command"
+    return found + named
+
+
+def filled(form: str) -> str:
+    def one(match: re.Match) -> str:
+        key = match.group(1)
+        if key == "script":
+            return "scripts/agk/example_tool.py"
+        assert key in FILLED, f"no invented value for <{key}>: add it to FILLED"
+        return FILLED[key]
+
+    return PLACEHOLDER.sub(one, form)
+
+
+@pytest.fixture
+def every_script(tmp_path):
+    root = tmp_path / "project"
+    folder = root / "scripts" / "agk"
+    folder.mkdir(parents=True)
+    for name in set(ROLE_FORM.findall(ROLE_FILE.read_text(encoding="utf-8"))) | {
+        ("", "rules.py"),
+        ("", "session.py"),
+    }:
+        (folder / name[1]).write_text("print('x')\n", encoding="utf-8")
+    (root / ".git").mkdir()
+    return root
+
+
+def test_req037_every_command_the_role_file_names_passes_its_guard(every_script):
+    forms = role_forms()
+    assert len(forms) >= 12, forms
+    refused = [f for f in forms if reason(run_hook(filled(f), every_script).stdout) is not None]
+    assert refused == [], f"the role file names commands its guard refuses: {refused}"
