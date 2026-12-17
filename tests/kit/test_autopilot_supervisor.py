@@ -537,3 +537,66 @@ def test_the_status_names_both_sides(tmp_path, monkeypatch):
     assert autopilot.supervisor_line("windows", None, 5, T0) == (
         "supervisor: the heartbeat folder cannot be read (setting: autopilot.primary)"
     )
+
+
+# --- fix list 7802924142 (brief #2492) ---------------------------------------------------------
+
+
+def test_a_primary_that_never_passes_leaves_the_standby_working_every_pass(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 9 (fix list item 1): with no primary heartbeat ever, the standby
+    waits one wait, then works on every pass, not one pass in every wait."""
+    import launch
+
+    root, _ = laptop(tmp_path, monkeypatch, "windows")
+    repo = "example-org/example-repo"
+    first = launch.side_pass(root, repo, T0)
+    assert first == (False, "standby: no heartbeat of wsl yet; nothing started")
+    for minutes in (15, 20, 25):
+        works, line = launch.side_pass(root, repo, T0 + timedelta(minutes=minutes))
+        assert (works, line) == (True, "takeover: wsl silent since this side's first pass"), minutes
+
+
+def test_the_daily_budget_counts_both_sides_of_the_laptop(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 6 (fix list item 2): one `daily_budget` for the laptop, this
+    side's spend and the other side's spend saved with its heartbeat for the same UTC day."""
+    import autopilot
+    import launch
+
+    root, shared = laptop(tmp_path, monkeypatch, "windows")
+    with (root / "agk.toml").open("a", encoding="utf-8") as out:
+        out.write("daily_budget = 1000\n")
+    monkeypatch.setattr(launch, "origin_repo", lambda root: "example-org/example-repo")
+    saved = shared / "supervisor-example-org-example-repo.json"
+    today = str(T0.date())
+    launch.write_json(saved, {"wsl": beat(2) | {"spend_day": today, "spend": 700}})
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: 400)
+    assert autopilot.day_spend(root, T0.date()) == 1100
+    assert autopilot.job_allowed(root, "build", T0) == (
+        False, "budget reached (setting: autopilot.daily_budget)")  # fmt: skip
+    launch.write_json(saved, {"wsl": beat(2) | {"spend_day": "2026-12-11", "spend": 700}})
+    assert autopilot.day_spend(root, T0.date()) == 400  # another day's spend is not today's
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: None)
+    assert autopilot.day_spend(root, T0.date()) is None  # this side unknown: unknown, never 0
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: 400)
+    assert launch.side_pass(root, "example-org/example-repo", T0, spend=400)[0] is True
+    mine = json.loads(saved.read_text(encoding="utf-8"))["windows"]
+    assert (mine["spend_day"], mine["spend"]) == (today, 400)
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
+    assert autopilot.day_spend(root, T0.date()) == 400  # Linux and macOS: this machine only
+
+
+def test_the_sweep_prints_the_supervisor_line(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 5 (fix list item 3): the sweep prints the same line as
+    `agk status`, and nothing on a machine without two sides."""
+    import conductor
+    import launch
+
+    root, shared = laptop(tmp_path, monkeypatch, "windows")
+    monkeypatch.setattr(launch, "origin_repo", lambda root: "example-org/example-repo")
+    launch.write_json(shared / "supervisor-example-org-example-repo.json",
+                      {"wsl": beat(2), "windows": beat(1, "standby")})  # fmt: skip
+    assert conductor.supervisor_sweep_lines(root, T0) == [
+        "supervisor: wsl primary live (2 min); windows standby"
+    ]
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
+    assert conductor.supervisor_sweep_lines(root, T0) == []
