@@ -7,3 +7,8 @@ tests = ["tests/kit/test_sbom_scan.py"]
 [[map]]
 code = "scripts/agk/conductor.py"
 tests = ["tests/kit/test_sbom_scan.py"]
+
+# The residual register's Closed row of ADR-0676's first bullet is read by the drift audit's own reader.
+[[map]]
+code = "scripts/agk/drift_audit.py"
+tests = ["tests/kit/test_sbom_scan.py"]

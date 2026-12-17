@@ -766,7 +766,7 @@ def scan_due(kept: object, now: datetime, digest: str) -> bool:
 
 
 def cut_body(body: str, limit: int = BODY_LIMIT) -> str:
-    """BODY within LIMIT characters: cut at a finding's line, the rest counted, never a part kept."""
+    """BODY within LIMIT characters: cut at a finding's line, the rest counted."""
     if len(body) <= limit:
         return body
     lines, kept, size = body.split("\n"), [], -1

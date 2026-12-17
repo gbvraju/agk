@@ -1,4 +1,6 @@
-"""The supervisor's local dependency scan (SPEC-0054 rule 6, amendment 206 item 4; brief #2449, REQ-061).
+"""The supervisor's local dependency scan (SPEC-0054 rule 6, amendment 206 item 4; brief #2449).
+
+REQ-061.
 
 Git fixtures in tmp_path, a fake scanner script that prints a saved invented result, recorded REST
 answers and invented data only (example.com); no network, no real scanner.
@@ -16,17 +18,17 @@ from pathlib import Path
 
 import conductor
 import drift_audit
-import merge_cleared
 import pytest
 import sbom
-import session
 
 ROOT = Path(__file__).resolve().parents[2]
 GIT_DIR = str(Path(shutil.which("git") or "/usr/bin/git").parent)  # git stays; no real scanner
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 FILES = {
     "agk.toml": 'version = "1.2.0"\n',
-    "pyproject.toml": '[project]\nname = "demo"\nversion = "0.0.0"\ndependencies = ["alpha==1.2.3"]\n',
+    "pyproject.toml": (
+        '[project]\nname = "demo"\nversion = "0.0.0"\ndependencies = ["alpha==1.2.3"]\n'
+    ),
     "config/ci-tools.txt": "ruff==0.17.4\n",
     ".gitignore": "out/\n",
     "requirements.lock": "alpha==1.2.3\n",
@@ -75,7 +77,9 @@ def test_the_pin_and_the_install_line_agree() -> None:
     """REQ-061 AC6: the install line names the pinned version and every digest the kit holds."""
     assert re.fullmatch(r"\d+\.\d+\.\d+", sbom.SCANNER_VERSION)
     assert sbom.SCANNER_VERSION in sbom.SCANNER_INSTALL
-    assert sbom.SCANNER_SHA256 and all(re.fullmatch(r"[0-9a-f]{64}", d) for d in sbom.SCANNER_SHA256.values())
+    assert sbom.SCANNER_SHA256 and all(
+        re.fullmatch(r"[0-9a-f]{64}", d) for d in sbom.SCANNER_SHA256.values()
+    )
     assert all(f"{k} {d}" in sbom.SCANNER_INSTALL for k, d in sbom.SCANNER_SHA256.items())
     workflow = ROOT / ".github" / "workflows" / "dependency-scan.yml"
     if workflow.is_file():  # the kit's own hosted step pins the same release
@@ -85,8 +89,10 @@ def test_the_pin_and_the_install_line_agree() -> None:
 
 
 @pytest.mark.parametrize("version", [None, "1.0.0"])
-def test_no_scanner_or_another_version_is_not_run(repo, tmp_path, monkeypatch, capsys, version) -> None:
-    """REQ-061 AC7: a missing scanner or another version is `not run`, exit 3, never a clean report."""
+def test_no_scanner_or_another_version_is_not_run(
+    repo, tmp_path, monkeypatch, capsys, version
+) -> None:
+    """REQ-061 AC7: no scanner or another version is `not run`, exit 3, never a clean report."""
     if version:
         fake_scanner(tmp_path, monkeypatch, version)
     else:
@@ -146,8 +152,12 @@ class Rest:
 
     def __init__(self, monkeypatch, issues: list[dict]) -> None:
         self.writes: list[list[str]] = []
-        monkeypatch.setattr(session, "gh", lambda endpoint, *a, **k: issues)
-        monkeypatch.setattr(merge_cleared, "write_once", lambda args, env=None: (self.writes.append(args), (0, "{}", ""))[1])
+        monkeypatch.setattr(conductor.session, "gh", lambda endpoint, *a, **k: issues)
+        monkeypatch.setattr(
+            conductor.merge_cleared,
+            "write_once",
+            lambda args, env=None: (self.writes.append(args), (0, "{}", ""))[1],
+        )
 
 
 def scanned(monkeypatch, result: dict | None) -> None:
@@ -169,9 +179,14 @@ def setting(repo, text: str) -> None:
 
 @pytest.mark.parametrize(
     ("issues", "method", "endpoint"),
-    [([], "POST", "repos/o/r/issues"), ([{"number": 7, "title": conductor.SCAN_TITLE}], "PATCH", "repos/o/r/issues/7")],
+    [
+        ([], "POST", "repos/o/r/issues"),
+        ([{"number": 7, "title": conductor.SCAN_TITLE}], "PATCH", "repos/o/r/issues/7"),
+    ],
 )
-def test_findings_open_or_edit_the_one_issue(repo, monkeypatch, capsys, issues, method, endpoint) -> None:
+def test_findings_open_or_edit_the_one_issue(
+    repo, monkeypatch, capsys, issues, method, endpoint
+) -> None:
     """REQ-061 AC5: local execution opens rule 8's issue, or edits the open one in place."""
     setting(repo, 'execution = "local"\n')
     rest = Rest(monkeypatch, issues)
@@ -214,7 +229,9 @@ def test_personal_mode_keeps_the_body_in_the_sidecar(repo, monkeypatch) -> None:
     assert "GHSA-aaaa-bbbb-cccc" in (repo.root / conductor.SIDECAR_SCAN).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("text", ["", 'execution = "hosted"\n', 'execution = "hybrid"\n', 'execution = "pool"\n'])
+@pytest.mark.parametrize(
+    "text", ["", 'execution = "hosted"\n', 'execution = "hybrid"\n', 'execution = "pool"\n']
+)
 def test_where_a_workflow_runs_the_pass_runs_no_scan(repo, monkeypatch, text) -> None:
     """REQ-061 AC6: hosted execution leaves the scan to the workflow step; nothing runs here."""
     setting(repo, text)
@@ -239,10 +256,15 @@ def test_a_failed_scan_keeps_it_due(repo, monkeypatch, capsys) -> None:
 def test_the_spec_sentence_and_the_closed_residual_stand_together() -> None:
     """REQ-061 AC6: amendment 206 item 4 is in rule 6, and the register closes ADR-0676's bullet."""
     spec = next((ROOT / "docs" / "specs").glob("0054-*.md")).read_text(encoding="utf-8")
-    words = 'Where no workflow runs (`execution = "local"`, the clean layout), the same pinned scanner runs weekly'
+    words = (
+        'Where no workflow runs (`execution = "local"`, the clean layout), '
+        "the same pinned scanner runs weekly"
+    )
     assert words in " ".join(spec.split())
     adr = next((ROOT / "docs" / "adr").glob("0676-*.md"))
     rel = adr.relative_to(ROOT).as_posix()
-    bullet = next(b for b in drift_audit.residual_bullets(adr.read_text(encoding="utf-8")) if "Q-1596-2" in b)
+    bullet = next(
+        b for b in drift_audit.residual_bullets(adr.read_text(encoding="utf-8")) if "Q-1596-2" in b
+    )
     register = (ROOT / "docs" / "runs" / "residuals.md").read_text(encoding="utf-8")
     assert drift_audit.is_closed(drift_audit.closed_pairs(register), rel, bullet)

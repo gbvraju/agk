@@ -4337,7 +4337,9 @@ def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bo
         if code:
             print(f"scan: not run: {said}")
             return
-        code, body = sbom.findings(str(Path(folder) / "result.json"), str(Path(folder) / "bom.json"))
+        code, body = sbom.findings(
+            str(Path(folder) / "result.json"), str(Path(folder) / "bom.json")
+        )
     clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
     if clean:
         short = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
