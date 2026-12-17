@@ -1,0 +1,1 @@
+- Conductor lease: `conductor.py lease --show` prints a `restart:` line after `lease: free` (due, `wait <m> min` while a conductor start is younger than 15 minutes with no take since, or `none (agk paused)`), so a launcher, the steward and a person restart a dead start from one rule; the conductor role takes the lease first in every mode (brief #2482, ADR-1024)
