@@ -348,3 +348,78 @@ def test_the_posix_adapter_starts_no_conductor_beside_a_live_one(tmp_path):
     assert done.returncode == 3
     assert "conductor conductor-local-df is running on this machine; nothing started" in done.stderr
     assert not (tmp_path / "agk-conductor-local").exists()
+
+
+# --- brief #2492 (ADR-1027, amendment 327): one conductor across both sides of a laptop --------
+
+LAPTOP = (
+    '[autopilot]\nmode = "on"\n'
+    'adapter_windows = "pwsh -NoProfile -File scripts/start-session-windows.ps1"\n'
+    'adapter_wsl = "bash scripts/start-session-local.sh"\nprimary = "wsl"\n'
+)
+
+
+def laptop(tmp_path: Path, monkeypatch, written: datetime, jobs: list) -> Path:
+    """This side is Windows; the WSL side's mirror, written at WRITTEN, holds JOBS."""
+    import json
+
+    import launch
+
+    root = project(tmp_path)
+    (root / "agk.toml").write_text(LAPTOP, encoding="utf-8")
+    subprocess.run(  # nosec B603 B607 - fixed argument list
+        ["git", "-C", str(root), "remote", "add", "origin",
+         "https://github.com/example-org/example-repo.git"], check=True,
+    )  # fmt: skip
+    shared = tmp_path / "LocalAppData" / "agk"
+    shared.mkdir(parents=True)
+    mirror = {"utc": stamp(written), "jobs": jobs}
+    (shared / "jobs-example-org-example-repo-wsl.json").write_text(json.dumps(mirror), "utf-8")
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: "windows")
+    monkeypatch.setattr(launch, "shared_folder", lambda s="": shared)
+    return root
+
+
+def test_a_conductor_on_the_other_side_starts_nothing(tmp_path, monkeypatch, capsys):
+    """REQ-050: brief #2492 answer 3: the other side's job records count, by name."""
+    job = {"session": "conductor-wsl-example", "kind": "conductor", "pid": 9001}
+    root = laptop(tmp_path, monkeypatch, NOW - timedelta(minutes=2), [job])
+    Machine(monkeypatch)
+    assert gate(root) is False
+    assert (
+        "watchdog: conductor conductor-wsl-example is running on the wsl side; nothing started"
+        in capsys.readouterr().out
+    )
+
+
+def test_a_silent_sides_mirror_and_its_builders_never_hold_the_conductor(tmp_path, monkeypatch):
+    """REQ-050: brief #2492 answer 3: a mirror older than three intervals is stale (the lease
+    stays the last guard), and a builder on the other side is no conductor."""
+    job = {"session": "conductor-wsl-example", "kind": "conductor", "pid": 9001}
+    root = laptop(tmp_path, monkeypatch, NOW - timedelta(minutes=16), [job])
+    Machine(monkeypatch)
+    assert gate(root) is True
+    builder = {"session": "cb-example-1", "kind": "build", "pid": 9002}
+    other = tmp_path / "b"
+    other.mkdir()
+    root = laptop(other, monkeypatch, NOW - timedelta(minutes=1), [builder])
+    assert gate(root) is True
+
+
+def test_a_session_running_on_the_other_side_is_never_started_twice(tmp_path, monkeypatch, capsys):
+    """REQ-050: brief #2492 answer 3: one session of a name across both sides."""
+    import launch
+
+    job = {"session": "cb-example-1", "kind": "build", "pid": 9002}
+    written = datetime.now(UTC) - timedelta(minutes=1)
+    root = laptop(tmp_path, monkeypatch, written, [job])
+    Machine(monkeypatch)
+    called = []
+    monkeypatch.setattr(launch, "origin_repo", lambda root: "example-org/example-repo")
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: called.append(a))
+    assert launch.start_with("adapter-example", [("cb-example-1", 7, None)], root=root) == 1
+    assert called == []
+    assert (
+        "launch: not started: session cb-example-1 is still running on the wsl side "
+        "(one session per name)" in capsys.readouterr().err
+    )

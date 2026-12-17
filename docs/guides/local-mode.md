@@ -387,6 +387,17 @@ only while you are signed in and `on` warns), and `off` removes that task only (
 `/agk:wsl back` returns. Behind a company proxy a download fails until the company root certificate is given: the skill
 asks for its file. Screenshots that `design_compare.py` compares are captured again once on Linux, where fonts differ.
 
+A laptop can run a supervisor on both sides, so that one side failing never stops the queue (brief #2492, ADR-1027,
+amendment 327). Set `adapter_windows` and `adapter_wsl` in the `[autopilot]` table, one adapter per side (never a
+`.ps1` on the WSL side), and `primary = "wsl"` or `"windows"`, then run `agk autopilot on` on each side: each installs
+its own task (`agk-autopilot` on Windows, `agk-autopilot (WSL)` from WSL) and leaves the other's on. Each pass writes a
+heartbeat to `agk` in the Windows user's local application folder; the standby starts nothing while the primary passed
+within three times `interval_minutes` (15 minutes at the default 5), takes over when it is quieter, and yields once the
+primary passes again, never stopping a running job. One conductor and one session of a name run across both sides.
+`daily_budget` counts both sides' spend of the day. `agk status` and the conductor's sweep print one `supervisor:`
+line, for example `supervisor: wsl primary live (2 min); windows standby`. Since
+`/agk:wsl` makes this table for you, `wsl.py status` reads both tasks on as expected once both adapters are set.
+
 The container engine is a choice (brief #1379, ADR-0579): `/agk:wsl` reads the project's container files and scripts
 and the engines on the machine, recommends one with its reason, and gives the chosen engine the same checks: its version
 on Windows and in WSL, the volumes listed with export and import commands (nothing moved), one container and one compose

@@ -371,3 +371,232 @@ def test_req071_the_role_files_name_the_supervisor_and_drop_the_loop():
     assert "the supervisor starts the steward job" in text
     steward = " ".join((ROOT / ".claude" / "agents" / "steward.md").read_text().split())
     assert "AGK_STEWARD_START=conductor" in steward and "relay nothing" in steward
+
+
+# --- brief #2492 (ADR-1027, amendment 327): a primary and a standby on one laptop --------------
+
+LAPTOP = (
+    '[autopilot]\nmode = "on"\ninterval_minutes = 5\n'
+    'adapter_windows = "pwsh -NoProfile -File scripts/start-session-windows.ps1"\n'
+    'adapter_wsl = "bash scripts/start-session-local.sh"\nprimary = "wsl"\n'
+)
+T0 = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
+
+
+def beat(minutes_ago: int, state: str = "primary") -> dict:
+    return {"utc": (T0 - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "state": state}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("side", "beats", "running", "works", "line"),
+    [
+        ("wsl", {}, 0, True, None),  # the primary works, heartbeat or none
+        ("windows", {"wsl": beat(2)}, 0, False, "standby: wsl live, last pass 2 min ago"),
+        ("windows", {"wsl": beat(14)}, 0, False, "standby: wsl live, last pass 14 min ago"),
+        ("windows", {"wsl": beat(15)}, 0, True, "takeover: wsl silent 15 min"),
+        ("windows", {"wsl": beat(20)}, 0, True, "takeover: wsl silent 20 min"),
+        ("windows", {"wsl": beat(-3)}, 0, False, "standby: wsl live, last pass 0 min ago"),
+        (
+            "windows",
+            {"wsl": beat(1), "windows": beat(1, "takeover")},
+            2,
+            False,
+            "standby: wsl live; yielding as 2 job(s) end",
+        ),  # fmt: skip
+        (
+            "windows",
+            {"wsl": beat(1), "windows": beat(1, "takeover")},
+            0,
+            False,
+            "standby: wsl live, last pass 1 min ago",
+        ),  # fmt: skip
+        (
+            "windows",
+            None,
+            0,
+            False,
+            "standby: the heartbeat folder cannot be read; nothing started",
+        ),
+        ("windows", {}, 0, False, "standby: no heartbeat of wsl yet; nothing started"),
+        (
+            "windows",
+            {"windows": {"waiting_since": "2026-12-12T08:45:00Z"}},
+            0,
+            True,
+            "takeover: wsl silent since this side's first pass",
+        ),  # fmt: skip
+    ],
+)
+def test_the_standby_waits_three_intervals_then_takes_over_and_yields(
+    side, beats, running, works, line
+):
+    """REQ-071: brief #2492 answers 2 and 8: live within 3 times `interval_minutes`, a time ahead
+    of now is live, an unreadable folder or a first run keeps the standby quiet for one wait, and
+    the standby yields once the primary passes again, never stopping a running job."""
+    import launch
+
+    found = launch.side_turn("wsl", side, beats, 5, T0, running)
+    assert found[:2] == (works, line)
+
+
+def test_no_primary_or_no_side_is_todays_single_supervisor():
+    """REQ-071: brief #2492 answers 6 and 7: Windows only, WSL only, Linux and macOS unchanged."""
+    import launch
+
+    assert launch.side_turn(None, "wsl", None, 5, T0) == (True, None, "single")
+    assert launch.side_turn("wsl", None, None, 5, T0) == (True, None, "single")
+
+
+def test_the_wait_is_three_times_the_interval():
+    """REQ-071: brief #2492 answer 6 (`interval_minutes`): 10 minutes makes a 30-minute wait."""
+    import launch
+
+    assert launch.side_turn("wsl", "windows", {"wsl": beat(29)}, 10, T0)[0] is False
+    assert launch.side_turn("wsl", "windows", {"wsl": beat(30)}, 10, T0)[0] is True
+
+
+def laptop(tmp_path, monkeypatch, side: str):
+    import launch
+
+    root = tmp_path / "proj"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "agk.toml").write_text(LAPTOP, encoding="utf-8")
+    shared = tmp_path / "LocalAppData" / "agk"
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: side)
+    monkeypatch.setattr(launch, "shared_folder", lambda s="": shared)
+    return root, shared
+
+
+def test_a_standby_with_a_primary_twenty_minutes_quiet_starts_the_next_job(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 9 and `Measured:`: the class stays closed; one side's
+    supervisor failing no longer stops the queue, and the heartbeat is written for both."""
+    import launch
+
+    root, shared = laptop(tmp_path, monkeypatch, "windows")
+    saved = shared / "supervisor-example-org-example-repo.json"
+    launch.write_json(saved, {"wsl": beat(20)})
+    works, line = launch.side_pass(root, "example-org/example-repo", T0)
+    assert (works, line) == (True, "takeover: wsl silent 20 min")
+    data = json.loads(saved.read_text(encoding="utf-8"))
+    assert (
+        data["windows"]["state"] == "takeover" and data["windows"]["utc"] == "2026-12-12T09:00:00Z"
+    )
+    assert data["windows"]["side"] == "windows" and data["windows"]["pid"] == os.getpid()
+    assert data["wsl"] == beat(20)  # the other side's heartbeat is kept
+    mirror = json.loads((shared / "jobs-example-org-example-repo-windows.json").read_text("utf-8"))
+    assert mirror == {"utc": "2026-12-12T09:00:00Z", "jobs": []}
+
+
+def test_two_sides_never_start_two_conductors_from_one_saved_state(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 9: from the same saved heartbeats exactly one side works."""
+    import launch
+
+    for minutes_ago in (0, 5, 14, 15, 40):
+        saved = {"wsl": beat(minutes_ago), "windows": beat(minutes_ago, "standby")}
+        working = [s for s in ("wsl", "windows") if launch.side_turn("wsl", s, saved, 5, T0)[0]]
+        assert working == (["wsl"] if minutes_ago < 15 else ["wsl", "windows"])
+        if minutes_ago >= 15:  # a silent primary does not pass: only the standby is running
+            assert launch.side_turn("wsl", "windows", saved, 5, T0)[1].startswith("takeover:")
+    root, shared = laptop(tmp_path, monkeypatch, "wsl")
+    assert launch.side_pass(root, "example-org/example-repo", T0) == (True, None)
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: "windows")
+    assert launch.side_pass(root, "example-org/example-repo", T0 + timedelta(minutes=1)) == (
+        False, "standby: wsl live, last pass 1 min ago")  # fmt: skip
+
+
+def test_the_primary_works_when_the_folder_cannot_be_written(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 8: an unreadable folder: the primary works and says why, the
+    standby starts nothing."""
+    import launch
+
+    root, _ = laptop(tmp_path, monkeypatch, "wsl")
+    monkeypatch.setattr(launch, "shared_folder", lambda s="": None)
+    assert launch.side_pass(root, "example-org/example-repo", T0) == (
+        True, "supervisor: the heartbeat folder cannot be written; working as primary")  # fmt: skip
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: "windows")
+    assert launch.side_pass(root, "example-org/example-repo", T0)[0] is False
+
+
+def test_the_status_names_both_sides(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 5: one line for both sides, and a side with no pass."""
+    import autopilot
+
+    assert (
+        autopilot.supervisor_line("wsl", {"wsl": beat(2), "windows": beat(1, "standby")}, 5, T0)
+        == "supervisor: wsl primary live (2 min); windows standby"
+    )
+    assert (
+        autopilot.supervisor_line("wsl", {"wsl": beat(20), "windows": beat(1, "takeover")}, 5, T0)
+        == "supervisor: wsl primary silent (20 min); windows takeover"
+    )
+    assert autopilot.supervisor_line("wsl", {"wsl": beat(2)}, 5, T0) == (
+        "supervisor: wsl primary live (2 min); windows standby: no pass read (its task may be "
+        "missing or disabled)"
+    )
+    assert autopilot.supervisor_line("windows", None, 5, T0) == (
+        "supervisor: the heartbeat folder cannot be read (setting: autopilot.primary)"
+    )
+
+
+# --- the second fix list of brief #2492 ---------------------------------------------------------
+
+
+def test_a_primary_that_never_passes_leaves_the_standby_working_every_pass(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 9 (fix list item 1): with no primary heartbeat ever, the standby
+    waits one wait, then works on every pass, not one pass in every wait."""
+    import launch
+
+    root, _ = laptop(tmp_path, monkeypatch, "windows")
+    repo = "example-org/example-repo"
+    first = launch.side_pass(root, repo, T0)
+    assert first == (False, "standby: no heartbeat of wsl yet; nothing started")
+    for minutes in (15, 20, 25):
+        works, line = launch.side_pass(root, repo, T0 + timedelta(minutes=minutes))
+        assert (works, line) == (True, "takeover: wsl silent since this side's first pass"), minutes
+
+
+def test_the_daily_budget_counts_both_sides_of_the_laptop(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 6 (fix list item 2): one `daily_budget` for the laptop, this
+    side's spend and the other side's spend saved with its heartbeat for the same UTC day."""
+    import autopilot
+    import launch
+
+    root, shared = laptop(tmp_path, monkeypatch, "windows")
+    with (root / "agk.toml").open("a", encoding="utf-8") as out:
+        out.write("daily_budget = 1000\n")
+    monkeypatch.setattr(launch, "origin_repo", lambda root: "example-org/example-repo")
+    saved = shared / "supervisor-example-org-example-repo.json"
+    today = str(T0.date())
+    launch.write_json(saved, {"wsl": beat(2) | {"spend_day": today, "spend": 700}})
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: 400)
+    assert autopilot.day_spend(root, T0.date()) == 1100
+    assert autopilot.job_allowed(root, "build", T0) == (
+        False, "budget reached (setting: autopilot.daily_budget)")  # fmt: skip
+    launch.write_json(saved, {"wsl": beat(2) | {"spend_day": "2026-12-11", "spend": 700}})
+    assert autopilot.day_spend(root, T0.date()) == 400  # another day's spend is not today's
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: None)
+    assert autopilot.day_spend(root, T0.date()) is None  # this side unknown: unknown, never 0
+    monkeypatch.setattr(autopilot, "own_spend", lambda root, day: 400)
+    assert launch.side_pass(root, "example-org/example-repo", T0, spend=400)[0] is False
+    mine = json.loads(saved.read_text(encoding="utf-8"))["windows"]
+    assert (mine["spend_day"], mine["spend"]) == (today, 400)
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
+    assert autopilot.day_spend(root, T0.date()) == 400  # Linux and macOS: this machine only
+
+
+def test_the_sweep_prints_the_supervisor_line(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 5 (fix list item 3): the sweep prints the same line as
+    `agk status`, and nothing on a machine without two sides."""
+    import conductor
+    import launch
+
+    root, shared = laptop(tmp_path, monkeypatch, "windows")
+    monkeypatch.setattr(launch, "origin_repo", lambda root: "example-org/example-repo")
+    launch.write_json(shared / "supervisor-example-org-example-repo.json",
+                      {"wsl": beat(2), "windows": beat(1, "standby")})  # fmt: skip
+    assert conductor.supervisor_sweep_lines(root, T0) == [
+        "supervisor: wsl primary live (2 min); windows standby"
+    ]
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
+    assert conductor.supervisor_sweep_lines(root, T0) == []

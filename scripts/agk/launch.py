@@ -90,6 +90,17 @@ adapter gets it as `AGK_MODEL` with `AGK_FALLBACK=1`. With no provider left it i
 (`not started: <session> no provider left: <kind> <tier>`, exit 1) and the others start as before.
 A pair for no running session, a malformed pair, a second pair for one session and a label outside
 the tier's list are refused naming `--fallback`, never the value. Without it nothing changes.
+
+Brief #2492 (SPEC-0064 rule 2, amendment 327, ADR-1027): on a Windows laptop with WSL 2 a
+supervisor runs on each side. `supervisor_side` is `wsl` under WSL, `windows` on win32, else None;
+`autopilot_adapter` and `side_adapter` read that side's `[autopilot] adapter_<side>`, else
+`adapter`. `side_pass` is the start of each pass: it writes this side's heartbeat to
+`supervisor-<owner>-<repo>.json` in the shared folder (`shared_folder`, the Windows user's local
+application folder, `agk`), mirrors this side's live job records to
+`jobs-<owner>-<repo>-<side>.json` there, and tells a standby to start nothing while `[autopilot]
+primary` passed within three intervals. `other_side_jobs` reads the other side's mirror, so
+`conductor_gate` and `start_with` refuse a second conductor or a second session of a name across
+both sides.
 """
 
 from __future__ import annotations
@@ -102,7 +113,7 @@ import signal
 import subprocess  # nosec B404 - fixed argument lists, no shell
 import sys
 import tomllib
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -112,6 +123,7 @@ from common import (
     available_memory,
     conductor_lease_held,
     conductor_refusal,
+    installed_version,
     option_pairs,
     utf8_output,
 )
@@ -305,11 +317,12 @@ def launch_settings(root: Path, ref: str | None = None) -> tuple[bool, str | Non
     return auto, adapter
 
 
-def autopilot_adapter(root: Path) -> tuple[str | None, str]:
+def autopilot_adapter(root: Path, side: str | None = "") -> tuple[str | None, str]:
     """(the adapter the autopilot starts jobs with, the setting it is read from): with an
     `[autopilot]` table its `adapter` (`autopilot.adapter`) and never `[flow] launch_adapter`;
     without one, today's `launch_adapter` (`flow.launch_adapter`), for one release (brief #1480,
-    ADR-0628). A refused value names the setting, never the value."""
+    ADR-0628); on a side of a laptop with WSL, `side_adapter` first (brief #2492). A refused value
+    names the setting, never the value."""
     import config
 
     try:
@@ -317,8 +330,272 @@ def autopilot_adapter(root: Path) -> tuple[str | None, str]:
     except (OSError, ValueError):
         has_table = False
     if has_table:
+        own, setting = side_adapter(root, side)
+        if setting is not None:
+            return own, setting
         return config.autopilot_settings(root)["adapter"], "autopilot.adapter"
     return launch_settings(root)[1], "flow.launch_adapter"
+
+
+# --- two sides of one laptop (brief #2492, SPEC-0064 rule 2, amendment 327, ADR-1027) --------
+
+PROC_VERSION = Path("/proc/version")  # names Microsoft inside WSL `(verify)`
+SIDE_WAIT = 3  # intervals: a standby works once the primary's heartbeat is older (Q-2492-1)
+SIDE_KEYS = ("adapter_windows", "adapter_wsl", "primary")
+OTHER_SIDE = {"wsl": "windows", "windows": "wsl"}
+STILL_RUNNING_THERE = (
+    "launch: not started: session {name} is still running on the {side} side (one session per name)"
+)
+
+
+def supervisor_side(env=None, platform: str | None = None, version: Path | None = None):
+    """`wsl` under WSL (`WSL_DISTRO_NAME` set, or `/proc/version` names Microsoft), `windows` on
+    win32, else None: Linux and macOS have no side and read `adapter` alone."""
+    env = os.environ if env is None else env
+    platform = platform or sys.platform
+    if platform == "win32":
+        return "windows"
+    if platform != "linux":
+        return None
+    if str(env.get("WSL_DISTRO_NAME", "")).strip():
+        return "wsl"
+    try:
+        text = (version or PROC_VERSION).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return "wsl" if "microsoft" in text.lower() else None
+
+
+def side_adapter(root: Path, side: str | None = "") -> tuple[str | None, str | None]:
+    """(this side's adapter, `autopilot.adapter_<side>`) when the `[autopilot]` table sets any of
+    `adapter_windows`, `adapter_wsl` or `primary` and this machine has a side: the side's own
+    adapter, else `adapter`, else None. (None, None) otherwise, where today's reading holds. SIDE
+    "" reads this machine's side."""
+    side = supervisor_side() if side == "" else side
+    if side is None:
+        return None, None
+    try:
+        table = config.config_source(root).get("autopilot")
+    except (OSError, ValueError):
+        return None, None
+    if not isinstance(table, dict) or not any(k in table for k in SIDE_KEYS):
+        return None, None
+    found = config.autopilot_settings(root)
+    return found[f"adapter_{side}"] or found["adapter"], f"autopilot.adapter_{side}"
+
+
+SHARED: dict = {}  # the shared folder, read once a process
+
+
+def shared_folder(side: str | None = "") -> Path | None:
+    """`agk` in the Windows user's local application folder, which both sides reach (Q-2492-2):
+    `%LOCALAPPDATA%` on Windows; inside WSL the same folder through `cmd.exe` and `wslpath`
+    `(verify: the interop path when Windows drives are mounted elsewhere)`. None when it cannot be
+    read."""
+    side = supervisor_side() if side == "" else side
+    if side in SHARED:
+        return SHARED[side]
+    found = None
+    if side == "windows" and os.environ.get("LOCALAPPDATA"):
+        found = Path(os.environ["LOCALAPPDATA"]) / "agk"
+    elif side == "wsl":
+        try:
+            shown = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+                ["cmd.exe", "/c", "echo %LOCALAPPDATA%"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+            )  # fmt: skip
+            folder = shown.stdout.strip()
+            path = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+                ["wslpath", "-u", folder],
+                capture_output=True, text=True, encoding="utf-8", timeout=20,
+            )  # fmt: skip
+            if shown.returncode == 0 and path.returncode == 0 and path.stdout.strip():
+                found = Path(path.stdout.strip()) / "agk"
+        except (OSError, subprocess.SubprocessError):
+            found = None
+    SHARED[side] = found
+    return found
+
+
+def slug_of(repo: str) -> str:
+    return repo.replace("/", "-")
+
+
+def read_json(path: Path) -> dict | None:
+    """The saved object, {} when the file is absent, None when it cannot be read."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def write_json(path: Path, data: dict) -> bool:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(f"{path.name}.{os.getpid()}.part")
+        part.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+        os.replace(part, path)
+    except OSError:
+        return False
+    return True
+
+
+def stamp_utc(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def side_turn(
+    primary: str | None, side: str | None, beats: dict | None, interval: int, now: datetime,
+    running: int = 0,
+) -> tuple[bool, str | None, str]:  # fmt: skip
+    """(this side works, the line it prints, its state) for one pass (brief #2492 answer 2). No
+    primary or no side: today's single supervisor. The primary works. The standby starts nothing
+    while the primary passed within SIDE_WAIT intervals (a time ahead of now counts as live), nor
+    while the heartbeat folder cannot be read; it takes over when the primary is quieter, or after
+    one wait when no heartbeat of it was ever read, and yields at its first pass after the primary
+    passes again, never stopping a running job."""
+    if primary is None or side is None:
+        return True, None, "single"
+    if side == primary:
+        return True, None, "primary"
+    if beats is None:
+        return False, "standby: the heartbeat folder cannot be read; nothing started", "standby"
+    wait = timedelta(minutes=SIDE_WAIT * interval)
+    theirs, mine = beats.get(primary) or {}, beats.get(side) or {}
+    last = utc_of(theirs.get("utc"))
+    if last is None:
+        since = utc_of(mine.get("waiting_since"))
+        since = now if since is None else since.replace(tzinfo=UTC)
+        if now - since < wait:
+            return False, f"standby: no heartbeat of {primary} yet; nothing started", "standby"
+        return True, f"takeover: {primary} silent since this side's first pass", "takeover"
+    quiet = now - last.replace(tzinfo=UTC)
+    gone = max(0, int(quiet.total_seconds() // 60))
+    if quiet < wait:
+        if mine.get("state") == "takeover" and running:
+            return False, f"standby: {primary} live; yielding as {running} job(s) end", "takeover"
+        return False, f"standby: {primary} live, last pass {gone} min ago", "standby"
+    return True, f"takeover: {primary} silent {gone} min", "takeover"
+
+
+def live_records(root: Path) -> list[dict]:
+    """This side's job records whose process is there (rule 3), as saved in the mirror."""
+    found = []
+    for worktree in sorted(Path(root).resolve().parent.glob("agk-*")):
+        record = read_record(worktree)
+        if record is None or worktree.name != f"agk-{record['session']}":
+            continue
+        if exited(worktree, record) or not process_alive(record["pid"]):
+            continue
+        found.append({k: record.get(k) for k in ("session", "kind", "item", "pid", "started_utc")})
+    return found
+
+
+def side_pass(
+    root: Path, repo: str, now: datetime | None = None, spend: int | None = None
+) -> tuple[bool, str | None]:
+    """The start of a pass on a laptop with two sides (brief #2492 answers 2 and 3): write this
+    side's heartbeat and job mirror to the shared folder and say whether this side works. SPEND,
+    this side's spend of the UTC day, is saved with the heartbeat so that the other side counts
+    one `daily_budget` for the laptop (answer 6); None saves none."""
+    now = now or datetime.now(UTC)
+    settings = config.autopilot_settings(root)
+    side, primary = supervisor_side(), settings["primary"]
+    if side is None or primary is None:
+        return True, None
+    folder = shared_folder(side)
+    path = None if folder is None else folder / f"supervisor-{slug_of(repo)}.json"
+    beats = None if path is None else read_json(path)
+    jobs = live_records(root)
+    works, line, state = side_turn(
+        primary, side, beats, settings["interval_minutes"], now, len(jobs)
+    )
+    if folder is None or path is None or beats is None:
+        if side == primary:  # the folder unread: the primary still works, and says why
+            line = "supervisor: the heartbeat folder cannot be written; working as primary"
+        return works, line
+    mine = dict(beats.get(side) or {})
+    mine.update(side=side, utc=stamp_utc(now), pid=os.getpid(), state=state)
+    mine["version"] = installed_version(root) or "unknown"
+    if (beats.get(primary) or {}).get("utc"):  # the second fix list, item 1: the wait is kept
+        mine.pop("waiting_since", None)  # until a primary heartbeat is read, whatever the state
+    else:
+        mine.setdefault("waiting_since", stamp_utc(now))
+    if spend is None:
+        mine.pop("spend", None)
+        mine.pop("spend_day", None)
+    else:
+        mine.update(spend=spend, spend_day=str(now.date()))
+    beats[side] = mine
+    wrote = write_json(path, beats)
+    wrote = write_json(folder / f"jobs-{slug_of(repo)}-{side}.json",
+                       {"utc": stamp_utc(now), "jobs": jobs}) and wrote  # fmt: skip
+    if not wrote:
+        line = (line + "; " if line else "") + "the heartbeat folder cannot be written"
+    return works, line
+
+
+def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = None) -> list:
+    """(side, record) of each job the other side's mirror holds, read only while that mirror was
+    written within SIDE_WAIT intervals (a silent side's mirror is stale; the GitHub lease and the
+    claim's `started twice` stay the last guard). [] with no side, no primary or no mirror."""
+    side = supervisor_side()
+    if side is None:
+        return []
+    try:
+        settings = config.autopilot_settings(root)
+        repo = repo or origin_repo(root)
+    except CheckError:
+        return []
+    folder = shared_folder(side)
+    if settings["primary"] is None or folder is None or repo is None:
+        return []
+    there = OTHER_SIDE[side]
+    data = read_json(folder / f"jobs-{slug_of(repo)}-{there}.json") or {}
+    written = utc_of(data.get("utc"))
+    now = now or datetime.now(UTC)
+    wait = timedelta(minutes=SIDE_WAIT * settings["interval_minutes"])
+    if written is None or now - written.replace(tzinfo=UTC) >= wait:
+        return []
+    saved = data.get("jobs")
+    jobs = saved if isinstance(saved, list) else []
+    return [(there, j) for j in jobs if isinstance(j, dict) and SESSION_ID.fullmatch(
+        str(j.get("session") or ""))]  # fmt: skip
+
+
+def other_side_spend(root: Path, day) -> int | None:
+    """The other side's spend of DAY as saved with its heartbeat (brief #2492 answer 6): 0 when it
+    saved none for that day; None when this machine has no second side or the folder is unread."""
+    side = supervisor_side()
+    if side is None:
+        return None
+    try:
+        primary = config.autopilot_settings(root)["primary"]
+    except CheckError:
+        return None
+    folder, repo = shared_folder(side), origin_repo(root)
+    if primary is None or folder is None or repo is None:
+        return None
+    beats = read_json(folder / f"supervisor-{slug_of(repo)}.json")
+    if beats is None:
+        return None
+    theirs = beats.get(OTHER_SIDE[side]) or {}
+    spend = theirs.get("spend")
+    fits = isinstance(spend, int) and not isinstance(spend, bool) and spend >= 0
+    return spend if fits and theirs.get("spend_day") == str(day) else 0
+
+
+def origin_repo(root: Path) -> str | None:
+    """`owner/repo` of the remote origin, or None."""
+    done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(root), "remote", "get-url", "origin"],
+        capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    match = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", done.stdout.strip())
+    return match.group(1) if done.returncode == 0 and match else None
 
 
 def show_jobs(root: Path) -> bool:
@@ -836,9 +1113,15 @@ def start_with(
     refused = 0
     shown = "true" if show_jobs(root or Path.cwd()) else "false"
     fast = config.model_names(root or Path.cwd()).get("fast")  # the reader's model (#2326 (b))
+    elsewhere = other_side_jobs(root or Path.cwd())
     for index, (session, brief, build) in enumerate(found):
         if has_process(worktree_of(root or Path.cwd(), session)):
             print(STILL_RUNNING.format(name=session), file=sys.stderr)
+            refused = 1
+            continue
+        there = next((sd for sd, j in elsewhere if j.get("session") == session), None)
+        if there is not None:  # brief #2492 answer 3: the other side of this laptop runs it
+            print(STILL_RUNNING_THERE.format(name=session, side=there), file=sys.stderr)
             refused = 1
             continue
         env = {**os.environ, **QUIET, "AGK_SESSION": session, "AGK_BRIEF": str(brief)}
