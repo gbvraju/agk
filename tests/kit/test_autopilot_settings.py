@@ -713,3 +713,28 @@ def test_req071_each_first_command_of_the_conductor_matches_an_allow_rule():
     for found in named:
         command = found.group(1).replace("{owner}/{repo}", "o/r").replace("<name>", "c-1")
         assert any(claude_rule_matches(r, command) for r in allow), command
+
+
+def test_req071_a_write_that_fails_is_named_leaves_no_spare_file_and_the_start_goes_ahead(
+    tmp_path, monkeypatch, capsys
+):
+    """REQ-071: brief #2525 answer 3 and fix list 7808452237 item 2 (a read-only folder, a full
+    disk or a file held open: one `warn:` line, no `.tmp` left, the adapter still runs)."""
+    import common
+    import launch
+
+    def refuse(*_args, **_kwargs):
+        raise PermissionError("example")
+
+    monkeypatch.setattr(common.os, "replace", refuse)
+    root = project(tmp_path / "checkout")
+    warn = f"warn: {LOCAL} cannot be written (setting: {LOCAL})"
+    assert common.merge_scratch_rules(root) == warn
+    assert sorted(p.name for p in (root / ".claude").iterdir()) == []
+    monkeypatch.chdir(root)
+    args = ["role", "--role", "steward", "--session", "steward-1"]
+    assert launch.main([*args, "--adapter", stub_adapter(tmp_path)]) == 0
+    out, err = capsys.readouterr()
+    assert out.strip() == "started steward steward-1" and warn in err
+    assert (tmp_path / "seen.txt").read_text(encoding="utf-8") == "none"
+    assert not list((root / ".claude").glob("*.tmp"))

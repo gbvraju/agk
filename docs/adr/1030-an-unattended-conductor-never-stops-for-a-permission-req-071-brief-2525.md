@@ -33,7 +33,9 @@ permission rules were missing. A post of a body file never written got the gener
    `.claude/settings.local.json`; `autopilot.py`'s machine checks print
    `warn: <file> does not load: line <l> column <c> (setting: <file>)` for each, or `ok: the settings files load`.
    A link, a folder, bad bytes, a value that is not an object or an `allow` that is not a list is named the same way.
-   The merge writes nothing to such a file and repairs nothing (Q-2525-2); the start goes ahead. An absent or empty
+   The merge writes nothing to such a file and repairs nothing (Q-2525-2); the start goes ahead. A write that fails
+   (a read-only folder, a full disk, a file held open) removes its temporary file and prints
+   `warn: .claude/settings.local.json cannot be written (setting: .claude/settings.local.json)`; the start goes ahead. An absent or empty
    file, a file with no `permissions` key and a file with a BOM get the rules.
 4. **A missing body file.** In `conductor_guard.decide`, a `POST` whose `-F body=@<path>` is absolute and inside a
    scratch directory but no regular file gets `conductor guard rule 6: the comment's body file does not exist; write it

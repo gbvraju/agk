@@ -2615,8 +2615,12 @@ def merge_scratch_rules(root: Path) -> str:
         return "local rules: present"
     allow.extend(missing)
     path = root / LOCAL_RULES
-    path.parent.mkdir(parents=True, exist_ok=True)
     spare = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # two starts at once: replace
-    spare.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(spare, path)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        spare.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(spare, path)
+    except OSError:  # a failed write never stops the start (ADR-1030 decision 3)
+        spare.unlink(missing_ok=True)
+        return f"warn: {LOCAL_RULES} cannot be written (setting: {LOCAL_RULES})"
     return f"local rules: added {len(missing)} (scratch folder)"
