@@ -117,3 +117,11 @@ feature = "ADR-1024"
 since = "2026-12-13"
 kind = "none"
 reason = "the restart line is printed by lease --show for a launcher, the steward and a person; nothing is posted to count"
+
+[[signal]]
+id = "laptop-standby"
+feature = "ADR-1027"
+since = "2026-12-17"
+kind = "none"
+setting = "autopilot.primary"
+reason = "a local supervisor's takeover line on the owner's laptop; nothing is posted to GitHub to count"

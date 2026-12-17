@@ -6,7 +6,7 @@
 - Related: ADR-0587, ADR-0592, ADR-0606, ADR-0628, brief #2492, SPEC-0064, amendment 327, plan #661
 - Requirements: REQ-071
 
-Protected classes: `scripts/agk/`, `docs/`, `docs/specs/`, `tests/kit/`, `agk.toml`
+Protected classes: `scripts/agk/`, `docs/`, `docs/specs/`, `tests/kit/`, `agk.toml`, `config/`
 
 ## Context
 
@@ -55,6 +55,8 @@ the Windows `.ps1` adapter. One side failing therefore stops the queue.
 7. SPEC-0064 rule 2 changes by amendment 327, applied word for word. `agk.toml`: `tests/kit/test_autopilot_settings.py`
    and `tests/kit/test_autopilot_wsl.py` join the `[[testing.map]]` entry of `scripts/agk/launch.py`, and
    `tests/kit/test_autopilot_wsl.py` that of `scripts/agk/wsl.py`.
+8. `config/signals.toml` gains the row `laptop-standby` of kind `none` (ADR-1018): the takeover line is a local
+   supervisor's and nothing is posted to count.
 
 ## Consequences
 
