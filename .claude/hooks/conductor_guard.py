@@ -336,6 +336,10 @@ CONFIRMED_RULE = (
     "conductor guard rule 6: a session never posts a Confirmed: comment; print the text and the "
     "person posts it (session rule 29)"
 )
+MISSING_RULE = (
+    "conductor guard rule 6: the comment's body file does not exist; write it with the Write tool "
+    "first"
+)
 PATH_RULE = (
     "conductor guard rule 6: the comment's body file is not an absolute path of a scratch "
     "directory; write the path with forward slashes (a backslash path loses its backslashes in a "
@@ -1226,6 +1230,23 @@ def body_path_not_absolute(command: object) -> bool:
     )
 
 
+def body_file_missing(command: object) -> bool:
+    """A comment `POST` whose `body=@` file is an absolute path inside a scratch directory but no
+    regular file (brief #2525 answer 4: `stall.md` posted before it was written)."""
+    words = tokens_of(command) if isinstance(command, str) else None
+    if not words or words[:2] != ["gh", "api"] or not is_post(words):
+        return False
+    args = words[2:]
+    return any(
+        flag in FILE_FIELDS
+        and value.startswith("body=@")
+        and os.path.isabs(path := value[len("body=@") :])
+        and scratch_dir(path) is not None
+        and not os.path.isfile(path)
+        for flag, value in zip(args, args[1:], strict=False)
+    )
+
+
 def in_folder(where: object, home: str) -> bool:
     """`where`, an absolute path, is the scratch folder `home` itself (brief #1758)."""
     return isinstance(where, str) and os.path.isabs(where) and os.path.realpath(where) == home
@@ -1327,6 +1348,8 @@ def decide(payload: dict, shadow: bool = False) -> str | None:
             return ROUTE_RULE  # the form is right, the mode is not (brief #1263 (c))
         if not shadow and words and evidence_command(words, payload.get("cwd")):
             return EVIDENCE_RULE  # the form is right, the mode is not (brief #1281)
+        if body_file_missing(command):
+            return MISSING_RULE
         return PATH_RULE if body_path_not_absolute(command) else BASH_RULE
     return None
 

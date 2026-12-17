@@ -565,9 +565,7 @@ def test_req071_a_file_that_does_not_load_is_named_and_left_alone(tmp_path, text
 
     path = local_file(tmp_path, text)
     line = common.merge_scratch_rules(tmp_path)
-    assert line == (
-        f"warn: {LOCAL} does not load: {where} (setting: {LOCAL})"
-    )
+    assert line == f"warn: {LOCAL} does not load: {where} (setting: {LOCAL})"
     assert path.read_text(encoding="utf-8") == text
     assert common.settings_problems(tmp_path) == [line]
 
@@ -630,7 +628,9 @@ def test_req071_the_machine_checks_name_a_settings_file_that_does_not_load(
     ]
 
 
-def test_req071_autopilot_on_merges_the_rules_before_the_checks(tmp_path, machine, capsys, monkeypatch):
+def test_req071_autopilot_on_merges_the_rules_before_the_checks(
+    tmp_path, machine, capsys, monkeypatch
+):
     """REQ-071: brief #2525 answer 2 (`autopilot.py on`)."""
     import autopilot
 
@@ -643,7 +643,7 @@ def test_req071_autopilot_on_merges_the_rules_before_the_checks(tmp_path, machin
 
 
 def stub_adapter(tmp_path: Path) -> str:
-    """An adapter that keeps the settings file it found in the checkout, as the Windows one copies it."""
+    """An adapter that keeps the settings file it found (the Windows adapter copies it)."""
     script = tmp_path / "adapter.py"
     script.write_text(
         "import pathlib, sys\nsys.stdin.read()\n"
