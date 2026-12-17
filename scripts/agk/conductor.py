@@ -1536,6 +1536,7 @@ def sweep(root) -> int:
     lines += start_lines(root, repo, now)  # ready work after a review or a merge (ADR-0500)
     lines += held_builder_lines(root)  # builders the watchdog held on this machine (ADR-0568)
     lines += extra_conductor_lines(root)  # brief #1409: the extra conductors of this machine
+    lines += supervisor_sweep_lines(root, now)  # brief #2492 answer 5: both sides of a laptop
     print("\n".join(lines), flush=True)
     tell_mark(root)  # after the print: a sweep that ends early leaves its Tells unread
     return 0
@@ -3601,19 +3602,57 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         print(f"watchdog: nothing started: {LEASE_OFF}")
         return 1
     repo = session.repo_name(root)
+    try:  # brief #2492 answer 1: each side of a laptop with WSL starts jobs with its own adapter
+        own, setting = launch.side_adapter(Path(root))
+    except CheckError as exc:
+        print(f"watchdog: nothing started: {exc}")
+        return 1
+    if setting is not None and own is None:
+        print(f"watchdog: nothing started: this side has no adapter (setting: {setting})")
+        return 1
+    adapter = own or here[1]
     if not scripted:
-        code = watchdog_once(root, name, repo, here[1], issue)
+        code = watchdog_once(root, name, repo, adapter, issue)
         if not only:  # brief #1355 (ADR-0568): the builders after the conductor
-            builder_pass(root, repo, here[1])
+            builder_pass(root, repo, adapter)
         return code
     with autopilot_lock(root) as mine:  # brief #1387: two passes of a machine never overlap
         if not mine:
             print(f"watchdog: another pass holds the lock {AUTOPILOT_LOCK}; nothing started")
             return 0
-        code = watchdog_pass(root, name, repo, here[1])
+        works, said = launch.side_pass(Path(root), repo, spend=side_spend(root))  # brief #2492
+        if said:
+            print(f"watchdog: {said}")
+        if not works:
+            return 0
+        code = watchdog_pass(root, name, repo, adapter)
         if not only:
-            builder_pass(root, repo, here[1])
+            builder_pass(root, repo, adapter)
         return code
+
+
+def side_spend(root) -> int | None:
+    """This side's tokens of the UTC day for its heartbeat, read only on a laptop with two sides
+    (brief #2492 answer 6); None elsewhere or when unknown."""
+    import autopilot  # imported here: autopilot imports this module
+
+    try:
+        if launch.supervisor_side() is None or config.autopilot_settings(root)["primary"] is None:
+            return None
+    except CheckError:
+        return None
+    return autopilot.own_spend(Path(root), datetime.now(UTC).date())
+
+
+def supervisor_sweep_lines(root, now: datetime) -> list[str]:
+    """The `supervisor:` line of `agk status`, in the sweep too (brief #2492 answer 5); [] on a
+    machine without two sides or when it cannot be read."""
+    import autopilot  # imported here: autopilot imports this module
+
+    try:
+        return autopilot.supervisor_lines(Path(root), now)
+    except (CheckError, OSError):
+        return []
 
 
 def refused_here(root) -> bool:
@@ -5039,6 +5078,7 @@ def builder_pass(root, repo: str, adapter: str) -> None:
 
 JOB_RECORD = {"AGK_JOB_KIND": "conductor", "AGK_ITEM": "", "AGK_HEAD": ""}  # the record's kind
 ONE_CONDUCTOR = "watchdog: conductor {name} is running on this machine; nothing started"
+ONE_CONDUCTOR_THERE = "watchdog: conductor {name} is running on the {side} side; nothing started"
 
 
 def memory_floor(root) -> bool:
@@ -5057,6 +5097,11 @@ def conductor_gate(root, now=None) -> bool:
     now = now or datetime.now(UTC)
     if not memory_floor(root):
         print(f"watchdog: conductor not started: free memory below {launch.MEMORY_SETTING}")
+        return False
+    elsewhere = launch.other_side_jobs(Path(root), now=now)
+    there = [(sd, j) for sd, j in elsewhere if j.get("kind") == "conductor"]
+    if there:  # brief #2492 answer 3: one conductor across both sides of a laptop
+        print(ONE_CONDUCTOR_THERE.format(name=there[0][1]["session"], side=there[0][0]))
         return False
     alive = launch.live_conductors(root)
     if not alive:
