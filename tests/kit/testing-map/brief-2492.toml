@@ -1,0 +1,8 @@
+# The testing map entries of brief #2492 (ADR-1027): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/launch.py"
+tests = ["tests/kit/test_autopilot_settings.py", "tests/kit/test_autopilot_wsl.py"]
+
+[[map]]
+code = "scripts/agk/wsl.py"
+tests = ["tests/kit/test_autopilot_wsl.py"]

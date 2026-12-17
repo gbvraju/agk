@@ -6,7 +6,7 @@
 - Related: ADR-0587, ADR-0592, ADR-0606, ADR-0628, brief #2492, SPEC-0064, amendment 327, plan #661
 - Requirements: REQ-071
 
-Protected classes: `scripts/agk/`, `docs/`, `docs/specs/`, `tests/kit/`, `agk.toml`, `config/`
+Protected classes: `scripts/agk/`, `docs/`, `docs/specs/`, `tests/kit/`, `config/`
 
 ## Context
 
@@ -52,9 +52,9 @@ the Windows `.ps1` adapter. One side failing therefore stops the queue.
    `wsl` or `windows`; another value, or a side with no adapter and no `adapter`, is refused naming
    `autopilot.primary`; unset with one side adapter or none, today's single supervisor. The takeover wait is three
    times `interval_minutes`, with no new setting.
-7. SPEC-0064 rule 2 changes by amendment 327, applied word for word. `agk.toml`: `tests/kit/test_autopilot_settings.py`
-   and `tests/kit/test_autopilot_wsl.py` join the `[[testing.map]]` entry of `scripts/agk/launch.py`, and
-   `tests/kit/test_autopilot_wsl.py` that of `scripts/agk/wsl.py`.
+7. SPEC-0064 rule 2 changes by amendment 327, applied word for word. `tests/kit/testing-map/brief-2492.toml` maps
+   `tests/kit/test_autopilot_settings.py` and `tests/kit/test_autopilot_wsl.py` to `scripts/agk/launch.py`, and
+   `tests/kit/test_autopilot_wsl.py` to `scripts/agk/wsl.py` (ADR-1012); `agk.toml` itself is unchanged.
 8. `config/signals.toml` gains the row `laptop-standby` of kind `none` (ADR-1018): the takeover line is a local
    supervisor's and nothing is posted to count.
 
