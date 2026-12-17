@@ -1,0 +1,1 @@
+- Unattended conductor: a conductor started on a laptop with nobody watching no longer stops for a permission prompt; the kit allows its pause check and its scratch-folder writes, names a settings file that does not load, and refuses a post of a missing body file as missing (brief #2525, ADR-1030)

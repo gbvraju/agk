@@ -23,6 +23,7 @@
       "Bash(gh api --method POST repos/*/pulls/*/ccr/ready_for_review)",
       "Bash(gh pr ready *)",
       "Bash(gh pr view *)",
+      "Bash(gh api -H \"Accept: application/vnd.github.raw\" repos/*/contents/agk.toml)",
       "Bash(git fetch*)",
       "Bash(git switch*)",
       "Bash(git checkout*)",
