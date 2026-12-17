@@ -5,7 +5,7 @@
 """The acceptance record and its check (SPEC-0051 rules 2 to 5 and 7; REQ-058). Installed: a
 verbatim entry of `kit/manifest.json`; a step of `agk-governance` after `check_runbooks.py`.
 
-    python3 scripts/agk/check_acceptance.py [--comments FILE] [--root DIR]
+    python3 scripts/agk/check_acceptance.py [--comments FILE | --queue] [--root DIR]
     python3 scripts/agk/check_acceptance.py status [--root DIR]
     python3 scripts/agk/check_acceptance.py draft <slug> [--root DIR]
 
@@ -22,13 +22,19 @@ Files and git only: no network, and no piece of evidence is ever run or opened b
 named test file. The discovery document is read through `front_door.py`. An `accepted` status
 passes only with `--comments FILE` (saved pull request comments), when a yes read by
 `reviewers.acceptance_heads` names a head of this tree's history where the record equals its text
-apart from the status line, there `proposed` (rule 6); without the option it fails. Exit 0 ok,
-1 refused, 2 usage.
+apart from the status line, there `proposed` (rule 6); without the option it fails. The yes is
+needed only for an `accepted` record that is new or changed against the merge base with the default
+branch (`common.resolve_base`, amendment 312): one whose text there is the same passes, its yes read
+when it was accepted; with no base outside CI the yes is still needed (brief #2426, ADR-1004).
+Without `--comments`, a non-empty `AGK_PR_COMMENTS` names the file (`prepush.py --pr-comments` sets
+it), a regular file and not a link. `--queue` (the merge queue's run) checks every rule but the yes,
+which the pull request's own run read. Exit 0 ok, 1 refused, 2 usage.
 """
 
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 import tomllib
@@ -39,10 +45,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from check_final_clearance import comments_of
 from check_specs import in_history
 from common import (
+    CheckError,
     agent_apps,
     config_source,
+    merge_base,
     option_pairs,
     repo_root,
+    resolve_base,
     review_mode,
     run,
     show,
@@ -66,7 +75,7 @@ from reviewers import acceptance_heads, solo_person, spec_approvers
 NAME = "acceptance"
 FOLDER = "docs/acceptance"
 USAGE = (
-    "usage: check_acceptance.py [--comments FILE] [--root DIR] | status [--root DIR]"
+    "usage: check_acceptance.py [--comments FILE | --queue] [--root DIR] | status [--root DIR]"
     " | draft <slug> [--root DIR]"
 )
 NO_GOALS = "not known yet"
@@ -79,6 +88,9 @@ TEST = re.compile(rf"test ({PATH})::(test\w*)")
 WORD = re.compile(r"\w+")
 
 Goal = tuple[int, str, str]
+QUEUE = "queue"  # `--queue`: every rule but the yes (brief #2426 answer 3)
+VARIABLE = "AGK_PR_COMMENTS"  # the comments file when `--comments` is not given (answer 2)
+UNREAD = f"the comments file cannot be read (setting: {VARIABLE})"
 
 
 def inside(root: Path, rel: str) -> Path | None:
@@ -264,8 +276,15 @@ def has_yes(root: Path, rel: str, lines: list[str], heads: set[str]) -> bool:
     return False
 
 
-def inspect(root: Path, path: Path, heads: set[str] | None = None) -> tuple[list[str], str]:
-    """The problems of one record and its state of rule 7."""
+def at_base(root: Path, rel: str, text: str) -> bool:
+    """Amendment 312: the record is this text at the merge base with the default branch (answer 1);
+    False when no base resolves outside CI (fail closed). A missing merge base is refused."""
+    base = resolve_base(root)
+    return base is not None and show(root, merge_base(root, base), rel) == text
+
+
+def inspect(root: Path, path: Path, heads: set[str] | str | None = None) -> tuple[list[str], str]:
+    """The problems of one record and its state of rule 7; HEADS `queue` skips the yes."""
     rel = f"{FOLDER}/{path.name}"
     text = read(inside(root, rel))
     if text is None:
@@ -297,9 +316,12 @@ def inspect(root: Path, path: Path, heads: set[str] | None = None) -> tuple[list
     else:
         unmet = sum(1 for _, _, evidence in goals if evidence == NOT_MET)
         state = f"accepted with {unmet} not met" if unmet else "accepted"
-    if accepted and heads is None:
+    said = isinstance(heads, set) and has_yes(root, rel, lines, heads)
+    if not accepted or heads == QUEUE or said or at_base(root, rel, text):
+        return out, state
+    if heads is None:
         out.append(one_line(6, rel, "`accepted` needs the owner's yes, not readable yet"))
-    elif accepted and heads is not None and not has_yes(root, rel, lines, heads):
+    else:
         out.append(one_line(6, rel, "no yes names a head where the record is this text"))
     return out, state
 
@@ -346,12 +368,33 @@ def yes_heads(root: Path, items: list[dict], slug: str) -> set[str]:
     )
 
 
-def cmd_check(root: Path, comments: Path | None = None) -> int:
+def variable_file() -> Path | None:
+    """Answer 2: the file a non-empty AGK_PR_COMMENTS names, a regular file and not a link."""
+    value = os.environ.get(VARIABLE, "")
+    if not value:
+        return None
+    path = Path(value)
+    if path.is_symlink() or not path.is_file():
+        raise CheckError(UNREAD)
+    return path
+
+
+def cmd_check(root: Path, comments: Path | None = None, queue: bool = False) -> int:
     paths = records(root)
-    items = comments_of(comments) if comments is not None else None
+    items: list[dict] | None = None
+    if not queue:
+        given = comments if comments is not None else variable_file()
+        try:
+            items = comments_of(given) if given is not None else None
+        except CheckError:
+            if comments is not None:
+                raise
+            raise CheckError(UNREAD) from None
     problems: list[str] = []
     for path in paths:
-        heads = None if items is None else yes_heads(root, items, path.stem)
+        heads: set[str] | str | None = QUEUE if queue else None
+        if items is not None:
+            heads = yes_heads(root, items, path.stem)
         problems += inspect(root, path, heads)[0]
     if problems:
         for problem in problems:
@@ -363,7 +406,7 @@ def cmd_check(root: Path, comments: Path | None = None) -> int:
 
 def cmd_status(root: Path) -> int:
     for path in records(root):
-        print(f"{path.stem} {inspect(root, path)[1]}")
+        print(f"{path.stem} {inspect(root, path, QUEUE)[1]}")  # the state reads no yes
     return 0
 
 
@@ -373,18 +416,21 @@ def main(argv: list[str] | None = None) -> int:
     status = args[:1] == ["status"]
     slug = args[1] if args[:1] == ["draft"] and len(args) > 1 else None
     args = args[1:] if status else args[2:] if slug is not None else args
+    queue = not status and slug is None and "--queue" in args
+    args = [a for a in args if a != "--queue"] if queue else args
     opts = dict(option_pairs(args, strict=False))
     known = {"--root"} if status or slug is not None else {"--root", "--comments"}
     root = Path(opts["--root"]) if "--root" in opts else None
     bad_root = root is not None and not root.is_dir()
-    if len(args) % 2 or len(opts) * 2 != len(args) or set(opts) - known or bad_root:
+    both = queue and "--comments" in opts
+    if len(args) % 2 or len(opts) * 2 != len(args) or set(opts) - known or bad_root or both:
         print(USAGE, file=sys.stderr)
         return 2
     comments = Path(opts["--comments"]) if "--comments" in opts else None
     base = root or repo_root()
     if slug is not None:
         return run(NAME, lambda: cmd_draft(base, slug))
-    return run(NAME, lambda: cmd_status(base) if status else cmd_check(base, comments))
+    return run(NAME, lambda: cmd_status(base) if status else cmd_check(base, comments, queue))
 
 
 if __name__ == "__main__":

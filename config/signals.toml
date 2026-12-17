@@ -152,3 +152,10 @@ feature = "ADR-1003"
 since = "2026-12-16"
 kind = "none"
 reason = "the steps run only on a pushed release tag, after the owner applies the proposal; the run's own summary carries the pack's digest"
+
+[[signal]]
+id = "accepted-records"
+feature = "ADR-1004"
+since = "2026-12-16"
+kind = "none"
+reason = "the check's ok line is the same with or without the change; until a product has an accepted record there is nothing to count"

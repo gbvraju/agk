@@ -299,7 +299,18 @@ jobs:
         run: python scripts/agk/check_runbooks.py
       - name: check_acceptance
         if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
-        run: python scripts/agk/check_acceptance.py
+        env:
+          EVENT: ${{ github.event_name }}
+        # The owner's yes is read from the pull request's comments; the queue leaves it to the pull request's run, and
+        # an accepted record unchanged at the merge base needs none (brief #2426, ADR-1004).
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python scripts/agk/check_acceptance.py --comments "$RUNNER_TEMP/comments.json"
+          elif [ "$EVENT" = merge_group ]; then
+            python scripts/agk/check_acceptance.py --queue
+          else
+            python scripts/agk/check_acceptance.py
+          fi
       - name: front_door_discovery
         if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
         run: python scripts/agk/front_door.py check-discovery
