@@ -84,7 +84,7 @@ the implementation's ADR amends REQ-012 (rule 19). GitHub response shapes marked
     then `closed in window: N; recorded: N; unknown cells: N`, then the note "Derived from git and the GitHub REST
     API; no field is typed by an agent." and the final line `<!-- agk-metrics YYYY-Www -->`. A line before the header carries a flag (rules 15 and 16: `duplicate metrics issues: ...`, then `INCOMPLETE: ...`); a clean body
     starts with the header. A week with no closed
-    pull request is still written, with `closed in window: 0` (the issue is the evidence that the run happened).
+    pull request is still written, with `closed in window: 0` (the issue is the evidence that the run happened). When the body would pass 60,000 characters, the table keeps the column `number` and the core fields of rules 4, 6, 7 and 9, one row per record, and one line `table: core fields only (body limit); metrics.py --today <date> prints every field` stands before the totals; `--print-body --full` prints every field (amendment 318).
 15. **One issue per week.** A pure function `choose_action(open_and_closed_issues, week)` returns `create` or
     `update N` (never `none`): the issue with the marker of that week is updated by replacing its body. More than one
     issue with the same marker is reported on the first line of the body as `duplicate metrics issues` and the

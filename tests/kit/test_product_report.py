@@ -1102,3 +1102,92 @@ def test_ac4_unknown_pull_requests_are_not_a_count(tmp_path, capsys):
     assert "were merged this week" not in out
     assert "unknown: pull requests could not be read" in "\n".join(section(out, "## Delivered"))
     assert "unknown: pull requests could not be read" in "\n".join(section(out, "## Cost"))
+
+
+# --- the body limit (brief #2423, amendment 317) ------------------------------------------------
+
+GITHUB_LIMIT = 65536  # GitHub's limit for an issue body, in characters
+TOOL = "https://github.com/demo-org/demo-repo/actions/workflows/product-report.yml"
+
+
+def oversized(count: int, title: int) -> dict:
+    """The kinds facts with `count` invented Proposed ADRs of a `title`-character title each."""
+    doc = kinds()
+    doc["adrs"] = [
+        {
+            "amends": [],
+            "date": "2026-10-12",
+            "id": f"ADR-{9000 + n:04d}",
+            "path": f"docs/adr/{9000 + n:04d}-example.md",
+            "protected_classes": [],
+            "requirements": [],
+            "status": "Proposed",
+            "title": "t" * title,
+        }
+        for n in range(count)
+    ]
+    return doc
+
+
+def test_an_oversized_report_shows_twenty_items_a_group_and_a_more_line(tmp_path, capsys):
+    """REQ-018 AC1: amendment 317 (first pass: 20 items a group, a more line with the link)."""
+    out = render_doc(oversized(400, 100), tmp_path, capsys=capsys)
+    assert len(out) <= 60000 < GITHUB_LIMIT
+    adrs = group(out, "Proposed ADRs")
+    assert len(adrs) == 21 and adrs[0].startswith('- Proposed ADR-9000 "')
+    assert adrs[-1] == (
+        f"- and 380 more in report.json (artifact agk-facts-2026-W41) — {TOOL}"
+    )
+    assert "### Proposed ADRs (400)" in out
+    assert not any("more in report.json" in ln for ln in group(out, "Questions"))
+
+
+def test_a_report_still_over_shows_only_headings_and_more_lines(tmp_path, capsys):
+    """REQ-018 AC1: amendment 317 (second pass: each group its heading and the more line)."""
+    out = render_doc(oversized(100, 4000), tmp_path, capsys=capsys)
+    assert len(out) <= 60000
+    assert group(out, "Proposed ADRs") == [
+        f"- and 100 more in report.json (artifact agk-facts-2026-W41) — {TOOL}"
+    ]
+    assert "### Proposed ADRs (100)" in out
+    assert all(ln.startswith("- and ") for ln in group(out, "Questions"))
+
+
+def test_report_json_keeps_every_item_of_an_oversized_report(tmp_path, capsys):
+    """REQ-018 AC1: amendment 317 (report.json always holds every item) and rule 67."""
+    import product_report as pr
+
+    path = tmp_path / "report.json"
+    out = render_doc(oversized(400, 100), tmp_path, "--json", str(path), capsys=capsys)
+    structure = json.loads(path.read_text(encoding="utf-8"))
+    adrs = next(g for g in structure["sections"]["needs_you"] if g["group"] == "adr")
+    assert len(adrs["items"]) == 400
+    assert pr.render_markdown(structure) == out
+
+
+def test_a_report_under_the_limit_is_not_shortened(tmp_path, capsys):
+    """REQ-018 AC1: amendment 317 (a body under the limit is byte for byte as before)."""
+    out = render_doc(oversized(30, 10), tmp_path, capsys=capsys)
+    assert len(group(out, "Proposed ADRs")) == 30
+    assert "more in report.json" not in out
+
+
+def test_a_report_still_over_the_limit_exits_4_and_names_it(tmp_path, capsys):
+    """REQ-018 AC1: brief #2423 answer 4 (never a cut body posted as if whole)."""
+    doc = kinds()
+    doc["pull_requests"][0]["title"] = "t" * 70000  # Delivered and Cost are never shortened
+    path = tmp_path / "facts.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    code, out, err = render(path, capsys=capsys)
+    assert code == 4
+    assert out.startswith("<!-- agk-product-report: ")
+    assert err.strip().splitlines() == [
+        "FAIL product-report: the body is over the body limit after shortening (limit: BODY_LIMIT)"
+    ]
+    assert "60000" not in err
+
+
+def test_the_body_limit_class_stays_closed(tmp_path, capsys):
+    """REQ-018 AC1: a generated oversized facts renders under GitHub's limit (the class)."""
+    for count, title in ((400, 100), (100, 4000), (2000, 300)):
+        assert len(render_doc(oversized(count, title), tmp_path, capsys=capsys)) < GITHUB_LIMIT

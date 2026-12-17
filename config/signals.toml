@@ -145,3 +145,10 @@ feature = "ADR-1003"
 since = "2026-12-16"
 kind = "none"
 reason = "the steps run only on a pushed release tag, after the owner applies the proposal; the run's own summary carries the pack's digest"
+
+[[signal]]
+id = "weekly-body-limit"
+feature = "ADR-1010"
+since = "2026-12-16"
+kind = "none"
+reason = "a fixed shortening rule in two renderers; the shortened body names itself and no runtime event is counted"
