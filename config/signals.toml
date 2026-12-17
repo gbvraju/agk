@@ -140,6 +140,13 @@ kind = "none"
 reason = "a local supervisor's takeover line on the owner's laptop; nothing is posted to GitHub to count"
 
 [[signal]]
+id = "releases-with-pack"
+feature = "ADR-1003"
+since = "2026-12-16"
+kind = "none"
+reason = "the steps run only on a pushed release tag, after the owner applies the proposal; the run's own summary carries the pack's digest"
+
+[[signal]]
 id = "accepted-records"
 feature = "ADR-1004"
 since = "2026-12-16"
