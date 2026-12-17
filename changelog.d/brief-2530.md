@@ -1,0 +1,1 @@
+- Conductor guard: the review pass may run the read-only lens commands its role file requires, each alone: `rules.py size --pr <n>`, `rules.py imports scripts/agk/<name>.py`, `session.py ask-lines --pr <n>` and `git remote get-url origin`; other forms of those scripts and of `git remote` stay refused, and the shadow and the launcher gain none of them (brief #2530, ADR-1032)
