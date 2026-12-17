@@ -7,6 +7,7 @@
     python3 scripts/agk/sbom.py make [--ref REF] --out FILE
     python3 scripts/agk/sbom.py check FILE [--ref REF]
     python3 scripts/agk/sbom.py findings RESULT --bom FILE
+    python3 scripts/agk/sbom.py scan [--ref REF] --out RESULT [--bom FILE]
 
 `make` writes one CycloneDX JSON document of the components the repository's files declare at the
 commit (default `HEAD`), read with local `git` only: the same commit gives the same bytes. `check`
@@ -17,6 +18,13 @@ reads a scanner's saved JSON result and the bill, and starts nothing: it prints 
 severity, each finding's advisory ids with its component's class, name and pin, and every
 component the result does not name as `unknown`. Nothing else of the result is kept, and a result
 it cannot read is the one line `unknown: the scan result cannot be read` and exit 1.
+
+`scan` (SPEC-0054 rule 6, amendment 206 item 4; brief #2449) is the supervisor's local scan where no
+workflow runs: it makes the bill of REF, runs the scanner found on PATH on it when `--version`
+prints `SCANNER_VERSION`, with a fixed argument list and a 10-minute limit, and writes its JSON
+result to RESULT (the bill too, with `--bom`). A missing scanner or another version is
+`not run: <SCANNER_INSTALL> (setting: the scanner pin)`, exit 3, and no result, never a clean
+report. No check, test, `make governance` or `prepush.py` runs it.
 """
 
 from __future__ import annotations
@@ -24,11 +32,13 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+import tempfile
 import tomllib
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
@@ -43,7 +53,7 @@ from parts_record import RECORD
 NAME = "bom"
 USAGE = (
     "usage: sbom.py make [--ref REF] --out FILE | sbom.py check FILE [--ref REF]"
-    " | sbom.py findings RESULT --bom FILE"
+    " | sbom.py findings RESULT --bom FILE | sbom.py scan [--ref REF] --out RESULT [--bom FILE]"
 )
 SPEC_VERSION = "1.6"  # ruled in Q-S0054-1; the newest version when this was built is 1.7 (Q-787-2)
 PYPROJECT, PACKAGE, AGK_TOML, MANIFEST, WORKFLOWS = (
@@ -84,6 +94,25 @@ ADVISORY_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9][A-Za-z0-9._:-]*")
 SCORE = re.compile(r"[0-9]{1,2}(?:\.[0-9]+)?")
 RESULT_UNREADABLE = "unknown: the scan result cannot be read"
 BILL_UNREADABLE = "unknown: the bill cannot be read"
+# The scanner of rule 6, pinned as the kit's dependency-scan workflow pins it (a test keeps them
+# equal). On a machine only the printed version is checked; the digest is named for the person to
+# check when installing, as gitleaks is handled locally (Q-B35c-1). The other platforms' digests
+# are a question (Q-2449-1): only the one the workflow checks is held (verify).
+SCANNER = "osv-scanner"
+SCANNER_VERSION = "2.7.1"
+SCANNER_SHA256 = {"linux_amd64": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"}
+SCANNER_INSTALL = (
+    f"install {SCANNER} {SCANNER_VERSION} (the version the dependency-scan workflow pins) from the "
+    f"{SCANNER} releases on GitHub, check its archive's SHA-256 ("
+    + ", ".join(f"{k} {d}" for k, d in SCANNER_SHA256.items())
+    + ") and put it on PATH"
+)
+SCAN_SECONDS = 600
+NOT_RUN = 3
+SCAN_FAILED = "not run: the scanner failed"
+SCAN_EVERY = timedelta(days=7)
+LOCKS = ("requirements.lock", "package-lock.json", "pnpm-lock.yaml", "uv.lock", "poetry.lock")
+BODY_LIMIT = 60000
 NOT_OF_FORM = (AttributeError, KeyError, OSError, RecursionError, TypeError, ValueError)
 
 
@@ -520,7 +549,8 @@ def document_problems(doc: object, wanted: dict) -> list[tuple[str, str]]:
     return problems + component_problems(items, wanted["components"])
 
 
-def make(root: Path, ref: str, out: str) -> None:
+def writable(root: Path, out: str, flag: str = "--out") -> Path:
+    """OUT resolved; refused when it is inside the repository and git does not ignore it."""
     target = Path(out).resolve()
     if target.is_relative_to(root.resolve()):
         rel = str(target.relative_to(root.resolve()))
@@ -528,7 +558,12 @@ def make(root: Path, ref: str, out: str) -> None:
             ["git", "check-ignore", "-q", "--", rel], cwd=root, capture_output=True
         )
         if ignored.returncode != 0:
-            raise CheckError("--out is inside the repository and not ignored (principle 5)")
+            raise CheckError(f"{flag} is inside the repository and not ignored (principle 5)")
+    return target
+
+
+def make(root: Path, ref: str, out: str) -> None:
+    target = writable(root, out)
     text = json.dumps(build(root, resolve(root, ref)), indent=2, sort_keys=True) + "\n"
     try:
         target.write_bytes(text.encode("utf-8"))
@@ -677,6 +712,74 @@ def findings(result: str, bom: str) -> tuple[int, str]:
         return 1, RESULT_UNREADABLE
 
 
+def scanner_version(program: str) -> str | None:
+    try:
+        said = subprocess.run(  # nosec B603 - the scanner on PATH, fixed argument list, no shell
+            [program, "--version"], capture_output=True, text=True, timeout=60
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r"\d+\.\d+\.\d+", said)
+    return found.group(0) if found else None
+
+
+def scan(root: Path, ref: str, out: str, bom: str | None = None) -> tuple[int, str]:
+    """Rule 6 on this machine: (exit, the one line to print); the result only from the pin."""
+    program = shutil.which(SCANNER)
+    if program is None or scanner_version(program) != SCANNER_VERSION:
+        return NOT_RUN, f"not run: {SCANNER_INSTALL} (setting: the scanner pin)"
+    target = writable(root, out)
+    commit = resolve(root, ref)
+    with tempfile.TemporaryDirectory() as folder:
+        bill = writable(root, bom, "--bom") if bom else Path(folder) / "bom.json"
+        text = json.dumps(build(root, commit), indent=2, sort_keys=True) + "\n"
+        bill.write_text(text, encoding="utf-8")
+        argv = [program, "scan", "source", "-L", str(bill), "--all-packages", "--format", "json"]
+        try:  # exit 0 is no finding and 1 is findings (verify: the pinned release)
+            done = subprocess.run(  # nosec B603 - fixed argument list, no shell
+                [*argv, "--output-file", str(target)], capture_output=True, timeout=SCAN_SECONDS
+            )
+        except (OSError, subprocess.SubprocessError):
+            return 1, SCAN_FAILED
+    if done.returncode not in (0, 1) or not target.is_file():
+        return 1, SCAN_FAILED
+    return 0, f"scanned {commit[:12]}"
+
+
+def lock_digest(root: Path, commit: str = "HEAD") -> str:
+    """The SHA-256 of each committed lock file's path and content at COMMIT, in path order."""
+    paths = git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
+    digest = hashlib.sha256()
+    for path in sorted(p for p in paths if p.rsplit("/", 1)[-1] in LOCKS):
+        digest.update(path.encode("utf-8") + b"\0" + (show(root, commit, path) or b"") + b"\0")
+    return digest.hexdigest()
+
+
+def scan_due(kept: object, now: datetime, digest: str) -> bool:
+    """Seven days since the last scan, or a lock digest other than the last scan's."""
+    kept = kept if isinstance(kept, dict) else {}
+    try:
+        at = datetime.strptime(str(kept.get("at")), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return True
+    return now - at >= SCAN_EVERY or kept.get("locks") != digest
+
+
+def cut_body(body: str, limit: int = BODY_LIMIT) -> str:
+    """BODY within LIMIT characters: cut at a finding's line, the rest counted, never a part kept."""
+    if len(body) <= limit:
+        return body
+    lines, kept, size = body.split("\n"), [], -1
+    rest = sum(1 for x in lines if x.startswith("- "))
+    for line in lines:
+        if size + 1 + len(line) + len(f"\nand {rest} more findings (counted)") > limit:
+            break
+        kept.append(line)
+        size += 1 + len(line)
+        rest -= line.startswith("- ")
+    return "\n".join(kept) + f"\nand {rest} more findings (counted)"
+
+
 def options(args: list[str]) -> tuple[list[str], dict[str, str]] | None:
     positional, flags = [], {}
     while args:
@@ -698,6 +801,14 @@ def main(argv: list[str] | None = None) -> int:
     words, flags = parsed if parsed else ([], {})
     if len(words) == 2 and words[0] == "findings" and set(flags) == {"--bom"}:
         code, text = findings(words[1], flags["--bom"])
+        print(text)
+        return code
+    if words == ["scan"] and "--out" in flags:
+        try:
+            root = repo_root()
+            code, text = scan(root, flags.get("--ref", "HEAD"), flags["--out"], flags.get("--bom"))
+        except CheckError as exc:
+            code, text = 1, f"FAIL {NAME}: {exc}"
         print(text)
         return code
     is_make = words == ["make"] and "--out" in flags and "--bom" not in flags

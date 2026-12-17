@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import socket
 import sys
 from datetime import UTC, datetime, timedelta
@@ -21,6 +22,7 @@ import sbom
 import session
 
 ROOT = Path(__file__).resolve().parents[2]
+GIT_DIR = str(Path(shutil.which("git") or "/usr/bin/git").parent)  # git stays; no real scanner
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 FILES = {
     "agk.toml": 'version = "1.2.0"\n',
@@ -58,7 +60,7 @@ def fake_scanner(tmp_path: Path, monkeypatch, version: str = sbom.SCANNER_VERSIO
         encoding="utf-8",
     )
     script.chmod(0o755)
-    monkeypatch.setenv("PATH", str(folder))
+    monkeypatch.setenv("PATH", f"{folder}:{GIT_DIR}")
     return folder
 
 
@@ -88,7 +90,7 @@ def test_no_scanner_or_another_version_is_not_run(repo, tmp_path, monkeypatch, c
     if version:
         fake_scanner(tmp_path, monkeypatch, version)
     else:
-        monkeypatch.setenv("PATH", str(tmp_path / "none"))
+        monkeypatch.setenv("PATH", GIT_DIR)
     out = tmp_path / "out" / "result.json"
     assert sbom.main(["scan", "--out", str(out)]) == sbom.NOT_RUN
     said = capsys.readouterr().out
@@ -101,6 +103,7 @@ def test_the_scan_writes_the_scanners_result(repo, tmp_path, monkeypatch, capsys
     fake_scanner(tmp_path, monkeypatch)
     no_socket(monkeypatch)
     out, bom = tmp_path / "out" / "result.json", tmp_path / "out" / "bom.json"
+    out.parent.mkdir()
     assert sbom.main(["scan", "--out", str(out), "--bom", str(bom)]) == 0
     assert json.loads(out.read_text(encoding="utf-8")) == RESULT
     code, body = sbom.findings(str(out), str(bom))
@@ -236,10 +239,8 @@ def test_a_failed_scan_keeps_it_due(repo, monkeypatch, capsys) -> None:
 def test_the_spec_sentence_and_the_closed_residual_stand_together() -> None:
     """REQ-061 AC6: amendment 206 item 4 is in rule 6, and the register closes ADR-0676's bullet."""
     spec = next((ROOT / "docs" / "specs").glob("0054-*.md")).read_text(encoding="utf-8")
-    assert "Where no workflow runs (`execution =\n   \"local\"`, the clean layout)" in spec or (
-        'Where no workflow runs (`execution = "local"`, the clean layout), the same pinned scanner runs weekly'
-        in " ".join(spec.split())
-    )
+    words = 'Where no workflow runs (`execution = "local"`, the clean layout), the same pinned scanner runs weekly'
+    assert words in " ".join(spec.split())
     adr = next((ROOT / "docs" / "adr").glob("0676-*.md"))
     rel = adr.relative_to(ROOT).as_posix()
     bullet = next(b for b in drift_audit.residual_bullets(adr.read_text(encoding="utf-8")) if "Q-1596-2" in b)

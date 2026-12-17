@@ -1,0 +1,1 @@
+- Supply chain: where no workflow scans dependencies (local execution, the clean layout, personal mode), the supervisor runs the pinned OSV-Scanner weekly and on each lock change and keeps the one known-weaknesses issue, or the sidecar's file in personal mode (brief #2449, SPEC-0054 rule 6, amendment 206)

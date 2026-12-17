@@ -327,6 +327,7 @@ import shlex
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+import tempfile
 import time
 import tomllib
 from collections.abc import Set as AbstractSet
@@ -4149,6 +4150,9 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
         return 0
     code, said = session.quietly(lease, root, "--take", name, False)
     if code:
+        if plan_issue(root) is None:  # brief #2449 answer 7: personal mode needs no lease
+            pass_scan(root, repo, name, state, now, leased=False)
+            keep_state(root, state)
         print(f"watchdog: {said}; nothing started")
         return 0 if code == merge_cleared.EXIT_HELD else 1
     issue = plan_issue(root)
@@ -4161,6 +4165,7 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
         plan_pass(root, state, now)
         after_merge_pass(root, repo, state)  # brief #2413: a person's merge under events or off
+        pass_scan(root, repo, name, state, now)  # brief #2449: where no workflow scans
     keep_state(root, state)
     try:
         fingerprint, starts, swept, sweep_text = pass_facts(root)
@@ -4237,6 +4242,117 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     keep_state(root, state)
     record_health(started, now)
     return 0
+
+
+# --- the local dependency scan (SPEC-0054 rule 6, amendment 206 item 4; brief #2449) ----------
+
+SCAN_TITLE = "Known weaknesses in pinned components"  # SPEC-0054 rule 8
+SCAN_LABEL = "agk-supply-chain"
+SCAN_CLEAN = "critical 0, high 0, medium 0, low 0, unknown 0"
+SIDECAR_SCAN = "supply-chain.md"  # personal mode: the body stays in the sidecar, nothing posted
+
+
+def scan_place(root) -> str | None:
+    """Where the pass scans: `personal`, `local` (`execution = "local"` or the clean layout), or
+    None where a workflow runs the scan (`hosted`, `hybrid`, `pool`: build (d)'s step)."""
+    if personal_forge(root):
+        return "personal"
+    try:
+        data = tomllib.loads((Path(root) / "agk.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    kit = data.get("kit")
+    plugin = isinstance(kit, dict) and kit.get("layout") == "plugin"
+    return "local" if data.get("execution") == "local" or plugin else None
+
+
+def run_scan(root, name: str, folder: Path) -> tuple[int, str]:
+    """`sbom.py scan` under the heavy lock (never beside a builder's proof; a held lock waits at
+    most a minute and the scan stays due), writing `result.json` and `bom.json` in FOLDER."""
+    here = Path(__file__).resolve().parent
+    argv = [sys.executable, str(here / "lock.py"), "run", "--name", "heavy", "--session", name,
+            "--timeout", "60", "--", sys.executable, str(here / "sbom.py"), "scan",
+            "--out", str(folder / "result.json"), "--bom", str(folder / "bom.json")]  # fmt: skip
+    try:
+        done = subprocess.run(  # nosec B603 - fixed argument list, no shell
+            argv, cwd=root, capture_output=True, text=True, timeout=1200
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 1, "the scanner failed"
+    lines = done.stdout.strip().splitlines()
+    if done.returncode == 0:
+        return 0, lines[-1] if lines else ""
+    said = next((x for x in reversed(lines) if x.startswith("not run: ")), None)
+    if said is None and any(x.startswith("lock heavy: not taken") for x in lines):
+        return done.returncode, "the heavy lock is held"
+    return done.returncode, said.removeprefix("not run: ") if said else "the scanner failed"
+
+
+def keep_scan_issue(repo: str, body: str, clean: bool) -> str:
+    """Rule 8 by REST: edit the lowest open issue of the label and title in place, else open one
+    for findings; with no finding none is opened, and the pass never closes one."""
+    found = session.gh(f"repos/{repo}/issues?labels={SCAN_LABEL}&state=open&per_page=100")
+    if not isinstance(found, list):
+        return "scan: the issue cannot be read; nothing posted"
+    numbers = sorted(
+        i["number"] for i in found
+        if isinstance(i, dict) and i.get("title") == SCAN_TITLE and "pull_request" not in i
+        and isinstance(i.get("number"), int)
+    )  # fmt: skip
+    if numbers:
+        args = ["--method", "PATCH", f"repos/{repo}/issues/{numbers[0]}", "-f", f"body={body}"]
+    elif clean:
+        return "scan: no known weakness; no issue opened"
+    else:
+        args = ["--method", "POST", f"repos/{repo}/issues", "-f", f"title={SCAN_TITLE}",
+                "-f", f"labels[]={SCAN_LABEL}", "-f", f"body={body}"]  # fmt: skip
+    if merge_cleared.write_once(args)[0]:
+        return "scan: the issue cannot be written"
+    return f"scan: issue {'#' + str(numbers[0]) + ' edited' if numbers else 'opened'}"
+
+
+def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bool = True) -> None:
+    """Brief #2449: one scan when due (seven days, or a lock change), only where no workflow runs
+    it; the result goes to rule 8's issue, or the sidecar in personal mode. A scan not run posts
+    nothing and stays due. Without the lease (no plan issue) only personal mode scans."""
+    import sbom  # imported here: the pass reads it only when a scan may be due
+
+    place = scan_place(root)
+    if place is None or session.paused_default(root):
+        return
+    if not leased and place != "personal":
+        if not state.get("scan_off"):
+            print("scan: not run (setting: flow.plan_issue)")
+            state["scan_off"] = True
+        return
+    try:
+        digest = sbom.lock_digest(Path(root))
+    except CheckError:
+        print("scan: not run: the lock files cannot be read")
+        return
+    if not sbom.scan_due(state.get("scan"), now, digest):
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        code, said = run_scan(root, name, Path(folder))
+        if code:
+            print(f"scan: not run: {said}")
+            return
+        code, body = sbom.findings(str(Path(folder) / "result.json"), str(Path(folder) / "bom.json"))
+    clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
+    if clean:
+        short = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True
+        ).stdout.strip()
+        body = f"no known weakness at {short}\n\n{body}"
+    body = sbom.cut_body(body)
+    if place == "personal":
+        (Path(root) / SIDECAR_SCAN).write_text(body + "\n", encoding="utf-8")
+        line = f"scan: kept in the sidecar's {SIDECAR_SCAN}"
+    else:
+        line = keep_scan_issue(repo, body, clean or code != 0)
+    if code == 0:  # an unreadable result is said, never clean, and the scan stays due
+        state["scan"] = {"at": stamp_of(now), "locks": digest}
+    print(line)
 
 
 LIGHT_LINE = re.compile(r"re-prove: #([1-9]\d*) \S+ \(changed by #[1-9]\d*\) light")
