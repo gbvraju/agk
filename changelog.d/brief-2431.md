@@ -1,0 +1,1 @@
+- Releases (kit repository only): the tag workflow makes and checks each release's evidence pack and CycloneDX bill and keeps them as one artifact `agk-evidence-<tag>` for 90 days, with their digests in the run's summary; SPEC-0052 rules 2 and 11 and SPEC-0054 rule 9 amended (amendments 314 and 315), the workflow change proposed for the owner to apply (brief #2431, ADR-1003)

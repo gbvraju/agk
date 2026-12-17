@@ -164,3 +164,60 @@ def test_agk_wsl_hands_its_watchdog_step_to_autopilot_on():
     assert "Unregister-ScheduledTask" not in step
     assert "Register-ScheduledTask -TaskName $WslTask" in today  # without [autopilot]
     assert "Test-AutopilotSet" in ps1_function("Test-WslTasks")
+
+
+# --- brief #2492 (ADR-1027, amendment 327): both sides installed, one primary ----------------
+
+LIN = "bash scripts/start-session-local.sh"
+WIN = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
+TWO = (
+    f'[autopilot]\nmode = "on"\nadapter_windows = "{WIN}"\nadapter_wsl = "{LIN}"\nprimary = "wsl"\n'
+)
+
+
+def test_both_tasks_on_is_expected_with_both_adapters_and_a_fault_otherwise(tmp_path, monkeypatch):
+    """REQ-071: brief #2492 answer 4: `wsl.py status` reads `both` as the expected state."""
+    import wsl as helper
+
+    monkeypatch.setattr(
+        helper, "facts", lambda root: ("example-org/example-repo", "main", "wsl", True)
+    )
+    two = project(tmp_path, TWO)
+    lines = helper.status(two, {"watchdog": "both", "steps": []})
+    assert "watchdog: both tasks are on: one primary, one standby ([autopilot] primary)" in lines
+    one = project(tmp_path / "b", f'[autopilot]\nadapter = "{LIN}"\n')
+    lines = helper.status(one, {"watchdog": "both", "steps": []})
+    assert "watchdog: both tasks are on; run /agk:wsl again to disable one" in lines
+
+
+def test_the_move_to_wsl_keeps_the_windows_adapter_and_names_the_primary(tmp_path):
+    """REQ-071: brief #2492 answer 4: `pr --to wsl` writes `adapter_wsl` and `primary = "wsl"`
+    and keeps the Windows adapter as `adapter_windows`; `back` sets `primary = "windows"`."""
+    import tomllib
+
+    import wsl as helper
+
+    root = project(tmp_path, f'[autopilot]\nmode = "on"\nadapter = "{WIN}"\n')
+    helper.make_pr(root, "wsl", None, "2026-12-17")
+    table = tomllib.loads((root / "agk.toml").read_text("utf-8"))["autopilot"]
+    assert (table["adapter_windows"], table["adapter_wsl"], table["primary"]) == (WIN, LIN, "wsl")
+    helper.make_pr(root, "windows", None, "2026-12-17")
+    table = tomllib.loads((root / "agk.toml").read_text("utf-8"))["autopilot"]
+    assert (table["adapter_windows"], table["adapter_wsl"], table["primary"]) == (
+        WIN,
+        LIN,
+        "windows",
+    )
+    with pytest.raises(helper.Refusal):
+        helper.make_pr(root, "windows", None, "2026-12-17")
+
+
+def test_on_in_wsl_leaves_the_windows_task_alone(tmp_path, wsl):
+    """REQ-071: brief #2492 answer 4: `agk autopilot on` from WSL installs its own task and never
+    disables or deletes the Windows task `agk-autopilot`."""
+    import autopilot
+
+    root = project(tmp_path, TWO + "interval_minutes = 7\n")
+    assert autopilot.main(["on", "--root", str(root)], now=NOW) == 0
+    named = [c[c.index("/TN") + 1] for c in wsl.calls + wsl.shown if "/TN" in c]
+    assert named and set(named) == {autopilot.WSL_TASK}

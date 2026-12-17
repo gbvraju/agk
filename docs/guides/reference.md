@@ -230,6 +230,12 @@ Checks one release's evidence pack: a folder named by its tag with exactly `test
 check or scan is a `warn pack:` line and passes. A tag that is not a release, or a repository with no release test, is one
 `refused:` line. No governance step runs it. See `docs/specs/0052-every-release-carries-one-evidence-pack-named-by-its-tag.md`.
 
+In this repository the tag workflow `agk-tag.yml`, on each pushed tag that passes `check_tag.py`, runs
+`release_pack.py make --tag <tag> --out <out>` and `check`, then `sbom.py make --ref <tag> --out <out>/bom.cdx.json` and
+`check`, keeps the folder as one workflow artifact `agk-evidence-<tag>` for 90 days and writes the SHA-256 of `pack.json`
+and of the bill in the run's summary; it attaches nothing to a release and commits nothing. Under `execution = "local"`
+no workflow runs, so a person runs the same two `make` commands with an `<out>` outside the repository. See ADR-1003.
+
 ## Doctor
 
     python3 scripts/agk/doctor.py [--kit-root PATH] [--repo OWNER/REPO] [--json] [ROOT]
@@ -494,7 +500,10 @@ where a figure cannot be read.
 or the Windows task `agk-autopilot`, every `[autopilot] interval_minutes`) and runs the machine checks, each `ok:` or
 `warn:` naming its setting, changing no power setting; `off` removes the entry. Both print, never write, the protected
 `agk.toml` change of `[autopilot] mode`. `budget off [--today]` relaxes `daily_budget`, `budget on` ends that, and
-`retry N` lifts a hold, each kept in `<git dir>/agk/autopilot.json`; `status` starts with the mode and the budget line.
+`retry N` lifts a hold, each kept in `<git dir>/agk/autopilot.json`; `status` starts with the mode and the budget line,
+then, on a laptop with WSL whose `[autopilot] primary` is set, one `supervisor:` line for both sides (brief #2492,
+ADR-1027): with `adapter_windows`, `adapter_wsl` and `primary`, each side's `watchdog --pass` writes its heartbeat to
+the shared folder and a standby starts nothing while the primary passed within three intervals.
 
     python3 scripts/agk/autopilot.py jobs [--claim] | next [--brief N] [--root DIR]
 
