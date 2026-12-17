@@ -112,6 +112,20 @@ kind = "none"
 reason = "a job if: that reads AGK_ACTIONS; a skipped job posts no line or comment to count, and nothing changes until the owner sets the variable"
 
 [[signal]]
+id = "conductor-restart-line"
+feature = "ADR-1024"
+since = "2026-12-13"
+kind = "none"
+reason = "the restart line is printed by lease --show for a launcher, the steward and a person; nothing is posted to count"
+
+[[signal]]
+id = "conductor-lens-commands"
+feature = "ADR-1032"
+since = "2026-12-16"
+kind = "none"
+reason = "a guard allowance; the lens lines it unblocks are ADR-0749's and ADR-0747's, so it posts no line of its own"
+
+[[signal]]
 id = "scorecard-weekly"
 feature = "ADR-1002"
 since = "2026-12-16"
