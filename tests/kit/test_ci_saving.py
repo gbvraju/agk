@@ -618,8 +618,10 @@ def test_a_merge_queue_run_keeps_its_own_group_and_is_never_cancelled():
 
 def test_the_draft_skip_of_proof_is_unchanged():
     """REQ-039: brief #1809 answer 2 (a draft still starts no proof job, brief #369)."""
-    (condition,) = job_conditions(workflow("proof.yml"))
-    assert condition == (
+    from test_actions_gates import today
+
+    # the condition after the `AGK_ACTIONS` gate (brief #2411, ADR-0994)
+    assert today("proof.yml", "proof") == (
         "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}"
     )
 
