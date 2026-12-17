@@ -12,6 +12,9 @@ the spend and the clock are test doubles; data is invented (`example.com`, `cb-e
 
 from __future__ import annotations
 
+import json
+import os
+import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import UTC, datetime, timedelta
@@ -254,6 +257,7 @@ def test_on_installs_one_entry_and_edits_no_tracked_file(tmp_path, machine, caps
 
     monkeypatch.setattr(autopilot, "PLATFORM", "linux")
     root = project(tmp_path, ADAPTER)
+    (root / ".gitignore").write_text(".claude/settings.local.json\n", encoding="utf-8")  # #2525
     machine.crontab = "0 1 * * * echo kept-example\n"
     before = tracked_changes(root)
     assert autopilot.main(["on", "--root", str(root)], now=NOW) == 0
@@ -489,3 +493,223 @@ def test_the_old_flow_settings_on_a_side_name_the_table_that_runs_both(tmp_path,
     ]
     monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
     assert autopilot.supervisor_lines(root, NOW) == []  # Linux and macOS: unchanged
+
+
+# --- brief #2525: an unattended conductor never stops for a permission prompt -----------------
+
+LOCAL = ".claude/settings.local.json"
+PERSON = {"permissions": {"allow": ["Bash(echo example:*)"], "deny": ["Read(x)"]}, "model": "m"}
+
+
+def local_file(root: Path, text: str | None = None) -> Path:
+    path = root / LOCAL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_req071_the_scratch_rules_name_this_machines_temp_folder_in_the_absolute_form(
+    tmp_path, monkeypatch
+):
+    """REQ-071: brief #2525 answer 2 and Q-2525-1 (realpath of the temp folder, `//` absolute)."""
+    import tempfile
+
+    import common
+
+    spaced = tmp_path / "Temp Folder"
+    spaced.mkdir()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(spaced))
+    real = Path(os.path.realpath(spaced)).as_posix()
+    assert common.scratch_rules() == [f"Edit(/{real}/agk-*/**)", f"Write(/{real}/agk-*/**)"]
+    assert common.claude_path("C:\\Users\\example\\AppData\\Local\\Temp") == (
+        "//c/Users/example/AppData/Local/Temp"
+    )
+
+
+def test_req071_the_merge_adds_once_and_keeps_every_rule_and_key_of_the_person(tmp_path):
+    """REQ-071: brief #2525 answer 2 (add only what is missing, keep the rest, trailing newline)."""
+    import common
+
+    path = local_file(tmp_path, json.dumps(PERSON))
+    assert common.merge_scratch_rules(tmp_path) == "local rules: added 2 (scratch folder)"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["model"] == "m" and data["permissions"]["deny"] == ["Read(x)"]
+    assert data["permissions"]["allow"] == ["Bash(echo example:*)", *common.scratch_rules()]
+    assert path.read_text(encoding="utf-8").endswith("}\n")
+    assert common.merge_scratch_rules(tmp_path) == "local rules: present"
+    assert json.loads(path.read_text(encoding="utf-8")) == data
+
+
+@pytest.mark.parametrize("text", [None, "", "\n", '{"model": "m"}', "\ufeff{}"])
+def test_req071_an_absent_empty_bare_or_bom_file_gets_the_rules(tmp_path, text):
+    """REQ-071: brief #2525 answer 7 (absent, empty, no `permissions` key, a BOM)."""
+    import common
+
+    path = local_file(tmp_path, text)
+    assert common.merge_scratch_rules(tmp_path) == "local rules: added 2 (scratch folder)"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["permissions"]["allow"] == common.scratch_rules()
+
+
+@pytest.mark.parametrize(
+    "text, where",
+    [
+        ('{"permissions": {}}x', "line 1 column 20"),
+        ('{\n  "permissions": {"allow": [\n', "line 3 column 1"),
+    ],
+)
+def test_req071_a_file_that_does_not_load_is_named_and_left_alone(tmp_path, text, where):
+    """REQ-071: brief #2525 answer 3 and Q-2525-2 (line and column, never a value, no repair)."""
+    import common
+
+    path = local_file(tmp_path, text)
+    line = common.merge_scratch_rules(tmp_path)
+    assert line == (
+        f"warn: {LOCAL} does not load: {where} (setting: {LOCAL})"
+    )
+    assert path.read_text(encoding="utf-8") == text
+    assert common.settings_problems(tmp_path) == [line]
+
+
+def test_req071_a_link_a_folder_bad_bytes_or_an_allow_not_a_list_is_never_written(tmp_path):
+    """REQ-071: brief #2525 answers 5 and 7 (named by the setting, never its value)."""
+    import common
+
+    cases = {}
+    link = local_file(tmp_path / "link")
+    (tmp_path / "target.json").write_text("{}", encoding="utf-8")
+    link.symlink_to(tmp_path / "target.json")
+    cases["link"] = None
+    local_file(tmp_path / "folder").mkdir()
+    cases["folder"] = None
+    local_file(tmp_path / "bytes").write_bytes(b'{"x": "\xff"}')
+    cases["bytes"] = b'{"x": "\xff"}'
+    local_file(tmp_path / "notlist", '{"permissions": {"allow": "Read"}}')
+    cases["notlist"] = b'{"permissions": {"allow": "Read"}}'
+    for name, before in cases.items():
+        line = common.merge_scratch_rules(tmp_path / name)
+        assert line.startswith(f"warn: {LOCAL} ") and line.endswith(f"(setting: {LOCAL})"), line
+        if before is not None:
+            assert (tmp_path / name / LOCAL).read_bytes() == before
+    assert (tmp_path / "target.json").read_text(encoding="utf-8") == "{}"
+
+
+def test_req071_the_plugin_rules_written_first_are_kept(tmp_path):
+    """REQ-071: brief #2525 answer 5 (`[kit] layout = "plugin"`: local_rules, then the merge)."""
+    import common
+
+    kit = Path(__file__).resolve().parents[2]
+    path = local_file(tmp_path)
+    path.write_bytes(common.local_rules(kit))
+    before = json.loads(path.read_text(encoding="utf-8"))["permissions"]
+    assert common.merge_scratch_rules(tmp_path) == "local rules: added 2 (scratch folder)"
+    after = json.loads(path.read_text(encoding="utf-8"))["permissions"]
+    assert after["allow"] == [*before["allow"], *common.scratch_rules()]
+    assert {k: v for k, v in after.items() if k != "allow"} == {
+        k: v for k, v in before.items() if k != "allow"
+    }
+
+
+def test_req071_the_machine_checks_name_a_settings_file_that_does_not_load(
+    tmp_path, machine, monkeypatch
+):
+    """REQ-071: brief #2525 answer 3 (both settings files are read; a good one is ok)."""
+    import autopilot
+
+    monkeypatch.setattr(autopilot, "PLATFORM", "linux")
+    root = project(tmp_path, ADAPTER)
+    assert "ok: the settings files load" in autopilot.machine_checks(root)
+    local_file(root, "{}\n,")
+    (root / ".claude" / "settings.json").write_text("[", encoding="utf-8")
+    warns = [x for x in autopilot.machine_checks(root) if x.startswith("warn:")]
+    assert warns == [
+        "warn: .claude/settings.json does not load: line 1 column 2 "
+        "(setting: .claude/settings.json)",
+        f"warn: {LOCAL} does not load: line 2 column 1 (setting: {LOCAL})",
+    ]
+
+
+def test_req071_autopilot_on_merges_the_rules_before_the_checks(tmp_path, machine, capsys, monkeypatch):
+    """REQ-071: brief #2525 answer 2 (`autopilot.py on`)."""
+    import autopilot
+
+    monkeypatch.setattr(autopilot, "PLATFORM", "linux")
+    root = project(tmp_path, ADAPTER)
+    assert autopilot.main(["on", "--root", str(root)], now=NOW) == 0
+    assert "local rules: added 2 (scratch folder)" in capsys.readouterr().out
+    assert autopilot.main(["on", "--root", str(root)], now=NOW) == 0
+    assert "local rules: present" in capsys.readouterr().out
+
+
+def stub_adapter(tmp_path: Path) -> str:
+    """An adapter that keeps the settings file it found in the checkout, as the Windows one copies it."""
+    script = tmp_path / "adapter.py"
+    script.write_text(
+        "import pathlib, sys\nsys.stdin.read()\n"
+        f"seen = pathlib.Path({str(LOCAL)!r})\n"
+        f"pathlib.Path({str(tmp_path / 'seen.txt')!r}).write_text("
+        "seen.read_text() if seen.is_file() else 'none')\n",
+        encoding="utf-8",
+    )
+    return f"{sys.executable} {script}"
+
+
+@pytest.mark.parametrize(
+    "toml",
+    ['execution = "hosted"\n', 'execution = "local"\n', '[personal]\nforge = "files"\n'],
+)
+def test_req071_a_role_start_merges_the_rules_before_the_adapter_runs(
+    tmp_path, monkeypatch, capsys, toml
+):
+    """REQ-071: brief #2525 answers 2 and 5 (each execution mode and a personal sidecar get the
+    merged file before any adapter starts; the line goes to stderr, the start line stays)."""
+    import common
+    import launch
+
+    root = project(tmp_path / "checkout", toml)
+    monkeypatch.chdir(root)
+    args = ["role", "--role", "steward", "--session", "steward-1"]
+    assert launch.main([*args, "--adapter", stub_adapter(tmp_path)]) == 0
+    seen = json.loads((tmp_path / "seen.txt").read_text(encoding="utf-8"))
+    assert seen["permissions"]["allow"] == common.scratch_rules()
+    out, err = capsys.readouterr()
+    assert out.strip() == "started steward steward-1"
+    assert "local rules: added 2 (scratch folder)" in err
+
+
+def test_req071_a_paused_kit_starts_nothing_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    """REQ-071: brief #2525 answer 5 (`paused = true`: the supervisor starts no role)."""
+    import conductor
+
+    root = project(tmp_path, 'paused = true\n' + ADAPTER)
+    assert conductor.watchdog(root, "conductor-next") == 0
+    assert "agk paused" in capsys.readouterr().out
+    assert not (root / LOCAL).exists()
+
+
+def claude_rule_matches(rule: str, command: str) -> bool:
+    """Claude Code's `Bash(...)` rule: `*` any text, a trailing `:*` a prefix (verify)."""
+    if not (rule.startswith("Bash(") and rule.endswith(")")):
+        return False
+    body = rule[5:-1]
+    if body.endswith(":*"):
+        return command.startswith(body[:-2])
+    return re.fullmatch(".*".join(re.escape(x) for x in body.split("*")), command) is not None
+
+
+def test_req071_each_first_command_of_the_conductor_matches_an_allow_rule():
+    """REQ-071: brief #2525 answer 8 (the class stays closed: the lease take and the pause check
+    of `.claude/agents/conductor.md` each match a rule of `.claude/settings.json`)."""
+    kit = Path(__file__).resolve().parents[2]
+    role = (kit / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
+    allow = json.loads((kit / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    allow = allow["permissions"]["allow"]
+    named = [
+        re.search(r"`(python3 scripts/agk/conductor\.py lease --take <name>)`", role),
+        re.search(r"`(gh api -H \"Accept: application/vnd\.github\.raw\" [^`]+agk\.toml)`", role),
+    ]
+    assert all(named), "the role file no longer names its first commands"
+    for found in named:
+        command = found.group(1).replace("{owner}/{repo}", "o/r").replace("<name>", "c-1")
+        assert any(claude_rule_matches(r, command) for r in allow), command
