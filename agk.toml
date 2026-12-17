@@ -88,7 +88,6 @@ builder_start = "start"
 # re-plan starts each planned builder through this adapter, one Windows Terminal tab and worktree per session. The adapter
 # is this repository's own script (the kit installs no launcher) and needs PowerShell 7 (winget install Microsoft.PowerShell).
 auto_start = true
-launch_adapter = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
 # A slot counts alive in `Builder pool down` when its lease marker was taken, renewed or released within these minutes (brief #960,
 # ADR-0412): one hourly run plus margin.
 slot_seen_minutes = 90
@@ -1965,3 +1964,9 @@ input = 2
 output = 10
 cache_write = 2.50
 cache_read = 0.10
+
+[autopilot]
+adapter = "bash scripts/start-session-local.sh"
+adapter_windows = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
+adapter_wsl = "bash scripts/start-session-local.sh"
+primary = "wsl"
