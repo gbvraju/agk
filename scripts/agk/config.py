@@ -69,7 +69,9 @@ table, when today's `auto_start`, `launch_adapter` and `[capacity]` decide for o
 `interval_minutes` (5), `daily_budget` (absent or `"off"`: no limit; else whole tokens above 0) and
 `show_jobs`, with `legacy`, the names of those old settings still set, and `adapter` (brief #1480,
 ADR-0628: the launch adapter in `[flow] launch_adapter`'s form, None when unset or ""). An unknown
-key or another value is refused naming `setting: autopilot.<key>`, never the value.
+key or another value is refused naming `setting: autopilot.<key>`, never the value. Brief #2492
+(ADR-1027): `adapter_windows` and `adapter_wsl`, one adapter per side of a laptop with WSL, and
+`primary` (`wsl` or `windows`), the side that works while the other stands by.
 
 `project_lint_paths(root)` reads the top-level `project_lint_paths` (SPEC-0072 rule 6, brief #1589,
 ADR-0669): the globs of the product code the standards pack reads, None when unset (the pack then
@@ -1318,7 +1320,11 @@ def parts_settings(root: Path) -> dict:
 
 AUTOPILOT_MODES = ("off", "assist", "on")
 AUTOPILOT_INTERVAL = 5  # minutes between quiet passes (rule 2)
-AUTOPILOT_KEYS = ("mode", "interval_minutes", "daily_budget", "show_jobs", "adapter")
+AUTOPILOT_KEYS = (
+    "mode", "interval_minutes", "daily_budget", "show_jobs", "adapter",
+    "adapter_windows", "adapter_wsl", "primary",
+)  # fmt: skip
+AUTOPILOT_SIDES = ("windows", "wsl")  # the two sides of one laptop (brief #2492, amendment 327)
 
 
 class AutopilotSettingError(CheckError):
@@ -1349,6 +1355,7 @@ def autopilot_settings(root: Path) -> dict:
     legacy = legacy_autopilot(source)
     found: dict = {"mode": None, "interval_minutes": AUTOPILOT_INTERVAL, "daily_budget": None}
     found |= {"show_jobs": False, "legacy": legacy, "adapter": None}
+    found |= {"adapter_windows": None, "adapter_wsl": None, "primary": None}
     if "autopilot" not in source:
         return found
     table = source["autopilot"]
@@ -1383,6 +1390,31 @@ def autopilot_settings(root: Path) -> dict:
             "(setting: autopilot.adapter)"
         )
     found["adapter"] = adapter or None
+    return found | sides_of(table, found["adapter"])
+
+
+def sides_of(table: dict, adapter: str | None) -> dict:
+    """Brief #2492 (ADR-1027): `adapter_windows` and `adapter_wsl` (None when unset; a command
+    otherwise, never a `.ps1` on the WSL side) and `primary` (None, `wsl` or `windows`; required
+    once both side adapters are set, and naming a side that has an adapter)."""
+    found: dict = {}
+    for side in AUTOPILOT_SIDES:
+        key = f"adapter_{side}"
+        value = table.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise _refuse_autopilot(key)
+        if side == "wsl" and isinstance(value, str) and ".ps1" in value.lower():
+            raise _refuse_autopilot(key)
+        found[key] = value
+    primary = table.get("primary")
+    both = all(found[f"adapter_{side}"] for side in AUTOPILOT_SIDES)
+    if primary is None and both:
+        raise _refuse_autopilot("primary")
+    if primary is not None and (
+        primary not in AUTOPILOT_SIDES or not (found[f"adapter_{primary}"] or adapter)
+    ):
+        raise _refuse_autopilot("primary")
+    found["primary"] = primary
     return found
 
 

@@ -138,3 +138,10 @@ feature = "ADR-1002"
 since = "2026-12-16"
 kind = "none"
 reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"
+
+[[signal]]
+id = "laptop-standby"
+feature = "ADR-1027"
+since = "2026-12-17"
+kind = "none"
+reason = "a local supervisor's takeover line on the owner's laptop; nothing is posted to GitHub to count"
