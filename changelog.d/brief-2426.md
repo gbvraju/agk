@@ -1,0 +1,1 @@
+- Acceptance: an accepted record unchanged at the merge base needs no new yes, so it stays green after its merge; `check_acceptance.py` reads the comments from `AGK_PR_COMMENTS` and takes `--queue`, `prepush.py` takes `--pr-comments FILE`, and the proposed governance step passes the comments by event (brief #2426, ADR-1004)
