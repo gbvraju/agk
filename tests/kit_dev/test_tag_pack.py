@@ -148,6 +148,7 @@ def test_ac1_the_header_names_the_upload_and_its_retention():
     text = workflow()
     assert "uploads nothing" not in text
     assert "agk-evidence-<tag>" in text and "90 days" in text
+    assert "retention" in text.split("\njobs:", 1)[0]  # brief #283: a keep past 7 days says why
 
 
 def test_ac1_the_proposal_is_the_whole_installed_file_changed():

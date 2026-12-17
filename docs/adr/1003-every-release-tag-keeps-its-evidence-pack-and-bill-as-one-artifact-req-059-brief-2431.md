@@ -45,6 +45,9 @@ that yes on the gap plan and approved amendments 314 and 315 (2026-12-10). A wor
    the steps' commands on a fixture tag with saved responses. The map file `tests/kit/testing-map/brief-2431.toml`
    adds it to `release_pack.py` and `sbom.py` (`[testing] map_dir`, ADR-1012), and `config/signals.toml` gives the
    decision the row `releases-with-pack` (ADR-1018).
+   `tests/kit/test_scorecard.py`'s rule that no workflow names `release_pack` now excepts `agk-tag.yml` alone, the
+   change of SPEC-0052 rule 11 by amendment 314; no gate, prepush step or other workflow may run it. The workflow's
+   header says why its artifact keeps 90 days rather than 7 (brief #283's retention default).
 
 ## Consequences
 

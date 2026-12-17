@@ -321,7 +321,10 @@ def test_ac1_no_check_gate_or_prepush_step_runs_the_scorecard():
     for path in named:
         text = path.read_text(encoding="utf-8")
         assert "scorecard.py" not in text, path.name
-        assert "release_pack" not in text, path.name
+        # The tag workflow makes the pack on a release tag (SPEC-0052 rule 11, amendment 314, ADR-1003);
+        # no gate, prepush step or other workflow runs it.
+        if path.name != "agk-tag.yml":
+            assert "release_pack" not in text, path.name
 
 
 # --- the [scorecard] setting (rule 3) ----------------------------------------------------------
