@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-17
-- Deciders: maintainers (the owner's direction in the steward chat, 2026-12-12; amendment 327 on brief #2492)
+- Deciders: maintainers (the owner's direction in the steward chat, 2026-12-12; amendment 327 approved on #2542, 2026-12-17)
 - Related: ADR-0587, ADR-0592, ADR-0606, ADR-0628, brief #2492, SPEC-0064, amendment 327, plan #661
 - Requirements: REQ-071
 

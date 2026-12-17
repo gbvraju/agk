@@ -3,7 +3,8 @@
 Date: 2026-12-17 (from `date -u`). Approved specs change only through a proposal like this one (principle 6). Applied by
 ADR-1027 (brief #2492), which stays `Proposed` for the maintainers' decision. The path:
 `docs/specs/0064-an-autopilot-supervisor-per-machine-runs-every-ai-session-as-a-short-job.md`. Brief #2492 reserved the
-number 327; it needs the owner's `Approve:`. The pull request applies the item to the spec word for word.
+number 327, and the owner approved it on the pull request ("Maintainer answer: amendment 327 approved", #2542,
+2026-12-17T10:42Z). The pull request applies the item to the spec word for word.
 
 The sentence (brief #2492): "On a Windows laptop with WSL 2 the autopilot runs a supervisor on each side, one primary
 and one standby with its own adapter; the standby takes over when the primary goes quiet, and one conductor runs across
