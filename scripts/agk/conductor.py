@@ -3601,18 +3601,32 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         print(f"watchdog: nothing started: {LEASE_OFF}")
         return 1
     repo = session.repo_name(root)
+    try:  # brief #2492 answer 1: each side of a laptop with WSL starts jobs with its own adapter
+        own, setting = launch.side_adapter(Path(root))
+    except CheckError as exc:
+        print(f"watchdog: nothing started: {exc}")
+        return 1
+    if setting is not None and own is None:
+        print(f"watchdog: nothing started: this side has no adapter (setting: {setting})")
+        return 1
+    adapter = own or here[1]
     if not scripted:
-        code = watchdog_once(root, name, repo, here[1], issue)
+        code = watchdog_once(root, name, repo, adapter, issue)
         if not only:  # brief #1355 (ADR-0568): the builders after the conductor
-            builder_pass(root, repo, here[1])
+            builder_pass(root, repo, adapter)
         return code
     with autopilot_lock(root) as mine:  # brief #1387: two passes of a machine never overlap
         if not mine:
             print(f"watchdog: another pass holds the lock {AUTOPILOT_LOCK}; nothing started")
             return 0
-        code = watchdog_pass(root, name, repo, here[1])
+        works, said = launch.side_pass(Path(root), repo)  # brief #2492 answer 2
+        if said:
+            print(f"watchdog: {said}")
+        if not works:
+            return 0
+        code = watchdog_pass(root, name, repo, adapter)
         if not only:
-            builder_pass(root, repo, here[1])
+            builder_pass(root, repo, adapter)
         return code
 
 
@@ -5039,6 +5053,7 @@ def builder_pass(root, repo: str, adapter: str) -> None:
 
 JOB_RECORD = {"AGK_JOB_KIND": "conductor", "AGK_ITEM": "", "AGK_HEAD": ""}  # the record's kind
 ONE_CONDUCTOR = "watchdog: conductor {name} is running on this machine; nothing started"
+ONE_CONDUCTOR_THERE = "watchdog: conductor {name} is running on the {side} side; nothing started"
 
 
 def memory_floor(root) -> bool:
@@ -5057,6 +5072,11 @@ def conductor_gate(root, now=None) -> bool:
     now = now or datetime.now(UTC)
     if not memory_floor(root):
         print(f"watchdog: conductor not started: free memory below {launch.MEMORY_SETTING}")
+        return False
+    elsewhere = launch.other_side_jobs(Path(root), now=now)
+    there = [(sd, j) for sd, j in elsewhere if j.get("kind") == "conductor"]
+    if there:  # brief #2492 answer 3: one conductor across both sides of a laptop
+        print(ONE_CONDUCTOR_THERE.format(name=there[0][1]["session"], side=there[0][0]))
         return False
     alive = launch.live_conductors(root)
     if not alive:

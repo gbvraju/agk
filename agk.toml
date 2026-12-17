@@ -895,6 +895,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/launch.py"
 tests = [
+  "tests/kit/test_autopilot_settings.py", "tests/kit/test_autopilot_wsl.py",
   "tests/kit/test_conductor_lease_session.py",
   "tests/kit/test_role_commands.py", "tests/kit/test_plan_build_line.py",
   "tests/kit/test_injection_set.py",
@@ -1865,7 +1866,7 @@ tests = [
 ]
 [[testing.map]]
 code = "scripts/agk/wsl.py"
-tests = ["tests/kit/test_wsl_setup.py", "tests/kit/test_wsl_docker.py", "tests/kit/test_wsl_gitleaks.py", "tests/kit/test_setup_read.py",
+tests = ["tests/kit/test_autopilot_wsl.py", "tests/kit/test_wsl_setup.py", "tests/kit/test_wsl_docker.py", "tests/kit/test_wsl_gitleaks.py", "tests/kit/test_setup_read.py",
   "tests/kit/test_setup_settings.py"]
 [[testing.map]]
 code = "scripts/agk/setup.py"

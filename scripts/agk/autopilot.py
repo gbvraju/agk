@@ -35,7 +35,8 @@ a reached `daily_budget` (tokens of the UTC day, as `metrics.py --cost --day`; `
 cannot be read, which stops new build and fix jobs too) stops new build and fix jobs, never review,
 steward or conductor jobs. `budget off [--today]` relaxes it and `budget on` ends that, and `retry
 N` lifts a hold of rule 9, each kept in `<git dir>/agk/autopilot.json`, never a tracked file.
-`status` begins with the mode and the budget line.
+`status` begins with the mode and the budget line, then, on a laptop with WSL whose `[autopilot]
+primary` is set, one `supervisor:` line for both sides (brief #2492, ADR-1027).
 
 Brief #1386, SPEC-0064 build (a), rules 3, 5 and 10 (ADR-0584); `agk status` is its short form.
 `status` reads the job records (`<parent of the checkout>/agk-<session>/.agk-session-pid`, with the
@@ -583,7 +584,52 @@ def mode_lines(root: Path, now: datetime) -> list[str]:
         head = f"autopilot: mode off; nothing starts by itself; run: {RUN_LINE}"
     else:
         head = f"autopilot: mode {mode}"
-    return [head, budget_line(root, now)]
+    return [head, budget_line(root, now), *supervisor_lines(root, now)]
+
+
+# --- two sides of one laptop (brief #2492 answer 5, ADR-1027) -----------------------------------
+
+
+def supervisor_line(primary: str, beats: dict | None, interval: int, now: datetime) -> str:
+    """`supervisor: wsl primary live (2 min); windows standby` (or `takeover`), from the saved
+    heartbeats; a side with no heartbeat may have no task or a disabled one."""
+    if beats is None:
+        return "supervisor: the heartbeat folder cannot be read (setting: autopilot.primary)"
+    wait = timedelta(minutes=launch.SIDE_WAIT * interval)
+    standby = launch.OTHER_SIDE[primary]
+    last = launch.utc_of((beats.get(primary) or {}).get("utc"))
+    if last is None:
+        head = f"{primary} primary: no pass read (its task may be missing or disabled)"
+    else:
+        quiet = now - last.replace(tzinfo=UTC)
+        gone = max(0, int(quiet.total_seconds() // 60))
+        head = f"{primary} primary {'live' if quiet < wait else 'silent'} ({gone} min)"
+    theirs = beats.get(standby) or {}
+    if not theirs.get("utc"):
+        tail = f"{standby} standby: no pass read (its task may be missing or disabled)"
+    else:
+        tail = f"{standby} {'takeover' if theirs.get('state') == 'takeover' else 'standby'}"
+    return f"supervisor: {head}; {tail}"
+
+
+def supervisor_lines(root: Path, now: datetime) -> list[str]:
+    """The `supervisor:` line of `agk status`: one per laptop with two sides; with today's single
+    supervisor on a side of such a laptop, the table that runs both."""
+    settings = config.autopilot_settings(root)
+    side = launch.supervisor_side()
+    if settings["primary"] is None:
+        if side is not None and settings["mode"] is None:
+            return [
+                "supervisor: one side; run both with [autopilot] adapter_windows, adapter_wsl "
+                "and primary (setting: autopilot.primary)"
+            ]
+        return []
+    folder = launch.shared_folder(side) if side else None
+    repo = launch.origin_repo(root)
+    beats = None
+    if folder is not None and repo is not None:
+        beats = launch.read_json(folder / f"supervisor-{launch.slug_of(repo)}.json")
+    return [supervisor_line(settings["primary"], beats, settings["interval_minutes"], now)]
 
 
 # --- every mode runs the same jobs (brief #1391, SPEC-0064 build (f), rule 13, ADR-0589) ----------

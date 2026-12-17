@@ -14,8 +14,10 @@
 Run from the plugin root, never installed into a project. FILE is the `-Json` table of
 `wsl_setup.ps1`. `plan` prints five lines or fewer and `status` one line per part; both read the
 default branch's `agk.toml` with one GET through `gh`. `pr` sets `adapter` in the `[autopilot]`
-table of the project's `agk.toml`, removes a `[flow] launch_adapter` line (brief #2215), writes
-the project's own ADR (Proposed) and prints the pull request body; it commits nothing. `open`
+table of the project's `agk.toml`, removes a `[flow] launch_adapter` line (brief #2215); `--to wsl`
+also keeps the Windows adapter as `adapter_windows`, sets `adapter_wsl` and `primary = "wsl"`, and
+`--to windows` on such a table sets `primary = "windows"`, disabling nothing (brief #2492); it
+writes the project's own ADR (Proposed) and prints the pull request body; it commits nothing. `open`
 posts the one draft pull request by REST and never merges. `engine` (brief #1379, ADR-0579)
 reads the project's files and the engines of this machine (`version` and `volume ls` only) and
 prints the container engine it recommends, with its reason.
@@ -94,6 +96,7 @@ WATCHDOGS = {
     "both": "both tasks are on; run /agk:wsl again to disable one",
     "none": "none",
 }
+BOTH_EXPECTED = "both tasks are on: one primary, one standby ([autopilot] primary)"  # brief #2492
 ORIGIN = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 ADR_FILE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]*\.md$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -166,6 +169,18 @@ def adapter_value(config: dict | None) -> str | None:
     else:
         value = flow(config).get("launch_adapter")
     return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def side_table(config: dict | None) -> dict:
+    table = (config or {}).get("autopilot")
+    return table if isinstance(table, dict) else {}
+
+
+def two_sided(config: dict | None) -> bool:
+    """Brief #2492: both side adapters set, so both supervisor tasks on is the expected state."""
+    table = side_table(config)
+    return all(isinstance(table.get(k), str) and table[k].strip()
+               for k in ("adapter_windows", "adapter_wsl"))  # fmt: skip
 
 
 def adapter_kind(config: dict | None) -> str:
@@ -289,8 +304,10 @@ def status(root: Path, state: dict | None) -> list[str]:
     if state is None:
         lines += [f"{part}: not read" for part in ("watchdog", "engine", "playwright", "doctor")]
         return lines
+    tasks = str(state.get("watchdog"))
+    both = tasks == "both" and two_sided(read_toml(local_toml(root)))
     lines += [
-        f"watchdog: {WATCHDOGS.get(str(state.get('watchdog')), 'not read')}",
+        f"watchdog: {BOTH_EXPECTED if both else WATCHDOGS.get(tasks, 'not read')}",
         engine_line(state, found),
         f"playwright: {word(found, 'playwright')}, libraries {word(found, 'playwright_libs')}",
         f"doctor: {state.get('doctor') or 'not read'}",
@@ -490,14 +507,19 @@ def set_adapter(text: str, value: str) -> str:
     if old is not None:
         gone = re.compile(r"\s*launch_adapter\s*=")
         lines = [ln for i, ln in enumerate(lines) if not (old[0] < i < old[1] and gone.match(ln))]
-    text = "".join(lines)
-    line = f'adapter = "{value}"\n'
+    return set_key("".join(lines), "adapter", value)
+
+
+def set_key(text: str, key: str, value: str) -> str:
+    """The text with KEY of the `[autopilot]` table set to the string VALUE; the rest unchanged."""
+    lines = text.splitlines(keepends=True)
+    line = f'{key} = "{value}"\n'
     bounds = table_bounds(lines, "autopilot")
     if bounds is None:
         return text + ("" if text.endswith("\n") or not text else "\n") + "\n[autopilot]\n" + line
     start, end = bounds
     for i in range(start + 1, end):
-        if re.match(r"\s*adapter\s*=", lines[i]):
+        if re.match(rf"\s*{key}\s*=", lines[i]):
             lines[i] = line
             return "".join(lines)
     last = max((i for i in range(start, end) if lines[i].strip()), default=start)
@@ -572,12 +594,21 @@ def body_path(root: Path) -> Path:
 def make_pr(root: Path, to: str, brief: str | None, today: str) -> list[str]:
     """Brief #1376 answer 3: the adapter change, the project's ADR and the body; no commit."""
     text = local_toml(root)
-    if adapter_kind(read_toml(text)) == to:
+    config = read_toml(text)
+    two = two_sided(config)
+    if adapter_kind(config) == to and (not two or side_table(config).get("primary") == to):
         raise Refusal(f"the adapter is already the {NAMES[to]} adapter; nothing written {SETTING}")
     slug = "the-workforce-runs-in-wsl-2" if to == "wsl" else "the-workforce-runs-on-windows-again"
     number, adr = next_adr(root, slug)
     adr.parent.mkdir(parents=True, exist_ok=True)
-    (root / "agk.toml").write_text(set_adapter(text, ADAPTERS[to]), encoding="utf-8")
+    changed = set_adapter(text, ADAPTERS[to])
+    if to == "wsl" or two:  # brief #2492 answer 4: both sides kept, the primary named
+        current = adapter_value(config) if adapter_kind(config) != "wsl" else None
+        kept = side_table(config).get("adapter_windows") or current or ADAPTERS["windows"]
+        changed = set_key(changed, "adapter_windows", kept)
+        changed = set_key(changed, "adapter_wsl", ADAPTERS["wsl"])
+        changed = set_key(changed, "primary", to)
+    (root / "agk.toml").write_text(changed, encoding="utf-8")
     adr.write_text(adr_text(number, to, today), encoding="utf-8")
     where = "into WSL 2" if to == "wsl" else "back to Windows"
     lines = [f"Brief: {brief}"] if brief and brief.startswith("#") else []
