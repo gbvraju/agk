@@ -509,7 +509,7 @@ def side_pass(root: Path, repo: str, now: datetime | None = None) -> tuple[bool,
     works, line, state = side_turn(
         primary, side, beats, settings["interval_minutes"], now, len(jobs)
     )
-    if path is None or beats is None:
+    if folder is None or path is None or beats is None:
         if side == primary:  # the folder unread: the primary still works, and says why
             line = "supervisor: the heartbeat folder cannot be written; working as primary"
         return works, line
@@ -551,7 +551,8 @@ def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = 
     wait = timedelta(minutes=SIDE_WAIT * settings["interval_minutes"])
     if written is None or now - written.replace(tzinfo=UTC) >= wait:
         return []
-    jobs = data.get("jobs") if isinstance(data.get("jobs"), list) else []
+    saved = data.get("jobs")
+    jobs = saved if isinstance(saved, list) else []
     return [(there, j) for j in jobs if isinstance(j, dict) and SESSION_ID.fullmatch(
         str(j.get("session") or ""))]  # fmt: skip
 
