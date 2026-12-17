@@ -131,3 +131,10 @@ feature = "ADR-1033"
 since = "2026-12-16"
 kind = "comment"
 pattern = '^merger: merge-cleared #\d+ \S+: held: default branch moved during the check'
+
+[[signal]]
+id = "scorecard-weekly"
+feature = "ADR-1002"
+since = "2026-12-16"
+kind = "none"
+reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"

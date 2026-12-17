@@ -305,7 +305,8 @@ def test_ac1_live_reads_are_get_only_and_write_no_file(repo, tmp_path_factory):
 
 
 def test_ac1_no_check_gate_or_prepush_step_runs_the_scorecard():
-    """REQ-054 AC1: rule 2, no governance check, `make governance` or `prepush.py` step uses it."""
+    """REQ-054 AC1: rule 2, no governance check, `make governance` or `prepush.py` step uses it;
+    of the workflows only the weekly drift audit runs it (rule 6, ADR-1002)."""
     importer = re.compile(r"^\s*(?:import scorecard|from scorecard import)", re.MULTILINE)
     pack_importer = re.compile(r"^\s*(?:import|from) release_pack\b", re.MULTILINE)
     # release_pack.py reads it only at a release, by a person's command (SPEC-0052 rule 3).
@@ -320,7 +321,10 @@ def test_ac1_no_check_gate_or_prepush_step_runs_the_scorecard():
     named += sorted((KIT / ".github/workflows").glob("*.yml"))
     for path in named:
         text = path.read_text(encoding="utf-8")
-        assert "scorecard.py" not in text, path.name
+        # The weekly drift audit runs it as a step that never blocks, outside any check (SPEC-0047
+        # rule 6, build (e), brief #2419, ADR-1002); no other workflow and no gate names it.
+        if path.name != "drift-audit.yml":
+            assert "scorecard.py" not in text, path.name
         assert "release_pack" not in text, path.name
 
 

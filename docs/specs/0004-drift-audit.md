@@ -19,10 +19,10 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
    residuals, reviewers and CODEOWNERS out of step). It reports; it fixes nothing (principle 2).
 2. **Read-only (AC3).** The audit never writes a file, a branch, a commit, a comment on a pull request, a label other
    than its own, or any other issue. Its only write is the one issue of rule 13. Its workflow has
-   `permissions: contents: read` and `issues: write` and nothing else.
+   `permissions: contents: read` and `issues: write` and nothing else. The scorecard of SPEC-0047 adds `actions: read` to the job that reads and its own writes of SPEC-0047 rule 5 to the `agk-scorecard` issues, made by the job that writes (amendment 128).
 3. **Deterministic first.** Findings come from a stdlib script, `scripts/agk/drift_audit.py`, that reads git history
    and repository files only: no network, no `gh`, no model. An optional model summary (the existing read-only
-   `drift-auditor` agent over the script's report) is deferred to K3 and off by default.
+   `drift-auditor` agent over the script's report) is deferred to K3 and off by default. The scorecard step of SPEC-0047 rule 6 is not `drift_audit.py`: it runs `scorecard.py` in the same job, before any project command, and reads with `gh api --method GET` only (amendment 128).
 
 ### Schedule
 
@@ -89,10 +89,10 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
     `agk drift audit YYYY-MM-DD` (updated on each run). The body is the report; its last text line is the note of
     rule 23 and its final line is the marker `<!-- agk-drift-audit -->`. The workflow's only write calls are
     `gh issue create` and `gh issue edit` for that issue (and creating the label if it is missing); it also reads
-    with `gh issue list` to find the open audit issue.
+    with `gh issue list` to find the open audit issue. The scorecard's writes are the creation, comment and closing of its own `agk-scorecard` issues through `gh api` (and its label), and its section stands last before the note of rule 23 (amendment 128).
 14. **Clean runs.** A run with no findings writes nothing, whether or not an audit issue is open, and prints a
     one-line summary to the job log. An open audit issue is left for maintainers to close. The audit never closes an
-    issue.
+    issue. A clean audit run still replaces the body of an open audit issue with the scorecard's section, so its weeks are kept (SPEC-0047 rule 7), and creates no audit issue; the scorecard closes only its own `agk-scorecard` issues (amendment 128).
 15. **Selecting the issue.** A pure function `choose_action(open_issues, has_findings)` returns `create`, `update N` or
     `none` (always `none` when there are no findings); more than one open audit issue is itself reported in the
     body as finding D6 (`duplicate audit issues`) and the lowest-numbered issue is the one updated. So that the
@@ -125,9 +125,9 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
     (`update`), two open issues (`update` the lowest and report the duplicate), none with no findings (`none`), one
     open issue with no findings (`none`).
 21. **Workflow shape tests.** A test reads `.github/workflows/drift-audit.yml`: triggers are only `schedule` and
-    `workflow_dispatch`; one weekly cron; `permissions` is exactly `contents: read` and `issues: write`; every `uses:`
+    `workflow_dispatch`; one weekly cron; the reading job's permissions are exactly `contents: read`, `issues: read` and `actions: read`, and the writing job's `issues: write`; every `uses:`
     is a 40-character SHA; the only `gh` verbs are `issue list` (read-only), `issue create` and `issue edit`
-    (and `label create`), and `gh api --method GET` of `issues/comments/<id>` in the one step that reads rule 6's
+    (and `label create`), and `gh api` on the repository's `issues` endpoints for the scorecard's writes only (amendment 128), and `gh api --method GET` of `issues/comments/<id>` in the one step that reads rule 6's
     record comments, with the token only in that step (amendment 324); no `git push`, no `gh pr`, no `gh issue close`, no `gh issue comment`.
 22. **No network in tests.** Tests use no network and no model. The live behaviour on GitHub (cron, label, issue) is
     proven once by hand on a repository maintainers choose, recorded in `docs/runs/`.
@@ -156,7 +156,7 @@ REQ-011 (drift audit): AC1 weekly; AC2 one issue per run; AC3 read-only. Rules m
 ## Contexts
 
 - kit: `scripts/agk/drift_audit.py` reads git and files only, and `--print-record-ids` names the Final record comments of the window's release commits for rule 6's exemption (rules 3, 6 and 19)
-- github: the weekly workflow reads each named record comment with one GET, leaves out one it cannot read, and passes them with `--comments` (rules 6 and 21)
+- github: the weekly workflow reads each named record comment with one GET, leaves out one it cannot read, and passes them with `--comments` (rules 6 and 21), and its report job runs the scorecard with GETs only before any project command and its file job makes the scorecard's `agk-scorecard` issue writes (rules 2, 3, 13, 14 and 21, amendment 128)
 - local: not applicable: no workflow runs the audit in local mode, so no record comment is read (rule 6)
 - personal: not applicable: a sidecar has no workflow, so no record comment is read (rule 6)
 - stacks: the audit reads the repository's history and files whatever its stack, and an installed copy names no record comment (rule 6)
