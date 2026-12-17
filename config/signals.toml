@@ -126,6 +126,13 @@ kind = "none"
 reason = "a guard allowance; the lens lines it unblocks are ADR-0749's and ADR-0747's, so it posts no line of its own"
 
 [[signal]]
+id = "merge-base-moved"
+feature = "ADR-1033"
+since = "2026-12-16"
+kind = "comment"
+pattern = '^merger: merge-cleared #\d+ \S+: held: default branch moved during the check'
+
+[[signal]]
 id = "weekly-body-limit"
 feature = "ADR-1010"
 since = "2026-12-16"

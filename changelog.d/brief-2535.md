@@ -1,0 +1,1 @@
+- Guarded merge: a cleared pull request is held, not merged, when the default branch moved while its check before the merge ran, so nothing lands on a branch its governance run never saw (brief #2535, found-bug #2529, ADR-1033)
