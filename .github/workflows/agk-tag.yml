@@ -23,7 +23,8 @@ permissions:
 
 # Fast CI (brief #283): a tag push has no draft and no superseded run to cancel, so neither a draft rule nor a concurrency
 # group applies; it installs and caches nothing and checks documentation like code. Its one upload is the evidence artifact
-# `agk-evidence-<tag>`, kept 90 days.
+# `agk-evidence-<tag>`, with a retention of 90 days rather than 7: a release's evidence is read after the week of its tag
+# (brief #2431, Q-B8-2).
 jobs:
   agk-tag:
     if: ${{ vars.AGK_ACTIONS != 'off' && vars.AGK_ACTIONS != 'events' }}
