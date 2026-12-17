@@ -15,7 +15,7 @@ import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -52,6 +52,14 @@ HEAD = 'from = "2026-11-27"\n'
 def declared() -> str:
     """`<n> declared` of the shipped registry: each kit ADR adds its row (brief #2424, ADR-1018)."""
     return f"{len(tomllib.loads(shipped())['signal'])} declared"
+
+
+def new() -> str:
+    """`new <n>`: the shipped rows, not of kind `none`, that shipped inside the 14 days to END, so
+    the report does not count them yet; a kit ADR dated in that window adds one (brief #2535)."""
+    start = (END - timedelta(days=14)).isoformat()
+    rows = tomllib.loads(shipped())["signal"]
+    return f"new {sum(r['kind'] != 'none' and str(r['since']) >= start for r in rows)}"
 
 
 def no_use() -> str:
@@ -124,7 +132,7 @@ def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_p
     src = Recorder(MIXED)
     out = lines(project(tmp_path), src)
     assert (
-        out[0] == f"signals: {declared()}; used 2; unused 6; new 0; unknown 2; {no_use()} "
+        out[0] == f"signals: {declared()}; used 2; unused 6; {new()}; unknown 2; {no_use()} "
         "(14 days to 2026-12-28)"
     )
     assert out[1:7] == [
@@ -160,7 +168,7 @@ def test_req_012_a_matching_log_and_a_counted_run_are_used(tmp_path):
         },
     )
     out = lines(project(tmp_path, toml="[flow]\nmerge_queue = true\n"), Recorder(path))
-    assert out[0].startswith(f"signals: {declared()}; used 4; unused 5; new 0; unknown 1; ")
+    assert out[0].startswith(f"signals: {declared()}; used 4; unused 5; {new()}; unknown 1; ")
     assert not any("merge-queue" in x or "tests-selected" in x for x in out)
 
 
@@ -421,7 +429,7 @@ def test_req_012_signals_runs_from_the_plugin_on_the_projects_registry(tmp_path)
     git(root, "init", "-q", "-b", "main")
     proc = cli(root, "--signals", "--today", "2026-12-28", "--api-dir", str(MIXED))
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.startswith(f"signals: {declared()}; used 2; unused 6; new 0; unknown 2;")
+    assert proc.stdout.startswith(f"signals: {declared()}; used 2; unused 6; {new()}; unknown 2;")
     assert not list(root.rglob("*.json"))
 
 

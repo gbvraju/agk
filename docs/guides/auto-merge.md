@@ -131,6 +131,10 @@ The command prints one line and ends:
   again. A hold for the hold list (`release`, `spec approval`, `protected class <class>`, `hold label`, `draft`, `depends-on`,
   `conflict`) waits for you. `held: the merge with the default branch fails governance (<step>)` means the head is green alone
   but not on today's default branch: the builder merges the default branch in and pushes again.
+  `held: default branch moved during the check (rule 6)` means another merge landed while the check ran: nothing merged,
+  and the next review pass checks the head again on the new default branch (ADR-1033). `held: GitHub cannot be reached
+  for the merge (rule 6)` after a green check means the default branch could not be read again; it is never taken as
+  unchanged.
 - `merge-cleared #<n> <sha12>: refused: <reason>` (exit 1, or 3 for `head moved`): the command will not merge this as asked, for
   example the setting is off or `conductor_accounts` is malformed. `head moved` means `<sha>` is no longer the head: the
   new head needs its own verdict. Exit 4 means GitHub could not

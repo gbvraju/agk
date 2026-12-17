@@ -41,7 +41,7 @@ PLANTED = "-".join(("planted", "example", "value"))  # invented, built from part
 EP = "repos/acme/widgets/issues/7"
 BODY = {"number": 7, "title": "example"}
 # measured (brief #1336 answer 4), the permission read (brief #1709), the brief thread (brief #2173)
-MERGE_READS = 10
+MERGE_READS = 11  # brief #2535 (ADR-1033): one GET of the default branch before the merge
 
 
 class Answer:
