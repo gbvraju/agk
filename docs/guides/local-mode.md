@@ -389,7 +389,8 @@ its own task (`agk-autopilot` on Windows, `agk-autopilot (WSL)` from WSL) and le
 heartbeat to `agk` in the Windows user's local application folder; the standby starts nothing while the primary passed
 within three times `interval_minutes` (15 minutes at the default 5), takes over when it is quieter, and yields once the
 primary passes again, never stopping a running job. One conductor and one session of a name run across both sides.
-`agk status` prints one `supervisor:` line, for example `supervisor: wsl primary live (2 min); windows standby`. Since
+`daily_budget` counts both sides' spend of the day. `agk status` and the conductor's sweep print one `supervisor:`
+line, for example `supervisor: wsl primary live (2 min); windows standby`. Since
 `/agk:wsl` makes this table for you, `wsl.py status` reads both tasks on as expected once both adapters are set.
 
 The container engine is a choice (brief #1379, ADR-0579): `/agk:wsl` reads the project's container files and scripts

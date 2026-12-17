@@ -1536,6 +1536,7 @@ def sweep(root) -> int:
     lines += start_lines(root, repo, now)  # ready work after a review or a merge (ADR-0500)
     lines += held_builder_lines(root)  # builders the watchdog held on this machine (ADR-0568)
     lines += extra_conductor_lines(root)  # brief #1409: the extra conductors of this machine
+    lines += supervisor_sweep_lines(root, now)  # brief #2492 answer 5: both sides of a laptop
     print("\n".join(lines), flush=True)
     tell_mark(root)  # after the print: a sweep that ends early leaves its Tells unread
     return 0
@@ -3619,7 +3620,7 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         if not mine:
             print(f"watchdog: another pass holds the lock {AUTOPILOT_LOCK}; nothing started")
             return 0
-        works, said = launch.side_pass(Path(root), repo)  # brief #2492 answer 2
+        works, said = launch.side_pass(Path(root), repo, spend=side_spend(root))  # brief #2492
         if said:
             print(f"watchdog: {said}")
         if not works:
@@ -3628,6 +3629,30 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         if not only:
             builder_pass(root, repo, adapter)
         return code
+
+
+def side_spend(root) -> int | None:
+    """This side's tokens of the UTC day for its heartbeat, read only on a laptop with two sides
+    (brief #2492 answer 6); None elsewhere or when unknown."""
+    import autopilot  # imported here: autopilot imports this module
+
+    try:
+        if launch.supervisor_side() is None or config.autopilot_settings(root)["primary"] is None:
+            return None
+    except CheckError:
+        return None
+    return autopilot.own_spend(Path(root), datetime.now(UTC).date())
+
+
+def supervisor_sweep_lines(root, now: datetime) -> list[str]:
+    """The `supervisor:` line of `agk status`, in the sweep too (brief #2492 answer 5); [] on a
+    machine without two sides or when it cannot be read."""
+    import autopilot  # imported here: autopilot imports this module
+
+    try:
+        return autopilot.supervisor_lines(Path(root), now)
+    except (CheckError, OSError):
+        return []
 
 
 def refused_here(root) -> bool:

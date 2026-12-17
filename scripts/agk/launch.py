@@ -494,9 +494,13 @@ def live_records(root: Path) -> list[dict]:
     return found
 
 
-def side_pass(root: Path, repo: str, now: datetime | None = None) -> tuple[bool, str | None]:
+def side_pass(
+    root: Path, repo: str, now: datetime | None = None, spend: int | None = None
+) -> tuple[bool, str | None]:
     """The start of a pass on a laptop with two sides (brief #2492 answers 2 and 3): write this
-    side's heartbeat and job mirror to the shared folder and say whether this side works."""
+    side's heartbeat and job mirror to the shared folder and say whether this side works. SPEND,
+    this side's tokens of the UTC day, is saved with the heartbeat so that the other side counts
+    one `daily_budget` for the laptop (answer 6); None saves none."""
     now = now or datetime.now(UTC)
     settings = config.autopilot_settings(root)
     side, primary = supervisor_side(), settings["primary"]
@@ -516,10 +520,15 @@ def side_pass(root: Path, repo: str, now: datetime | None = None) -> tuple[bool,
     mine = dict(beats.get(side) or {})
     mine.update(side=side, utc=stamp_utc(now), pid=os.getpid(), state=state)
     mine["version"] = installed_version(root) or "unknown"
-    if state == "standby" and not (beats.get(primary) or {}).get("utc"):
-        mine.setdefault("waiting_since", stamp_utc(now))
+    if (beats.get(primary) or {}).get("utc"):  # fix list 7802924142 item 1: the wait is kept
+        mine.pop("waiting_since", None)  # until a primary heartbeat is read, whatever the state
     else:
-        mine.pop("waiting_since", None)
+        mine.setdefault("waiting_since", stamp_utc(now))
+    if spend is None:
+        mine.pop("spend", None)
+        mine.pop("spend_day", None)
+    else:
+        mine.update(spend=spend, spend_day=str(now.date()))
     beats[side] = mine
     wrote = write_json(path, beats)
     wrote = write_json(folder / f"jobs-{slug_of(repo)}-{side}.json",
@@ -555,6 +564,28 @@ def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = 
     jobs = saved if isinstance(saved, list) else []
     return [(there, j) for j in jobs if isinstance(j, dict) and SESSION_ID.fullmatch(
         str(j.get("session") or ""))]  # fmt: skip
+
+
+def other_side_spend(root: Path, day) -> int | None:
+    """The other side's tokens of DAY as saved with its heartbeat (brief #2492 answer 6): 0 when it
+    saved none for that day; None when this machine has no second side or the folder is unread."""
+    side = supervisor_side()
+    if side is None:
+        return None
+    try:
+        primary = config.autopilot_settings(root)["primary"]
+    except CheckError:
+        return None
+    folder, repo = shared_folder(side), origin_repo(root)
+    if primary is None or folder is None or repo is None:
+        return None
+    beats = read_json(folder / f"supervisor-{slug_of(repo)}.json")
+    if beats is None:
+        return None
+    theirs = beats.get(OTHER_SIDE[side]) or {}
+    spend = theirs.get("spend")
+    fits = isinstance(spend, int) and not isinstance(spend, bool) and spend >= 0
+    return spend if fits and theirs.get("spend_day") == str(day) else 0
 
 
 def origin_repo(root: Path) -> str | None:

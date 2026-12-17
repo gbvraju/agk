@@ -30,8 +30,9 @@ the Windows `.ps1` adapter. One side failing therefore stops the queue.
    starts nothing while the primary passed within three times `interval_minutes`, printing `standby: <primary> live,
    last pass <n> min ago`; a time ahead of now is live. When the primary is quieter it works, printing `takeover:
    <primary> silent <n> min`, and yields at its first pass after the primary passes again, starting nothing more and
-   never stopping a running job. With no heartbeat of the primary ever read, the standby waits one wait; with the
-   folder unreadable, the standby starts nothing and the primary works and says so (`launch.side_turn`,
+   never stopping a running job. With no heartbeat of the primary ever read, the standby waits one wait from its
+   first pass and then works on every pass, keeping that start until a primary heartbeat is read; with the folder
+   unreadable, the standby starts nothing and the primary works and says so (`launch.side_turn`,
    `launch.side_pass`).
 3. **One conductor and one session of a name across both sides.** Each pass also writes this side's live job records
    to `jobs-<owner>-<repo>-<side>.json` in the shared folder. `conductor_gate` refuses with `watchdog: conductor
@@ -43,7 +44,7 @@ the Windows `.ps1` adapter. One side failing therefore stops the queue.
    `wsl.py status` reads both tasks on as the expected state when both side adapters are set, and as today's fault
    otherwise. `wsl.py pr --to wsl` sets `adapter_wsl` and `primary = "wsl"` and keeps the Windows adapter as
    `adapter_windows`; `--to windows` on such a table sets `primary = "windows"`, disabling nothing.
-5. **One status.** `agk status` prints one `supervisor:` line for both sides (`supervisor: wsl primary live (2 min);
+5. **One status.** `agk status` and the conductor's sweep print one `supervisor:` line for both sides (`supervisor: wsl primary live (2 min);
    windows standby`, or `takeover`), names a side with no heartbeat as one whose task may be missing or disabled, and
    names an unreadable folder. With today's `[flow]` settings on a side of such a laptop it names `[autopilot]` as the
    way to run both.
@@ -51,7 +52,10 @@ the Windows `.ps1` adapter. One side failing therefore stops the queue.
    refused naming its key, and so is a `.ps1` in `adapter_wsl`. `primary`: required once both side adapters are set;
    `wsl` or `windows`; another value, or a side with no adapter and no `adapter`, is refused naming
    `autopilot.primary`; unset with one side adapter or none, today's single supervisor. The takeover wait is three
-   times `interval_minutes`, with no new setting.
+   times `interval_minutes`, with no new setting. `daily_budget` is one budget for the laptop: each pass saves this
+   side's tokens of the UTC day with its heartbeat, and a side counts its own spend and the other side's spend of the
+   same day (`launch.other_side_spend`, `autopilot.day_spend`); a spend of this side that cannot be read stays
+   `unknown`.
 7. SPEC-0064 rule 2 changes by amendment 327, applied word for word. `tests/kit/testing-map/brief-2492.toml` maps
    `tests/kit/test_autopilot_settings.py` and `tests/kit/test_autopilot_wsl.py` to `scripts/agk/launch.py`, and
    `tests/kit/test_autopilot_wsl.py` to `scripts/agk/wsl.py` (ADR-1012); `agk.toml` itself is unchanged.
@@ -67,7 +71,5 @@ tasks and choosing the primary on the owner's laptop stay the owner's (`Q-2492-3
 
 ## Residual
 
-- 2026-12-17: `[autopilot] daily_budget` is still counted per side by `metrics.py --cost --day`; one budget for the
-  laptop from both sides' records is open (`Q-2492-4`).
 - 2026-12-17: `wsl_setup.ps1` still disables the older watchdog tasks when it moves a machine to WSL; it is outside
   this change and is left for a follow-up (`Q-2492-5`).

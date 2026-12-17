@@ -353,7 +353,15 @@ def keep_state(root: Path, data: dict) -> None:
 
 
 def day_spend(root: Path, day) -> int | None:
-    """The day's tokens as `metrics.py --cost --day` counts them, or None when unknown."""
+    """The day's tokens, or None when unknown: this machine's (`own_spend`) and, on a laptop with
+    two sides, the other side's saved with its heartbeat (brief #2492 answer 6)."""
+    own = own_spend(root, day)
+    other = launch.other_side_spend(root, day)
+    return own if own is None or other is None else own + other
+
+
+def own_spend(root: Path, day) -> int | None:
+    """This side's tokens of DAY as `metrics.py --cost --day` counts them, or None when unknown."""
     try:
         home = metrics.records_home(None)
         replies, _, _, lost = metrics.read_replies(
@@ -624,7 +632,9 @@ def supervisor_lines(root: Path, now: datetime) -> list[str]:
                 "and primary (setting: autopilot.primary)"
             ]
         return []
-    folder = launch.shared_folder(side) if side else None
+    if side is None:  # Linux and macOS have no second side to report
+        return []
+    folder = launch.shared_folder(side)
     repo = launch.origin_repo(root)
     beats = None
     if folder is not None and repo is not None:

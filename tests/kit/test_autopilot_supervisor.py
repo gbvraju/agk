@@ -578,7 +578,7 @@ def test_the_daily_budget_counts_both_sides_of_the_laptop(tmp_path, monkeypatch)
     monkeypatch.setattr(autopilot, "own_spend", lambda root, day: None)
     assert autopilot.day_spend(root, T0.date()) is None  # this side unknown: unknown, never 0
     monkeypatch.setattr(autopilot, "own_spend", lambda root, day: 400)
-    assert launch.side_pass(root, "example-org/example-repo", T0, spend=400)[0] is True
+    assert launch.side_pass(root, "example-org/example-repo", T0, spend=400)[0] is False
     mine = json.loads(saved.read_text(encoding="utf-8"))["windows"]
     assert (mine["spend_day"], mine["spend"]) == (today, 400)
     monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: None)
