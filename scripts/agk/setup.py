@@ -302,7 +302,7 @@ def read_github(root: Path) -> dict:
     except (ValueError, KeyError, TypeError):
         running, waiting, sessions = None, None, []
     return {
-        "lease": (lease or "").strip().removeprefix("lease: ") or None,
+        "lease": next(iter((lease or "").splitlines()), "").strip().removeprefix("lease: ") or None,
         "running": running,
         "sessions": sessions,
         "waiting": waiting,

@@ -781,6 +781,7 @@ def test_check_verdict_fails_when_the_file_cannot_be_read(proj, stub):
 
 PLAN = f"repos/{REPO}/issues/61/comments"
 OFF = "lease: off (setting: plan_issue in the flow table of agk.toml)"
+FREE = ["lease: free", "restart: due (no live start)"]  # brief #2482: a free lease adds the line
 
 
 def with_plan(proj, stub, comments: list) -> None:
@@ -810,7 +811,7 @@ def test_lease_is_off_without_the_setting(proj, stub):
 def test_lease_show_prints_free_without_a_marker(proj, stub):
     with_plan(proj, stub, [comment(1, "builder", "Request: b1 new")])
     out = run(proj, stub, "lease", "--show")
-    assert out.returncode == 0 and out.stdout.strip() == "lease: free"
+    assert out.returncode == 0 and out.stdout.splitlines() == FREE
     assert all(c[0] == "GET" for c in stub.calls())
 
 
@@ -826,7 +827,7 @@ def test_lease_show_names_a_valid_holder_and_its_end(proj, stub):
 def test_lease_show_an_expired_or_released_marker_is_free(proj, stub, marker):
     with_plan(proj, stub, [marker])
     out = run(proj, stub, "lease", "--show")
-    assert out.stdout.strip() == "lease: free"
+    assert out.stdout.splitlines() == FREE
 
 
 def test_lease_take_posts_the_marker_when_there_is_none(proj, stub):
@@ -962,7 +963,7 @@ def stranger(minutes: int, who: str = "x9", cid: int = 7) -> dict:
 def test_lease_a_marker_by_an_unlisted_account_holds_nothing(proj, stub):
     with_plan(proj, stub, [stranger(10)])
     out = run(proj, stub, "lease", "--show")
-    assert out.returncode == 0 and out.stdout.strip() == "lease: free"
+    assert out.returncode == 0 and out.stdout.splitlines() == FREE
 
 
 def test_lease_take_never_edits_a_marker_of_an_unlisted_account(proj, stub):
@@ -1043,7 +1044,7 @@ def test_a_lease_not_renewed_for_ten_minutes_reads_free(proj, stub):
     with_plan(proj, stub, [active(9)])
     assert run(proj, stub, "lease", "--show").stdout.startswith("lease: held by c1")
     with_plan(proj, stub, [active(11)])
-    assert run(proj, stub, "lease", "--show").stdout.strip() == "lease: free"
+    assert run(proj, stub, "lease", "--show").stdout.splitlines() == FREE
 
 
 def test_a_watch_pass_renews_this_checkouts_lease(proj, stub):
