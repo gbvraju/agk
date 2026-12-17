@@ -499,7 +499,7 @@ def side_pass(
 ) -> tuple[bool, str | None]:
     """The start of a pass on a laptop with two sides (brief #2492 answers 2 and 3): write this
     side's heartbeat and job mirror to the shared folder and say whether this side works. SPEND,
-    this side's tokens of the UTC day, is saved with the heartbeat so that the other side counts
+    this side's spend of the UTC day, is saved with the heartbeat so that the other side counts
     one `daily_budget` for the laptop (answer 6); None saves none."""
     now = now or datetime.now(UTC)
     settings = config.autopilot_settings(root)
@@ -567,7 +567,7 @@ def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = 
 
 
 def other_side_spend(root: Path, day) -> int | None:
-    """The other side's tokens of DAY as saved with its heartbeat (brief #2492 answer 6): 0 when it
+    """The other side's spend of DAY as saved with its heartbeat (brief #2492 answer 6): 0 when it
     saved none for that day; None when this machine has no second side or the folder is unread."""
     side = supervisor_side()
     if side is None:

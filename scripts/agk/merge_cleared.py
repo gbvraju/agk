@@ -1824,6 +1824,32 @@ def merge_pull(
     return merged
 
 
+BASE_MOVED = "default branch moved during the check (rule 6)"
+BASE_UNREAD = "GitHub cannot be reached for the merge (rule 6)"
+
+
+def base_moved(repo: str, branch: str, checked: str) -> bool:
+    """Brief #2535 answer 1 (ADR-1033): whether the default BRANCH moved off CHECKED, the commit
+    the would-be merge was built on, by one GET of its ref. A read that fails, or an answer that
+    is not a commit of 40 lowercase hex, holds as BASE_UNREAD: it is never read as unchanged."""
+    answer = shared_get(f"repos/{repo}/git/ref/heads/{branch}")
+    found = answer.get("object") if isinstance(answer, dict) else None
+    current = found.get("sha") if isinstance(found, dict) else None
+    if not isinstance(current, str) or not SHA.fullmatch(current):
+        raise Held(BASE_UNREAD)
+    return current != checked
+
+
+def moved_hold(repo: str, branch: str, seen: list[str]) -> None:
+    """After a green check and before the merge call or `enqueue` (brief #2535 answer 1): hold
+    when the default branch is no longer the commit in SEEN that the check ran on. No commit in
+    SEEN (a check that did not say its base) holds as a failed read. The command does not run
+    the check again (answer 2): the next review pass lists the head as cleared, not merged, and
+    checks it on the new branch."""
+    if not seen or base_moved(repo, branch, seen[0]):
+        raise Held(BASE_MOVED if seen else BASE_UNREAD)
+
+
 # --- rule 7: the record -------------------------------------------------------------------------
 
 
@@ -2448,28 +2474,34 @@ def merge_check_once(
     repo: str = "",
     pre: dict | None = None,
     limit: int | None = None,
+    seen: list[str] | None = None,
 ) -> str | None:
     """`merge_check` run once per head (brief #1358 answer 4, ADR-0570 decision 4): its result on
     the head SHA and the default branch's commit, with the same body and settings, is kept in the
     checkout's git folder and reused while the default branch has not moved. A pass, a failing
     step and a failing pre-merge test are kept; a run that did not finish and the holds raised
-    before the run (a conflict, re-prove) are not, so they are judged again."""
+    before the run (a conflict, re-prove) are not, so they are judged again. SEEN, when given,
+    gets the default branch's commit the result was judged on, kept or new (brief #2535)."""
     base = fetched_base(root, branch, number, sha)
     if base is not None:
         kept = checked_read(root).get(checked_key(sha, base, text, pre, limit))
         if kept is not None and kept.startswith(TESTS_FAIL):
             raise Held(kept)
         if kept is not None:
+            if seen is not None:
+                seen.append(base)
             return kept or None
-    seen: list[str] = []
+    found: list[str] = []
     try:
-        step = merge_check(root, branch, number, sha, wait, text, repo, pre, limit, seen)
+        step = merge_check(root, branch, number, sha, wait, text, repo, pre, limit, found)
     except Held as err:
-        if seen and str(err).startswith(TESTS_FAIL):
-            checked_write(root, checked_key(sha, seen[0], text, pre, limit), str(err))
+        if found and str(err).startswith(TESTS_FAIL):
+            checked_write(root, checked_key(sha, found[0], text, pre, limit), str(err))
         raise
-    if seen and step in (None, GOVERNANCE_STEP):  # a step of the setup is tried again
-        checked_write(root, checked_key(sha, seen[0], text, pre, limit), step or "")
+    if found and step in (None, GOVERNANCE_STEP):  # a step of the setup is tried again
+        checked_write(root, checked_key(sha, found[0], text, pre, limit), step or "")
+    if seen is not None:
+        seen.extend(found)
     return step
 
 
@@ -3561,9 +3593,13 @@ def outcome(
         branch = str(data.get("default_branch", "main"))
         wait = after_merge_seconds(data)
         check = merge_check_once if owner else merge_check
-        step = check(root, branch, number, sha, wait, text, repo, rules.pre, rules.behind)
+        seen: list[str] = []  # the default branch's commit the check ran on (brief #2535)
+        step = check(
+            root, branch, number, sha, wait, text, repo, rules.pre, rules.behind, seen=seen
+        )
         if step is not None:
             raise Held(f"{FAILS} ({step})")
+        moved_hold(repo, branch, seen)  # the branch read again: no merge onto an unchecked one
         if queue:
             enqueue(node, sha)
             return "queued", "", EXIT_CLEARED
