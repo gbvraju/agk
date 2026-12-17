@@ -595,7 +595,8 @@ def test_a_heavy_lock_still_busy_at_the_timeout_is_red(tmp_path, monkeypatch, ca
     locks = tmp_path / "locks"
     root = in_process(tmp_path, monkeypatch, main=f'lock_dir = "{locks.as_posix()}"\n{toml(ON)}')
     monkeypatch.setattr(merge_cleared, "MINUTE", 0.02)  # 30 minutes become 0.6 s here
-    monkeypatch.setattr(merge_cleared, "merge_check", lambda *args: None)  # brief #610: green
+    # brief #610: green, on the remote's `main` (MERGE), which the re-read finds (brief #2535)
+    monkeypatch.setattr(merge_cleared, "merge_check", lambda *args, seen: seen.append(MERGE))
     holder = hold_heavy(root, locks, tmp_path / "temp")
     try:
         code, lines, made = main_in(root, capsys)
