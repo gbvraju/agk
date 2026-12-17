@@ -715,7 +715,12 @@ def findings(result: str, bom: str) -> tuple[int, str]:
 def scanner_version(program: str) -> str | None:
     try:
         said = subprocess.run(  # nosec B603 - the scanner on PATH, fixed argument list, no shell
-            [program, "--version"], capture_output=True, text=True, timeout=60
+            [program, "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None

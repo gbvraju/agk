@@ -4275,7 +4275,13 @@ def run_scan(root, name: str, folder: Path) -> tuple[int, str]:
             "--out", str(folder / "result.json"), "--bom", str(folder / "bom.json")]  # fmt: skip
     try:
         done = subprocess.run(  # nosec B603 - fixed argument list, no shell
-            argv, cwd=root, capture_output=True, text=True, timeout=1200
+            argv,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=1200,
         )
     except (OSError, subprocess.SubprocessError):
         return 1, "the scanner failed"
@@ -4343,7 +4349,11 @@ def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bo
     clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
     if clean:
         short = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-            ["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
         ).stdout.strip()
         body = f"no known weakness at {short}\n\n{body}"
     body = sbom.cut_body(body)
