@@ -542,6 +542,15 @@ line back to the product. Exit 2: a refused input; exit 4: the memory cannot be 
     python3 scripts/agk/session.py slot (--take | --renew | --release | --next) SLOT
     python3 scripts/agk/session.py summary --pr N --file FILE
 
+The restart line (brief #2482, ADR-1024). After `lease: free`, `lease --show` prints one more line, read from the newest
+`Started: <session> <UTC> ...` comment on the plan issue by a listed verdict author (a `Started: cb...` builder or
+`Started: steward...` line is no conductor start): `restart: due (no live start)` when there is none or a `Conductor:`
+marker was stamped at or after it, under any name; `restart: wait <m> min (start <session> <UTC> has not taken the lease)`
+while that start is younger than 15 minutes (`START_GRACE`, the lease's 10 plus 5); `restart: due (start <session> <UTC>
+took no lease in <m> min)` after; and `restart: none (agk paused)` while paused. A held lease prints none, the exit stays 0
+and no call is added. A cloud launcher restarts the conductor when the line says `restart: due`, never on a time window of
+its own; changing the launcher tasks to that rule is the owner's step.
+
 The plan's tracker (brief #2444, ADR-1019). `plan-body` prints the block between `<!-- agk-plan-tracker -->` and
 `<!-- /agk-plan-tracker -->` of the `[flow] plan_issue` body: each milestone's counts and due date, one `#<brief> merged
 #<pr>` line per merged pull request whose `Brief: #n` names an issue of it, `slipped:` with the owner's `why:` (else `not
