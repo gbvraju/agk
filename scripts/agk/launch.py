@@ -520,7 +520,7 @@ def side_pass(
     mine = dict(beats.get(side) or {})
     mine.update(side=side, utc=stamp_utc(now), pid=os.getpid(), state=state)
     mine["version"] = installed_version(root) or "unknown"
-    if (beats.get(primary) or {}).get("utc"):  # fix list 7802924142 item 1: the wait is kept
+    if (beats.get(primary) or {}).get("utc"):  # the second fix list, item 1: the wait is kept
         mine.pop("waiting_since", None)  # until a primary heartbeat is read, whatever the state
     else:
         mine.setdefault("waiting_since", stamp_utc(now))

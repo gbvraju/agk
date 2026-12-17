@@ -539,7 +539,7 @@ def test_the_status_names_both_sides(tmp_path, monkeypatch):
     )
 
 
-# --- fix list 7802924142 (brief #2492) ---------------------------------------------------------
+# --- the second fix list of brief #2492 ---------------------------------------------------------
 
 
 def test_a_primary_that_never_passes_leaves_the_standby_working_every_pass(tmp_path, monkeypatch):
