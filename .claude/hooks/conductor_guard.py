@@ -177,6 +177,13 @@ such a clone, each script its regular file; `date -u [+FORMAT]`; and the one com
 `Started: cb<brief>[<build>]r <UTC time> by the launcher (handover|silent)` given inline with one
 `-f body=` on the issue-comment endpoint of the origin repository. Every other command, write and
 edit is refused naming the setting `AGK_AGENT`.
+Brief #2530 (ADR-1032): without `--shadow` the conductor may also run the read-only lens commands
+its role file requires, each alone: exactly `python3|python scripts/agk/rules.py size --pr <n>`,
+`... rules.py imports scripts/agk/<name>.py` (<name> lower-case letters, digits and `_`) and
+`... session.py ask-lines --pr <n>`, the project's own regular file or the plugin's form; `--repo`,
+`--api`, another command of either script and a path outside `scripts/agk/` stay refused. It may
+also run exactly `git remote get-url origin`; every other `git remote` form stays refused, and the
+shadow and the launcher gain neither.
 The message names the rule, never the command or the path. Standard library only; no network but
 the reads of `check-verdict` and of local mode (the router and the evidence check) named above.
 """
@@ -282,6 +289,9 @@ MERGE_SCRIPT = os.path.join("scripts", "agk", "merge_cleared.py")
 CONDUCTOR_SCRIPT = os.path.join("scripts", "agk", "conductor.py")
 ROUTE_SCRIPT = os.path.join("scripts", "agk", "route.py")
 FAILURES_SCRIPT = os.path.join("scripts", "agk", "failures.py")  # brief #2247 (ADR-0928)
+RULES_SCRIPT = os.path.join("scripts", "agk", "rules.py")  # brief #2530 (ADR-1032): the lens
+IMPORTS_TARGET = re.compile(r"scripts/agk/[a-z0-9_]+\.py")  # `rules.py imports <script>`
+ORIGIN_URL = ["remote", "get-url", "origin"]  # brief #2530 answer 2: the one `git remote` read
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
@@ -847,6 +857,23 @@ def close_allowed(words: list[str], cwd: object) -> bool:
     return len(words) in (3, 5) and own_script(words[1], cwd, FAILURES_SCRIPT)
 
 
+def lens_allowed(words: list[str], cwd: object) -> bool:
+    """The read-only lens commands of the review pass (brief #2530, ADR-1032), each alone:
+    `python3|python scripts/agk/rules.py size --pr <n>`, `... rules.py imports
+    scripts/agk/<name>.py` and `... session.py ask-lines --pr <n>`, the project's own regular file
+    (or the plugin's form); no other command or option of either script."""
+    if words[0] not in ("python3", "python") or len(words) not in (4, 5):
+        return False
+    rest = words[2:]
+    if len(rest) == 3 and rest[1] == "--pr" and MERGE_PR.fullmatch(rest[2]):
+        script = {"size": RULES_SCRIPT, "ask-lines": SESSION_SCRIPT}.get(rest[0])
+    elif len(rest) == 2 and rest[0] == "imports" and IMPORTS_TARGET.fullmatch(rest[1]):
+        script = RULES_SCRIPT
+    else:
+        return False
+    return script is not None and own_script(words[1], cwd, script)
+
+
 def tell_form(args: list[str]) -> bool:
     """Exactly `tell --session <id> --text <message>` with a message that `session.py tell` would
     send: one line of 1 to 300 characters (no line break that `str.splitlines` knows) that does not
@@ -1227,8 +1254,8 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
         if governance_form(rest, isolated=True):  # the resolver's gate, run in that scratch
             return in_folder(cwd if target is None else target, home)
         return target is None and run_allowed(rest, home)
-    if words[0] == "git":
-        return git_judged(words, cwd)
+    if words[0] == "git":  # `git remote get-url origin`: the conductor's alone (brief #2530)
+        return (not shadow and words[1:] == ORIGIN_URL) or git_judged(words, cwd)
     if words[0] == "cd":  # into the cloud job's checkout of this repository (Q-2490-1 A)
         return len(words) == 2 and same_repo(words[1])
     if words[0] == "gh":
@@ -1259,6 +1286,7 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             or stuck_check_allowed(words, cwd)
             or promote_allowed(words, cwd)
             or close_allowed(words, cwd)
+            or lens_allowed(words, cwd)
         )
     return False
 
