@@ -105,6 +105,20 @@ kind = "none"
 reason = "a guard role and a git -C form; it posts no line of its own (the launcher's Started line is ADR-0922's)"
 
 [[signal]]
+id = "actions-gate"
+feature = "ADR-0994"
+since = "2026-12-15"
+kind = "none"
+reason = "a job if: that reads AGK_ACTIONS; a skipped job posts no line or comment to count, and nothing changes until the owner sets the variable"
+
+[[signal]]
+id = "conductor-restart-line"
+feature = "ADR-1024"
+since = "2026-12-13"
+kind = "none"
+reason = "the restart line is printed by lease --show for a launcher, the steward and a person; nothing is posted to count"
+
+[[signal]]
 id = "merge-base-moved"
 feature = "ADR-1033"
 since = "2026-12-16"

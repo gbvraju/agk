@@ -127,3 +127,46 @@ def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_y
         "never from a scheduled run",
     ):
         assert words in section, words
+
+
+def test_req041_the_steward_names_a_dead_conductor_start_and_fires_nothing():
+    """REQ-041: brief #2482 answer 3: on the `restart: due` line of a start that took no lease the
+    steward names that start and its time to the owner, sends no `Tell:` and fires nothing;
+    the guide gives the launcher the same printed rule (answer 4)."""
+    text = " ".join(AGENT.read_text(encoding="utf-8").split())
+    line = text.split("The conductor.", 1)[1].split("Asked in plain words", 1)[0]
+    for words in (
+        "On `lease --show`'s `restart: due (start` line",
+        "name that start and its time",
+        "no `Tell:`",
+        "fire nothing",
+    ):
+        assert words in line, words
+    guide = " ".join(
+        (ROOT / "docs" / "guides" / "reference.md").read_text(encoding="utf-8").split()
+    )
+    for words in (
+        "`restart: due`",
+        "`restart: wait <m> min",
+        "`restart: none (agk paused)`",
+        "never on a time window of its own",
+    ):
+        assert words in guide, words
+
+
+def test_req066_every_step_of_rule_19_resolves_to_its_skill_through_the_role_file():
+    """REQ-066 AC1: brief #2482 fix list item 2: each step name of SPEC-0059 rule 19's table, a
+    trailing note in brackets left out, resolves through `steward_evidence.skill_line` against the
+    role file to the table's skill, so a shortened label fails here and not in a project."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts" / "agk"))
+    import steward_evidence
+
+    spec = next((ROOT / "docs" / "specs").glob("0059-*.md")).read_text(encoding="utf-8")
+    rule = spec.split("\n19. ", 1)[1].split("\n20. ", 1)[0]
+    rows = re.findall(r"^\s*\| ([^|`][^|]*?) \| (`[^|]+?) \|$", rule, re.M)
+    assert len(rows) >= 13, rows
+    for step, skill in rows:
+        step = re.sub(r" \([^)]*\)$", "", step)
+        assert steward_evidence.skill_line(ROOT, step, {}) == f"skill: {skill}", step

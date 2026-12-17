@@ -126,7 +126,9 @@ lease (exit 3, naming the setting), and keeps NAME in the git directory as this 
 a take by the holder of a lease whose time is less than `RENEW_EVERY` (240 s) old writes nothing
 and prints the lease's current end (brief #1554 answer 1, ADR-0654: no edit event per `watch`);
 `--release NAME` edits it to `Conductor: released <time> <name>` for the holder; `--show` prints
-`held by <name> until <time>` or `free`. `merge-queue` refuses to run (`held`, exit 3) while a
+`held by <name> until <time>` or `free`, and after `free` one `restart:` line (brief #2482,
+ADR-1024): `due`, `wait <m> min` while a conductor's `Started:` is younger than `START_GRACE` with
+no marker since, or `none (agk paused)`. `merge-queue` refuses to run (`held`, exit 3) while a
 name other than this checkout's holds a valid lease.
 
 Brief #776 build (c) (ADR-0402): `watch` ends within 5 minutes with no event with the line `tick`
@@ -2169,6 +2171,9 @@ PLAN_ISSUE = "plan_issue"
 LEASE_SETTING = f"(setting: {PLAN_ISSUE} in the flow table of agk.toml)"
 LEASE_OFF = f"lease: off {LEASE_SETTING}"
 LEASE_MINUTES = 10  # ADR-0368: a dead holder is replaced by the next staggered start
+START_GRACE = LEASE_MINUTES + 5  # brief #2482 (Q-2482-1): a start this young may still take it
+START_LINE = re.compile(r"Started: (?!cb|steward)(\S+)(?: (.*))?")  # a conductor's start only
+START_STAMP = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?(?:Z| UTC)")
 WATCH_BOUND = 300  # seconds: `watch` returns by then with `tick` (ADR-0368, ADR-0402)
 RENEW_EVERY = 240  # seconds between renewals during one watch
 LEASE_LINE = re.compile(
@@ -3065,6 +3070,40 @@ def stamp_of(moment: datetime) -> str:
     return moment.strftime(TIME)
 
 
+def start_of(comment: dict, rest: str) -> datetime | None:
+    """A conductor start's time: the earlier of its readable stamp and its comment's time (a
+    launcher may stamp the minute ahead), the comment's time alone when the stamp is unreadable."""
+    posted = when(str(comment.get("created_at") or ""))
+    found = START_STAMP.match(rest)
+    if found is None:
+        return posted
+    stamp = when(f"{found.group(1)}T{found.group(2)}{found.group(3) or ':00'}Z")
+    moments = [m for m in (stamp, posted) if m]
+    return min(moments) if moments else None
+
+
+def restart_line(comments: list, authors: list[str], now: datetime) -> str:
+    """Brief #2482 answer 1 (ADR-1024): the `restart:` line of a free lease, from the newest
+    `Started:` of a conductor by a listed verdict author: due when none, or when a marker was
+    stamped at or after it (any name); wait while it is younger than START_GRACE; else due."""
+    listed = {a.lstrip("@").lower() for a in authors}
+    start = None
+    for c in sorted(comments, key=lambda c: (str(c.get("created_at") or ""), c.get("id") or 0)):
+        found = START_LINE.fullmatch(session.first_line(c))
+        if found and merge_cleared.login(c) in listed:
+            moment = start_of(c, found.group(2) or "")
+            start = (found.group(1), moment) if moment else start
+    marker = lease_comment(comments, authors)
+    taken = when(marker[1].group(2)) if marker else None
+    if start is None or (taken is not None and taken >= start[1]):
+        return "restart: due (no live start)"
+    age = max(now - start[1], timedelta(0))
+    named, minutes = f"start {start[0]} {stamp_of(start[1])}", int(age.total_seconds() // 60)
+    if age < timedelta(minutes=START_GRACE):
+        return f"restart: wait {START_GRACE - minutes} min ({named} has not taken the lease)"
+    return f"restart: due ({named} took no lease in {minutes} min)"
+
+
 def lease_mark(root) -> Path | None:
     """The file of the git directory that holds this checkout's conductor name (never tracked)."""
     code, found = merge_cleared.git_out(root, "rev-parse", "--git-dir")
@@ -3170,6 +3209,8 @@ def lease(root, mode: str, name: str | None, takeover: bool = True) -> int:
             print(f"lease: held by {holder[0]} until {stamp_of(holder[1])}")
         else:
             print("lease: free")
+            paused = session.paused_default(root)
+            print("restart: none (agk paused)" if paused else restart_line(comments, authors, now))
         return 0
     found = lease_comment(comments, authors)
     if holder and not owns(found, name, root):
