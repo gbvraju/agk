@@ -417,7 +417,7 @@ def test_2545_a_every_cloud_template_runs_the_kit_of_its_project():
 def test_2545_b_the_check_catches_a_script_outside_the_project():
     """REQ-073: brief #2545 answer 8: the check refuses the faults it is there for."""
     good = text("conductor.txt")
-    for bad in ("scripts/agk/session.py", "<folder>/scripts/agk/session.py", "/tmp/r/session.py"):
+    for bad in ("scripts/agk/session.py", "<folder>/scripts/agk/session.py", "/srv/r/session.py"):
         assert outside_project(f"{good}\nRun `python3 {bad} plan`.\n"), bad
     assert outside_project(good.replace("<AGK_PROJECT>/scripts/agk", "scripts/agk")) == ["KIT line"]
 

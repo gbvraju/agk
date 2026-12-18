@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
@@ -158,8 +159,7 @@ def test_req073_the_conductors_queue_gets_past_its_root(tmp_path, outside):
     bare = script("conductor.py", *args, cwd=outside)
     assert bare.returncode == 1 and OUTSIDE in bare.stderr
     out = script("conductor.py", *args, cwd=outside, AGK_PROJECT=str(project))
-    assert OUTSIDE not in out.stdout + out.stderr
-    assert "GitHub" in out.stdout + out.stderr or "rule" in out.stdout + out.stderr
+    assert out.returncode == 1 and "#7 cannot be read" in out.stderr  # the project's plan issue
 
 
 @pytest.mark.parametrize("paused", [True, False])
@@ -234,8 +234,6 @@ def test_req073_from_the_plugin_the_root_is_the_project_clone(tmp_path, outside,
 def test_req073_no_launcher_step_reads_the_working_folder_for_its_root(tmp_path, outside):
     """REQ-073: answer 8: each script the launcher text runs is tried from outside a repository;
     none may stop for want of a project, so a later step cannot bring the fault back."""
-    import re
-
     project = clone(tmp_path / "demo", 'default_branch = "main"\n\n[flow]\nplan_issue = 7\n')
     text = (ROOT / "kit" / "templates" / "runtime" / "launcher.txt").read_text(encoding="utf-8")
     steps = {

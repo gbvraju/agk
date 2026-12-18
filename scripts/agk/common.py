@@ -71,8 +71,11 @@ def pin_gate(cwd: Path | None = None) -> None:
     except OSError:
         return
     root = next((d for d in (here, *here.parents) if (d / ".git").exists()), None)
-    if root is None:
-        return
+    if root is None:  # outside every repository: the project `repo_root` falls back to (ADR-1035)
+        named = os.environ.get("AGK_PROJECT") or ""
+        if not named:
+            return
+        root = Path(named)
     try:
         text = (root / "agk.toml").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -318,13 +321,46 @@ def root_hint(where: Path) -> str:
     return personal_state.root_hint(Path(where))
 
 
+PROJECT_VARIABLE = "AGK_PROJECT"
+
+
+def project_clone() -> Path | None:
+    """The project `AGK_PROJECT` names for a script run from outside every repository (brief #2545,
+    ADR-1035), or None when it is unset or the working folder is inside a repository, even one git
+    cannot read. The folder is a git clone holding `agk.toml` (the test of the plugin hook's
+    `agk_clone`), named in full and no link; anything else is refused naming the setting."""
+    named = os.environ.get(PROJECT_VARIABLE) or ""
+    here = Path.cwd()
+    if not named or any((folder / ".git").exists() for folder in (here, *here.parents)):
+        return None
+    path = Path(named)
+    if (
+        not path.is_absolute()
+        or path.is_symlink()
+        or not (path / ".git").exists()
+        or not (path / "agk.toml").is_file()
+    ):
+        raise CheckError(f"not a git clone holding agk.toml (setting: {PROJECT_VARIABLE})")
+    return path
+
+
 def repo_root() -> Path:
+    """The git top level of the working folder; outside every repository, where a cloud session
+    starts, the clone `AGK_PROJECT` names (brief #2545, ADR-1035)."""
     proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8"
     )
-    if proc.returncode != 0:
-        raise CheckError("not inside a git repository")
-    return Path(proc.stdout.strip())
+    if proc.returncode == 0:
+        return Path(proc.stdout.strip())
+    if (project := project_clone()) is not None:
+        return project
+    raise CheckError("not inside a git repository")
+
+
+def work_root() -> Path:
+    """The root of a script that reads the working folder itself (`doctor.py`, `autopilot.py`):
+    that folder as it is, or outside every repository the clone `AGK_PROJECT` names."""
+    return project_clone() or Path.cwd()
 
 
 # SPEC-0066 rule 8 (brief #1583, ADR-0663): a steward script outside a git repository prints this
