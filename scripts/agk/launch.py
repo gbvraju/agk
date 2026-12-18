@@ -118,6 +118,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import common
 from common import (
     CheckError,
     available_memory,
@@ -1267,6 +1268,7 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
     if model is not None:
         env.update(AGK_MODEL=model, AGK_FALLBACK="1")
     env.update(extra or {})
+    print(common.merge_scratch_rules(here), file=sys.stderr)  # brief #2525: before the adapter
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
             words, input=prompt, text=True, encoding="utf-8", env=env, capture_output=True,

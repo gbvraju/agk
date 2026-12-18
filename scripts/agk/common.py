@@ -2553,3 +2553,74 @@ def local_rules(kit_root: Path) -> bytes | None:
         if isinstance(rows, list)
     }
     return (json.dumps({"permissions": rules}, indent=2) + "\n").encode("utf-8")
+
+
+SETTINGS_FILES = (".claude/settings.json", LOCAL_RULES)
+
+
+def claude_path(path: str) -> str:
+    """An absolute path in the form of a Claude Code permission rule, `//` then the path with
+    forward slashes; a Windows drive as `//c/...` (verify: the absolute form on Windows)."""
+    text = path.replace("\\", "/")
+    if re.match(r"[A-Za-z]:/", text):
+        return f"//{text[0].lower()}{text[2:]}"
+    return "/" + text if text.startswith("/") else "//" + text
+
+
+def scratch_rules() -> list[str]:
+    """The `Edit` and `Write` allow rules of this machine's scratch folders (`agk-*` in the temp
+    folder, read by `realpath` as the conductor's guard reads it; brief #2525 answer 2)."""
+    temp = claude_path(os.path.realpath(tempfile.gettempdir())).rstrip("/")
+    return [f"Edit({temp}/agk-*/**)", f"Write({temp}/agk-*/**)"]
+
+
+def read_settings(root: Path, name: str) -> tuple[dict | None, str | None]:
+    """(the settings file's data, else None; a `warn:` line naming the file, else None). An absent
+    or empty file is `{}`; a link, a folder, bad bytes or JSON that does not load is named by its
+    setting, never its value (brief #2525 answers 3 and 5)."""
+    path = root / name
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        return None, f"warn: {name} is not a regular file (setting: {name})"
+    try:
+        text = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        return None, f"warn: {name} cannot be read as UTF-8 (setting: {name})"
+    try:
+        data = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError as exc:
+        where = f"line {exc.lineno} column {exc.colno}"
+        return None, f"warn: {name} does not load: {where} (setting: {name})"
+    if not isinstance(data, dict):
+        return None, f"warn: {name} does not hold an object (setting: {name})"
+    return data, None
+
+
+def settings_problems(root: Path) -> list[str]:
+    """One `warn:` line for each settings file of the checkout that Claude Code would not load."""
+    return [line for name in SETTINGS_FILES if (line := read_settings(root, name)[1])]
+
+
+def merge_scratch_rules(root: Path) -> str:
+    """Add the missing scratch rules to the checkout's `.claude/settings.local.json`, keeping every
+    other key and rule; a file that does not load is named and never written (Q-2525-2)."""
+    data, problem = read_settings(root, LOCAL_RULES)
+    if problem or data is None:
+        return problem or ""
+    rules = data.setdefault("permissions", {})
+    allow = rules.setdefault("allow", []) if isinstance(rules, dict) else None
+    if not isinstance(allow, list):
+        return f"warn: {LOCAL_RULES} permissions are not a list (setting: {LOCAL_RULES})"
+    missing = [rule for rule in scratch_rules() if rule not in allow]
+    if not missing:
+        return "local rules: present"
+    allow.extend(missing)
+    path = root / LOCAL_RULES
+    spare = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # two starts at once: replace
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        spare.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(spare, path)
+    except OSError:  # a failed write never stops the start (ADR-1030 decision 3)
+        spare.unlink(missing_ok=True)
+        return f"warn: {LOCAL_RULES} cannot be written (setting: {LOCAL_RULES})"
+    return f"local rules: added {len(missing)} (scratch folder)"

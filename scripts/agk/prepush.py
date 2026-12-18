@@ -22,7 +22,10 @@ with that step's own output:
    that line and a SPEC-0021 rule 3a record on the base, the Final comment of each record, one
    `gh api` GET each (the workflow's `Record comments` step), in a temporary file outside the
    checkout that `AGK_RECORD_COMMENTS` names and that is removed afterwards; a comment that
-   cannot be read fails the step, naming the option (brief #601, ADR-0293);
+   cannot be read fails the step, naming the option (brief #601, ADR-0293); with
+   `--pr-comments FILE` (the pull request's comments, saved with `gh api --paginate --slurp`),
+   `AGK_PR_COMMENTS` set to its absolute path for this run only, so that `check_acceptance.py`
+   reads the owner's yes; a file `given_comments` refuses stops the run (brief #2426, ADR-1004);
 4. `secret-scan`: gitleaks over the branch's commits (merge base to `HEAD`); a missing gitleaks
    fails the step, naming the tool and the version the governance workflow pins (`GITLEAKS_PIN`),
    and is never `not run`, in any mode and also with `--quick` (brief #632, ADR-0306);
@@ -250,7 +253,7 @@ SKIP_CLASSES = (  # a skipped tests step's text ending, and its record class (br
 )
 USAGE = (
     "usage: prepush.py [--body FILE] [--base REF] [--quick] [--no-lock] [--record [FILE]] [--queue]"
-    " [--carry-scan SHA] [--brief-comments FILE]"
+    " [--carry-scan SHA] [--brief-comments FILE] [--pr-comments FILE]"
 )
 SCHEMA = 1
 AUTO_RECORD = "auto"  # `--record` with no FILE (brief #1269, ADR-0536)
@@ -348,7 +351,7 @@ class Ran:
 def parse_args(args: list[str]) -> dict:
     options: dict = {
         "body": None, "base": None, "quick": False, "lock": True, "record": None, "queue": False,
-        "carry": None, "comments": None,
+        "carry": None, "comments": None, "pr_comments": None,
     }  # fmt: skip
     i = 0
     while i < len(args):
@@ -367,6 +370,9 @@ def parse_args(args: list[str]) -> dict:
             i += 2
         elif arg == "--brief-comments" and i + 1 < len(args):  # brief #2353 answer 2
             options["comments"] = args[i + 1]
+            i += 2
+        elif arg == "--pr-comments" and i + 1 < len(args):  # brief #2426 answer 5
+            options["pr_comments"] = args[i + 1]
             i += 2
         elif arg == "--quick":
             options["quick"] = True
@@ -405,6 +411,8 @@ def queued(options: dict) -> int:
             args += [f"--{key}", value]
     if options["comments"]:
         args += ["--brief-comments", os.path.abspath(options["comments"])]
+    if options["pr_comments"]:
+        args += ["--pr-comments", os.path.abspath(options["pr_comments"])]
     args += [] if options["lock"] else ["--no-lock"]
     return heavy_lock.queue_self("prepush.py", "prepush", Path(__file__), args, options["body"])
 
@@ -451,6 +459,8 @@ def pr_body(root: Path, body: Path | None, comments: list | None = None) -> Step
 BRIEF_LINE = re.compile(r"Brief: #(\d+)")
 CORRECTION_UNREAD = "prepush: the brief's comments cannot be read (setting: Brief:)"
 COMMENTS_REFUSED = "prepush: the option is refused (option: --brief-comments)"
+PR_COMMENTS_REFUSED = "prepush: the option is refused (option: --pr-comments)"
+PR_COMMENTS = "AGK_PR_COMMENTS"  # check_acceptance.py's comments file (brief #2426, ADR-1004)
 
 
 def brief_number(text: str) -> int | None:
@@ -649,7 +659,9 @@ def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
     return path
 
 
-def governance(root: Path, base: str, body: Path | None = None) -> Step:
+def governance(
+    root: Path, base: str, body: Path | None = None, pr_comments: str | None = None
+) -> Step:
     try:
         gate = kit_root.gate(root)  # a clean project's gate runs from the plugin (ADR-0611)
     except kit_root.Refused as exc:
@@ -659,6 +671,8 @@ def governance(root: Path, base: str, body: Path | None = None) -> Step:
     if gate[0] == "make" and shutil.which("make") is None:
         return Step("skipped", "governance: not run (make is not installed)", not_run=True)
     env = {**os.environ, "AGK_BASE": base}
+    if pr_comments is not None:  # the pull request's comments, for this run only (brief #2426)
+        env[PR_COMMENTS] = os.path.abspath(pr_comments)
     if body is None:
         return ran_step(gate, root, env)
     env["AGK_PR_BODY"] = str(body.resolve())  # the body's `Covered-by:` line (ADR-0271)
@@ -1836,6 +1850,9 @@ def main(argv: list[str] | None = None) -> int:
     if options["comments"] is not None and comments is None:
         print(COMMENTS_REFUSED)
         return 2
+    if options["pr_comments"] is not None and given_comments(options["pr_comments"]) is None:
+        print(PR_COMMENTS_REFUSED)
+        return 2
     try:
         base = resolve_base(root, options["base"])
         if base is None:
@@ -1875,7 +1892,7 @@ def main(argv: list[str] | None = None) -> int:
     steps: list[tuple[str, Callable[[], Step]]] = [
         ("pr-body", lambda: pr_body(root, body, comments)),
         ("lint", lambda: lint(root)),
-        ("governance", lambda: governance(root, base, body)),
+        ("governance", lambda: governance(root, base, body, options["pr_comments"])),
         ("secret-scan", lambda: secret_scan(root, mb, body, options["carry"], base)),
         ("tests", lambda: tests(root, mb, options["quick"], options["lock"])),
     ]

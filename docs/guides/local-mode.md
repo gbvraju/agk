@@ -101,6 +101,11 @@ the same checks from the plugin; these are the lines of an installed project:
     python3 scripts/agk/check_pr_body.py --draft false body.md
     python3 scripts/agk/lock.py run --name heavy --session <id> -- python3 scripts/agk/prepush.py --body body.md --record
 
+A pull request that carries an `accepted` acceptance record new or changed against the base passes the owner's yes to the
+governance run: save the pull request's comments with `gh api --paginate --slurp --method GET repos/<owner>/<repo>/issues/<n>/comments > pr-comments.json`
+and add `--pr-comments pr-comments.json` to the `prepush.py` line, which sets `AGK_PR_COMMENTS` for its governance run
+only (brief #2426, ADR-1004). An accepted record unchanged at the base needs no comments.
+
 The last line is the record the conductor checks. `prepush.py --record` (brief #374) runs the body check, lint,
 governance, the secret scan and the selected tests, in that order, and writes one JSON record of what ran: the head and
 base, whether the work tree was clean, and each step's command, exit code and a digest of its output, never the output

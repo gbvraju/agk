@@ -105,6 +105,13 @@ kind = "none"
 reason = "a guard role and a git -C form; it posts no line of its own (the launcher's Started line is ADR-0922's)"
 
 [[signal]]
+id = "unattended-permissions"
+feature = "ADR-1030"
+since = "2026-12-17"
+kind = "none"
+reason = "permission rules, a settings-file check and a guard refusal; a run that no longer stops leaves no line of its own"
+
+[[signal]]
 id = "actions-gate"
 feature = "ADR-0994"
 since = "2026-12-15"
@@ -145,3 +152,10 @@ feature = "ADR-1003"
 since = "2026-12-16"
 kind = "none"
 reason = "the steps run only on a pushed release tag, after the owner applies the proposal; the run's own summary carries the pack's digest"
+
+[[signal]]
+id = "accepted-records"
+feature = "ADR-1004"
+since = "2026-12-16"
+kind = "none"
+reason = "the check's ok line is the same with or without the change; until a product has an accepted record there is nothing to count"

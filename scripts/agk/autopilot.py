@@ -79,6 +79,7 @@ from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import common
 import conductor
 import guard_logs
 import launch
@@ -556,6 +557,7 @@ def machine_checks(root: Path) -> list[str]:
         out.append("ok: the adapter is set and runs")
     else:
         out.append(f"warn: the adapter is unset or does not run (setting: {setting})")
+    out += common.settings_problems(root) or ["ok: the settings files load"]  # brief #2525
     return out
 
 
@@ -565,6 +567,7 @@ def autopilot_on(root: Path, turn_on: bool) -> int:
     what = "installed" if turn_on else "removed"
     print(f"autopilot: scheduler entry {what}" if code == 0 else f"autopilot: entry not {what}")
     if turn_on:
+        print(common.merge_scratch_rules(root))  # brief #2525 answer 2
         print("\n".join(machine_checks(root)))
     print("\n".join(mode_change(settings["mode"], "on" if turn_on else "off")))
     return 0 if code == 0 else 1
