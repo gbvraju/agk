@@ -429,7 +429,7 @@ is parked.
 
 A session's edit of a file inside its own worktree is approved by a hook, so an unattended builder never waits for an answer
 nobody can give (brief #2551, ADR-1037). These still prompt, and a job nobody sits at is then refused: a file outside the
-worktree, also through a link, a file in `.git` and a file under `.claude/hooks/`, where the guards are. No session edits `.claude/settings.json` or
+worktree, also through a link, and a file in `.git`. No session edits `.claude/settings.json` or
 `.claude/settings.local.json` with its edit tools, and a job is also refused `.claude/hooks/permission_answer.py`: a person
 changes those. With the plugin installed a job runs the plugin's guards beside the project's copies, so an edit to a guard
 does not free the job that made it. A project's own extra `ask` entries are kept and still prompt. Merges are unchanged.

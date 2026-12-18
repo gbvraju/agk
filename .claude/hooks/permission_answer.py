@@ -14,8 +14,6 @@ prompt stands (a session in print mode is then denied), for:
 - every other tool, and a file outside the worktree or in its `.git`;
 - a rule file (`RULE_FILES`): the settings files and this hook's own copy. A session never changes
   what it is allowed; `plugin_hooks.py` also refuses a job these files (path class `settings`);
-- any file under `.claude/hooks/`: without the plugin a job runs the guard copies of its worktree,
-  so an approved edit there would weaken its own guards;
 - input it cannot read, a folder that is no git tree, and any error. It never allows on an error.
 
 It reads no setting and no role: the worktree is the limit. The project's own copy runs with
@@ -36,7 +34,6 @@ RULE_FILES = (
     (".claude", "settings.local.json"),
     (".claude", "hooks", "permission_answer.py"),
 )
-HOOKS_FOLDER = (".claude", "hooks")
 GIT_SECONDS = 4
 ALLOW = {
     "hookSpecificOutput": {
@@ -64,21 +61,14 @@ def edited(payload: object) -> tuple[Path, Path] | None:
     return Path(cwd) / path, Path(cwd)
 
 
-def forms(path: Path) -> list[tuple[str, ...]]:
-    """The path's parts as written and with links resolved, in lower case (Windows and macOS read
-    `.CLAUDE` as `.claude`)."""
-    found = (os.path.normpath(path), os.path.realpath(path))
-    return [tuple(part.casefold() for part in Path(form).parts) for form in found]
-
-
 def rule_file(path: Path) -> bool:
-    """True for a file that holds the session's own rules."""
-    return any(parts[-len(name) :] == name for parts in forms(path) for name in RULE_FILES)
-
-
-def hook_file(path: Path) -> bool:
-    """True for `.claude/hooks` and everything below it."""
-    return any(parts[i : i + 2] == HOOKS_FOLDER for parts in forms(path) for i in range(len(parts)))
+    """True for a file that holds the session's own rules, as written or with links resolved, in
+    any case (Windows and macOS read `.CLAUDE` as `.claude`)."""
+    for form in (os.path.normpath(path), os.path.realpath(path)):
+        parts = tuple(part.casefold() for part in Path(form).parts)
+        if any(parts[-len(name) :] == name for name in RULE_FILES):
+            return True
+    return False
 
 
 def top_level(cwd: Path) -> Path | None:
@@ -98,7 +88,7 @@ def top_level(cwd: Path) -> Path | None:
 def decide(payload: object) -> dict | None:
     """The `allow` output for an edit inside the worktree, or None: the prompt stands."""
     found = edited(payload)
-    if found is None or rule_file(found[0]) or hook_file(found[0]):
+    if found is None or rule_file(found[0]):
         return None
     top = top_level(found[1])
     path = Path(os.path.realpath(found[0]))

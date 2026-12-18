@@ -6,8 +6,8 @@
 """The plugin's one hook: the six guards from the plugin (SPEC-0071 rule 4, #1454, ADR-0612).
 
 `.claude-plugin/plugin.json` registers it as `plugin_hooks.py pre` (PreToolUse), `plugin_hooks.py
-stop` (Stop) and `plugin_hooks.py permission` (PermissionRequest). It runs the guard of this folder, the plugin's own copy, with the hook's input on its
-stdin, and passes back a refusal unchanged:
+stop` (Stop) and `plugin_hooks.py permission` (PermissionRequest). It runs the guard of this folder,
+the plugin's own copy, with the hook's input on its stdin, and passes back a refusal unchanged:
 
 - the data guard (PreToolUse), the relay guard (Bash and PowerShell, brief #2354, ADR-0972) and
   `stop_check.py` (Stop) only for a project that does not register them itself: `[kit] layout =
@@ -312,7 +312,8 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
 
 def answers():
     """The plugin's own `permission_answer.py`, as a module."""
-    spec = importlib.util.spec_from_file_location("permission_answer", HOOKS / "permission_answer.py")
+    path = HOOKS / "permission_answer.py"
+    spec = importlib.util.spec_from_file_location("permission_answer", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

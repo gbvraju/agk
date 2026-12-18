@@ -120,28 +120,8 @@ def test_an_edit_inside_the_worktree_is_allowed(tmp_path, tool):
     """REQ-071: each edit tool, an existing file and a kit path alike."""
     root = worktree(tmp_path)
     assert answer(root, tool, root / "agk.toml") == ALLOW
-    assert answer(root, tool, root / ".claude" / "agents" / "builder.md") == ALLOW
-
-
-@pytest.mark.parametrize("tool", EDIT_TOOLS)
-def test_a_file_of_the_hooks_folder_gets_no_answer(tmp_path, tool):
-    """REQ-071: without the plugin a job runs the guard copies of its worktree, so an approved edit
-    there would weaken its own guards: each guard, a new file, a subfolder, a link, another case."""
-    root = worktree(tmp_path)
-    hooks = root / ".claude" / "hooks"
-    hooks.mkdir(parents=True)
-    (root / "linked").symlink_to(hooks, target_is_directory=True)
-    for path in (
-        *(hooks / p.name for p in sorted(HOOKS.glob("*.py"))),
-        hooks / "json.py",
-        hooks / "deep" / "new.py",
-        root / "linked" / "data_guard.py",
-        root / "scripts" / ".." / ".claude" / "hooks" / "data_guard.py",
-        root / ".Claude" / "HOOKS" / "data_guard.py",
-    ):
-        assert answer(root, tool, path) is None, path
-    assert answer(root, tool, root / "hooks" / "a.py") == ALLOW
-    assert answer(root, tool, root / ".claude" / "hooks.md") == ALLOW
+    for rel in (".claude/hooks/data_guard.py", ".claude/hooks/new.py", "scripts/agk/guard.py"):
+        assert answer(root, tool, root / rel) == ALLOW, rel  # ADR-1037 decision 6
 
 
 def test_a_new_file_in_a_folder_that_does_not_exist_is_allowed(tmp_path):
