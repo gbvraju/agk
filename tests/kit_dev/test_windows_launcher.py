@@ -119,7 +119,7 @@ def test_auto_start_is_on_with_the_windows_adapter():
     import config
 
     settings = config.autopilot_settings(ROOT)
-    assert launch.launch_settings(ROOT) == (True, None)
+    assert launch.launch_settings(ROOT) == (True, "bash scripts/start-session-local.sh")
     assert settings["adapter_windows"] == ADAPTER
     assert settings["primary"] == "wsl"
 

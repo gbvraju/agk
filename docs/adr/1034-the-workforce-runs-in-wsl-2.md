@@ -3,10 +3,10 @@
 - Status: Proposed
 - Date: 2026-12-17
 - Deciders: maintainers
-- Related: none
+- Related: ADR-1027, brief #2492, brief #2215
 - Requirements: REQ-001
 
-Protected classes: `agk.toml`, `config/`, `tests/kit_dev/`
+Protected classes: `agk.toml`, `config/`, `tests/kit_dev/`, `tests/kit/`
 
 ## Context
 
@@ -14,7 +14,7 @@ The person ran `/agk:wsl`: the sessions of this machine now run inside WSL 2, on
 
 ## Decision
 
-Set `adapter = "bash scripts/start-session-local.sh"` in the `[autopilot]` table of `agk.toml`, the kit's WSL adapter, the key the kit reads: `[autopilot] adapter`. The table also keeps the Windows adapter as `adapter_windows`, sets `adapter_wsl` and `primary = "wsl"` (brief #2492). A line of the replaced setting in the flow table is removed. The adapter is this repository's own script, so `scripts/start-session-local.sh` is added as a copy of `kit/templates/start-session-local.sh`, the twin of `scripts/start-session-windows.ps1`. The test that pinned this checkout's `[flow] launch_adapter` (tests/kit_dev/test_windows_launcher.py) now reads the Windows adapter from `[autopilot] adapter_windows`. Nothing else changes.
+Set `adapter = "bash scripts/start-session-local.sh"` in the `[autopilot]` table of `agk.toml`, the kit's WSL adapter, the key the kit reads: `[autopilot] adapter`. The table also keeps the Windows adapter as `adapter_windows`, sets `adapter_wsl` and `primary = "wsl"` (brief #2492). `[flow] launch_adapter` is kept, set to the WSL adapter, because the conductor's start reads only that key. The adapter is this repository's own script, so `scripts/start-session-local.sh` is added as a copy of `kit/templates/start-session-local.sh`, the twin of `scripts/start-session-windows.ps1`. The test that pinned this checkout's `[flow] launch_adapter` (tests/kit_dev/test_windows_launcher.py) now reads the Windows adapter from `[autopilot] adapter_windows`. `tests/kit/test_role_commands.py` now judges the `--adapter` forms in a temporary project whose checkout and `origin/main` agree, because the guard allows only an adapter both hold, so in this repository's own checkout the test was red on every pull request that changes `launch_adapter`. Nothing else changes.
 
 ## Consequences
 
