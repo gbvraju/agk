@@ -16,9 +16,10 @@ clean (plugin) layout and the installed layout are wired the same way; the AGK p
 From `agk.toml` and the runtime templates (`kit/templates/runtime/`) it prints:
 
 - **Four environments**, `AGK steward`, `AGK conductor`, `AGK builder` and `AGK launcher` (brief #2521, ADR-1029),
-  each with `AGK_AGENT=<role>` (the role the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>` `(verify: the folder a cloud session clones
-  the repository into, Q-2491-3)`.
-- **One setup script** for the four: gitleaks at the version and checksum the governance workflow pins
+  each with `AGK_AGENT=<role>` (the role the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>`, the folder
+  the setup script below makes `(verify: the home folder of a cloud session, Q-2491-3)`.
+- **One setup script** for the four: the project's clone at the folder `AGK_PROJECT` names, skipped when it is there
+  (brief #2545, ADR-1035; a scheduled task's attached repository is not cloned there), then gitleaks at the version and checksum the governance workflow pins
   (`.github/workflows/governance.yml`), then `pip install -r config/ci-tools.txt`, so no task text downloads a tool.
 - **The tasks**: `AGK launcher :11` and `AGK launcher :41` (the supervisor, mid tier, in `AGK launcher`, whose guard allows only the launcher's own steps),
   `AGK conductor` (the review job, strongest), `AGK builder strongest` and `AGK builder mid` (in `AGK builder`), and
@@ -41,6 +42,19 @@ with the id in brackets. Create those three tasks first, save the task list, the
 print the ids and the launcher's text with them filled in. A renamed or re-created task is then caught by the check,
 never fired blind.
 
+## Where a job's scripts find the project
+
+A cloud session starts in a folder that is no repository, and its guard refuses a `cd` into the project. So the conductor
+and launcher texts name each kit script in full, `python3 <AGK_PROJECT>/scripts/agk/<script>` (or the plugin's form in a
+clean project), and a script run from outside every repository takes the clone `AGK_PROJECT` names as its project (brief
+#2545, ADR-1035). The variable must name, in full, a git clone holding `agk.toml`, and no link; anything else is refused
+with `(setting: AGK_PROJECT)`. Inside a repository the working folder wins and the variable is never read, so a laptop is
+unchanged.
+
+That clone is as new as the last run of the setup script, since the guard refuses to update it `(verify: whether the
+setup script runs for each session, Q-C2-1)`. After an upgrade of the kit, paste the new setup script and task texts of
+`cloud.py plan`; `cloud.py check` names a task text that is stale.
+
 ## The launcher's guard and the cloud update
 
 A cloud shell returns to its working folder after each command, so a `cd` is not kept (brief #2521, ADR-1029). Every
@@ -53,8 +67,8 @@ stay allowed.
 own: the clone and the two `git -C` forms; `agk-guard-canary` (refused with `guard active: launcher, project <path>`);
 `python3 <kit>/doctor.py --paused --ref origin/<default branch>`, `python3 <kit>/session.py plan`,
 `python3 <kit>/autopilot.py jobs --claim`, `python3 <kit>/session.py kind --brief <n>` and
-`python3 <kit>/conductor.py sweep`, `<kit>` the clone's `scripts/agk` (or the project's, or the plugin's folder in a
-clean project); `date -u`; and the one `Started:` comment of its safety net, `gh api --method POST
+`python3 <kit>/conductor.py sweep`, `<kit>` the project's `scripts/agk` (the text's form since brief
+#2545), the clone's, or the plugin's folder in a clean project; `date -u`; and the one `Started:` comment of its safety net, `gh api --method POST
 repos/<owner>/<repo>/issues/<pr>/comments -f "body=Started: cb<brief>r <UTC time> by the launcher (handover)"` (or
 `(silent)`). Every other command, write and edit is refused naming the setting `AGK_AGENT`. Firing the conductor and
 builder tasks is a tool of the runtime, not a command, and is not judged by the guard.

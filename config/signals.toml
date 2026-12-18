@@ -161,6 +161,13 @@ kind = "none"
 reason = "the check's ok line is the same with or without the change; until a product has an accepted record there is nothing to count"
 
 [[signal]]
+id = "cloud-project-root"
+feature = "ADR-1035"
+since = "2026-12-18"
+kind = "none"
+reason = "a script finds its project from outside it; the job's lease and claim lines are older features' own, so it posts no line of its own"
+
+[[signal]]
 id = "workforce-in-wsl"
 feature = "ADR-1034"
 since = "2026-12-17"

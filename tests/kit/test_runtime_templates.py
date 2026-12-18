@@ -381,11 +381,51 @@ def test_2521_a_no_template_runs_a_cd_before_its_checkout():
                 assert span.startswith("git -C <folder> "), (name, span)
 
 
-def test_2521_b_the_launcher_runs_its_scripts_from_the_clone():
-    """REQ-073: brief #2521 answers 1 and 2 (the launcher is its own role, and its `<kit>` is the
-    clone's `scripts/agk` or the plugin's folder)."""
+def test_2521_b_the_launcher_is_its_own_role():
+    """REQ-073: brief #2521 answer 1 (the launcher is its own role, in its own environment)."""
     launcher = text("launcher.txt")
     first = launcher.splitlines()[0]
     assert first.startswith("Agent: launcher ") and "AGK_AGENT=launcher" in first
-    assert "<folder>/scripts/agk" in launcher
     assert "AGK launcher" in launcher
+
+
+# Brief #2545 (ADR-1035): a cloud job starts outside its project and keeps no `cd`, so each kit
+# script is named by the project's full folder. The builder's text is brief #2545's Q-C2-2.
+PROJECT_KIT = (
+    "KIT: `<kit>` is `<AGK_PROJECT>/scripts/agk`, or "
+    '`"${CLAUDE_PLUGIN_ROOT}/scripts/agk"` where agk.toml has `[kit] layout = "plugin"`'
+)
+NOT_YET = {"builder.txt"}  # Q-C2-2: a follow-up brief moves the builder's worktrees too
+SCRIPT_RUN = re.compile(r"python3? (?:-I )?(\S*?)(\w+\.py)\b")
+
+
+def outside_project(body: str) -> list[str]:
+    """Each way BODY could run a kit script outside `AGK_PROJECT` and the plugin's form."""
+    found = [] if body.count(PROJECT_KIT) == 1 else ["KIT line"]
+    return found + [m.group(0) for m in SCRIPT_RUN.finditer(body) if m.group(1) != "<kit>/"]
+
+
+def test_2545_a_every_cloud_template_runs_the_kit_of_its_project():
+    """REQ-073: brief #2545 answers 3 and 8: every text of the folder is read, so a new cloud
+    template is judged with no edit here; only the builder's waits (Q-C2-2)."""
+    names = {p.name for p in (ROOT / RUNTIME).glob("*.txt")}
+    assert set(TEXTS) <= names and NOT_YET <= names
+    for name in sorted(names - NOT_YET):
+        assert outside_project(text(name)) == [], name
+
+
+def test_2545_b_the_check_catches_a_script_outside_the_project():
+    """REQ-073: brief #2545 answer 8: the check refuses the faults it is there for."""
+    good = text("conductor.txt")
+    for bad in ("scripts/agk/session.py", "<folder>/scripts/agk/session.py", "/srv/r/session.py"):
+        assert outside_project(f"{good}\nRun `python3 {bad} plan`.\n"), bad
+    assert outside_project(good.replace("<AGK_PROJECT>/scripts/agk", "scripts/agk")) == ["KIT line"]
+
+
+def test_2545_c_the_clone_canary_and_update_are_kept():
+    """REQ-073: brief #2545 answer 3: the job's own clone, canary and `git -C` update stay."""
+    for name in ("conductor.txt", "launcher.txt"):
+        body = text(name)
+        for form in UPDATE_FORMS:
+            assert form in body, (name, form)
+        assert "`agk-guard-canary`" in body, name

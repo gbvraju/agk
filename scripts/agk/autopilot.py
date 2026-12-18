@@ -87,7 +87,7 @@ import merge_cleared
 import metrics
 import session
 import session_plan
-from common import CheckError, personal_table, root_hint, utf8_output
+from common import CheckError, personal_table, root_hint, utf8_output, work_root
 
 import config
 
@@ -836,7 +836,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
     now = now or datetime.now(UTC)
-    root = Path.cwd()
+    root, named = Path.cwd(), False
     if "--root" in args:
         at = args.index("--root")
         if at + 1 >= len(args):
@@ -844,7 +844,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
             return 2
         root = Path(args[at + 1])
         del args[at : at + 2]
+        named = True
     try:
+        root = root if named else work_root()  # outside a repository AGK_PROJECT (ADR-1035)
         return command(root, args, now)
     except CheckError as exc:  # brief #1452 (ADR-0610): one line, never a traceback
         print(f"refused: {exc}{root_hint(root)}", file=sys.stderr)
