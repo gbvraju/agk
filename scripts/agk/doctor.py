@@ -149,6 +149,7 @@ from common import (  # noqa: E402
     utf8_output,
     with_router_names,
     without_agent,
+    work_root,
 )
 from common import starts_unnamed as starts_unnamed_text  # noqa: E402
 from tree_walk import FRONTEND_PATTERNS, SKIP_DIRS, walked_dirs  # noqa: E402
@@ -3757,6 +3758,15 @@ def parse_args(args: list[str]) -> dict | None:
     return options
 
 
+def own_root() -> Path:
+    """With no ROOT: the working folder, or outside every repository the clone `AGK_PROJECT` names
+    (brief #2545, ADR-1035); a wrong one is this script's one-line refusal."""
+    try:
+        return work_root()
+    except CheckError as exc:
+        raise Refusal(str(exc)) from None
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     options = parse_args(list(sys.argv[1:] if argv is None else argv))
@@ -3764,7 +3774,7 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        root = Path(options["root"] or ".")
+        root = Path(options["root"]) if options["root"] else own_root()
         if not root.is_dir():
             raise Refusal("ROOT is not a directory (path class: the target root)")
         if options["paused"]:

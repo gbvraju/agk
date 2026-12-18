@@ -658,7 +658,8 @@ guard there (`CLAUDE_CODE_REMOTE=true`) and reads the role from `AGK_AGENT` (`ar
 from `AGK_PROJECT`, a git clone holding `agk.toml`, which a workspace of several clones needs; `AGK_PROJECT` must
 exist when the session starts (while it is missing every call, the clone too, is refused), so it names a clone the
 environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
-refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
+refused naming `AGK_PROJECT`. A kit script run from outside every repository takes that same clone as its project (a link
+or a relative path is refused); inside a repository the variable is not read (brief #2545, ADR-1035). The conductor's guard allows the cloud job's clone and update of the project's own
 repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
 --detach origin/<default branch>` (Q-2490-1), and in the cloud `git -C <folder> fetch -q origin` and `git -C <folder>
 checkout -q --detach origin/<default branch>` with no `cd` (brief #2521, ADR-1029), never in the project folder or inside it, nor in a clone with a hook
@@ -677,7 +678,8 @@ job posts nothing and ends (brief #2490, ADR-1025, amendment 326). `AGK_AGENT=la
     python3 scripts/agk/cloud.py check --tasks FILE
 
 `plan` prints, from `agk.toml` and `kit/templates/runtime/`, the four cloud environments (`AGK steward`, `AGK
-conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
+conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (the project's
+clone at `AGK_PROJECT`, gitleaks at the governance
 workflow's pin and checksum, then `config/ci-tools.txt`) and the tasks bound to them; `--task NAME` prints one task's
 filled text, its first line a `Source:` line with the template's seal. The launcher names the tasks it fires by name;
 `ids` and `plan --tasks` take their ids from a saved task list. `plan` refuses `execution = "local"` naming
