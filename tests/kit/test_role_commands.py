@@ -585,12 +585,18 @@ LOCAL_ONLY = ("route.py --all", "evidence.py check")
 
 
 def mode_refusals(role: Role, form: Form, scratch: dict[str, str], tmp_path, monkeypatch):
-    """`refusals` at KIT, or for a LOCAL_ONLY form in a local-mode project, its settings undone
-    after the form so that the next form is judged at KIT again."""
-    if not any(k in form.text for k in LOCAL_ONLY):
+    """`refusals` at KIT, or for a LOCAL_ONLY form in a local-mode project and for an `--adapter`
+    form in one whose checkout and `origin/main` hold the same `[flow]` settings (ADR-1034: at KIT
+    a pull request that changes `launch_adapter` differs from `main` until it merges), its
+    settings undone after the form so that the next form is judged at KIT again."""
+    if any(k in form.text for k in LOCAL_ONLY):
+        toml = 'execution = "local"\n'
+    elif "--adapter" in form.text:
+        toml = flow({"conductor": scratch})
+    else:
         return refusals(role, form, scratch)
     with monkeypatch.context() as local:
-        root = make_project(tmp_path, 'execution = "local"\n')
+        root = make_project(tmp_path, toml)
         activate(root, local)
         return refusals(role, form, scratch, root)
 

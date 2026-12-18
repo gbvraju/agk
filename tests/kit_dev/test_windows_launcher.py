@@ -114,8 +114,14 @@ def test_the_tab_opens_only_after_the_worktree_is_settled():
 
 
 def test_auto_start_is_on_with_the_windows_adapter():
-    """REQ-037: answer 2 and answer 3 (b)."""
-    assert launch.launch_settings(ROOT) == (True, ADAPTER)
+    """REQ-037: answer 2 and answer 3 (b); ADR-1034: the workforce runs in WSL 2, the Windows
+    adapter kept as `adapter_windows` beside it."""
+    import config
+
+    settings = config.autopilot_settings(ROOT)
+    assert launch.launch_settings(ROOT) == (True, "bash scripts/start-session-local.sh")
+    assert settings["adapter_windows"] == ADAPTER
+    assert settings["primary"] == "wsl"
 
 
 def test_the_setting_names_its_direction_and_powershell_7():
