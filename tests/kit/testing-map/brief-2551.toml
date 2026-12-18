@@ -14,3 +14,8 @@ tests = ["tests/kit/test_permission_answer.py"]
 [[map]]
 code = ".claude/settings.json"
 tests = ["tests/kit/test_permission_answer.py", "tests/kit/test_stop_hook.py"]
+
+# The test names the script in a prompt the hook leaves alone.
+[[map]]
+code = "scripts/agk/merge_cleared.py"
+tests = ["tests/kit/test_permission_answer.py"]
