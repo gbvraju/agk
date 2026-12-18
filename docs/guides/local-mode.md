@@ -425,6 +425,15 @@ the repository variable once with `gh variable set AGK_MERGER --body off` (verif
 scheduled jobs then start no more, and `doctor.py`'s `merger-variable` line offers it; a session never runs it. A bad value is refused with a line naming the setting. In personal mode there are no pull requests, so nothing
 is parked.
 
+## Which edits need no prompt
+
+A session's edit of a file inside its own worktree is approved by a hook, so an unattended builder never waits for an answer
+nobody can give (brief #2551, ADR-1037). These still prompt, and a job nobody sits at is then refused: a file outside the
+worktree, also through a link, and a file in `.git`. No session edits `.claude/settings.json` or
+`.claude/settings.local.json` with its edit tools, and a job is also refused `.claude/hooks/permission_answer.py`: a person
+changes those. With the plugin installed a job runs the plugin's guards beside the project's copies, so an edit to a guard
+does not free the job that made it. A project's own extra `ask` entries are kept and still prompt. Merges are unchanged.
+
 ## When a guard refuses a command
 
 Every refusal by a hook (the data guard, the conductor's, the steward's and the architect's guard) is kept on the machine,

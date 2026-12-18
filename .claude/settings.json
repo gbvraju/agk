@@ -32,27 +32,14 @@
       "Bash(python3 scripts/agk/merge_cleared.py*)"
     ],
     "ask": [
-      "Edit(/constitution/**)",
-      "Edit(/config/**)",
-      "Edit(/.claude/**)",
-      "Edit(/.github/**)",
-      "Edit(/docs/requirements.md)",
-      "Edit(/CLAUDE.md)",
-      "Edit(/scripts/agk/**)",
-      "Edit(/tests/kit/**)",
-      "Edit(/Makefile)",
-      "Edit(/pyproject.toml)",
-      "Edit(/agk.mk)",
-      "Edit(/agk.toml)",
-      "Edit(/kit/**)",
-      "Edit(/tests/kit_dev/**)",
-      "Edit(/.claude-plugin/**)",
-      "Edit(/skills/**)",
-      "Edit(/evals/**)",
       "Bash(python scripts/agk/merge_cleared.py*)",
       "Bash(*conductor.py*merge-queue*)"
     ],
     "deny": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Write(/.claude/settings.json)",
+      "Write(/.claude/settings.local.json)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git push --force-with-lease:*)",
@@ -134,6 +121,18 @@
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/relay_guard.py",
             "timeout": 10,
             "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/permission_answer.py",
+            "timeout": 10
           }
         ]
       }
