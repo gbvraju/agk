@@ -18,8 +18,10 @@ answered the prompt. Reproduced on 2026-12-18 with Claude Code 2.1.353 in an inv
 
 1. **The answer.** `.claude/hooks/permission_answer.py` answers the `PermissionRequest` event: `allow` for `Edit`,
    `Write`, `MultiEdit` and `NotebookEdit` when the file, links and `..` resolved, is inside the git top level of the
-   input's `cwd`. Every other prompt, a file outside, a file in `.git`, a folder that is no git tree and any error get
-   no output: the prompt stands, and print mode denies it. It reads no setting and no role.
+   input's `cwd`. Every other prompt, a file outside, a file in `.git`, a file under `.claude/hooks/`, a folder that is
+   no git tree and any error get no output: the prompt stands, and print mode denies it. It reads no setting and no
+   role. `.claude/hooks/` is left out (conductor note, before review) because without the plugin a job runs the guard
+   copies of its worktree, so an approved edit there would weaken its own guards.
 2. **Two registrations.** `.claude-plugin/plugin.json` runs it as `plugin_hooks.py permission`, since ADR-0641 decision
    3 lets the plugin run no other hook command; `.claude/settings.json` runs the project's copy with `python3 -I`, so a
    module written beside it is never imported.
@@ -38,13 +40,15 @@ answered the prompt. Reproduced on 2026-12-18 with Claude Code 2.1.353 in an inv
 
 An unattended builder writes its files and opens its pull request. An interactive session is no longer asked before an
 edit of a protected path inside its worktree, in solo and team mode alike (the owner's word of 2026-12-19, 01:05 IST).
-A brief that changes a settings file or `permission_answer.py` is built by a person (Q-1219a-2). An installed project
+A brief that changes a settings file or any file under `.claude/hooks/` is built by a person (Q-1219a-2). An installed project
 gets this with `/agk:upgrade`, a clean project with the plugin.
 
 ## Residual
 
 - 2026-12-18: decisions 4 (the PreToolUse step) and 5 need the plugin on the machine. Without it a job runs only the
-  project's copies, which it can edit, as before; the deny entries and the hook's own refusal to answer still hold.
+  project's copies; the deny entries and the hook's silence on `.claude/hooks/` still hold.
+- 2026-12-18: the guards import modules of `scripts/agk/`, whose edits are approved: without the plugin a job can
+  still change a guard through them (Q-2551-2).
 - 2026-12-18: the deny entries cover the edit tools and the Bash file commands Claude Code recognises; another Bash
   command can still write such a file.
 - 2026-12-18: how Claude Code combines several `PermissionRequest` answers is not documented (verify).
