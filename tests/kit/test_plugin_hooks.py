@@ -61,7 +61,15 @@ def project(base: Path, layout: str, plugin: Path | None = None) -> Path:
     return root
 
 
-CLOUD_VARS = ("CLAUDE_CODE_REMOTE", "AGK_AGENT", "AGK_PROJECT")  # brief #2490: set per test only
+# set per test only: the cloud's (brief #2490) and a job's (brief #2551), which the session that runs
+# these tests may hold itself
+CLOUD_VARS = (
+    "CLAUDE_CODE_REMOTE",
+    "AGK_AGENT",
+    "AGK_PROJECT",
+    "AGK_JOB_KIND",
+    "CLAUDE_CODE_ENTRYPOINT",
+)
 
 
 def hook(
