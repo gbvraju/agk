@@ -1,0 +1,22 @@
+# The testing map entries of brief #2545 (ADR-1035): read after the inline map of agk.toml.
+# A change to the project root's fallback, or to a launcher step that takes it, runs its test.
+[[map]]
+code = "scripts/agk/common.py"
+tests = ["tests/kit/test_repo_root_project.py"]
+
+[[map]]
+code = "scripts/agk/doctor.py"
+tests = ["tests/kit/test_repo_root_project.py"]
+
+[[map]]
+code = "scripts/agk/autopilot.py"
+tests = ["tests/kit/test_repo_root_project.py"]
+
+[[map]]
+code = "kit/templates/runtime/launcher.txt"
+tests = ["tests/kit/test_repo_root_project.py"]
+
+# The plan fills the conductor's text as it fills the launcher's (agk.toml maps that one).
+[[map]]
+code = "kit/templates/runtime/conductor.txt"
+tests = ["tests/kit/test_cloud_plan.py"]
