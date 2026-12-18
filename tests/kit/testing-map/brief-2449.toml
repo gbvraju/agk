@@ -12,3 +12,8 @@ tests = ["tests/kit/test_sbom_scan.py"]
 [[map]]
 code = "scripts/agk/drift_audit.py"
 tests = ["tests/kit/test_sbom_scan.py"]
+
+# The test of the failed scanner's hour runs the real lock.py around the scan.
+[[map]]
+code = "scripts/agk/lock.py"
+tests = ["tests/kit/test_sbom_scan.py"]
