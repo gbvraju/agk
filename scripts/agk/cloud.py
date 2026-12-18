@@ -12,9 +12,10 @@ Usage:
 Standard library only; no network call. `plan` prints, from `agk.toml` and the runtime templates
 (`kit/templates/runtime/`), the four cloud environments (`AGK steward`, `AGK conductor`, `AGK
 builder` and `AGK launcher`, brief #2521, each with `AGK_AGENT` and `AGK_PROJECT`), the one setup
-script they share (gitleaks at the governance workflow's pin and checksum, then
-`config/ci-tools.txt`), and the tasks bound to them: the launcher twice, the conductor review job,
-the builder strongest and mid, and the steward's own task beside the owner's chat. `--task NAME`
+script they share (the project's clone at `AGK_PROJECT`, brief #2545, then gitleaks at the
+governance workflow's pin and checksum and `config/ci-tools.txt`), and the tasks bound to them: the
+launcher twice, the conductor review job, the builder strongest and mid, and the steward's own task
+beside the owner's chat. `--task NAME`
 prints that task's text, filled with the repository, the default branch and the plan issue; the
 launcher's text names the tasks it fires by name, with their ids taken from a saved task list given
 as `--tasks` (`ids` prints them).
@@ -189,9 +190,19 @@ def gitleaks_pin(root: Path) -> tuple[str, str] | None:
     return version.group(1), checksum.group(1)
 
 
+def clone_folder(repo: str) -> str:
+    """The project's clone in a cloud session: `AGK_PROJECT`, the folder the setup script makes."""
+    return f"{CLONE_BASE}/{repo.split('/', 1)[1]}"
+
+
 def setup_script(root: Path, repo: str) -> str:
-    clone = f"{CLONE_BASE}/{repo.split('/', 1)[1]}"
-    lines = ["#!/bin/bash", "set -euo pipefail"]
+    clone = clone_folder(repo)
+    lines = [
+        "#!/bin/bash",
+        "set -euo pipefail",
+        # brief #2545 (ADR-1035): nothing else makes the folder AGK_PROJECT names
+        f"[ -d {clone}/.git ] || git clone -q https://github.com/{repo} {clone}",
+    ]
     pin = gitleaks_pin(root)
     if pin is None:
         lines.append(f"# gitleaks: no pin found (path class: {WORKFLOW}); install it by hand")
@@ -326,6 +337,7 @@ def fill(
         body.replace("<owner>/<repo>", repo)
         .replace("<default branch>", branch)
         .replace("<plan issue>", issue_text)
+        .replace("<AGK_PROJECT>", clone_folder(repo))
         .replace("<repo>", repo.split("/", 1)[1])
     )
     source = (
@@ -363,7 +375,7 @@ def build_plan(root: Path, today: str, tasks_file: Path | None) -> dict:
         "today": today,
         "templates_sha": git_out(folder, "rev-parse", "--short=8", "HEAD") or "unknown",
     }
-    clone = f"{CLONE_BASE}/{repo.split('/', 1)[1]}"
+    clone = clone_folder(repo)
     rows: list[dict[str, object]] = [
         {
             "name": name,

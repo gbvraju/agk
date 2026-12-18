@@ -168,6 +168,62 @@ def test_req073_plan_one_setup_script_pins_gitleaks_and_installs_the_tools(proje
         assert "curl " not in body and "gitleaks_" not in body, item["name"]
 
 
+def project_folder(data: dict) -> str:
+    """The one `AGK_PROJECT` of the plan's environments."""
+    folders = {e["variables"]["AGK_PROJECT"] for e in data["environments"]}
+    assert len(folders) == 1, folders
+    return folders.pop()
+
+
+def test_req073_plan_the_setup_script_makes_the_clone_first(project):
+    """REQ-073: brief #2545 answers 2 and 8 (ADR-1035): the setup script makes the clone every
+    environment's `AGK_PROJECT` names, before it needs a file of it, and skips one that exists."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    lines = data["setup_script"].splitlines()
+    line = f"[ -d {folder}/.git ] || git clone -q https://github.com/{REPO} {folder}"
+    assert lines.count(line) == 1
+    at = lines.index(line)
+    assert lines[1] == "set -euo pipefail" and at == 2
+    assert all(at < i for i, x in enumerate(lines) if "gitleaks" in x or "pip install" in x)
+    assert f"  {line}" in run(project, "plan").stdout.splitlines()
+
+
+def test_req073_the_setup_scripts_clone_line_runs_once(project, tmp_path):
+    """REQ-073: brief #2545 answer 6: run twice, the second run makes no clone and goes on."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    line = next(x for x in data["setup_script"].splitlines() if "git clone" in x)
+    target, log, stub = tmp_path / "made", tmp_path / "log", tmp_path / "bin"
+    stub.mkdir()
+    (stub / "git").write_text(
+        f'#!/bin/sh\necho "$@" >> {log}\nmkdir -p {target}/.git\n', encoding="utf-8"
+    )
+    (stub / "git").chmod(0o755)
+    body = "set -euo pipefail\n" + line.replace(folder, str(target)) + "\necho after\n"
+    for _ in range(2):
+        out = subprocess.run(  # nosec B603 B607 - the plan's own line with a stub git
+            ["bash", "-c", body],
+            capture_output=True,
+            text=True,
+            env={"PATH": f"{stub}:/usr/bin:/bin"},
+        )
+        assert out.returncode == 0 and out.stdout == "after\n", out.stderr
+    assert log.read_text(encoding="utf-8").count("clone -q") == 1
+
+
+def test_req073_the_conductor_and_launcher_texts_run_the_projects_scripts(project):
+    """REQ-073: brief #2545 answers 3 and 8: the filled texts define `<kit>` as the scripts of the
+    folder `AGK_PROJECT` names (or the plugin's form); no placeholder of it is left."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    for row in data["tasks"]:
+        if row["template"] not in ("conductor.txt", "launcher.txt"):
+            continue
+        assert f"KIT: `<kit>` is `{folder}/scripts/agk`, or " in row["text"], row["name"]
+        assert "<AGK_PROJECT>" not in row["text"], row["name"]
+
+
 def test_req073_plan_five_tasks_each_bound_to_its_environment(project):
     """REQ-073: answer 1, launcher twice, conductor, builder strongest and mid; the steward's own
     task and the owner's chat in `AGK steward`; each with its tier and the AGK plugin."""
