@@ -1333,7 +1333,8 @@ never a value. No governance step runs it (SPEC-0054, ADR-0370).
 Where no workflow scans (`execution = "local"`, the clean layout, personal mode), the supervisor's pass runs `scan` under
 the heavy lock weekly and on each lock change: it makes the bill, runs the OSV-Scanner found on PATH when its version is
 the pinned one, and writes the JSON result (and the bill, with `--bom`). A missing scanner or another version prints
-`not run: <how to install it> (setting: the scanner pin)` and exits 3 with no result. The pass reads the result with
+`not run: <how to install it> (setting: the scanner pin)` and exits 3 with no result. A scan not run stays due; after a
+run of the scanner that failed, the pass starts it again only an hour later. The pass reads the result with
 `findings` and opens or edits the one `agk-supply-chain` issue, or, in personal mode, writes the sidecar's
 `supply-chain.md` and posts nothing. No check, test, `make governance` or `prepush.py` runs it (SPEC-0054 rule 6, brief
 #2449, ADR-0676).

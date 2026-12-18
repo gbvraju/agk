@@ -148,16 +148,21 @@ def test_a_long_body_is_cut_at_a_findings_boundary() -> None:
 
 
 class Rest:
-    """Recorded REST answers: the open issues of the label, and every write the pass makes."""
+    """Recorded REST answers: the open issues of the label, every write the pass makes and the
+    text of its body file, read at the call as `gh` reads it."""
 
     def __init__(self, monkeypatch, issues: list[dict]) -> None:
         self.writes: list[list[str]] = []
+        self.bodies: list[str] = []
         monkeypatch.setattr(conductor.session, "gh", lambda endpoint, *a, **k: issues)
-        monkeypatch.setattr(
-            conductor.merge_cleared,
-            "write_once",
-            lambda args, env=None: (self.writes.append(args), (0, "{}", ""))[1],
-        )
+        monkeypatch.setattr(conductor.merge_cleared, "write_once", self.write)
+
+    def write(self, args: list[str], env=None) -> tuple[int, str, str]:
+        self.writes.append(args)
+        (at,) = [i for i, x in enumerate(args) if x.startswith("body=")]
+        assert args[at - 1] == "-F" and args[at].startswith("body=@")
+        self.bodies.append(Path(args[at].removeprefix("body=@")).read_bytes().decode("utf-8"))
+        return 0, "{}", ""
 
 
 def scanned(monkeypatch, result: dict | None) -> None:
@@ -165,7 +170,7 @@ def scanned(monkeypatch, result: dict | None) -> None:
 
     def run(root, name, folder: Path) -> tuple[int, str]:
         if result is None:
-            return 1, "the scanner failed"
+            return 1, sbom.SCAN_FAILED.removeprefix("not run: ")
         assert sbom.main(["make", "--out", str(folder / "bom.json")]) == 0
         (folder / "result.json").write_text(json.dumps(result), encoding="utf-8")
         return 0, "scanned"
@@ -195,7 +200,9 @@ def test_findings_open_or_edit_the_one_issue(
     conductor.pass_scan(repo.root, "o/r", "cb", state, NOW)
     (write,) = rest.writes
     assert write[:2] == ["--method", method] and write[2] == endpoint
-    assert any(x.startswith("body=critical 0, high 1") for x in write)
+    assert rest.bodies[0].startswith("critical 0, high 1")
+    assert "GHSA-aaaa-bbbb-cccc" in rest.bodies[0]
+    assert not any("GHSA" in x or "critical" in x for x in write)  # no body text in the arguments
     assert state["scan"]["at"] == conductor.stamp_of(NOW)
     conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(days=1))
     assert len(rest.writes) == 1  # not due again
@@ -215,8 +222,26 @@ def test_no_finding_edits_the_open_issue_and_opens_none(repo, monkeypatch) -> No
     rest = Rest(monkeypatch, [{"number": 7, "title": conductor.SCAN_TITLE}])
     conductor.pass_scan(repo.root, "o/r", "cb", {}, NOW)
     (write,) = rest.writes
-    assert write[1] == "PATCH" and any(x.startswith("body=no known weakness at ") for x in write)
+    assert write[1] == "PATCH" and rest.bodies[0].startswith("no known weakness at ")
     assert not any("state=closed" in x for x in write)
+
+
+@pytest.mark.parametrize("issues", [[], [{"number": 7, "title": conductor.SCAN_TITLE}]])
+def test_an_unreadable_result_is_never_said_clean(repo, monkeypatch, capsys, issues) -> None:
+    """REQ-061 AC4: a result that cannot be read opens no issue, says so, and stays due."""
+    setting(repo, 'execution = "local"\n')
+    rest = Rest(monkeypatch, issues)
+    scanned(monkeypatch, {"results": "not a list"})
+    state: dict = {}
+    conductor.pass_scan(repo.root, "o/r", "cb", state, NOW)
+    said = capsys.readouterr().out.splitlines()[-1]
+    assert "no known weakness" not in said and "scan" not in state
+    if issues:
+        assert said == "scan: the result cannot be read; issue #7 edited"
+        assert rest.bodies == [sbom.RESULT_UNREADABLE]
+    else:
+        assert said == "scan: the result cannot be read; nothing posted"
+        assert rest.writes == []
 
 
 def test_personal_mode_keeps_the_body_in_the_sidecar(repo, monkeypatch) -> None:
@@ -251,6 +276,62 @@ def test_a_failed_scan_keeps_it_due(repo, monkeypatch, capsys) -> None:
     conductor.pass_scan(repo.root, "o/r", "cb", state, NOW)
     assert rest.writes == [] and "scan" not in state
     assert "scan: not run: the scanner failed" in capsys.readouterr().out
+
+
+def counted_scanner(tmp_path: Path, monkeypatch, version: str = sbom.SCANNER_VERSION) -> Path:
+    """A scanner on PATH that exits 2; the file returned holds one line per scan started. The
+    heavy lock of the real `lock.py` is taken in a temp folder of the test's own."""
+    folder = fake_scanner(tmp_path, monkeypatch, version)
+    starts = tmp_path / "starts"
+    starts.write_text("", encoding="utf-8")
+    (folder / sbom.SCANNER).write_text(
+        f"#!{sys.executable}\nimport sys\nif sys.argv[1:] == ['--version']:\n"
+        f"    print('osv-scanner version: {version}')\n    sys.exit(0)\n"
+        f"open({str(starts)!r}, 'a').write('scan\\n')\nsys.exit(2)\n",
+        encoding="utf-8",
+    )
+    locks = tmp_path / "locks"
+    locks.mkdir()
+    monkeypatch.setenv("TMPDIR", str(locks))
+    for name in ("AGK_LOCK_TOKEN", "AGK_LOCK_NAME"):
+        monkeypatch.delenv(name, raising=False)
+    return starts
+
+
+def test_a_failed_scanner_waits_an_hour(repo, tmp_path, monkeypatch, capsys) -> None:
+    """REQ-061 AC7: after a failed run the scan stays due but starts again only an hour later."""
+    setting(repo, 'execution = "local"\n')
+    rest = Rest(monkeypatch, [])
+    starts = counted_scanner(tmp_path, monkeypatch)
+    state: dict = {}
+
+    def passed(minutes: int) -> int:
+        conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(minutes=minutes))
+        return len(starts.read_text(encoding="utf-8").splitlines())
+
+    assert passed(0) == 1
+    assert "scan: not run: the scanner failed" in capsys.readouterr().out
+    assert passed(59) == 1
+    assert passed(61) == 2
+    assert passed(119) == 2  # the second failure starts its own hour
+    assert rest.writes == [] and "scan" not in state
+    scanned(monkeypatch, RESULT)
+    passed(122)
+    assert len(rest.writes) == 1 and "scan_failed" not in state
+
+
+def test_a_scanner_of_another_version_is_tried_on_each_pass(
+    repo, tmp_path, monkeypatch, capsys
+) -> None:
+    """REQ-061 AC7: a missing or other scanner returns at once, so no hour is waited."""
+    setting(repo, 'execution = "local"\n')
+    Rest(monkeypatch, [])
+    starts = counted_scanner(tmp_path, monkeypatch, "1.0.0")
+    state: dict = {}
+    for minutes in (0, 5):
+        conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(minutes=minutes))
+        assert "(setting: the scanner pin)" in capsys.readouterr().out
+    assert starts.read_text(encoding="utf-8") == "" and state == {}
 
 
 def test_the_spec_sentence_and_the_closed_residual_stand_together() -> None:

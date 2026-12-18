@@ -4250,6 +4250,8 @@ SCAN_TITLE = "Known weaknesses in pinned components"  # SPEC-0054 rule 8
 SCAN_LABEL = "agk-supply-chain"
 SCAN_CLEAN = "critical 0, high 0, medium 0, low 0, unknown 0"
 SIDECAR_SCAN = "supply-chain.md"  # personal mode: the body stays in the sidecar, nothing posted
+SCANNER_FAILED = "the scanner failed"  # a run that started and gave no result
+SCAN_RETRY = timedelta(hours=1)  # a failed run holds the heavy lock: not again on every pass
 
 
 def scan_place(root) -> str | None:
@@ -4284,43 +4286,60 @@ def run_scan(root, name: str, folder: Path) -> tuple[int, str]:
             timeout=1200,
         )
     except (OSError, subprocess.SubprocessError):
-        return 1, "the scanner failed"
+        return 1, SCANNER_FAILED
     lines = done.stdout.strip().splitlines()
     if done.returncode == 0:
         return 0, lines[-1] if lines else ""
     said = next((x for x in reversed(lines) if x.startswith("not run: ")), None)
     if said is None and any(x.startswith("lock heavy: not taken") for x in lines):
         return done.returncode, "the heavy lock is held"
-    return done.returncode, said.removeprefix("not run: ") if said else "the scanner failed"
+    return done.returncode, said.removeprefix("not run: ") if said else SCANNER_FAILED
 
 
-def keep_scan_issue(repo: str, body: str, clean: bool) -> str:
+def keep_scan_issue(
+    repo: str, body: str, folder: Path, clean: bool = False, unreadable: bool = False
+) -> str:
     """Rule 8 by REST: edit the lowest open issue of the label and title in place, else open one
-    for findings; with no finding none is opened, and the pass never closes one."""
+    for findings; with no finding (CLEAN) or an UNREADABLE result none is opened, each said as
+    what it is, and the pass never closes one. The body goes in a file of FOLDER: a command line
+    has a length limit (32767 characters on Windows)."""
+    start = "scan: the result cannot be read; " if unreadable else "scan: "
     found = session.gh(f"repos/{repo}/issues?labels={SCAN_LABEL}&state=open&per_page=100")
     if not isinstance(found, list):
-        return "scan: the issue cannot be read; nothing posted"
+        return f"{start}the issue cannot be read; nothing posted"
     numbers = sorted(
         i["number"] for i in found
         if isinstance(i, dict) and i.get("title") == SCAN_TITLE and "pull_request" not in i
         and isinstance(i.get("number"), int)
     )  # fmt: skip
     if numbers:
-        args = ["--method", "PATCH", f"repos/{repo}/issues/{numbers[0]}", "-f", f"body={body}"]
+        args = ["--method", "PATCH", f"repos/{repo}/issues/{numbers[0]}"]
+    elif unreadable:
+        return f"{start}nothing posted"
     elif clean:
-        return "scan: no known weakness; no issue opened"
+        return f"{start}no known weakness; no issue opened"
     else:
         args = ["--method", "POST", f"repos/{repo}/issues", "-f", f"title={SCAN_TITLE}",
-                "-f", f"labels[]={SCAN_LABEL}", "-f", f"body={body}"]  # fmt: skip
-    if merge_cleared.write_once(args)[0]:
-        return "scan: the issue cannot be written"
-    return f"scan: issue {'#' + str(numbers[0]) + ' edited' if numbers else 'opened'}"
+                "-f", f"labels[]={SCAN_LABEL}"]  # fmt: skip
+    kept = folder / "issue.md"
+    kept.write_bytes(body.encode("utf-8"))
+    if merge_cleared.write_once([*args, "-F", f"body=@{kept}"])[0]:
+        return f"{start}the issue cannot be written"
+    return f"{start}issue {'#' + str(numbers[0]) + ' edited' if numbers else 'opened'}"
+
+
+def scan_waits(state: dict, now: datetime) -> bool:
+    """Whether the last run of the scanner failed less than SCAN_RETRY ago (a time ahead of NOW,
+    a clock set back, holds nothing)."""
+    failed = when(str(state.get("scan_failed") or ""))
+    return failed is not None and timedelta(0) <= now - failed < SCAN_RETRY
 
 
 def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bool = True) -> None:
     """Brief #2449: one scan when due (seven days, or a lock change), only where no workflow runs
     it; the result goes to rule 8's issue, or the sidecar in personal mode. A scan not run posts
-    nothing and stays due. Without the lease (no plan issue) only personal mode scans."""
+    nothing and stays due; after a failed run it starts again only SCAN_RETRY later. Without the
+    lease (no plan issue) only personal mode scans."""
     import sbom  # imported here: the pass reads it only when a scan may be due
 
     place = scan_place(root)
@@ -4336,32 +4355,34 @@ def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bo
     except CheckError:
         print("scan: not run: the lock files cannot be read")
         return
-    if not sbom.scan_due(state.get("scan"), now, digest):
+    if not sbom.scan_due(state.get("scan"), now, digest) or scan_waits(state, now):
         return
-    with tempfile.TemporaryDirectory() as folder:
-        code, said = run_scan(root, name, Path(folder))
+    with tempfile.TemporaryDirectory() as made:
+        folder = Path(made)
+        code, said = run_scan(root, name, folder)
         if code:
+            if said == SCANNER_FAILED:  # a missing or other scanner returns at once: no wait
+                state["scan_failed"] = stamp_of(now)
             print(f"scan: not run: {said}")
             return
-        code, body = sbom.findings(
-            str(Path(folder) / "result.json"), str(Path(folder) / "bom.json")
-        )
-    clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
-    if clean:
-        short = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-        ).stdout.strip()
-        body = f"no known weakness at {short}\n\n{body}"
-    body = sbom.cut_body(body)
-    if place == "personal":
-        (Path(root) / SIDECAR_SCAN).write_text(body + "\n", encoding="utf-8")
-        line = f"scan: kept in the sidecar's {SIDECAR_SCAN}"
-    else:
-        line = keep_scan_issue(repo, body, clean or code != 0)
+        state.pop("scan_failed", None)
+        code, body = sbom.findings(str(folder / "result.json"), str(folder / "bom.json"))
+        clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
+        if clean:
+            short = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            ).stdout.strip()
+            body = f"no known weakness at {short}\n\n{body}"
+        body = sbom.cut_body(body)
+        if place == "personal":
+            (Path(root) / SIDECAR_SCAN).write_text(body + "\n", encoding="utf-8")
+            line = f"scan: kept in the sidecar's {SIDECAR_SCAN}"
+        else:
+            line = keep_scan_issue(repo, body, folder, clean=clean, unreadable=code != 0)
     if code == 0:  # an unreadable result is said, never clean, and the scan stays due
         state["scan"] = {"at": stamp_of(now), "locks": digest}
     print(line)
