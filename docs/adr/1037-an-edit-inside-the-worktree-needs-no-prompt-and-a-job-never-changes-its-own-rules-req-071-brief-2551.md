@@ -33,8 +33,11 @@ answered the prompt. Reproduced on 2026-12-18 with Claude Code 2.1.353 in an inv
    role guards run beside the project's copies; a refusal from either blocks the call. The stop check and the read nudge
    are no guard of a call and keep one copy. The kit's own repository uses no plugin: nothing here protects it.
 6. **The guards are not the boundary.** `scripts/agk/` and `.claude/hooks/` (but `permission_answer.py`) stay editable
-   for unattended builders, with no prompt and no refusal (the owner's direction, 2026-12-18; it answers Q-2551-2). In
-   the kit's own repository the guards always run from the worktree's copies and are defence in depth: a builder already
+   for unattended builders, with no prompt and no refusal. Q-2551-2: "Should unattended builders be allowed to edit the
+   safety-check code in their own working copies?" The owner answered "A" (2026-12-19T20:25Z, comment 7874148020), where
+   A was "Yes"; a change to those files still needs the owner to approve the merge. The owner's direction of 2026-12-18,
+   which the first version of this record cited, was not recorded word for word. In the
+   kit's own repository the guards always run from the worktree's copies and are defence in depth: a builder already
    runs the code it writes (the tests, the prepush). The boundary is (a) the `permissions` deny and allow rules, whose
    two files are deny-protected; (b) the Bash allow list, since print mode refuses everything else and
    `permission_answer.py` never approves Bash; (c) GitHub, where the default branch changes only through a pull request
