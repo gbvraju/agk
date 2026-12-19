@@ -15,6 +15,7 @@
     ".claude/hooks/branch_check.py",
     ".claude/hooks/conductor_guard.py",
     ".claude/hooks/data_guard.py",
+    ".claude/hooks/permission_answer.py",
     ".claude/hooks/plugin_hooks.py",
     ".claude/hooks/read_nudge.py",
     ".claude/hooks/relay_guard.py",
