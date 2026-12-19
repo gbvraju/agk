@@ -1,0 +1,19 @@
+# The testing map entries of brief #2449 (SPEC-0054 rule 6, amendment 206 item 4): read after the inline map of agk.toml.
+# A change to the bill's script or to the supervisor's pass runs the test of the local dependency scan (REQ-061).
+[[map]]
+code = "scripts/agk/sbom.py"
+tests = ["tests/kit/test_sbom_scan.py"]
+
+[[map]]
+code = "scripts/agk/conductor.py"
+tests = ["tests/kit/test_sbom_scan.py"]
+
+# The residual register's Closed row of ADR-0676's first bullet is read by the drift audit's own reader.
+[[map]]
+code = "scripts/agk/drift_audit.py"
+tests = ["tests/kit/test_sbom_scan.py"]
+
+# The test of the failed scanner's hour runs the real lock.py around the scan.
+[[map]]
+code = "scripts/agk/lock.py"
+tests = ["tests/kit/test_sbom_scan.py"]
