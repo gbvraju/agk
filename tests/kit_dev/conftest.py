@@ -25,6 +25,18 @@ for _n, (_key, _value) in enumerate((("maintenance.auto", "false"), ("gc.auto", 
     os.environ[f"GIT_CONFIG_VALUE_{_GIT_COUNT + _n}"] = _value
 os.environ["GIT_CONFIG_COUNT"] = str(_GIT_COUNT + 2)
 
+# The machine's WSL side, process table and git line ends (brief #2554, ADR-1040), here and in
+# every Python child; a test that needs one sets it itself.
+sys.path.append(str(KIT_ROOT / "tests" / "kit"))
+import machine_pin  # noqa: E402
+
+machine_pin.pin_process()
+
+
+@pytest.fixture(autouse=True)
+def machine() -> None:
+    machine_pin.fresh()
+
 
 def manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))

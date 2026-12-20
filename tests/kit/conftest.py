@@ -34,6 +34,16 @@ else:
     # CI reading sets the variable itself with monkeypatch.setenv.
     for _name in ("AGK_BASE", "GITHUB_BASE_REF", "CI", "MAKEFLAGS", "MAKELEVEL", "MFLAGS"):
         os.environ.pop(_name, None)
+    # The machine's WSL side, process table and git line ends (brief #2554, ADR-1040), here and in
+    # every Python child; a test that needs one sets it itself.
+    sys.path.append(str(Path(__file__).resolve().parent))
+    import machine_pin
+
+    machine_pin.pin_process()
+
+    @pytest.fixture(autouse=True)
+    def machine() -> None:
+        machine_pin.fresh()
 
 
 # The host's temp folder and lock variables, read before any test runs (brief #2233, ADR-0921). A
@@ -114,19 +124,8 @@ def repo(tmp_path: Path) -> Repo:
 
 # The clock a test sees (brief #1680), opt-in: a module asks for it with
 # `pytestmark = pytest.mark.usefixtures("clock")`. The session tests run session.py as a child
-# process, so the clock is pinned through a sitecustomize on its PYTHONPATH that reads
-# AGK_TEST_NOW; the script itself is unchanged.
-_PIN = (
-    "import datetime as _d, os\n"
-    "_t = os.environ.get('AGK_TEST_NOW')\n"
-    "if _t:\n"
-    "    _at = _d.datetime.fromisoformat(_t)\n"
-    "    class _Pinned(_d.datetime):\n"
-    "        @classmethod\n"
-    "        def now(cls, tz=None):\n"
-    "            return _at.astimezone(tz) if tz else _at.replace(tzinfo=None)\n"
-    "    _d.datetime = _Pinned\n"
-)
+# process, so the clock is pinned through the sitecustomize of `machine_pin.py` (brief #2554),
+# which reads AGK_TEST_NOW; the script itself is unchanged.
 
 
 class Clock:
@@ -135,12 +134,7 @@ class Clock:
 
 
 @pytest.fixture
-def clock(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Clock:
-    pin = tmp_path_factory.mktemp("pin")
-    (pin / "sitecustomize.py").write_text(_PIN, encoding="utf-8")
-    monkeypatch.setenv(
-        "PYTHONPATH", os.pathsep.join(filter(None, [str(pin), os.environ.get("PYTHONPATH")]))
-    )
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     monkeypatch.setenv("AGK_TEST_NOW", "")
     pinned = Clock()
     pinned.set(datetime.now(UTC))
