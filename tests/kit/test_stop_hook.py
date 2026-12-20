@@ -82,17 +82,21 @@ def test_ac2_settings_deny_agent_merge():
     assert "mcp__github__enable_pr_auto_merge" in deny
 
 
-def test_ac2_settings_ask_before_editing_every_protected_path():
-    """REQ-001 REQ-002 AC2: Edit rules (the form Claude Code consults) prompt, root-anchored."""
+def test_ac2_settings_ask_before_no_edit_and_deny_only_the_settings_files():
+    """REQ-001 REQ-002 AC2: a protected path is held at the merge (its ADR), not by a prompt; the
+    two settings files alone are denied, root-anchored (ADR-1037)."""
     perms = settings()["permissions"]
-    ask = perms["ask"]
-    assert not [r for r in perms["deny"] if r.startswith(("Edit(", "Write("))]
-    assert not [r for r in ask if r.startswith("Write(")]
-    for entry in (ROOT / "config" / "protected-paths.txt").read_text().splitlines():
-        if not entry.strip() or entry.startswith("#"):
-            continue
-        glob = f"/{entry}**" if entry.endswith("/") else f"/{entry}"
-        assert f"Edit({glob})" in ask
+    edits = ("Edit(", "Write(", "MultiEdit(", "NotebookEdit(")
+    assert not [r for r in perms["ask"] if r.startswith(edits)]
+    assert sorted(r for r in perms["deny"] if r.startswith(edits)) == [
+        "Edit(/.claude/settings.json)",
+        "Edit(/.claude/settings.local.json)",
+        "Write(/.claude/settings.json)",
+        "Write(/.claude/settings.local.json)",
+    ]
+    # the classes the merge gate holds in the prompts' place
+    protected = (ROOT / "config" / "protected-paths.txt").read_text(encoding="utf-8").split()
+    assert {".claude/", "scripts/agk/"} <= set(protected)
 
 
 def test_ac3_stop_hook_is_registered():

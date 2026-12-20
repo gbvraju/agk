@@ -20,6 +20,7 @@ scripts/agk/** text eol=lf
 .claude/hooks/architect_guard.py text eol=lf
 .claude/hooks/branch_check.py text eol=lf
 .claude/hooks/conductor_guard.py text eol=lf
+.claude/hooks/permission_answer.py text eol=lf
 .claude/hooks/plugin_hooks.py text eol=lf
 .claude/hooks/read_nudge.py text eol=lf
 .claude/hooks/relay_guard.py text eol=lf

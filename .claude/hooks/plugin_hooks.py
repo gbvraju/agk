@@ -5,9 +5,9 @@
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
 """The plugin's one hook: the six guards from the plugin (SPEC-0071 rule 4, #1454, ADR-0612).
 
-`.claude-plugin/plugin.json` registers it as `plugin_hooks.py pre` (PreToolUse) and `plugin_hooks.py
-stop` (Stop). It runs the guard of this folder, the plugin's own copy, with the hook's input on its
-stdin, and passes back a refusal unchanged:
+`.claude-plugin/plugin.json` registers it as `plugin_hooks.py pre` (PreToolUse), `plugin_hooks.py
+stop` (Stop) and `plugin_hooks.py permission` (PermissionRequest). It runs the guard of this folder,
+the plugin's own copy, with the hook's input on its stdin, and passes back a refusal unchanged:
 
 - the data guard (PreToolUse), the relay guard (Bash and PowerShell, brief #2354, ADR-0972) and
   `stop_check.py` (Stop) only for a project that does not register them itself: `[kit] layout =
@@ -32,6 +32,12 @@ that is empty or the session runs in the cloud (`CLAUDE_CODE_REMOTE=true`), also
 every guard a project registers runs from the plugin, the floor too; an unknown `AGK_AGENT` refuses
 every call naming the setting. The command `agk-guard-canary` is refused in every session with
 `guard active: <role or none>, project <path or none>`: the one-call proof a job runs guarded.
+A job (brief #2551, ADR-1037) is a session no person sits at: `AGK_JOB_KIND` set (the supervisor
+started it), print mode, or the cloud. Its data, relay and role guards run from the plugin beside
+the project's copies, which the job can edit; a refusal from either blocks the call. An edit of a
+file that holds its own rules (`permission_answer.RULE_FILES`) is refused, naming the path class
+`settings`. `plugin_hooks.py permission` (PermissionRequest) gives `permission_answer.py`'s answer:
+`allow` for an edit inside the worktree, else nothing, on any error too.
 `AGK_AGENT=launcher` (brief #2521, ADR-1029) is the cloud launcher's role, with no agent file: its
 guard is `conductor_guard.py --launcher`, which allows only the launcher's own steps.
 
@@ -77,9 +83,15 @@ FLOOR_CLASSES = (
     ("git reset", "git history"),
 )
 REMOTE = "CLAUDE_CODE_REMOTE"  # `true` in a cloud session (common.REMOTE_RUNTIME, brief #2490)
+ENTRYPOINT = "CLAUDE_CODE_ENTRYPOINT"  # `sdk-cli` in print mode (measured on 2.1.353; verify)
+JOB_GUARDS = {"data_guard.py", "relay_guard.py"}  # a job runs the plugin's copies too
 ROLES = (*ROLE_GUARDS, "builder")  # the values `AGK_AGENT` may hold (SPEC-0066 rule 5)
 CANARY = "agk-guard-canary"
 SETTING = "plugin hooks: refused (setting: {}): {}; set it in the session's environment"
+RULES_REFUSED = (
+    "plugin hooks: refused (path class settings): a job never changes the files that hold its own "
+    "permissions and hooks; a person changes them"
+)
 REFUSED = (
     "plugin hooks: refused ({}): a command of the kit's deny list (path class .claude/, the "
     "plugin's settings); a person runs it in their own terminal"
@@ -100,6 +112,13 @@ class Setting(ValueError):
 def remote() -> bool:
     """True in a Claude cloud session, whose project settings never load (brief #2490)."""
     return os.environ.get(REMOTE) == "true"
+
+
+def job() -> bool:
+    """True in a session no person sits at (brief #2551): the supervisor's, print mode or the
+    cloud, where a hook cannot tell a person's session from a task's."""
+    started = bool(os.environ.get("AGK_JOB_KIND"))
+    return started or os.environ.get(ENTRYPOINT, "").startswith("sdk") or remote()
 
 
 def env_role() -> str | None:
@@ -247,6 +266,8 @@ def project_runs_own(root: Path, guard: str) -> bool:
         return True  # not an agk project: the plugin adds no guard of its own
     if remote():
         return False  # a cloud session loads no project settings (brief #2490 answer 3)
+    if guard in JOB_GUARDS and job():
+        return False  # a job can edit the project's copy (brief #2551 answer 3)
     try:
         kit = tomllib.loads(path.read_text(encoding="utf-8")).get("kit", {})
         clean = isinstance(kit, dict) and kit.get("layout") == "plugin"
@@ -262,7 +283,8 @@ def agent_guard(agent: str, root: Path) -> tuple[str, ...] | None:
     if role not in ROLE_GUARDS:
         return None
     own = (root / ".claude" / "agents" / f"{role}.md").is_file()
-    if ":" not in agent and own and not remote():  # the cloud loads no frontmatter hook
+    # the cloud loads no frontmatter hook, and a job can edit the project's copy (brief #2551)
+    if ":" not in agent and own and not job():
         return None
     return ROLE_GUARDS[role]
 
@@ -286,6 +308,24 @@ def plan(event: str, payload: dict, root: Path) -> list[tuple[str, ...]]:
         if guard and guard not in runs:
             runs.append(guard)
     return runs
+
+
+def answers():
+    """The plugin's own `permission_answer.py`, as a module."""
+    path = HOOKS / "permission_answer.py"
+    spec = importlib.util.spec_from_file_location("permission_answer", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def own_rules(payload: dict) -> bool:
+    """True when the call edits a file that holds the session's rules (brief #2551 answer 3)."""
+    if str(payload.get("tool_name") or "") not in AGENT_TOOLS - {"Bash", "PowerShell"}:
+        return False
+    module = answers()
+    found = module.edited(payload)
+    return found is not None and module.rule_file(found[0])
 
 
 def read_nudge(payload: dict, root: Path) -> str | None:
@@ -333,6 +373,11 @@ def name_roles(out: bytes, both: str) -> bytes:
 def main(argv: list[str]) -> int:
     event = argv[0] if argv else ""
     raw = sys.stdin.buffer.read()
+    if event == "permission":  # brief #2551: never an allow, and never a refusal, on an error
+        try:
+            return answers().answer(raw)
+        except (Exception, SystemExit):  # noqa: BLE001 - the prompt stands
+            return 0
     payload = None
     try:
         payload = json.loads(raw.decode("utf-8"))
@@ -347,6 +392,8 @@ def main(argv: list[str]) -> int:
         if event == "pre" and canary(payload):  # brief #2490 answer 4: the one-call proof
             where = str(root) if (root / "agk.toml").is_file() else "none"
             return refuse(f"guard active: {' and '.join(held) or 'none'}, project {where}")
+        if event == "pre" and job() and (root / "agk.toml").is_file() and own_rules(payload):
+            return refuse(RULES_REFUSED)
         if event == "pre" and str(payload.get("tool_name") or "").casefold() in FLOOR_TOOLS:
             cloud = remote() and (root / "agk.toml").is_file()  # brief #2490 answer 3
             refused = floor(payload) if clean_layout(root) or cloud else None  # brief #2218
