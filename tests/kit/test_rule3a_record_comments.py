@@ -32,6 +32,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import check_release  # noqa: E402
 import merge_cleared  # noqa: E402
+import prepush as prepush_script  # noqa: E402
 
 VARIABLE = "AGK_RECORD_COMMENTS"
 COVERED = "Brief: #1\nAdvances: REQ-028\nCovered-by: ADR-0009\n"
@@ -401,6 +402,37 @@ def test_req039_an_unreadable_body_prints_every_id(repo, outside):
     """REQ-039: brief #1181 answer 1 (fail closed: a body that cannot be read narrows nothing)."""
     records_world(repo, "plain")
     assert printed_ids(repo, "--body", str(outside / "missing.md")) == [42, 77]
+
+
+@pytest.mark.parametrize(
+    ("change", "text"),
+    [
+        ("plain", NO_COVER),
+        ("covered", COVER_0009),
+        ("covered", COVER_0009.replace("0009", "0011")),
+        ("covered", COVER_0009 + "Covered-by: ADR-0010\n"),
+        ("release", NO_COVER),
+        ("release", COVER_0009),
+    ],
+)
+def test_req039_prepush_reads_the_comments_the_workflow_reads(
+    repo, outside, monkeypatch, change, text
+):
+    """REQ-039: brief #2555 answer 9 (ADR-1041: the local and the hosted read name the same ids)."""
+    records_world(repo, change)
+    repo.git("remote", "add", "origin", ORIGIN)
+    read: list[int] = []
+
+    def answered(root: Path, endpoint: str) -> dict:
+        read.append(int(endpoint.rsplit("/", 1)[-1]))
+        return {"id": read[-1]}
+
+    monkeypatch.setattr(prepush_script, "read_comment", answered)
+    monkeypatch.setattr(prepush_script.shutil, "which", lambda name: name)
+    folder = outside / "comments"
+    folder.mkdir()
+    assert prepush_script.fetch_record_comments(repo.root, "main", folder, text) is not None
+    assert read == printed_ids(repo, "--body", body_file(outside, text))
 
 
 def results(repo, tmp_path: Path, body: str, comments: list[dict]) -> tuple:
