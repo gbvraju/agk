@@ -180,3 +180,10 @@ feature = "ADR-1037"
 since = "2026-12-18"
 kind = "none"
 reason = "an approved edit leaves no line of its own; the builder's pull request is the sign"
+
+[[signal]]
+id = "kit-tests-pinned-machine"
+feature = "ADR-1040"
+since = "2026-12-20"
+kind = "none"
+reason = "a fixture of the kit's own tests; a suite that passes on a laptop leaves no line of its own"

@@ -2304,10 +2304,14 @@ WSL_OFFER = (
 )
 
 
-def inside_wsl(version: Path = Path("/proc/version")) -> bool:
+PROC_VERSION = Path("/proc/version")  # names Microsoft inside WSL; read at call time (#2554)
+
+
+def inside_wsl(version: Path | None = None) -> bool:
     """Whether this Linux runs inside WSL, read from the kernel's version text."""
     try:
-        return "microsoft" in version.read_text(encoding="utf-8", errors="replace").lower()
+        text = (version or PROC_VERSION).read_text(encoding="utf-8", errors="replace")
+        return "microsoft" in text.lower()
     except OSError:
         return False
 

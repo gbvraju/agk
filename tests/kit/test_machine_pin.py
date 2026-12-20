@@ -52,22 +52,18 @@ def git(root: Path, *args: str, **env: str) -> str:
 
 
 @pytest.fixture
-def live_conductor(tmp_path):
-    """A real process whose command line is `.../claude --agent conductor`."""
+def live_conductor(tmp_path, monkeypatch):
+    """A machine whose `ps` lists a live `claude --agent conductor`. A double of `ps`, not a real
+    process of that name: the owner's own supervisor would see one and start nothing meanwhile."""
     if sys.platform == "win32":
-        pytest.skip("the double is a script with a first line")
-    double = tmp_path / "bin" / "claude"
+        pytest.skip("the double is a shell script")
+    double = tmp_path / "bin" / "ps"
     double.parent.mkdir()
-    double.write_text("import time\nprint('up', flush=True)\ntime.sleep(120)\n", encoding="utf-8")
+    double.write_text("#!/bin/sh\necho '4242 1 claude --agent conductor'\n", encoding="utf-8")
     double.chmod(double.stat().st_mode | stat.S_IXUSR)
-    proc = subprocess.Popen(  # nosec B603 - fixed argument list, no shell
-        [sys.executable, str(double), "--agent", "conductor"], stdout=subprocess.PIPE, text=True
-    )
-    assert proc.stdout.readline().strip() == "up"
-    yield proc.pid
-    proc.kill()
-    proc.wait()
-    proc.stdout.close()
+    monkeypatch.setenv("PATH", os.pathsep.join([str(double.parent), os.environ["PATH"]]))
+    listed = subprocess.run(["ps", "-A"], capture_output=True, text=True)  # nosec B603 B607 - fixed
+    assert "--agent conductor" in listed.stdout
 
 
 # --- the side, the process table ---------------------------------------------------------------
@@ -244,6 +240,9 @@ PINNED_READERS = {
     "launch.py:WINDOWS_LINES",  # the words command_lines runs
     "launch.py:stop_tree",  # runs only after a pinned read finds a conductor
     "launch.py:supervisor_side",  # the variable is removed
+    "autopilot.py:set_wsl_task",
+    "setup.py:read_machine",
+    "wsl.py:here_side",
 }
 
 
@@ -307,7 +306,7 @@ WAYS_ROUND = [
         "read a temp folder: the kit checkout has real job records beside it",
     ),
     (
-        r"run /agk:wsl again",
+        r"run /agk:wsl again; it installs",
         {"tests/kit/test_wsl_gitleaks.py"},
         "assert the words every machine shares: a script run by its name is not pinned",
     ),
