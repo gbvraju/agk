@@ -187,3 +187,10 @@ feature = "ADR-1041"
 since = "2026-12-20"
 kind = "none"
 reason = "the reads happen inside prepush's governance step on the builder's machine, whose own line is the same with or without them"
+
+[[signal]]
+id = "kit-tests-pinned-machine"
+feature = "ADR-1040"
+since = "2026-12-20"
+kind = "none"
+reason = "a fixture of the kit's own tests; a suite that passes on a laptop leaves no line of its own"
