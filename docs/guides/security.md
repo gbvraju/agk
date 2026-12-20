@@ -116,8 +116,8 @@ It cannot prevent:
   is marked `(verify)` in the files and has not yet been shown in a live run.
 - **A wrong verdict or a missed finding.** The role posts what a supervised session concluded. It is not measured here and makes no
   claim to catch defects.
-- **Anything you do yourself.** The permission rules in `.claude/settings.json` (no force-push, no merge command, an `ask` before
-  editing protected paths) bind a Claude Code session that loads that file. They do not bind your own `git` or `gh`, another program,
+- **Anything you do yourself.** The permission rules in `.claude/settings.json` (no force-push, no merge command, no
+  edit of the settings files) bind a Claude Code session that loads that file. They do not bind your own `git` or `gh`, another program,
   or a repository administrator, who can edit the ruleset.
 
 ## One account for every role, and what an approval proves

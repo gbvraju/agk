@@ -2204,7 +2204,7 @@ To let a team enable the plugin, `agk init` and `agk adopt` print two entries fo
 - A plugin runs with the user's privileges. This one ships no hook, server, monitor or `bin/`, and its scripts are the
   ones in this repository.
 - An agent that edits `.claude/settings.json` could point `extraKnownMarketplaces` at another source; the file is a
-  protected path class and its edit is an `ask` rule in `.claude/settings.json`.
+  protected path class and `permissions.deny` refuses its edit (brief #2551, ADR-1037).
 - Each command may ask for approval once per session. Releases are tags `vX.Y.Z`; a third-party marketplace does not
   auto-update by default, so an installed version changes only when the user updates.
 
