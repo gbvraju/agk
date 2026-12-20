@@ -1,0 +1,1 @@
+- Local launcher on Linux and WSL: a session that a scheduled pass starts keeps running after the pass ends, because `scripts/start-session-local.sh` gives it a session of its own with `setsid`; before, WSL closed it within seconds; without `setsid` (macOS) nothing changes (brief #2557, ADR-1042)

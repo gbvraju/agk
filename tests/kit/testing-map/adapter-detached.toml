@@ -1,0 +1,9 @@
+# The testing map entries of brief #2557 (ADR-1042): read after the inline map of agk.toml.
+# A change to either copy of the POSIX adapter runs the test that its job has a session of its own.
+[[map]]
+code = "scripts/start-session-local.sh"
+tests = ["tests/kit/test_adapter_detached.py"]
+
+[[map]]
+code = "kit/templates/start-session-local.sh"
+tests = ["tests/kit/test_adapter_detached.py"]
