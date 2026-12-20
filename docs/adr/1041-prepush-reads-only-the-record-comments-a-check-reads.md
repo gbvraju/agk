@@ -7,7 +7,7 @@
 - Requirements: REQ-039
 - Amends: ADR-0693 (decision 1)
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `kit/`, `config/` (its row in `config/signals.toml`, ADR-1018)
 
 ## Context
 

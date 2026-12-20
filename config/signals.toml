@@ -180,3 +180,10 @@ feature = "ADR-1037"
 since = "2026-12-18"
 kind = "none"
 reason = "an approved edit leaves no line of its own; the builder's pull request is the sign"
+
+[[signal]]
+id = "record-reads-narrowed"
+feature = "ADR-1041"
+since = "2026-12-20"
+kind = "none"
+reason = "the reads happen inside prepush's governance step on the builder's machine, whose own line is the same with or without them"
