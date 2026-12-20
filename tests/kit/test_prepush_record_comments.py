@@ -13,6 +13,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_prepush import path_with
@@ -54,7 +55,9 @@ class World:
         self.repo, self.outside, self.monkeypatch = repo, outside, monkeypatch
         self.log = outside / "gh-calls.jsonl"
         self.waits: list[float] = []
-        monkeypatch.setattr(prepush.time, "sleep", self.waits.append)
+        # prepush's own waits only: subprocess sleeps through the shared `time` while a program runs
+        own = SimpleNamespace(**{**vars(prepush.time), "sleep": self.waits.append})
+        monkeypatch.setattr(prepush, "time", own)
 
     def build(self, base: str = "main", toml: str = "", release: bool = False, origin=True):
         files = {
