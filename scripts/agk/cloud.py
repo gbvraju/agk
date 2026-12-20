@@ -12,7 +12,8 @@ Usage:
 Standard library only; no network call. `plan` prints, from `agk.toml` and the runtime templates
 (`kit/templates/runtime/`), the four cloud environments (`AGK steward`, `AGK conductor`, `AGK
 builder` and `AGK launcher`, brief #2521, each with `AGK_AGENT` and `AGK_PROJECT`), the one setup
-script they share (the project's clone at `AGK_PROJECT`, brief #2545, then gitleaks at the
+script they share (the project's clone at `AGK_PROJECT`, brief #2545, brought to the default branch
+each time the script runs, brief #2552, then gitleaks at the
 governance workflow's pin and checksum and `config/ci-tools.txt`), and the tasks bound to them: the
 launcher twice, the conductor review job, the builder strongest and mid, and the steward's own task
 beside the owner's chat. `--task NAME`
@@ -25,7 +26,8 @@ as `--tasks` (`ids` prints them).
 one line per finding, judging only tasks whose text names this repository: `missing:` or
 `disabled:` for a task id or name a text fires, `no environment:` and `no role:` for a role task
 not bound to an environment that sets `AGK_AGENT`, `role:` for one that names another role,
-`stale:` for a text filled from an older template, `old:` for a disabled AGK task older than 14
+`stale:` for a text filled from an older template or holding a clone step, and for an environment's
+setup script (`setup_script` in the saved list) without the refresh line, `old:` for a disabled AGK task older than 14
 days (offered for the owner to delete, never deleted) and `duplicate:` for two enabled tasks of one
 job. It ends `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1).
 
@@ -40,6 +42,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import date
@@ -90,6 +93,8 @@ SOURCE = re.compile(
 )
 TRIGGER = re.compile(r"\btrig_\w+")
 NAMED = re.compile(r'"(AGK [^"\n]+)"')
+# A step that makes a second clone (brief #2552): the setup script makes the only one.
+CLONE_STEP = re.compile(r"\bgit (?:-\S+ \S+ )*clone\b")
 
 
 class Usage(Exception):
@@ -195,13 +200,22 @@ def clone_folder(repo: str) -> str:
     return f"{CLONE_BASE}/{repo.split('/', 1)[1]}"
 
 
-def setup_script(root: Path, repo: str) -> str:
+def refresh_line(repo: str, branch: str) -> str:
+    """The setup script's line that brings the clone at `AGK_PROJECT` to the default branch (brief
+    #2552, ADR-1039): the script runs for each session, before the agent and its guard start."""
+    clone = clone_folder(repo)
+    ref = shlex.quote(f"origin/{branch}")
+    return f"git -C {clone} fetch -q origin && git -C {clone} checkout -q --detach {ref}"
+
+
+def setup_script(root: Path, repo: str, branch: str) -> str:
     clone = clone_folder(repo)
     lines = [
         "#!/bin/bash",
         "set -euo pipefail",
         # brief #2545 (ADR-1035): nothing else makes the folder AGK_PROJECT names
         f"[ -d {clone}/.git ] || git clone -q https://github.com/{repo} {clone}",
+        refresh_line(repo, branch),
     ]
     pin = gitleaks_pin(root)
     if pin is None:
@@ -407,7 +421,7 @@ def build_plan(root: Path, today: str, tasks_file: Path | None) -> dict:
             {"name": name, "variables": {"AGK_AGENT": role, "AGK_PROJECT": clone}}
             for name, role in ENVIRONMENTS
         ],
-        "setup_script": setup_script(root, repo),
+        "setup_script": setup_script(root, repo, branch),
         "tasks": rows,
         "chat": "AGK steward",
         "run_time": RUN_TIME,
@@ -541,9 +555,12 @@ def findings(
                     f"role: {name} is {role}; its environment's AGK_AGENT names another role"
                 )
         stale = stale_from(item["text"], folder)
-        if stale is not None:
+        why = [f"from {stale}"] if stale is not None else []
+        if CLONE_STEP.search(item["text"]):
+            why.append("holds a clone step")
+        if why:
             out.append(
-                f"stale: {name} from {stale}; refresh: "
+                f"stale: {name} {', '.join(why)}; refresh: "
                 + cloud_command(layout, 'plan --task "' + name + '"')
             )
         job = (
@@ -557,6 +574,36 @@ def findings(
         else:
             seen_jobs[job] = name
     return out
+
+
+def setup_findings(
+    tasks: list[dict], environments: list[dict] | None, repo: str, branch: str, layout: str
+) -> tuple[list[str], list[str]]:
+    """The environments of this project whose pasted setup script lacks the refresh line (brief
+    #2552 answer 3), and the names of those the saved list gives no setup script for. An
+    environment is this project's when an enabled task of it is bound there, or when it has one of
+    the plan's names and this project's `AGK_PROJECT`. The key `setup_script` is (verify: the
+    runtime's form, Q-2552-1)."""
+    used = {t["env"] for t in ours(tasks, repo) if t["enabled"] and t["env"]}
+    planned = {name for name, _role in ENVIRONMENTS}
+    out: list[str] = []
+    unknown: list[str] = []
+    for item in environments or []:
+        keys = {str(item[k]) for k in ("environment_id", "id", "name") if item.get(k)}
+        variables = item.get("variables") or item.get("env") or {}
+        here = variables.get("AGK_PROJECT") == clone_folder(repo)
+        if not keys & used and not (item.get("name") in planned and here):
+            continue
+        name = str(item.get("name") or item.get("environment_id") or item.get("id"))
+        script = item.get("setup_script")
+        if not isinstance(script, str):
+            unknown.append(name)
+        elif refresh_line(repo, branch) not in (x.strip() for x in script.splitlines()):
+            out.append(
+                f"stale: setup script of {name} does not refresh the clone; refresh: "
+                + cloud_command(layout, "plan")
+            )
+    return out, unknown
 
 
 # --- the command -------------------------------------------------------------------------------
@@ -620,6 +667,9 @@ def main(argv: list[str]) -> int:
             return 0
         layout = str((source.get("kit") or {}).get("layout", "installed"))
         found = findings(listed, environments, repo, templates_dir(root), today, layout)
+        branch = str(source.get("default_branch", "main"))
+        behind, unknown = setup_findings(listed, environments, repo, branch, layout)
+        found += behind
     except Unreadable:
         print("cloud: the task list cannot be read or is not the runtime's form (--tasks)")
         return 2
@@ -627,7 +677,9 @@ def main(argv: list[str]) -> int:
         print(f"cloud: refused: {exc}")
         return 1
     if environments is None:
-        print("environments: not in the saved list; AGK_AGENT not judged")
+        print("environments: not in the saved list; AGK_AGENT not judged, nor the setup script")
+    elif unknown:
+        print(f"setup script: not in the saved list for {', '.join(unknown)}; not judged")
     for line in found:
         print(line)
     print("cloud: ok" if not found else f"cloud: {len(found)} findings")
