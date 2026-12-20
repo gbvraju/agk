@@ -27,9 +27,9 @@ one line per finding, judging only tasks whose text names this repository: `miss
 `disabled:` for a task id or name a text fires, `no environment:` and `no role:` for a role task
 not bound to an environment that sets `AGK_AGENT`, `role:` for one that names another role,
 `stale:` for a text filled from an older template or holding a clone step, and for an environment's
-setup script (`setup_script` in the saved list) without the refresh line, `old:` for a disabled AGK task older than 14
-days (offered for the owner to delete, never deleted) and `duplicate:` for two enabled tasks of one
-job. It ends `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1).
+setup script (`setup_script` in the saved list) without the refresh line, `old:` for a disabled AGK
+task older than 14 days (offered for the owner to delete, never deleted) and `duplicate:` for two
+enabled tasks of one job. It ends `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1).
 
 The script creates, changes, fires and deletes no task: the steward does that in the owner's chat
 on the owner's yes. Refusals name the setting or path class, never a value.

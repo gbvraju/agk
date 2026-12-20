@@ -352,8 +352,8 @@ def test_2490_b_a_job_with_no_guard_posts_nothing_and_ends():
         assert any("nothing" in p and "end" in p for p in paras), name
 
 
-# Brief #2552 (ADR-1039) replaces the job's own clone and update of briefs #2490 and #2521: the setup
-# script refreshes the one clone at `AGK_PROJECT` before the job starts.
+# Brief #2552 (ADR-1039) replaces the job's own clone and update of briefs #2490 and #2521: the
+# setup script refreshes the one clone at `AGK_PROJECT` before the job starts.
 CLONE_STEP = re.compile(
     r"\bgit\b[^`\n]*\b(?:clone|fetch|checkout|pull)\b|\bgh repo clone\b"
     r"|\bclone it\b|\bclone or update\b|<folder>|^FOLDER:",
