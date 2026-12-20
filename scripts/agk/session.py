@@ -218,6 +218,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from check_specs import CONTEXTS, CONTEXTS_PREFIX, CONTEXTS_RULE, contexts_problems
 from common import (
     PAUSED_LINE,
+    UNREACHABLE,
     CheckError,
     _verify,
     agent_apps,
@@ -442,11 +443,6 @@ WAITS = 0  # the limits this run waited out (brief #1877 answer 2, ADR-0776)
 WAITED = 0.0  # the seconds of those waits
 LIMIT_SEEN: dict[str, str] = {}  # the last `x-ratelimit-*` headers a call of this run saw
 RECORD_REFUSED = "github calls: the job summary cannot be written (setting: GITHUB_STEP_SUMMARY)"
-UNREACHABLE = re.compile(
-    r"error connecting|dial tcp|no such host|could not resolve|connection (?:refused|reset)"
-    r"|network is unreachable|i/o timeout|tls handshake|timed out|temporary failure in name",
-    re.IGNORECASE,
-)
 
 
 LIMIT_KEYS = ("remaining", "limit")  # of the core limit that `rate_state` reads
