@@ -173,10 +173,3 @@ feature = "ADR-1034"
 since = "2026-12-17"
 kind = "none"
 reason = "a setting of the owner's laptop: sessions start through the WSL adapter there; nothing is posted to GitHub to count"
-
-[[signal]]
-id = "adapter-own-session"
-feature = "ADR-1042"
-since = "2026-12-20"
-kind = "none"
-reason = "how the launcher detaches a job on the machine; the job's own lease, report and verdict lines are older features', so it posts no line of its own"

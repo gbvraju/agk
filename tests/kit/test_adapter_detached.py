@@ -1,4 +1,4 @@
-"""A session the POSIX adapter starts outlives the pass that started it (ADR-1042).
+"""A session the POSIX adapter starts outlives the pass that started it (brief #2557).
 
 REQ-071. A scheduled pass starts a job as its last step and ends; WSL then hangs up the processes
 of that pass's session. So the adapter's background start runs the job in a session of its own
