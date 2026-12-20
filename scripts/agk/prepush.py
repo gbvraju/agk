@@ -19,10 +19,11 @@ with that step's own output:
 3. `governance`: `make -f agk.mk agk-governance` with `AGK_BASE` set to the base (the governance
    checks that need no network), and `AGK_PR_BODY` set to the body file when `--body` is given, so
    that `check_protected_changes.py` reads its `Covered-by:` line (brief #545, ADR-0271); with
-   that line and a SPEC-0021 rule 3a record on the base, the Final comment of each record, one
-   `gh api` GET each (the workflow's `Record comments` step), in a temporary file outside the
+   that line, the Final comment of each SPEC-0021 rule 3a record that a check reads for the body
+   (`check_adrs.needed_ids`, the ids of the workflow's `Record comments` step), one `gh api` GET
+   each, tried at most three times when it does not connect, in a temporary file outside the
    checkout that `AGK_RECORD_COMMENTS` names and that is removed afterwards; a comment that
-   cannot be read fails the step, naming the option (brief #601, ADR-0293); with
+   cannot be read fails the step, naming the option (ADR-0293, ADR-1041); with
    `--pr-comments FILE` (the pull request's comments, saved with `gh api --paginate --slurp`),
    `AGK_PR_COMMENTS` set to its absolute path for this run only, so that `check_acceptance.py`
    reads the owner's yes; a file `given_comments` refuses stops the run (brief #2426, ADR-1004);
@@ -192,10 +193,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import kit_root
 import lock as heavy_lock
+from check_adrs import needed_ids
 from check_pr_body import unapplied_correction
 from common import (
     GITLEAKS_INSTALL,
     PERSONAL_TABLE,
+    UNREACHABLE,
     CheckError,
     config_source,
     execution,
@@ -614,6 +617,8 @@ NO_RECORD_COMMENTS = (
     "governance: rule 3a: the Final comments of the base's records cannot be read for the "
     "'Covered-by:' line (option: --comments, AGK_RECORD_COMMENTS)"
 )
+RECORD_TRIES = 3  # the GETs of one comment when `gh` cannot connect (brief #2555, ADR-1041)
+RECORD_TIMEOUT = 60  # seconds of one GET; past it the read counts as not connected
 
 
 def covers(body: Path) -> bool:
@@ -625,20 +630,23 @@ def covers(body: Path) -> bool:
     return any(line.startswith("Covered-by:") for line in text.splitlines())
 
 
-def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
-    """With records on BASE (SPEC-0021 rule 3a), the Final comment of each, one `gh api` GET each
-    as the workflow's `Record comments` step makes them, in a file of FOLDER: its path; None when
-    any cannot be read (fail closed); the folder alone when BASE holds no record."""
-    ids = sorted({record[1] for record in final_records(root, base).values()})
-    if not ids:
-        return folder
-    code, url = run(["git", "remote", "get-url", "origin"], root)
-    match = ORIGIN.search(url.strip()) if code == 0 else None
-    if match is None or shutil.which("gh") is None:
-        return None
-    found: list = []
-    for cid in ids:
-        endpoint = f"repos/{match.group(1)}/issues/comments/{cid}"
+def record_comment_ids(root: Path, base: str, body: str) -> list[int]:
+    """The Final comment ids a check reads for BODY, `check_adrs.needed_ids` as the workflow asks
+    it (ADR-0501); every id when the merge base of HEAD and BASE, or a setting, cannot be read."""
+    records = final_records(root, base)
+    try:
+        return sorted(needed_ids(root, merge_base(root, base), body, records))
+    except CheckError:
+        every = (*records.values(), *final_records(root, "HEAD").values())
+        return sorted({record[1] for record in every})
+
+
+def read_comment(root: Path, endpoint: str) -> dict | None:
+    """One GET of a comment, None when it cannot be read. Only a read that did not connect, or ran
+    past RECORD_TIMEOUT, is tried again, at most RECORD_TRIES times in all (ADR-1041)."""
+    for tried in range(RECORD_TRIES):
+        if tried:
+            time.sleep(2 ** (tried - 1))  # 1 s, then 2 s
         try:
             proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
                 ["gh", "api", "--method", "GET", endpoint],
@@ -647,11 +655,39 @@ def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                timeout=RECORD_TIMEOUT,
             )
-            value = json.loads(proc.stdout) if proc.returncode == 0 else None
-        except (OSError, ValueError):
-            value = None
-        if not isinstance(value, dict):
+        except subprocess.TimeoutExpired:
+            continue
+        except OSError:
+            return None
+        if proc.returncode == 0:
+            try:
+                value = json.loads(proc.stdout)
+            except ValueError:
+                return None
+            return value if isinstance(value, dict) else None
+        if not UNREACHABLE.search(proc.stderr):
+            return None  # GitHub answered
+    return None
+
+
+def fetch_record_comments(root: Path, base: str, folder: Path, body: str) -> Path | None:
+    """The Final comments of BASE's records (SPEC-0021 rule 3a) that a check reads for BODY, the
+    text of the pull request body, one `gh api` GET each as the workflow's `Record comments` step
+    makes them, in a file of FOLDER: its path; None when any cannot be read (fail closed); the
+    folder alone when none is needed. ROOT is the checkout whose HEAD is the head."""
+    ids = record_comment_ids(root, base, body)
+    if not ids:
+        return folder
+    code, url = run(["git", "remote", "get-url", "origin"], root)
+    match = ORIGIN.search(url.strip()) if code == 0 else None
+    if match is None or shutil.which("gh") is None:
+        return None
+    found: list = []
+    for cid in ids:
+        value = read_comment(root, f"repos/{match.group(1)}/issues/comments/{cid}")
+        if value is None:
             return None
         found.append(value)
     path = folder / "record-comments.json"
@@ -681,7 +717,7 @@ def governance(
     # a `Covered-by:` ADR a Final accepted needs its record's comment (brief #601, ADR-0293)
     folder = Path(tempfile.mkdtemp(prefix="agk-prepush-"))
     try:
-        path = fetch_record_comments(root, base, folder)
+        path = fetch_record_comments(root, base, folder, body.read_text(encoding="utf-8"))
         if path is None:
             return Step("FAIL", NO_RECORD_COMMENTS)
         if path != folder:

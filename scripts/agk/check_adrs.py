@@ -568,12 +568,19 @@ def record_ids(root: Path, argv: list[str]) -> int:
 
 def needed_ids(root: Path, mb: str, body: str, records: dict[str, tuple[int, int]]) -> set[int]:
     """The Final comment ids that `check_release` and `check_protected_changes` read for BODY on
-    merge base MB, given RECORDS of HEAD's history (`record_ids`)."""
-    import check_release  # noqa: PLC0415 - kit-only, imports this module
+    merge base MB, given RECORDS of HEAD's history (`record_ids`) or of the base
+    (`prepush.fetch_record_comments`). `check_release` is kit-only: a project, which does not have
+    it, has no release pull request (as `check_protected_changes.release_pull_request`)."""
     from check_protected_changes import COVERED_BY, COVERED_FORM  # noqa: PLC0415
 
+    try:
+        from check_release import reads_records  # noqa: PLC0415 - kit-only, imports this module
+    except ImportError:
+        release = False
+    else:
+        release = reads_records(root, mb)
     sources = (records, final_records(root, mb))
-    if check_release.reads_records(root, mb):
+    if release:
         return {record[1] for source in sources for record in source.values()}
     named = {
         m.group(1)
