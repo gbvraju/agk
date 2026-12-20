@@ -310,6 +310,11 @@ WAYS_ROUND = [
         {"tests/kit/test_wsl_gitleaks.py"},
         "assert the words every machine shares: a script run by its name is not pinned",
     ),
+    (
+        r"\bpinned_machine\b",
+        {"tests/kit/conftest.py", "tests/kit_dev/conftest.py"},
+        "choose another name: a fixture of this name replaces the autouse pin for its whole file",
+    ),
 ]
 
 

@@ -42,7 +42,7 @@ else:
     machine_pin.pin_process()
 
     @pytest.fixture(autouse=True)
-    def machine() -> None:
+    def pinned_machine() -> None:  # a test file's fixture of this name would replace it
         machine_pin.fresh()
 
 
