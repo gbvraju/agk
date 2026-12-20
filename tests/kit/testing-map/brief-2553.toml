@@ -1,0 +1,12 @@
+# The testing map entries of brief #2554, found bug #2553 (ADR-1040): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/launch.py"
+tests = ["tests/kit/test_machine_pin.py"]
+
+[[map]]
+code = "scripts/agk/autopilot.py"
+tests = ["tests/kit/test_machine_pin.py"]
+
+[[map]]
+code = "scripts/agk/doctor.py"
+tests = ["tests/kit/test_machine_pin.py"]

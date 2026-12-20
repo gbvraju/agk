@@ -1,0 +1,1 @@
+- Prepush and the evidence check: for a body with `Covered-by:` they read only the record comments a check reads, as the workflow does (one or none, not every record's), and try a read that did not connect or ran past 60 s at most three times; an answer that refuses the read, or a third failure, still fails governance (brief #2555, ADR-1041)

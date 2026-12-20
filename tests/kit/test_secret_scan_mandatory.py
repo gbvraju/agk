@@ -152,7 +152,8 @@ def test_doctor_says_when_gitleaks_is_missing(tmp_path):
     found = doctor(*args, path=path_with(None) + os.pathsep + str(tmp_path / "bin"))
     line = doctor_line(found.stdout)
     assert line.startswith("secret scan: gitleaks is not installed")
-    assert "prepush fails" in line and f"install gitleaks {pinned()}" in line
+    # How to install it depends on the machine (inside WSL or not): tests/kit/test_wsl_gitleaks.py
+    assert "prepush fails" in line and f"gitleaks {pinned()}" in line
     assert found.returncode == plain
 
 
