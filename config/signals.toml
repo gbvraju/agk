@@ -180,3 +180,10 @@ feature = "ADR-1037"
 since = "2026-12-18"
 kind = "none"
 reason = "an approved edit leaves no line of its own; the builder's pull request is the sign"
+
+[[signal]]
+id = "cloud-clone-refresh"
+feature = "ADR-1039"
+since = "2026-12-20"
+kind = "none"
+reason = "a line of the cloud setup script, run before the session starts; it posts nothing to GitHub to count"

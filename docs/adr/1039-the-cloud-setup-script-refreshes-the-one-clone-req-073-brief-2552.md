@@ -4,9 +4,10 @@
 - Date: 2026-12-20
 - Deciders: maintainers (brief #2552, filed on the owner's "yes, file the cloud setup brief", 2026-12-18T21:10Z)
 - Related: ADR-1025, ADR-1026, ADR-1029, ADR-1035, brief #2490, brief #2521, brief #2545, SPEC-0066 rule 5, plan #661
+- Amends: ADR-1035 (decision 6), ADR-1029 (decision 3)
 - Requirements: REQ-073
 
-Protected classes: `scripts/agk/`, `kit/`, `docs/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `kit/`, `docs/`, `tests/kit/`, `config/`
 
 ## Context
 
