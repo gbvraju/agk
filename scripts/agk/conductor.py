@@ -4130,7 +4130,7 @@ def release_idle(root, name: str) -> None:
     """Release the lease this pass took and started no conductor job under (brief #2526
     answer 3); a refusal (another holder took it meanwhile) or a failed read is printed and
     changes no exit. Kept while a conductor of this name runs here: a job of an earlier pass
-    shares its token (`LEASE_ENV`) and may still rely on it (fix list 7930424753 items 1, 2)."""
+    shares its token (`LEASE_ENV`) and may still rely on it (ADR-1031 decision 3)."""
     if any(found[0] == name for found in launch.live_conductors(Path(root))):
         print(f"watchdog: lease kept: conductor {name} still runs on this machine")
         return
