@@ -301,13 +301,13 @@ def test_2526_status_with_nothing_due_is_as_before(tmp_path, monkeypatch, capsys
 
 
 def test_2526_status_while_paused_says_paused_and_no_review(tmp_path, monkeypatch, capsys):
-    """REQ-071: brief #2526 answer 5 (`paused = true`): the paused line, no review line before it."""
+    """REQ-071: brief #2526 answer 5 (`paused = true`): the paused line, no review line."""
     out = review_status(tmp_path, monkeypatch, capsys, toml="paused = true\n")
     assert "quiet: paused (setting: paused)" in out and "review:" not in out
 
 
 def test_2526_pick_is_unchanged_on_its_saved_records():
-    """REQ-071: brief #2526 answer 1: `pick` calls `review_due` and still takes the lowest number."""
+    """REQ-071: brief #2526 answer 1: `pick` calls `review_due`, still takes the lowest number."""
     import autopilot
     from test_conductor_watchdog import due_records
 

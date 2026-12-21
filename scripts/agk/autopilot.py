@@ -143,6 +143,16 @@ def paused(root: Path) -> bool:
         return False
 
 
+def review_line(root: Path) -> str | None:
+    """`review: #<n> waits for a verdict (<k> waiting)` by `conductor.review_due`, the oldest
+    `Report:` first; None with nothing due; `review: unknown (...)` when it cannot be read."""
+    try:
+        due = conductor.review_due(*conductor.review_records(root))
+    except CheckError as exc:
+        return f"review: unknown ({exc})"
+    return f"review: #{due[0]} waits for a verdict ({len(due)} waiting)" if due else None
+
+
 def github_lines(root: Path) -> tuple[list[str], bool]:
     """The queue, owner, held and quiet lines from the plan and the sweep (one pass's reads)."""
     out, ok, quiet = [], True, None
@@ -158,6 +168,9 @@ def github_lines(root: Path) -> tuple[list[str], bool]:
         out.append(f"queue: {starts[0]}")
         if starts[0].startswith("Start 0:"):
             quiet = starts[0].removeprefix("Start 0:").strip().rstrip(".")
+    if not paused(root) and (review := review_line(root)):  # brief #2526 answer 4
+        out.append(review)
+        quiet = None if review.startswith("review: #") else quiet
     try:
         code, swept = session.quietly(conductor.sweep, root)
     except CheckError:
@@ -684,7 +697,7 @@ def pick(
     closed. A job whose item carries a newer claim is held, never started twice (rule 13)."""
     jobs: list[dict] = []
     held: list[dict] = []
-    named, review = set(), None
+    named = set()
 
     def add(kind: str, item: int, name: str, since: datetime | None) -> None:
         job = {"kind": kind, "item": item, "session": name}
@@ -700,19 +713,15 @@ def pick(
             session.brief_number(pull),
         )
         named.add(brief)
-        report = conductor.newest(said, ("Report:",))
-        verdict = conductor.newest(said, conductor.OWED)
-        if not pull.get("draft") and report and (verdict is None or report > verdict):
-            review = review or n
-        own = conductor.newest(said, conductor.ALIVE) or session.moment(pull.get("created_at"))
+        own =conductor.newest(said, conductor.ALIVE) or session.moment(pull.get("created_at"))
         head = str((pull.get("head") or {}).get("sha") or "")
         owing = merge_cleared.builder_owed(said, head, authors)  # brief #1879: AUTHORS listed
         facts = {"own": own, "owed": conductor.newest(owing, conductor.OWED),
                  "labels": session.labels_of(pull)}  # fmt: skip
         if brief is not None and conductor.job_gate(None, facts, now) is None:
             add("fix", n, f"cb{brief}", conductor.newest(owing, conductor.OWED))
-    if review is not None:
-        jobs.insert(0, {"kind": "review", "item": review, "session": "conductor"})
+    if due := conductor.review_due(pulls, comments):  # brief #2526 answer 1: the one rule
+        jobs.insert(0, {"kind": "review", "item": min(due), "session": "conductor"})
     open_ = {i["number"] for i in issues}
     for issue in sorted(issues, key=lambda i: i["number"]):
         n = issue["number"]

@@ -816,7 +816,7 @@ def test_2526_the_rule_reads_the_same_in_solo_and_team(tmp_path, mode):
 
 
 def test_2526_personal_mode_reads_the_files_forge(tmp_path, monkeypatch):
-    """REQ-071: brief #2526 answer 5 (`[personal] forge = "files"`): no `gh`, the forge's records."""
+    """REQ-071: brief #2526 answer 5 (`[personal] forge = "files"`): no `gh`, the forge's."""
     import autopilot
     import conductor
 
