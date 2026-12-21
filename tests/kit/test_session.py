@@ -447,8 +447,9 @@ def test_rule5_session_posts_only_its_two_take_comments_and_the_checks_do_not_ca
     # comment and unpark comment, with the one label removal (brief #1282, ADR-0543), and the new
     # issue and its link of `rollover` (brief #1251 build (b) answer 3c, ADR-0548), and the one
     # working summary of `summary` (brief #1310 answer 2, ADR-0554), and the record-only take
-    # (brief #2330, ADR-0964)
-    assert text.count('method="POST"') == 12
+    # (brief #2330, ADR-0964), and the measured `Report:` of `report` (brief #2435, ADR-0835)
+    assert text.count('method="POST"') == 13
+    assert text.count('"-f", f"body={body}", method="POST"') == 1
     assert text.count('f"body=Summary: ') == 1
     assert text.count('method="DELETE"') == 1
     assert text.count('f"body=Continued in #') == 1
