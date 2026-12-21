@@ -172,7 +172,7 @@ def test_the_playbook_names_no_vendor_cloud_region_account_or_tool() -> None:
                  "terraform", "pulumi", "ansible", "kubernetes", "cloudformation", "helm",
                  "region", "account", "subscription", "tenant", "zone", "secret"):
         assert not re.search(rf"\b{re.escape(word)}s?\b", lowered), word
-    assert "reviewed" not in data(), "rule 2 allows no key outside the format (Q-651-1)"
+    assert "reviewed" in data(), "the review date of amendment 129 (SPEC-0048 rule 25)"
 
 
 def test_the_playbook_is_shipped_verbatim() -> None:

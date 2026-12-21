@@ -178,7 +178,7 @@ def test_the_playbook_holds_the_shape_never_a_tool_vendor_or_model() -> None:
     assert all(host.endswith("example.com") for host in re.findall(r"@([\w.-]+)", text))
     # a version pin names exact versions, but the playbook itself names no version of anything
     assert not re.search(r"\b\d+\.\d+(\.\d+)?\b", text.replace("format = 1", ""))
-    assert "reviewed" not in data(), "rule 2 allows no key outside the format (Q-651-1)"
+    assert "reviewed" in data(), "the review date of amendment 129 (SPEC-0048 rule 25)"
 
 
 def test_the_playbook_is_shipped_verbatim() -> None:

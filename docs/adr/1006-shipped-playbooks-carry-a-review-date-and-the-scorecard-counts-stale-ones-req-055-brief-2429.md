@@ -32,8 +32,9 @@ unread. `Q-S0048-28` left the weekly count to SPEC-0047's own amendment, which i
    run date is not empty, each file once. A file that cannot be read counts; a refused list is `unknown`, never 0. Its
    line `[scorecard] stale_playbooks` is a whole number, default `0` (verify).
 6. **The clean layout.** `playbook_format.playbooks` lists a clean project's own and pack files and leaves out the
-   plugin's. The row reads `playbook_format.in_use`, which adds the plugin's files but for a name the project holds, so
-   a project behind on its plugin sees them age. `playbooks` is unchanged, because the governance checks call it.
+   plugin's. The row reads `playbook_format.in_use`, which adds the plugin's files but for a name that the project or
+   one of its packs holds, so a project behind on its plugin sees them age. `playbooks` is unchanged, because the
+   governance checks call it.
 7. **The literal-date test.** `tests/kit_dev/test_no_literal_dates.py` accepts a date in an installed playbook only as a
    whole `reviewed` line: its age is a flag and a count, and no test compares it with the day it runs.
 

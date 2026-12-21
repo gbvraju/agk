@@ -944,14 +944,15 @@ def playbooks(root: Path) -> list[Path]:
 
 def in_use(root: Path) -> list[Path]:
     """The playbooks a repository reads (amendment 313, brief #2429): those of `playbooks`, and in
-    a clean project the plugin's, which `playbooks` leaves out, but for a name the project holds.
-    Raises `Refused` as `playbooks` and `kit_root.plugin_root` do."""
+    a clean project the plugin's, which `playbooks` leaves out, but for a name that the project or
+    one of its packs holds, which `folder` reads instead.
+    Raises `Refused` as `playbooks` and `kit_root.kit_file` do."""
     found = playbooks(root)
     if kit_root is None or kit_root.layout(Path(root)) != "plugin":
         return found
-    own = {p.name for p in found if p.parent == Path(root) / FOLDER}
-    kit = sorted((kit_root.plugin_root(Path(root)) / FOLDER).glob("*.toml"))
-    return [p for p in kit if p.name not in own] + found
+    own = {p.name for p in found if p.is_relative_to(root)}
+    kit = kit_root.kit_file(Path(root), FOLDER)
+    return [p for p in sorted(kit.glob("*.toml")) if p.name not in own] + found
 
 
 def _declared(root: Path) -> tuple[str | None, str | None]:

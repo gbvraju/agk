@@ -223,10 +223,10 @@ def test_a_clean_project_counts_the_plugins_playbooks(
     (root / "agk.toml").write_text('[kit]\nlayout = "plugin"\n', encoding="utf-8")
     small(plugin, "web-app", f"reviewed = {DAY_181}\n")
     small(plugin, "mobile", f"reviewed = {DAY_181}\n")
-    monkeypatch.setattr(playbook_format.kit_root, "plugin_root", lambda _root: plugin)
+    monkeypatch.setattr(playbook_format.kit_root, "plugin_root", lambda *_args: plugin)
     assert scorecard.stale_playbooks(root, TODAY) == "1"
 
-    def none(_root: Path) -> Path:
+    def none(*_args) -> Path:
         raise playbook_format.Refused("no plugin (setting: CLAUDE_PLUGIN_ROOT)")
 
     monkeypatch.setattr(playbook_format.kit_root, "plugin_root", none)

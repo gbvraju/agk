@@ -141,7 +141,7 @@ def test_the_playbook_names_no_vendor_product_or_tool() -> None:
                  "whisper", "deepgram", "elevenlabs", "twilio", "webrtc", "livekit", "polly",
                  "alexa", "siri", "sdk", "secret"):
         assert not re.search(rf"\b{re.escape(word)}s?\b", lowered), word
-    assert "reviewed" not in data(), "rule 2 allows no key outside the format (Q-651-1)"
+    assert "reviewed" in data(), "the review date of amendment 129 (SPEC-0048 rule 25)"
 
 
 def test_the_playbook_is_shipped_verbatim() -> None:
