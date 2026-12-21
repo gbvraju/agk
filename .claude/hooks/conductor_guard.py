@@ -184,6 +184,10 @@ its role file requires, each alone: exactly `python3|python scripts/agk/rules.py
 `--api`, another command of either script and a path outside `scripts/agk/` stay refused. It may
 also run exactly `git remote get-url origin`; every other `git remote` form stays refused, and the
 shadow and the launcher gain neither.
+Brief #2430 (ADR-1044): without `--shadow` the conductor may also run exactly `python3|python
+scripts/agk/check_acceptance.py due|goals`, alone or with `--issues <file>`, a regular file of a
+scratch directory, the project's own script or the plugin's form; both only read files. `--root`,
+the check itself, `status` and `draft` stay refused, and the shadow and the launcher gain neither.
 The message names the rule, never the command or the path. Standard library only; no network but
 the reads of `check-verdict` and of local mode (the router and the evidence check) named above.
 """
@@ -292,6 +296,7 @@ FAILURES_SCRIPT = os.path.join("scripts", "agk", "failures.py")  # brief #2247 (
 RULES_SCRIPT = os.path.join("scripts", "agk", "rules.py")  # brief #2530 (ADR-1032): the lens
 IMPORTS_TARGET = re.compile(r"scripts/agk/[a-z0-9_]+\.py")  # `rules.py imports <script>`
 ORIGIN_URL = ["remote", "get-url", "origin"]  # brief #2530 answer 2: the one `git remote` read
+ACCEPTANCE_SCRIPT = os.path.join("scripts", "agk", "check_acceptance.py")  # #2430 (ADR-1044)
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
@@ -878,6 +883,19 @@ def lens_allowed(words: list[str], cwd: object) -> bool:
     return script is not None and own_script(words[1], cwd, script)
 
 
+def acceptance_allowed(words: list[str], cwd: object) -> bool:
+    """`python3|python scripts/agk/check_acceptance.py due|goals`, with `--issues <scratch file>`
+    or nothing, the project's own regular file (or the plugin's form): the two lists the acceptance
+    rule of the role file reads on the pass (brief #2430, ADR-1044)."""
+    if len(words) not in (3, 5) or words[0] not in ("python3", "python"):
+        return False
+    if words[2] not in ("due", "goals"):
+        return False
+    if len(words) == 5 and not (words[3] == "--issues" and scratch_text(words[4]) is not None):
+        return False
+    return own_script(words[1], cwd, ACCEPTANCE_SCRIPT)
+
+
 def tell_form(args: list[str]) -> bool:
     """Exactly `tell --session <id> --text <message>` with a message that `session.py tell` would
     send: one line of 1 to 300 characters (no line break that `str.splitlines` knows) that does not
@@ -1308,6 +1326,7 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             or promote_allowed(words, cwd)
             or close_allowed(words, cwd)
             or lens_allowed(words, cwd)
+            or acceptance_allowed(words, cwd)
         )
     return False
 

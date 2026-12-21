@@ -35,6 +35,7 @@ waits, and `session.py after --session ID` first prints the unread ones, as `inb
 The conductor's no-edit rule. The guard of `.claude/agents/conductor.md` refuses every write outside a scratch
 directory, `docs/` included, and every command that is not a read, the two queue commands, `session.py plan --json`,
 `session.py plan --what-if` and the re-plan's `launch.py prompts`, `session.py tell`, `session.py tidy --apply`,
-`route.py --all` in local mode, `evidence.py check`, `conductor.py reprove`, the one comment POST, brief creation or
+`route.py --all` in local mode, `evidence.py check`, `conductor.py reprove`, `check_acceptance.py due` and `goals`
+(alone or with `--issues <file>`, a file of a scratch directory; ADR-1044), the one comment POST, brief creation or
 the bounded run. A change to the guard's command list (`.claude/hooks/conductor_guard.py`) changes this section in the
 same pull request.

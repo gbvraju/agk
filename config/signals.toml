@@ -222,3 +222,10 @@ feature = "ADR-1043"
 since = "2026-12-21"
 kind = "none"
 reason = "a fixture of the kit's own tests; a suite that passes inside a job leaves no line of its own"
+
+[[signal]]
+id = "conductor-acceptance-commands"
+feature = "ADR-1044"
+since = "2026-12-21"
+kind = "none"
+reason = "a guard allowance for two read-only lists; the briefs filed from them carry SPEC-0051's own Goal: and Accept: lines"
