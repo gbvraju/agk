@@ -171,15 +171,17 @@ def test_req058_ac4_the_check_and_status_take_no_issue_list(tmp_path: Path):
 
 
 def test_req058_ac4_the_conductor_files_the_briefs_and_never_marks_a_goal_met():
-    """REQ-058 AC4: answers 3 and 7, the rule's sentence is in the role file."""
+    """REQ-058 AC4: answers 3 and 7, the rule's sentence is in the role file. The brief for an
+    `Accept:` line holds that line, or `due --issues` names it again on each pass; the GET asks
+    for 100 issues, because a brief missing from the list is filed a second time."""
     text = (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     rule = next(ln for ln in text.splitlines() if "Acceptance (SPEC-0051 rule 8):" in ln)
     for part in (
-        "with one GET",
+        "with one GET (`per_page=100`)",
         "`check_acceptance.py due --issues FILE`",
         "`goals --issues FILE`",
         "whose plan's milestones hold no open brief",
-        "runs the `accept` skill",
+        "file one brief holding that line that runs the `accept` skill",
         "holding that line and the goal's quote as data",
         "the one brief creation",
         "never mark a goal met or close its brief",

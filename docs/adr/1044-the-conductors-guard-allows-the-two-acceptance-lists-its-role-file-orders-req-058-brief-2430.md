@@ -42,4 +42,6 @@ checks. No setting is read by the new forms. Projects that install the kit get t
 
 ## Residual
 
-- None.
+- 2026-12-21: the conductor saves the open briefs with one GET of `per_page=100`, the most GitHub returns at once. With
+  more than 100 open briefs the list is cut short, neither command notices, and a brief outside it is filed a second
+  time.
