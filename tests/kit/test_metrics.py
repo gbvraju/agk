@@ -383,3 +383,103 @@ def test_a_job_whose_steps_are_not_a_list_has_no_tests_step():
     step = {"name": metrics.TESTS_STEP, "conclusion": "success"}
     assert metrics.tests_step([{"steps": None}, {"steps": "x"}]) == ("not-run", None)
     assert metrics.tests_step([{"steps": [step]}])[0] == "ran"
+
+
+# --- the body limit (brief #2423, amendment 318) ------------------------------------------------
+
+GITHUB_LIMIT = 65536  # GitHub's limit for an issue body, in characters
+CORE = ["number", "rejected", "blocked_weakenings", "deviations", "cost_class"]
+SHORT_LINE = (
+    "table: core fields only (body limit); metrics.py --today 2026-10-14 prints every field"
+)
+
+
+def invented_records(count: int) -> list[dict[str, str]]:
+    """`count` invented records of every column, about 350 characters a row (SPEC-0007 rule 14)."""
+    import metrics as m
+
+    base = {c: "unknown" for c in m.COLUMNS}
+    base |= {
+        "state": "merged",
+        "source": "github",
+        "opened_at": "2026-10-05T10:00:00Z",
+        "closed_at": "2026-10-06T10:00:00Z",
+        "rejected": "no",
+        "cost_class": "M",
+        "blocked_weakenings": "0",
+        "deviations": "1",
+    }
+    return [base | {"number": str(1000 + n)} for n in range(count)]
+
+
+def render_records(records: list[dict[str, str]], **extra) -> str:
+    from datetime import date
+
+    import metrics as m
+
+    start, end = date(2026, 10, 5), date(2026, 10, 12)
+    return m.render("2026-W41", start, end, records, len(records), [], (), None, **extra)
+
+
+def test_ac1_an_oversized_week_keeps_the_core_fields_and_says_so():
+    """REQ-012 AC1: amendment 318 (200 records: the core-field table and its line)."""
+    from datetime import date
+
+    body = render_records(invented_records(200), today=date(2026, 10, 14))
+    assert len(body) <= 60000 < GITHUB_LIMIT
+    rows = table(body)
+    assert len(rows) == 200 and list(rows[1000]) == CORE
+    lines = body.splitlines()
+    assert lines[lines.index(SHORT_LINE) + 1].startswith("totals: ")
+    assert "closed in window: 200; recorded: 200; unknown cells: " in body
+    assert lines[-1] == LAST
+
+
+def test_ac1_full_prints_every_field_of_an_oversized_week():
+    """REQ-012 AC1: amendment 318 (`--print-body --full` prints every field)."""
+    import metrics as m
+
+    body = render_records(invented_records(200), full=True)
+    assert len(body) > 60000
+    assert list(table(body)[1000]) == list(m.COLUMNS)
+    assert "core fields only" not in body
+
+
+def test_ac1_a_week_under_the_limit_is_not_shortened():
+    """REQ-012 AC1: amendment 318 (a small week is byte for byte as before)."""
+    import metrics as m
+
+    records = invented_records(20)
+    assert render_records(records) == render_records(records, full=True)
+    assert list(table(render_records(records))[1000]) == list(m.COLUMNS)
+
+
+def test_ac1_full_is_accepted_and_a_small_week_is_the_same_body(repo):
+    """REQ-012 AC1: `--full` changes nothing under the limit."""
+    plain = metrics(repo, "empty-week")
+    full = metrics(repo, "empty-week", "--print-body", "--full")
+    assert (full.returncode, full.stdout) == (plain.returncode, plain.stdout)
+
+
+def test_ac1_a_body_still_over_the_limit_exits_4(monkeypatch, capsys):
+    """REQ-012 AC1: brief #2423 answer 4 (the body is printed, the limit named, exit 4)."""
+    import metrics as m
+
+    monkeypatch.setattr(m, "repo_root", lambda: Path("."))
+    monkeypatch.setattr(m, "report", lambda *a, **k: ("x" * 60001 + "\n", False))
+    for name in ("solo_person", "test_dirs", "verdict_authors", "agent_apps"):
+        monkeypatch.setattr(m, name, lambda root: ())
+    code = m.main(["--api-dir", str(FIXTURES / "empty-week"), "--today", TODAY])
+    out = capsys.readouterr()
+    assert code == 4 and out.out.startswith("xxx")
+    assert out.err.strip() == (
+        "FAIL metrics: the body is over the body limit after shortening (limit: BODY_LIMIT)"
+    )
+
+
+def test_ac1_the_body_limit_class_stays_closed():
+    """REQ-012 AC1: a generated oversized week renders under GitHub's limit (the class)."""
+    from datetime import date
+
+    for count in (200, 400):
+        assert len(render_records(invented_records(count), today=date(2026, 10, 14))) < 60000

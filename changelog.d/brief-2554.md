@@ -1,0 +1,1 @@
+- Two sides of one laptop: without `[autopilot] primary`, a builder start in WSL or on Windows no longer runs `git remote get-url`, `cmd.exe` and `wslpath`, which had nothing to read; the kit's own tests now run on a pinned machine (no WSL side, no live processes, no line-end conversion), so they pass in WSL 2 and beside a live conductor (brief #2554, found bug #2553, ADR-1040)

@@ -180,3 +180,38 @@ feature = "ADR-1037"
 since = "2026-12-18"
 kind = "none"
 reason = "an approved edit leaves no line of its own; the builder's pull request is the sign"
+
+[[signal]]
+id = "record-reads-narrowed"
+feature = "ADR-1041"
+since = "2026-12-20"
+kind = "none"
+reason = "the reads happen inside prepush's governance step on the builder's machine, whose own line is the same with or without them"
+
+[[signal]]
+id = "kit-tests-pinned-machine"
+feature = "ADR-1040"
+since = "2026-12-20"
+kind = "none"
+reason = "a fixture of the kit's own tests; a suite that passes on a laptop leaves no line of its own"
+
+[[signal]]
+id = "cloud-clone-refresh"
+feature = "ADR-1039"
+since = "2026-12-20"
+kind = "none"
+reason = "a line of the cloud setup script, run before the session starts; it posts nothing to GitHub to count"
+
+[[signal]]
+id = "scorecard-weekly"
+feature = "ADR-1002"
+since = "2026-12-16"
+kind = "none"
+reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"
+
+[[signal]]
+id = "weekly-body-limit"
+feature = "ADR-1010"
+since = "2026-12-16"
+kind = "none"
+reason = "a fixed shortening rule in two renderers; the shortened body names itself and no runtime event is counted"

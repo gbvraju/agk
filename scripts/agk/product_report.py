@@ -46,6 +46,15 @@ REQUIRED = (
 SECTIONS = ("Delivered", "Proven", "Needs you", "At risk", "Cost", "Flow")
 # A week is busy when more than this many pull requests merged in it (SPEC-0015 rule 1).
 BUSY_WEEK = 10
+# Brief #2423 (amendment 317): a body over BODY_LIMIT characters, a margin under GitHub's 65,536
+# for the title change and the flag lines, shows GROUP_SHOWN items a Needs-you group, then only
+# the headings.
+BODY_LIMIT = 60000
+GROUP_SHOWN = 20
+OVER_LIMIT = (
+    "FAIL product-report: the body is over the body limit after shortening (limit: BODY_LIMIT)"
+)
+REPO_URL = re.compile(r"^https://github\.com/[^/]+/[^/]+")
 NOTHING = "nothing this week"
 RESTORE_KINDS = ("red default branch", "actions blocked", "leaked secret")  # SPEC-0056 rule 12
 
@@ -494,11 +503,28 @@ def inbox(doc: dict, links: Links, today: date) -> list[dict]:
     return groups
 
 
-def group_lines(groups: list[dict]) -> list[str]:
+def more_line(group: dict, shown: int, week: str) -> list[str]:
+    """`- and <k> more ...` for a group cut to `shown` items, ending with the workflow's link built
+    from the repository of the group's own links (rule 11); none for a group that is not cut."""
+    rest = len(group["items"]) - shown
+    if rest <= 0:
+        return []
+    urls = (ref["url"] for entry in group["items"] for ref in entry["links"])
+    found = next((m.group(0) for m in map(REPO_URL.match, urls) if m), None)
+    link_to = f"{found}/actions/workflows/product-report.yml" if found else None
+    return [bullet(f"and {rest} more in report.json (artifact agk-facts-{week})", link_to)]
+
+
+def group_lines(groups: list[dict], shown: int | None = None, week: str = "") -> list[str]:
+    """Every item of every group, or with `shown` the first `shown` items of each group whose
+    count is known and a more line (amendment 317); an unknown group is never shortened."""
     out: list[str] = []
     for group in groups:
         heading = f"### {dict(KINDS)[group['group']]} ({group['count']})"
-        out += [heading, *(RENDER[entry["kind"]](entry) for entry in group["items"]), ""]
+        cut = None if shown is None or group["count"] == UNKNOWN else shown
+        entries = group["items"] if cut is None else group["items"][:cut]
+        more = [] if cut is None else more_line(group, cut, week)
+        out += [heading, *(RENDER[entry["kind"]](entry) for entry in entries), *more, ""]
     return out[:-1] if out else out
 
 
@@ -1423,7 +1449,18 @@ RENDER = {
 
 
 def render_markdown(structure: dict) -> str:
-    """The report as markdown, from the structure and nothing else (SPEC-0022 rule 2)."""
+    """The report as markdown, from the structure and nothing else (SPEC-0022 rule 2). A body over
+    `BODY_LIMIT` is rendered again with `GROUP_SHOWN` items a group, then with headings only
+    (amendment 317); a body under it is byte for byte the full one."""
+    text = ""
+    for shown in (None, GROUP_SHOWN, 0):
+        text = render_with(structure, shown)
+        if len(text) <= BODY_LIMIT:
+            break
+    return text
+
+
+def render_with(structure: dict, shown: int | None) -> str:
     label, opening = structure["week"], structure["opening"]
     out = [
         f"<!-- agk-product-report: {label} -->",
@@ -1434,7 +1471,7 @@ def render_markdown(structure: dict) -> str:
     for key, name in zip(SECTION_KEYS, SECTIONS, strict=True):
         entries = structure["sections"][key]
         if key == "needs_you":
-            body = group_lines(entries)
+            body = group_lines(entries, shown, label)
         else:
             body = [RENDER[entry["kind"]](entry) for entry in entries]
         out += [f"## {name}", "", *(body or [NOTHING]), ""]
@@ -1539,7 +1576,11 @@ def main(argv: list[str] | None = None) -> int:
             structure = build_report(doc, today, args.week)
             if args.json is not None:
                 write_json(structure, args.json)
-            sys.stdout.write(render_markdown(structure))
+            text = render_markdown(structure)
+            sys.stdout.write(text)
+            if len(text) > BODY_LIMIT:  # brief #2423 answer 4: never a cut body posted as whole
+                print(OVER_LIMIT, file=sys.stderr)
+                return 4
     except Refusal as exc:
         print(f"FAIL product-report: {exc}")
         return 1

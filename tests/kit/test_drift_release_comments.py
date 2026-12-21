@@ -204,23 +204,28 @@ def test_ac2_the_audit_step_passes_the_comments_the_script_accepts():
     """REQ-011 AC2: answer 8, the class guard: an option the audit reads that its only caller
     never passes fails here."""
     assert "--comments" in (SCRIPTS / "drift_audit.py").read_text(encoding="utf-8")
-    (audit_step,) = [s for s in steps() if "--previous" in s]
+    (audit_step,) = [s for s in steps() if "--previous" in s and "drift_audit.py" in s]
     assert '--comments "$RUNNER_TEMP/record-comments.json"' in audit_step
 
 
 def test_ac2_the_ids_are_named_without_a_token_and_read_in_one_step_with_it():
     """REQ-011 AC2: answer 2 and rule 21 as amended: the token only in the reading step, which
     runs no script of the repository; each id read with one GET of issues/comments/<id>, at most
-    8 at a time; a comment that cannot be read is left out."""
+    8 at a time; a comment that cannot be read is left out. Every other `gh api` is a scorecard
+    write of the file job on the repository's issues (amendment 128, brief #2419)."""
     (ids,) = [s for s in steps() if "--print-record-ids" in s]
     assert "GH_TOKEN" not in ids and "secrets." not in ids
-    (fetch,) = [s for s in steps() if "gh api" in s]
+    (fetch,) = [s for s in steps() if "gh api --method GET" in s]
     assert "GH_TOKEN" in fetch and "python" not in fetch
     assert "-P 8" in fetch and "rm -f" in fetch
     calls = re.findall(r"gh api [^\n]*", WORKFLOW.read_text(encoding="utf-8"))
     assert calls
     for call in calls:
-        assert re.match(r'gh api --method GET "repos/\$REPO/issues/comments/\$id"', call), call
+        assert re.match(
+            r'gh api --method (GET "repos/\$REPO/issues/comments/\$id"'
+            r'|(POST|PATCH) "repos/\$GH_REPO/issues)',
+            call,
+        ), call
 
 
 def test_the_proposal_is_the_whole_workflow_with_its_header():

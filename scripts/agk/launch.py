@@ -548,11 +548,13 @@ def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = 
         return []
     try:
         settings = config.autopilot_settings(root)
+        if settings["primary"] is None:  # no mirror to read: no git or Windows call (#2554)
+            return []
         repo = repo or origin_repo(root)
     except CheckError:
         return []
     folder = shared_folder(side)
-    if settings["primary"] is None or folder is None or repo is None:
+    if folder is None or repo is None:
         return []
     there = OTHER_SIDE[side]
     data = read_json(folder / f"jobs-{slug_of(repo)}-{there}.json") or {}
@@ -577,8 +579,10 @@ def other_side_spend(root: Path, day) -> int | None:
         primary = config.autopilot_settings(root)["primary"]
     except CheckError:
         return None
+    if primary is None:  # no heartbeat to read: no git or Windows call (#2554)
+        return None
     folder, repo = shared_folder(side), origin_repo(root)
-    if primary is None or folder is None or repo is None:
+    if folder is None or repo is None:
         return None
     beats = read_json(folder / f"supervisor-{slug_of(repo)}.json")
     if beats is None:

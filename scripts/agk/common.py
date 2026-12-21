@@ -39,6 +39,12 @@ GITLEAKS_INSTALL = (
     f"install gitleaks {GITLEAKS_PIN} (the version the governance workflow pins) from the gitleaks "
     "releases on GitHub and put it on PATH"
 )
+# What `gh` says when it could not connect, so GitHub gave no answer (session.py, prepush.py).
+UNREACHABLE = re.compile(
+    r"error connecting|dial tcp|no such host|could not resolve|connection (?:refused|reset)"
+    r"|network is unreachable|i/o timeout|tls handshake|timed out|temporary failure in name",
+    re.IGNORECASE,
+)
 
 
 # `[kit]`, `kit = { ... }` or `kit.layout = ...`: only then is agk.toml parsed (ADR-0613 decision 2)

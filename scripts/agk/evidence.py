@@ -92,10 +92,11 @@ before. A body that cannot be read is a finding, `evidence: the pull request bod
 `, body <sha12 of the file>`, or `, body not given` without the option.
 
 Brief #1650 (ADR-0693): when that body has a `Covered-by:` line, governance also gets the Final
-comment of each SPEC-0021 rule 3a record on the base, fetched as prepush fetches them (the same
-function, one `gh api` GET each) into a file of the temporary folder that `AGK_RECORD_COMMENTS`
-names, removed with the folder; the caller's own variable never reaches governance. Comments that
-cannot be read fail governance with prepush's line naming the option, so the check differs.
+comment of each SPEC-0021 rule 3a record that a check reads for that body, fetched as prepush
+fetches them (the same function, one `gh api` GET each, ADR-1041) into a file of the temporary
+folder that `AGK_RECORD_COMMENTS` names, removed with the folder; the caller's own variable never
+reaches governance. Comments that cannot be read fail governance with prepush's line naming the
+option, so the check differs.
 
 Brief #2329 (ADR-0963): a cloud session may push only its branch, so its notes ref is refused every
 time. `post --pr N --head SHA [--session ID]`, run after a `push` that printed the refused-note
@@ -1233,16 +1234,17 @@ def governance_env(base: str, home: Path, body: Path | None = None) -> dict:
     return temp_env(env)
 
 
-def governed(root: Path, tree: Path, base: str, env: dict) -> tuple[int, str]:
-    """Governance with ENV; when its body has a `Covered-by:` line, also the records' Final comments
-    that prepush fetches (`prepush.fetch_record_comments`, one GET each), in a file of the body's
+def governed(tree: Path, base: str, env: dict) -> tuple[int, str]:
+    """Governance of TREE, the worktree of the head, with ENV; when its body has a `Covered-by:`
+    line, also the records' Final comments that a check reads for that body and head
+    (`prepush.fetch_record_comments`, one GET each), in a file of the body's
     temporary folder that `AGK_RECORD_COMMENTS` names, removed with it; comments that cannot be
     read fail governance with prepush's line, never a silent pass (brief #1650)."""
     body = env.get("AGK_PR_BODY")
     if body and covers(Path(body)):
         folder = Path(body).parent / RECORDS_DIR
         folder.mkdir()
-        path = fetch_record_comments(root, base, folder)
+        path = fetch_record_comments(tree, base, folder, Path(body).read_text(encoding="utf-8"))
         if path is None:
             return 1, NO_RECORD_COMMENTS
         if path != folder:
@@ -1282,7 +1284,7 @@ def in_worktree(root: Path, record: dict, head: str, count: int, body: bytes | N
         if body is not None:
             copy = temp / BODY_COPY
             copy.write_bytes(body)
-        code, out = governed(root, tree, record["base"], governance_env(record["base"], home, copy))
+        code, out = governed(tree, record["base"], governance_env(record["base"], home, copy))
         env = run_env(record["base"])
         try:
             limit = proof_timeout(tree)
