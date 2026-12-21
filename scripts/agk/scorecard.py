@@ -19,7 +19,8 @@ comments, issues and CI runs, with `gh api --method GET` only, or saved response
 A value whose inputs cannot be read, or that has nothing to count, is `unknown`, never 0. It
 prints and writes nothing; no check, `make governance` or `prepush.py` step runs it (rule 2).
 The freshness rows (rule 8, brief #719, build (c)) read the default branch with `git` and one GET
-of each upstream's releases (`releases-<owner>-<name>`, `kit-releases`).
+of each upstream's releases (`releases-<owner>-<name>`, `kit-releases`); `stale_playbooks`
+(amendment 313, brief #2429) reads the playbooks' files only.
 `findings` (rules 4 and 7, brief #723, build (d)) also reads the earlier weeks from the previous
 audit body (`--previous FILE`), prints the section of the last `trend_weeks` weeks and the
 findings, and writes nothing. `goals_not_met` and the `acceptance:` line (SPEC-0051 rule 9, brief
@@ -57,6 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import check_acceptance
 import metrics
+import playbook_format
 import shallow as shallow_reader
 from common import CheckError, git, installed_version, load_config, repo_root, run, utf8_output
 from doctor import kit_repo, version_numbers
@@ -91,7 +93,7 @@ LEVEL = (
 ).split()
 FRESH = (
     "verify_marks verify_oldest_days residuals_past_due pins_behind pins_oldest_gap_days "
-    "kit_releases_behind stale_guides"
+    "kit_releases_behind stale_guides stale_playbooks"
 ).split()
 SHALLOW = "shallow_files"  # SPEC-0047 rule 1 by amendment 239 (brief #2401, ADR-0992, `Q-H5-1`)
 GOALS = "goals_not_met"  # SPEC-0051 rule 9, by amendment 156
@@ -493,6 +495,17 @@ def stale_guides(root: Path, ref: str | None) -> str:
     return str(stale)
 
 
+def stale_playbooks(root: Path, today: date) -> str:
+    """The playbooks in use that `front_door.py check-playbook` flags at TODAY (SPEC-0048 rule 25;
+    amendment 313, brief #2429), each file once, from files only. One that cannot be read counts;
+    a refused list (a clean project with no plugin, a refused pack) is unknown, never 0."""
+    try:
+        found = playbook_format.in_use(root)
+    except (CheckError, playbook_format.Refused):
+        return UNKNOWN
+    return str(sum(1 for p in set(found) if playbook_format.freshness(p, today) is not None))
+
+
 def freshness(root: Path, src: Any, today: date, config: dict) -> dict:
     ref = default_ref(root, config["default_branch"])
     values: dict[str, Any] = {}
@@ -502,6 +515,7 @@ def freshness(root: Path, src: Any, today: date, config: dict) -> dict:
     values["pins_behind"], values["pins_oldest_gap_days"] = behind, gap
     values["kit_releases_behind"] = kit_releases_behind(root, src, installed_version(root))
     values["stale_guides"] = stale_guides(root, ref)
+    values["stale_playbooks"] = stale_playbooks(root, today)
     return values
 
 

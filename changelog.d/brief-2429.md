@@ -1,0 +1,1 @@
+- Every playbook the kit ships carries the date of its last review, `front_door.py check-playbook` flags a playbook whose review is missing or more than 180 days old, and the weekly scorecard counts them as `stale_playbooks`; a project's own playbook without the date is flagged and never fails (brief #2429, ADR-1006, amendments 129 and 313)

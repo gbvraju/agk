@@ -5,6 +5,7 @@
 format = 1
 work_type = "default"
 title = "The base every kind of work carries: tests first, a contract first, evidence per gate, a rollback and a definition of done"
+reviewed = 2026-12-01
 heavy_steps = []
 evidence = [
   "the tests of each brief, in a commit before its code",

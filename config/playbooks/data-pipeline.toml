@@ -5,6 +5,7 @@
 format = 1
 work_type = "data-pipeline"
 title = "Build, then rollback, then cut-over, with a data contract, reconciliation, a dry run on a sample and the owner's production runs"
+reviewed = 2026-12-09
 heavy_steps = []
 evidence = [
   "the data contract file, with the test glob the map names for it",

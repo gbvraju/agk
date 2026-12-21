@@ -169,6 +169,7 @@ OWNER_ACTION = re.compile(
 )
 
 STR, INT, BOOL, STRS, PAIRS, TABLES = "str", "int", "bool", "strs", "pairs", "tables"
+DATE = "date"  # amendment 129 (brief #2429)
 # SPEC-0048 rule 4: the ids every playbook's `[[discovery]]` holds (amendment 130, item 2).
 DISCOVERY_IDS = ("constraints", "success", "data-rules", "environments", "non-functional")
 # Brief #1933 (ADR-0801): the ten common topic ids, which `front_door.TOPICS` and `engines.TOPICS`
@@ -215,7 +216,13 @@ OPTIONAL_TOP: dict[str, str] = {
     "architecture": "table",  # SPEC-0072 rule 2
     "standards": TABLES,
     "role": STR,  # SPEC-0072 rule 2 by amendment 303 (brief #2365, ADR-0980): the floor's role
+    "reviewed": DATE,  # SPEC-0048 rule 25 by amendment 129 (brief #2429, ADR-1006)
 }
+# SPEC-0048 rule 25: the limit of rule 6, and the three reasons a playbook is flagged for
+FRESH_DAYS = 180
+SOURCE_OLD = f"a gate source is more than {FRESH_DAYS} days old"
+NO_REVIEW = "no reviewed date"
+REVIEW_OLD = f"reviewed more than {FRESH_DAYS} days before the date"
 ROLES = ("shape", "capability", "base")  # amendment 303: the roles of the depth floor
 # section -> (required keys, optional keys), each key with its type
 SECTIONS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
@@ -286,6 +293,8 @@ def _is(value: Any, kind: str) -> bool:
         return isinstance(value, int) and not isinstance(value, bool)
     if kind == BOOL:
         return isinstance(value, bool)
+    if kind == DATE:  # a TOML local date; a date-time is a `date` too in Python
+        return isinstance(value, datetime.date) and not isinstance(value, datetime.datetime)
     if kind == STRS:
         return isinstance(value, list) and all(isinstance(v, str) for v in value)
     if kind == PAIRS:
@@ -412,18 +421,41 @@ def source_date(value: Any) -> datetime.date | None:
         return None
 
 
+def _read(path: Path) -> dict[str, Any]:
+    """The playbook's table; {} for a file that cannot be read, which `problems` reports."""
+    try:
+        return tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return {}
+
+
 def source_dates(path: Path) -> list[datetime.date]:
     """SPEC-0048 rule 25: the access dates of the playbook's own gate sources; a file that cannot
     be read has none, and `problems` reports it."""
-    try:
-        data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
-        return []
-    gates = data.get("gates")
+    gates = _read(path).get("gates")
     if not isinstance(gates, list):
         return []
     dates = [source_date(g.get("source")) for g in gates if isinstance(g, dict)]
     return [when for when in dates if when is not None]
+
+
+def reviewed_date(path: Path) -> datetime.date | None:
+    """SPEC-0048 rule 25 (amendment 129): the playbook's `reviewed` date, or None when it has none,
+    holds another form or cannot be read."""
+    value = _read(path).get("reviewed")
+    return value if _is(value, DATE) else None
+
+
+def freshness(path: Path, today: datetime.date) -> str | None:
+    """SPEC-0048 rule 25: the first reason the playbook is stale at TODAY (`SOURCE_OLD`,
+    `NO_REVIEW` or `REVIEW_OLD`), else None. TODAY is given and no clock is read; a later date is
+    fresh. `front_door.py check-playbook` flags it and the scorecard counts it (amendment 313)."""
+    if any((today - when).days > FRESH_DAYS for when in source_dates(path)):
+        return SOURCE_OLD
+    reviewed = reviewed_date(path)
+    if reviewed is None:
+        return NO_REVIEW
+    return REVIEW_OLD if (today - reviewed).days > FRESH_DAYS else None
 
 
 def _sourced(rel: str, gate: dict) -> list[str]:
@@ -908,6 +940,18 @@ def playbooks(root: Path) -> list[Path]:
     return [p for layer, p in found if layer == packs.CORE] + [
         p for layer, p in found if layer not in (packs.CORE, packs.PROJECT)
     ]
+
+
+def in_use(root: Path) -> list[Path]:
+    """The playbooks a repository reads (amendment 313, brief #2429): those of `playbooks`, and in
+    a clean project the plugin's, which `playbooks` leaves out, but for a name the project holds.
+    Raises `Refused` as `playbooks` and `kit_root.plugin_root` do."""
+    found = playbooks(root)
+    if kit_root is None or kit_root.layout(Path(root)) != "plugin":
+        return found
+    own = {p.name for p in found if p.parent == Path(root) / FOLDER}
+    kit = sorted((kit_root.plugin_root(Path(root)) / FOLDER).glob("*.toml"))
+    return [p for p in kit if p.name not in own] + found
 
 
 def _declared(root: Path) -> tuple[str | None, str | None]:

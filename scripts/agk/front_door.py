@@ -69,9 +69,9 @@ repository's head commit by `git`.
         `[testing] map` in place of `map = []` (brief #1842, ADR-0767)
     front_door.py check-playbook --date YYYY-MM-DD [FILE ...] [--root DIR]
         the check of `check_playbooks.py` on each playbook (by default every one), then freshness
-        from the gate sources: more than 180 days before `--date` is a `flag` line and exit 0, and
-        a failure when a design under `docs/design/architecture/` names the playbook's path. The
-        `reviewed` key of amendment 129 (verify) stays refused until it is approved (rule 25)
+        from its gate sources and its `reviewed` date: more than 180 days before `--date` is a
+        `flag` line and exit 0, and a failure when a design under `docs/design/architecture/` names
+        the playbook's path; no `reviewed` date is a `flag` line and never a failure (rule 25)
     front_door.py detect [--root DIR] [--json]
         prints a proposed work type and stack for the repository at DIR, from the files of its head
         commit that the signal table names, read as text; runs nothing it reads and writes nothing,
@@ -818,7 +818,7 @@ def held_why(root: Path, sections: dict[str, list[str]]) -> str | None:
 
 RESEARCH = "docs/research"
 DESIGN = "docs/design/architecture"
-FRESH_DAYS = 180
+FRESH_DAYS = playbook_format.FRESH_DAYS  # one limit for rules 6 and 25
 # The seven criteria of SPEC-0038 rule 10, as SPEC-0048 rule 6 names them.
 CRITERIA = (
     "capability fit",
@@ -2155,7 +2155,8 @@ def design_text(root: Path) -> str:
 
 
 def check_playbook(files: list[str], root: Path, today: datetime.date) -> int:
-    """Rule 25: the check of `check_playbooks.py`, then the freshness of the gate sources."""
+    """Rule 25: the check of `check_playbooks.py`, then `playbook_format.freshness`. A stale date
+    fails when a design names the playbook; a missing review date never does (amendment 129)."""
     named = [Path(f) if Path(f).is_absolute() else root / f for f in files]
     missing = [rel_of(path, root) for path in named if not path.is_file()]
     if missing:
@@ -2166,11 +2167,12 @@ def check_playbook(files: list[str], root: Path, today: datetime.date) -> int:
     found = check_playbooks.findings(root, paths)
     designs = design_text(root)
     for path in paths:
-        if not stale(playbook_format.source_dates(path), today):
+        reason = playbook_format.freshness(path, today)
+        if reason is None:
             continue
         rel = rel_of(path, root)
-        line = f"rule 25: {rel}: a gate source is more than {FRESH_DAYS} days old"
-        if rel in designs:
+        line = f"rule 25: {rel}: {reason}"
+        if rel in designs and reason != playbook_format.NO_REVIEW:
             found.append(f"{line} and a design names the playbook")
         else:
             print(f"flag {NAME}: {line}")

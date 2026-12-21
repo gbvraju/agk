@@ -213,6 +213,26 @@ def test_a_list_that_cannot_be_read_is_unknown(
     assert scorecard.stale_playbooks(tmp_path, TODAY) == "unknown"
 
 
+def test_a_clean_project_counts_the_plugins_playbooks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-054: answers 6 and 8, `[kit] layout = "plugin"`: the plugin's files count but for a name
+    the project holds, and with no plugin the row is unknown."""
+    root, plugin = tmp_path / "project", tmp_path / "plugin"
+    small(root, "web-app", f"reviewed = {TODAY}\n")
+    (root / "agk.toml").write_text('[kit]\nlayout = "plugin"\n', encoding="utf-8")
+    small(plugin, "web-app", f"reviewed = {DAY_181}\n")
+    small(plugin, "mobile", f"reviewed = {DAY_181}\n")
+    monkeypatch.setattr(playbook_format.kit_root, "plugin_root", lambda _root: plugin)
+    assert scorecard.stale_playbooks(root, TODAY) == "1"
+
+    def none(_root: Path) -> Path:
+        raise playbook_format.Refused("no plugin (setting: CLAUDE_PLUGIN_ROOT)")
+
+    monkeypatch.setattr(playbook_format.kit_root, "plugin_root", none)
+    assert scorecard.stale_playbooks(root, TODAY) == "unknown"
+
+
 def test_the_kit_has_no_stale_playbook_on_its_newest_review_day() -> None:
     """REQ-054: the shipped files; the date is theirs, so the test never ages."""
     newest = max(d for p in SHIPPED if (d := playbook_format.reviewed_date(p)))
