@@ -72,10 +72,37 @@ def parts_date(found: str, root: Path = KIT_ROOT) -> bool:
     return bool(PARTS_DATE.match(line))
 
 
+PLAYBOOK_DATE = re.compile(r"^reviewed = \d{4}-\d{2}-\d{2}$")
+
+
+def playbook_date(found: str, root: Path = KIT_ROOT) -> bool:
+    """ADR-1006: a shipped playbook's whole `reviewed` line is the date of its last reviewed change
+    (SPEC-0048 rule 25, amendment 129). Its age is a flag and a scorecard count, and no test
+    compares it with the day it runs, so it cannot age into a failure."""
+    rel, number = found.rsplit(":", 1)
+    if not re.fullmatch(r"config/playbooks/[a-z-]+\.toml", rel):
+        return False
+    line = (root / rel).read_text(encoding="utf-8").splitlines()[int(number) - 1]
+    return bool(PLAYBOOK_DATE.match(line))
+
+
+def test_a_playbook_date_is_only_the_reviewed_line_of_a_playbook(tmp_path):
+    """ADR-1006 (brief #2429): any other date of a playbook, and the line elsewhere, still fails."""
+    text = 'reviewed = 2026-11-28\nreviewed = 2026-11-28 # note\ntitle = "on 2026-11-28"\n'
+    for folder in ("config/playbooks", "config/other"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "web-app.toml").write_text(text, encoding="utf-8")
+    assert playbook_date("config/playbooks/web-app.toml:1", tmp_path)
+    assert not playbook_date("config/playbooks/web-app.toml:2", tmp_path)
+    assert not playbook_date("config/playbooks/web-app.toml:3", tmp_path)
+    assert not playbook_date("config/other/web-app.toml:1", tmp_path)
+
+
 def test_no_installed_file_holds_a_literal_date():
     """ADR-0112 (brief #185 answer 3): a role file or a guide cannot age into a failure again."""
     found = literal_dates(KIT_ROOT, installed_files())
-    assert [f for f in found if not pack_date(f) and not parts_date(f)] == []
+    known = (pack_date, parts_date, playbook_date)
+    assert [f for f in found if not any(is_data(f) for is_data in known)] == []
 
 
 def test_a_pack_date_is_only_an_as_of_line(tmp_path):
