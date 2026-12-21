@@ -101,6 +101,11 @@ the same checks from the plugin; these are the lines of an installed project:
     python3 scripts/agk/check_pr_body.py --draft false body.md
     python3 scripts/agk/lock.py run --name heavy --session <id> -- python3 scripts/agk/prepush.py --body body.md --record
 
+A pull request that carries an `accepted` acceptance record new or changed against the base passes the owner's yes to the
+governance run: save the pull request's comments with `gh api --paginate --slurp --method GET repos/<owner>/<repo>/issues/<n>/comments > pr-comments.json`
+and add `--pr-comments pr-comments.json` to the `prepush.py` line, which sets `AGK_PR_COMMENTS` for its governance run
+only (brief #2426, ADR-1004). An accepted record unchanged at the base needs no comments.
+
 The last line is the record the conductor checks. `prepush.py --record` (brief #374) runs the body check, lint,
 governance, the secret scan and the selected tests, in that order, and writes one JSON record of what ran: the head and
 base, whether the work tree was clean, and each step's command, exit code and a digest of its output, never the output
@@ -419,6 +424,16 @@ Where the merger would stop at its gate anyway (`auto_merge` not `true`, or `exe
 the repository variable once with `gh variable set AGK_MERGER --body off` (verify the form): the merger's comment and
 scheduled jobs then start no more, and `doctor.py`'s `merger-variable` line offers it; a session never runs it. A bad value is refused with a line naming the setting. In personal mode there are no pull requests, so nothing
 is parked.
+
+## Which edits need no prompt
+
+A session's edit of a file inside its own worktree is approved by a hook, so an unattended builder never waits for an answer
+nobody can give (brief #2551, ADR-1037). These still prompt, and a job nobody sits at is then refused: a file outside the
+worktree, also through a link, and a file in `.git`. No session edits the two settings files that hold its permissions with
+its edit tools, and a job's edit of the hook itself, `permission_answer.py`, is not approved: a person changes those. In a
+project with the plugin installed, a job also runs the plugin's guards beside the project's copies. The guards are a second
+line: what holds a change is the pull request, its checks and the verdict. A project's own extra `ask` entries are kept and
+still prompt. Merges are unchanged.
 
 ## When a guard refuses a command
 

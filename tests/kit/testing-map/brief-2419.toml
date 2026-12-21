@@ -1,0 +1,7 @@
+# The testing map entries of brief #2419 (ADR-1002): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/scorecard.py"
+tests = ["tests/kit/test_scorecard_weekly.py"]
+[[map]]
+code = "scripts/agk/drift_audit.py"
+tests = ["tests/kit/test_scorecard_weekly.py"]

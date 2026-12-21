@@ -19,10 +19,14 @@ with that step's own output:
 3. `governance`: `make -f agk.mk agk-governance` with `AGK_BASE` set to the base (the governance
    checks that need no network), and `AGK_PR_BODY` set to the body file when `--body` is given, so
    that `check_protected_changes.py` reads its `Covered-by:` line (brief #545, ADR-0271); with
-   that line and a SPEC-0021 rule 3a record on the base, the Final comment of each record, one
-   `gh api` GET each (the workflow's `Record comments` step), in a temporary file outside the
+   that line, the Final comment of each SPEC-0021 rule 3a record that a check reads for the body
+   (`check_adrs.needed_ids`, the ids of the workflow's `Record comments` step), one `gh api` GET
+   each, tried at most three times when it does not connect, in a temporary file outside the
    checkout that `AGK_RECORD_COMMENTS` names and that is removed afterwards; a comment that
-   cannot be read fails the step, naming the option (brief #601, ADR-0293);
+   cannot be read fails the step, naming the option (ADR-0293, ADR-1041); with
+   `--pr-comments FILE` (the pull request's comments, saved with `gh api --paginate --slurp`),
+   `AGK_PR_COMMENTS` set to its absolute path for this run only, so that `check_acceptance.py`
+   reads the owner's yes; a file `given_comments` refuses stops the run (brief #2426, ADR-1004);
 4. `secret-scan`: gitleaks over the branch's commits (merge base to `HEAD`); a missing gitleaks
    fails the step, naming the tool and the version the governance workflow pins (`GITLEAKS_PIN`),
    and is never `not run`, in any mode and also with `--quick` (brief #632, ADR-0306);
@@ -189,10 +193,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import kit_root
 import lock as heavy_lock
+from check_adrs import needed_ids
 from check_pr_body import unapplied_correction
 from common import (
     GITLEAKS_INSTALL,
     PERSONAL_TABLE,
+    UNREACHABLE,
     CheckError,
     config_source,
     execution,
@@ -250,7 +256,7 @@ SKIP_CLASSES = (  # a skipped tests step's text ending, and its record class (br
 )
 USAGE = (
     "usage: prepush.py [--body FILE] [--base REF] [--quick] [--no-lock] [--record [FILE]] [--queue]"
-    " [--carry-scan SHA] [--brief-comments FILE]"
+    " [--carry-scan SHA] [--brief-comments FILE] [--pr-comments FILE]"
 )
 SCHEMA = 1
 AUTO_RECORD = "auto"  # `--record` with no FILE (brief #1269, ADR-0536)
@@ -348,7 +354,7 @@ class Ran:
 def parse_args(args: list[str]) -> dict:
     options: dict = {
         "body": None, "base": None, "quick": False, "lock": True, "record": None, "queue": False,
-        "carry": None, "comments": None,
+        "carry": None, "comments": None, "pr_comments": None,
     }  # fmt: skip
     i = 0
     while i < len(args):
@@ -367,6 +373,9 @@ def parse_args(args: list[str]) -> dict:
             i += 2
         elif arg == "--brief-comments" and i + 1 < len(args):  # brief #2353 answer 2
             options["comments"] = args[i + 1]
+            i += 2
+        elif arg == "--pr-comments" and i + 1 < len(args):  # brief #2426 answer 5
+            options["pr_comments"] = args[i + 1]
             i += 2
         elif arg == "--quick":
             options["quick"] = True
@@ -405,6 +414,8 @@ def queued(options: dict) -> int:
             args += [f"--{key}", value]
     if options["comments"]:
         args += ["--brief-comments", os.path.abspath(options["comments"])]
+    if options["pr_comments"]:
+        args += ["--pr-comments", os.path.abspath(options["pr_comments"])]
     args += [] if options["lock"] else ["--no-lock"]
     return heavy_lock.queue_self("prepush.py", "prepush", Path(__file__), args, options["body"])
 
@@ -451,6 +462,8 @@ def pr_body(root: Path, body: Path | None, comments: list | None = None) -> Step
 BRIEF_LINE = re.compile(r"Brief: #(\d+)")
 CORRECTION_UNREAD = "prepush: the brief's comments cannot be read (setting: Brief:)"
 COMMENTS_REFUSED = "prepush: the option is refused (option: --brief-comments)"
+PR_COMMENTS_REFUSED = "prepush: the option is refused (option: --pr-comments)"
+PR_COMMENTS = "AGK_PR_COMMENTS"  # check_acceptance.py's comments file (brief #2426, ADR-1004)
 
 
 def brief_number(text: str) -> int | None:
@@ -604,6 +617,8 @@ NO_RECORD_COMMENTS = (
     "governance: rule 3a: the Final comments of the base's records cannot be read for the "
     "'Covered-by:' line (option: --comments, AGK_RECORD_COMMENTS)"
 )
+RECORD_TRIES = 3  # the GETs of one comment when `gh` cannot connect (brief #2555, ADR-1041)
+RECORD_TIMEOUT = 60  # seconds of one GET; past it the read counts as not connected
 
 
 def covers(body: Path) -> bool:
@@ -615,20 +630,23 @@ def covers(body: Path) -> bool:
     return any(line.startswith("Covered-by:") for line in text.splitlines())
 
 
-def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
-    """With records on BASE (SPEC-0021 rule 3a), the Final comment of each, one `gh api` GET each
-    as the workflow's `Record comments` step makes them, in a file of FOLDER: its path; None when
-    any cannot be read (fail closed); the folder alone when BASE holds no record."""
-    ids = sorted({record[1] for record in final_records(root, base).values()})
-    if not ids:
-        return folder
-    code, url = run(["git", "remote", "get-url", "origin"], root)
-    match = ORIGIN.search(url.strip()) if code == 0 else None
-    if match is None or shutil.which("gh") is None:
-        return None
-    found: list = []
-    for cid in ids:
-        endpoint = f"repos/{match.group(1)}/issues/comments/{cid}"
+def record_comment_ids(root: Path, base: str, body: str) -> list[int]:
+    """The Final comment ids a check reads for BODY, `check_adrs.needed_ids` as the workflow asks
+    it (ADR-0501); every id when the merge base of HEAD and BASE, or a setting, cannot be read."""
+    records = final_records(root, base)
+    try:
+        return sorted(needed_ids(root, merge_base(root, base), body, records))
+    except CheckError:
+        every = (*records.values(), *final_records(root, "HEAD").values())
+        return sorted({record[1] for record in every})
+
+
+def read_comment(root: Path, endpoint: str) -> dict | None:
+    """One GET of a comment, None when it cannot be read. Only a read that did not connect, or ran
+    past RECORD_TIMEOUT, is tried again, at most RECORD_TRIES times in all (ADR-1041)."""
+    for tried in range(RECORD_TRIES):
+        if tried:
+            time.sleep(2 ** (tried - 1))  # 1 s, then 2 s
         try:
             proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
                 ["gh", "api", "--method", "GET", endpoint],
@@ -637,11 +655,39 @@ def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                timeout=RECORD_TIMEOUT,
             )
-            value = json.loads(proc.stdout) if proc.returncode == 0 else None
-        except (OSError, ValueError):
-            value = None
-        if not isinstance(value, dict):
+        except subprocess.TimeoutExpired:
+            continue
+        except OSError:
+            return None
+        if proc.returncode == 0:
+            try:
+                value = json.loads(proc.stdout)
+            except ValueError:
+                return None
+            return value if isinstance(value, dict) else None
+        if not UNREACHABLE.search(proc.stderr):
+            return None  # GitHub answered
+    return None
+
+
+def fetch_record_comments(root: Path, base: str, folder: Path, body: str) -> Path | None:
+    """The Final comments of BASE's records (SPEC-0021 rule 3a) that a check reads for BODY, the
+    text of the pull request body, one `gh api` GET each as the workflow's `Record comments` step
+    makes them, in a file of FOLDER: its path; None when any cannot be read (fail closed); the
+    folder alone when none is needed. ROOT is the checkout whose HEAD is the head."""
+    ids = record_comment_ids(root, base, body)
+    if not ids:
+        return folder
+    code, url = run(["git", "remote", "get-url", "origin"], root)
+    match = ORIGIN.search(url.strip()) if code == 0 else None
+    if match is None or shutil.which("gh") is None:
+        return None
+    found: list = []
+    for cid in ids:
+        value = read_comment(root, f"repos/{match.group(1)}/issues/comments/{cid}")
+        if value is None:
             return None
         found.append(value)
     path = folder / "record-comments.json"
@@ -649,7 +695,9 @@ def fetch_record_comments(root: Path, base: str, folder: Path) -> Path | None:
     return path
 
 
-def governance(root: Path, base: str, body: Path | None = None) -> Step:
+def governance(
+    root: Path, base: str, body: Path | None = None, pr_comments: str | None = None
+) -> Step:
     try:
         gate = kit_root.gate(root)  # a clean project's gate runs from the plugin (ADR-0611)
     except kit_root.Refused as exc:
@@ -659,6 +707,8 @@ def governance(root: Path, base: str, body: Path | None = None) -> Step:
     if gate[0] == "make" and shutil.which("make") is None:
         return Step("skipped", "governance: not run (make is not installed)", not_run=True)
     env = {**os.environ, "AGK_BASE": base}
+    if pr_comments is not None:  # the pull request's comments, for this run only (brief #2426)
+        env[PR_COMMENTS] = os.path.abspath(pr_comments)
     if body is None:
         return ran_step(gate, root, env)
     env["AGK_PR_BODY"] = str(body.resolve())  # the body's `Covered-by:` line (ADR-0271)
@@ -667,7 +717,7 @@ def governance(root: Path, base: str, body: Path | None = None) -> Step:
     # a `Covered-by:` ADR a Final accepted needs its record's comment (brief #601, ADR-0293)
     folder = Path(tempfile.mkdtemp(prefix="agk-prepush-"))
     try:
-        path = fetch_record_comments(root, base, folder)
+        path = fetch_record_comments(root, base, folder, body.read_text(encoding="utf-8"))
         if path is None:
             return Step("FAIL", NO_RECORD_COMMENTS)
         if path != folder:
@@ -1836,6 +1886,9 @@ def main(argv: list[str] | None = None) -> int:
     if options["comments"] is not None and comments is None:
         print(COMMENTS_REFUSED)
         return 2
+    if options["pr_comments"] is not None and given_comments(options["pr_comments"]) is None:
+        print(PR_COMMENTS_REFUSED)
+        return 2
     try:
         base = resolve_base(root, options["base"])
         if base is None:
@@ -1875,7 +1928,7 @@ def main(argv: list[str] | None = None) -> int:
     steps: list[tuple[str, Callable[[], Step]]] = [
         ("pr-body", lambda: pr_body(root, body, comments)),
         ("lint", lambda: lint(root)),
-        ("governance", lambda: governance(root, base, body)),
+        ("governance", lambda: governance(root, base, body, options["pr_comments"])),
         ("secret-scan", lambda: secret_scan(root, mb, body, options["carry"], base)),
         ("tests", lambda: tests(root, mb, options["quick"], options["lock"])),
     ]

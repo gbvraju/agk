@@ -1254,3 +1254,38 @@ def test_req073_the_project_folder_and_folders_inside_it_are_refused(project, tm
     inner = other_clone(project / "nested" / "r", "https://github.com/o/r")
     for folder in (project, inner, project / "docs"):
         refused_checkout_and_cd(project, folder)
+
+
+MISSING_RULE = (
+    "conductor guard rule 6: the comment's body file does not exist; write it with the Write tool "
+    "first"
+)
+
+
+def test_req071_a_missing_body_file_in_a_scratch_directory_is_refused_as_missing(work):
+    """REQ-071: brief #2525 answer 4 (the laptop posted `stall.md` it never wrote, twice; the
+    refusal names the rule and never the path)."""
+    work.scratch.mkdir()
+    gone = work.scratch / "stall.md"
+    command = f"gh api --method POST repos/o/r/issues/7/comments -F body=@{gone}"
+    found = work.bash(command)
+    assert found is not None and found["permissionDecisionReason"] == MISSING_RULE
+    assert str(gone) not in found["permissionDecisionReason"]
+    (work.scratch / "folder.md").mkdir()  # not a regular file: refused the same way
+    found = work.bash(command.replace("stall.md", "folder.md"))
+    assert found is not None and found["permissionDecisionReason"] == MISSING_RULE
+    gone.write_text("Report: none\n", encoding="utf-8")
+    assert work.bash(command) is None  # written first: allowed as before
+
+
+def test_req071_every_other_refusal_of_a_body_file_stays_as_it_was(work, tmp_path):
+    """REQ-071: brief #2525 answer 4 (outside a scratch directory, a relative path and another
+    command keep their own refusals)."""
+    outside_file = tmp_path / "elsewhere" / "stall.md"
+    command = f"gh api --method POST repos/o/r/issues/7/comments -F body=@{outside_file}"
+    assert work.bash(command)["permissionDecisionReason"].endswith("not on the conductor's list")
+    relative = work.bash("gh api --method POST repos/o/r/issues/7/comments -F body=@stall.md")
+    assert "not an absolute path" in relative["permissionDecisionReason"]
+    assert work.bash("git push origin main")["permissionDecisionReason"].endswith(
+        "not on the conductor's list"
+    )

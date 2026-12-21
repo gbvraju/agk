@@ -909,10 +909,12 @@ RECORD_BODY = "Advances: REQ-028\nCovered-by: ADR-0009\n"
 NO_COMMENTS = "the Final comments of the base's records cannot be read"
 
 
-def final_record_project(repo, outside: Path, execution: str = "", fail: bool = False) -> Path:
+def final_record_project(
+    repo, outside: Path, execution: str = "", fail: bool = False, also: str | None = None
+) -> Path:
     """A base whose ADR-0009 is Proposed in its file and Accepted only by its merge record (Final
-    42), an origin on GitHub, a head that changes `config/`, and a fake gh (GET only) that answers
-    the Final comment or fails. The folder of the fake gh."""
+    42), and the merge record ALSO when given, an origin on GitHub, a head that changes `config/`,
+    and a fake gh (GET only) that answers the Final comment or fails. The folder of the fake gh."""
     from test_rule3a_covered_and_label import CONFIG, RECORD, adr, final_comment
 
     files = {
@@ -926,6 +928,8 @@ def final_record_project(repo, outside: Path, execution: str = "", fail: bool = 
     }
     repo.commit(files, "base")
     repo.commit({"README.md": "x\n"}, RECORD)
+    if also is not None:
+        repo.commit({"README.md": "z\n"}, also)
     repo.git("remote", "add", "origin", RECORD_ORIGIN)
     repo.branch("feature")
     repo.commit({"config/x.txt": "y\n"}, "change")
@@ -1023,6 +1027,21 @@ def test_a_body_without_covered_by_fetches_nothing_and_the_callers_file_never_re
     )
     assert proc.returncode == 1 and "governance FAIL" in proc.stdout, proc.stdout
     assert gh_calls(outside) == []
+
+
+def test_only_the_comments_a_check_of_the_head_reads_are_fetched(repo, outside):
+    """REQ-039: brief #2555 answers 1 and 5 (ADR-1041: of two records the named one, read for the
+    head of the record and not for the branch the conductor's clone is on)."""
+    other = "Example (#8)\n\nADR-0010 Accepted (Final 77)\nMerged-by: merge_cleared.py\n"
+    tools = final_record_project(repo, outside, 'execution = "local"\n', also=other)
+    record = write(outside / "record.json", repo)
+    head = repo.git("rev-parse", "HEAD").strip()
+    repo.git("checkout", "-q", "--orphan", "apart")  # no merge base here: it would read both
+    repo.commit({"README.md": "apart\n"}, "apart")
+    body = body_file(outside, RECORD_BODY)
+    proc = check_with(repo, outside, tools, str(record), "--head", head, "--body", str(body))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert gh_calls(outside) == [RECORD_GET]
 
 
 def test_the_fetch_is_prepushs_own_function():

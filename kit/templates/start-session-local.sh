@@ -99,12 +99,16 @@ printf "exit_code=%s\nended_utc=%s\n" "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >
 exit "$code"'
 
 # 3. The background, or with show_jobs on a desktop a tab that closes when the job ends.
+# The job gets a session of its own (brief #2557): WSL hangs up the processes of a scheduled pass when the pass ends, and
+# claude ends on that signal. macOS has no setsid; there it is nohup alone.
 if [ "${AGK_SHOW_JOBS:-}" = true ] && command -v gnome-terminal >/dev/null 2>&1 \
     && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     gnome-terminal --tab --title "$session" --working-directory "$worktree" -- \
         bash -c "$wrapper" agk-session "$worktree" "$prompt_file" tab "${AGK_MODEL:-}" "${AGK_EFFORT:-}" \
         "$session" "${AGK_BRIEF:-}" "${AGK_JOB_KIND:-}" "${AGK_ITEM:-}" "${AGK_HEAD:-}" "$agent"
 else
-    nohup bash -c "$wrapper" agk-session "$worktree" "$prompt_file" background "${AGK_MODEL:-}" "${AGK_EFFORT:-}" \
+    detach=(nohup)
+    if command -v setsid >/dev/null 2>&1; then detach=(setsid nohup); fi
+    "${detach[@]}" bash -c "$wrapper" agk-session "$worktree" "$prompt_file" background "${AGK_MODEL:-}" "${AGK_EFFORT:-}" \
         "$session" "${AGK_BRIEF:-}" "${AGK_JOB_KIND:-}" "${AGK_ITEM:-}" "${AGK_HEAD:-}" "$agent" > "$worktree/.agk-session.log" 2>&1 < /dev/null &
 fi

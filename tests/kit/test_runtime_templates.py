@@ -317,7 +317,12 @@ def test_1879_a_final_only_fix_list_is_no_event_in_the_builder_and_conductor_tex
 # Brief #2490 (ADR-1025; REQ-073): every role job proves its guard with one canary call.
 # Brief #2521 answer 3 (ADR-1029): the launcher's canary names its own role.
 CANARY_ROLES = {"conductor.txt": "conductor", "launcher.txt": "launcher", "builder.txt": "builder"}
-CLONES = {"conductor.txt": "Clone", "launcher.txt": "git clone", "builder.txt": "clone it"}
+# Brief #2552 (ADR-1039): the setup script made the clone; each text names it before the canary.
+CLONES = {
+    "conductor.txt": "1. The project's clone at `<AGK_PROJECT>`",
+    "launcher.txt": "1. The project's clone at `<AGK_PROJECT>`",
+    "builder.txt": "its clone is at `<AGK_PROJECT>`",
+}
 
 
 def test_2490_a_each_template_runs_the_canary_right_after_the_clone():
@@ -347,45 +352,103 @@ def test_2490_b_a_job_with_no_guard_posts_nothing_and_ends():
         assert any("nothing" in p and "end" in p for p in paras), name
 
 
-# Brief #2521 answer 2 (ADR-1029): the update names its folder in each command, `git -C <folder>`,
-# so it never depends on a `cd` that the cloud shell does not keep.
-UPDATE_FORMS = (
-    "git clone -q ",
-    "git -C <folder> fetch -q origin",
-    "git -C <folder> checkout -q --detach origin/",
+# Brief #2552 (ADR-1039) replaces the job's own clone and update of briefs #2490 and #2521: the
+# setup script refreshes the one clone at `AGK_PROJECT` before the job starts.
+CLONE_STEP = re.compile(
+    r"\bgit\b[^`\n]*\b(?:clone|fetch|checkout|pull)\b|\bgh repo clone\b"
+    r"|\bclone it\b|\bclone or update\b|<folder>|^FOLDER:",
+    re.IGNORECASE | re.MULTILINE,
 )
+MISSING = "`<AGK_PROJECT>/.git` is missing"
 
 
-def test_2490_c_the_clone_and_update_are_the_guards_commands_each_alone():
-    """REQ-073: Q-2490-1 A as brief #2521 answer 2 changed it (the guard allows the clone and the
-    two `git -C <folder>` forms of the fetch and checkout, each a command of its own: a compound
-    line or a `pull` is refused, so the templates run none)."""
-    for name in ("conductor.txt", "launcher.txt"):
-        spans = text(name).split("`")[1::2]
-        for form in UPDATE_FORMS:
-            assert any(s.startswith(form) for s in spans), (name, form)
-        for span in spans:
-            if span.startswith(("git ", "cd ")):
-                assert not any(op in span for op in ("&&", "||", ";", "|", "2>")), (name, span)
-                assert " pull" not in span, (name, span)
+def second_clone(body: str) -> list[str]:
+    """Each way BODY could tell a cloud job to make or update a clone of its own."""
+    return [m.group(0) for m in CLONE_STEP.finditer(body)]
 
 
-def test_2521_a_no_template_runs_a_cd_before_its_checkout():
-    """REQ-073: brief #2521 answers 2 and 6 (no `cd <folder>` command in the cloud templates, and
-    every checkout and fetch names its folder with `git -C`)."""
+def cloud_texts() -> list[str]:
+    """Every cloud text of the folder, so a new template is judged with no edit here."""
+    names = sorted(p.name for p in (ROOT / RUNTIME).glob("*.txt"))
+    assert set(TEXTS) <= set(names)
+    return names
+
+
+def test_2552_a_no_cloud_template_makes_or_updates_a_clone():
+    """REQ-073: brief #2552 answers 2, 7 and 8 (one clone, the setup script's)."""
+    for name in cloud_texts():
+        assert second_clone(text(name)) == [], name
+        assert "<AGK_PROJECT>" in text(name), name
+
+
+def test_2552_b_the_check_catches_a_second_clone():
+    """REQ-073: brief #2552 answer 8: the check refuses the faults it is there for."""
+    good = text("conductor.txt")
+    for bad in (
+        "`git clone -q https://github.com/<owner>/<repo> /srv/r`",
+        "`git -C /srv/r fetch -q origin`",
+        "`git -C /srv/r checkout -q --detach origin/<default branch>`",
+        "`gh repo clone <owner>/<repo>`",
+        "Clone or update a clean checkout of the default branch.",
+        "Repository: <owner>/<repo> (clone it if it is not present).",
+        "FOLDER: `/tmp/<repo>`",
+    ):
+        assert len(second_clone(f"{good}\n{bad}\n")) > len(second_clone(good)), bad
+
+
+def test_2552_c_a_missing_clone_ends_the_job_naming_the_setting():
+    """REQ-073: brief #2552 answer 2: no `<AGK_PROJECT>/.git` ends the job with one line naming the
+    setting, since the setup script did not run; the conductor reviews from that clone."""
+    for name in cloud_texts():
+        line = next((ln for ln in text(name).splitlines() if MISSING in ln), "")
+        assert "end with one line naming the setting `AGK_PROJECT`" in line, name
+    step = next(ln for ln in text("conductor.txt").splitlines() if ln.startswith("1. "))
+    assert "read and review from `<AGK_PROJECT>`" in step
+
+
+def test_2521_a_no_template_runs_a_cd():
+    """REQ-073: brief #2521 answers 2 and 6 (a cloud shell keeps no `cd`, so no text runs one)."""
     for name in ("conductor.txt", "launcher.txt"):
         spans = text(name).split("`")[1::2]
         assert not any(s.startswith("cd ") for s in spans), name
-        for span in spans:
-            if span.startswith("git ") and (" checkout" in span or " fetch" in span):
-                assert span.startswith("git -C <folder> "), (name, span)
 
 
-def test_2521_b_the_launcher_runs_its_scripts_from_the_clone():
-    """REQ-073: brief #2521 answers 1 and 2 (the launcher is its own role, and its `<kit>` is the
-    clone's `scripts/agk` or the plugin's folder)."""
+def test_2521_b_the_launcher_is_its_own_role():
+    """REQ-073: brief #2521 answer 1 (the launcher is its own role, in its own environment)."""
     launcher = text("launcher.txt")
     first = launcher.splitlines()[0]
     assert first.startswith("Agent: launcher ") and "AGK_AGENT=launcher" in first
-    assert "<folder>/scripts/agk" in launcher
     assert "AGK launcher" in launcher
+
+
+# Brief #2545 (ADR-1035): a cloud job starts outside its project and keeps no `cd`, so each kit
+# script is named by the project's full folder. The builder's text is brief #2545's Q-C2-2.
+PROJECT_KIT = (
+    "KIT: `<kit>` is `<AGK_PROJECT>/scripts/agk`, or "
+    '`"${CLAUDE_PLUGIN_ROOT}/scripts/agk"` where agk.toml has `[kit] layout = "plugin"`'
+)
+NOT_YET = {"builder.txt"}  # Q-C2-2: a follow-up brief moves the builder's worktrees too
+SCRIPT_RUN = re.compile(r"python3? (?:-I )?(\S*?)(\w+\.py)\b")
+
+
+def outside_project(body: str) -> list[str]:
+    """Each way BODY could run a kit script outside `AGK_PROJECT` and the plugin's form."""
+    found = [] if body.count(PROJECT_KIT) == 1 else ["KIT line"]
+    return found + [m.group(0) for m in SCRIPT_RUN.finditer(body) if m.group(1) != "<kit>/"]
+
+
+def test_2545_a_every_cloud_template_runs_the_kit_of_its_project():
+    """REQ-073: brief #2545 answers 3 and 8: every text of the folder is read, so a new cloud
+    template is judged with no edit here; only the builder's waits (Q-C2-2)."""
+    names = {p.name for p in (ROOT / RUNTIME).glob("*.txt")}
+    assert set(TEXTS) <= names and NOT_YET <= names
+    for name in sorted(names - NOT_YET):
+        assert outside_project(text(name)) == [], name
+
+
+def test_2545_b_the_check_catches_a_script_outside_the_project():
+    """REQ-073: brief #2545 answer 8: the check refuses the faults it is there for."""
+    good = text("conductor.txt")
+    for bad in ("scripts/agk/session.py", "<folder>/scripts/agk/session.py", "/srv/r/session.py"):
+        assert outside_project(f"{good}\nRun `python3 {bad} plan`.\n"), bad
+    assert outside_project(good.replace("<AGK_PROJECT>/scripts/agk", "scripts/agk")) == ["KIT line"]

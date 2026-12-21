@@ -5,12 +5,16 @@
 # Weekly drift audit of the default branch (SPEC-0004). It runs on a schedule and by hand (workflow_dispatch).
 # GitHub may disable scheduled workflows after a period of repository inactivity (the period is (verify) against
 # current GitHub documentation). If scheduled runs stop, start this workflow by hand with workflow_dispatch.
-# Its only writes: creating or updating the one open issue labelled agk-drift-audit, and creating that label.
+# Its only writes: creating or updating the one open issue labelled agk-drift-audit, and creating that label; and the
+# scorecard's own: opening, commenting on or closing the agk-scorecard issues, and creating that label (SPEC-0047 rule
+# 5, amendment 128 to SPEC-0004, brief #2419, ADR-1002).
 # Its one other read: the Final record comments of the window's release commits, one GET each, which D1 needs to exempt a
 # valid release (SPEC-0004 rule 6 as amendment 324 changes it, brief #2450, ADR-1017).
 # The report job runs the project's own optional commands (unused_code, coverage in agk.toml), so no writing token is
 # reachable there: its checkout keeps no credentials and the report step has no GH_TOKEN. The file job, which runs no
 # project command and checks nothing out, does the issue writes from the report handed on as a job output.
+# The scorecard reads with GET only (actions: read for the CI runs), in the report job before any project command; its
+# writes, decided by scorecard.py as a plan, are made by the file job.
 name: drift-audit
 
 on:
@@ -31,10 +35,12 @@ jobs:
     permissions:
       contents: read
       issues: read
+      actions: read
     outputs:
       title: ${{ steps.audit.outputs.title }}
       action: ${{ steps.audit.outputs.action }}
       report: ${{ steps.audit.outputs.report }}
+      plan: ${{ steps.scorecard.outputs.plan }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
@@ -69,6 +75,23 @@ jobs:
           gh issue list --label agk-drift-audit --state open --json number --jq '.[].number' | tr '\n' ' ' > "$RUNNER_TEMP/open.txt"
           # The body of the lowest-numbered open audit issue: the previous report, for the coverage change (SPEC-0004 rule 25).
           gh issue list --label agk-drift-audit --state open --json number,body --jq 'sort_by(.number) | .[0].body // ""' > "$RUNNER_TEMP/previous.md"
+      - name: Scorecard (GET only, before any project command)
+        # SPEC-0047 rule 6: the weekly table, its section of the last weeks (rule 7, read from the previous audit body)
+        # and the plan of its issue writes (rule 5), which the file job makes. It never blocks the audit: on a failure
+        # both files are emptied, the audit is written as without it and no scorecard issue is written.
+        id: scorecard
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          today=$(cat "$RUNNER_TEMP/today.txt")
+          if ! python3 scripts/agk/scorecard.py plan --today "$today" --repo "$REPO" --previous "$RUNNER_TEMP/previous.md" --out "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/section.md"; then
+            : > "$RUNNER_TEMP/plan.json"
+            : > "$RUNNER_TEMP/section.md"
+          fi
+          echo "plan=$(base64 -w0 "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
       - name: Audit (no token in this step)
         id: audit
         shell: bash
@@ -77,8 +100,13 @@ jobs:
           open=$(cat "$RUNNER_TEMP/open.txt")
           comments="$RUNNER_TEMP/record-comments.json"
           title=$(python3 scripts/agk/drift_audit.py --today "$today" --print-title)
-          action=$(python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --comments "$comments" --print-action)
-          python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --previous "$RUNNER_TEMP/previous.md" --comments "$RUNNER_TEMP/record-comments.json" > "$RUNNER_TEMP/report.md"
+          audit=$(python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --comments "$comments" --print-action)
+          python3 scripts/agk/drift_audit.py --today "$today" --open-issues "$open" --previous "$RUNNER_TEMP/previous.md" --comments "$RUNNER_TEMP/record-comments.json" > "$RUNNER_TEMP/audit.md"
+          # The scorecard's section stands last before the note of rule 23, and a clean audit still keeps its weeks in
+          # the open audit issue (amendment 128 items 3 and 4).
+          touch "$RUNNER_TEMP/section.md"
+          action=$(python3 scripts/agk/scorecard.py splice --report "$RUNNER_TEMP/audit.md" --section "$RUNNER_TEMP/section.md" --audit-action "$audit" --open-issues "$open" --print-action)
+          python3 scripts/agk/scorecard.py splice --report "$RUNNER_TEMP/audit.md" --section "$RUNNER_TEMP/section.md" > "$RUNNER_TEMP/report.md"
           head -n 1 "$RUNNER_TEMP/report.md"
           {
             echo "title=$title"
@@ -117,3 +145,39 @@ jobs:
               echo "no findings; nothing written"
               ;;
           esac
+      - name: Write the scorecard issues (no checkout, no project command)
+        # The plan of the report job, item by item: a verb other than create, comment or close, or a number that is not
+        # digits, is refused and the rest go on. Only the repository's issues endpoints are called; never fails the job.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PLAN: ${{ needs.report.outputs.plan }}
+        run: |
+          printf '%s' "$PLAN" | base64 -d > "$RUNNER_TEMP/plan.json" 2>/dev/null || : > "$RUNNER_TEMP/plan.json"
+          if [ ! -s "$RUNNER_TEMP/plan.json" ]; then echo "scorecard: no plan; nothing written"; exit 0; fi
+          jq -c '.[]' "$RUNNER_TEMP/plan.json" | while read -r item; do
+            verb=$(printf '%s' "$item" | jq -r '.verb')
+            number=$(printf '%s' "$item" | jq -r '.number // ""')
+            metric=$(printf '%s' "$item" | jq -r '.metric')
+            printf '%s' "$item" | jq -r '.body // ""' > "$RUNNER_TEMP/body.md"
+            case "$metric" in ''|*[!a-z_]*) echo "scorecard: refused an item"; continue;; esac
+            case "$verb:$number" in
+              create:)
+                gh label create agk-scorecard --description "Weekly scorecard" --color c5def5 >/dev/null 2>&1 || true
+                gh api --method POST "repos/$GH_REPO/issues" -f "title=scorecard: $metric" -F "body=@$RUNNER_TEMP/body.md" -f "labels[]=agk-scorecard" > /dev/null || echo "scorecard: create $metric failed"
+                ;;
+              comment:*[!0-9]*|close:*[!0-9]*|comment:|close:)
+                echo "scorecard: refused an item"
+                ;;
+              comment:*)
+                gh api --method POST "repos/$GH_REPO/issues/$number/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null || echo "scorecard: comment $number failed"
+                ;;
+              close:*)
+                gh api --method PATCH "repos/$GH_REPO/issues/$number" -f state=closed -f state_reason=completed > /dev/null || echo "scorecard: close $number failed"
+                ;;
+              *)
+                echo "scorecard: refused an item"
+                ;;
+            esac
+          done || true

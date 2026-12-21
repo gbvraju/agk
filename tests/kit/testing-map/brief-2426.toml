@@ -1,0 +1,9 @@
+# The testing map entries of brief #2426 (ADR-1004): read after the inline map of agk.toml.
+# An accepted acceptance record passes in CI, the merge queue, the default branch and a local push (REQ-058 AC3).
+[[map]]
+code = "scripts/agk/check_acceptance.py"
+tests = ["tests/kit/test_acceptance_comments.py"]
+
+[[map]]
+code = "scripts/agk/prepush.py"
+tests = ["tests/kit/test_acceptance_comments.py"]
