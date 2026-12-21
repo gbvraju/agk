@@ -215,3 +215,10 @@ feature = "ADR-1010"
 since = "2026-12-16"
 kind = "none"
 reason = "a fixed shortening rule in two renderers; the shortened body names itself and no runtime event is counted"
+
+[[signal]]
+id = "kit-tests-clear-job-variables"
+feature = "ADR-1043"
+since = "2026-12-21"
+kind = "none"
+reason = "a fixture of the kit's own tests; a suite that passes inside a job leaves no line of its own"

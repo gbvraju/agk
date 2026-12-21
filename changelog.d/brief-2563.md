@@ -1,0 +1,1 @@
+- The kit's own tests clear the variables a launcher sets on a job, so they give the same result inside a builder, conductor, reviewer or steward job as in a person's shell; no kit script changes (brief #2563, ADR-1043)
