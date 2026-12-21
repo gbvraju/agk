@@ -19,7 +19,8 @@ From `agk.toml` and the runtime templates (`kit/templates/runtime/`) it prints:
   each with `AGK_AGENT=<role>` (the role the plugin's guard runs, ADR-1025) and `AGK_PROJECT=<the clone path>`, the folder
   the setup script below makes `(verify: the home folder of a cloud session, Q-2491-3)`.
 - **One setup script** for the four: the project's clone at the folder `AGK_PROJECT` names, skipped when it is there
-  (brief #2545, ADR-1035; a scheduled task's attached repository is not cloned there), then gitleaks at the version and checksum the governance workflow pins
+  (brief #2545, ADR-1035; a scheduled task's attached repository is not cloned there), then one line that fetches it and
+  checks out `origin/<default branch>` (brief #2552, ADR-1039), then gitleaks at the version and checksum the governance workflow pins
   (`.github/workflows/governance.yml`), then `pip install -r config/ci-tools.txt`, so no task text downloads a tool.
 - **The tasks**: `AGK launcher :11` and `AGK launcher :41` (the supervisor, mid tier, in `AGK launcher`, whose guard allows only the launcher's own steps),
   `AGK conductor` (the review job, strongest), `AGK builder strongest` and `AGK builder mid` (in `AGK builder`), and
@@ -51,19 +52,27 @@ clean project), and a script run from outside every repository takes the clone `
 with `(setting: AGK_PROJECT)`. Inside a repository the working folder wins and the variable is never read, so a laptop is
 unchanged.
 
-That clone is as new as the last run of the setup script, since the guard refuses to update it `(verify: whether the
-setup script runs for each session, Q-C2-1)`. After an upgrade of the kit, paste the new setup script and task texts of
-`cloud.py plan`; `cloud.py check` names a task text that is stale.
+That clone is the only one a cloud job uses (brief #2552, ADR-1039). The setup script runs for each session, before the
+agent and its guard start, and brings the clone to the newest `origin/<default branch>`, so the job runs the kit of the
+default branch and sees a pause set there. The conductor and launcher texts make no second clone and update none (the
+guard refuses an update of the project's folder); the builder still works in its own worktree. Three cases stop a job:
+
+- the fetch or the checkout fails at setup: the script stops there and the session does not start;
+- the clone holds a local change that is in the way: the checkout refuses it and the setup stops; reset the environment;
+- `<AGK_PROJECT>/.git` is missing: the setup script did not run, and the job ends with one line naming `AGK_PROJECT`.
+
+After an upgrade of the kit, paste the new setup script into the four environments and the new task texts of
+`cloud.py plan`; `cloud.py check` names each one that is stale.
 
 ## The launcher's guard and the cloud update
 
-A cloud shell returns to its working folder after each command, so a `cd` is not kept (brief #2521, ADR-1029). Every
-cloud job updates its clone with commands that name the folder: `git -C <folder> fetch -q origin` and `git -C <folder>
-checkout -q --detach origin/<default branch>`, `<folder>` a clone of the project's own repository outside the project
-that runs no code of its own; a `git -C` naming any other folder is refused. On a laptop `cd <folder>` and the bare forms
-stay allowed.
+A cloud shell returns to its working folder after each command, so a `cd` is not kept (brief #2521, ADR-1029). The guard
+still allows a job to clone the project's own repository outside the project and to update that clone with `git -C
+<folder> fetch -q origin` and `git -C <folder> checkout -q --detach origin/<default branch>`, where it runs no code of its
+own; a `git -C` naming any other folder is refused. The task texts no longer use these forms (brief #2552). On a laptop
+`cd <folder>` and the bare forms stay allowed.
 
-`AGK_AGENT=launcher` is the launcher's own role. Its guard allows exactly the launcher's steps, each a command of its
+`AGK_AGENT=launcher` is the launcher's own role. Its guard allows exactly these commands, each a command of its
 own: the clone and the two `git -C` forms; `agk-guard-canary` (refused with `guard active: launcher, project <path>`);
 `python3 <kit>/doctor.py --paused --ref origin/<default branch>`, `python3 <kit>/session.py plan`,
 `python3 <kit>/autopilot.py jobs --claim`, `python3 <kit>/session.py kind --brief <n>` and
@@ -82,7 +91,8 @@ tasks of the default environment can then be retired.
     python3 scripts/agk/cloud.py check --tasks FILE
 
 `FILE` is the account's task list as the runtime's task list prints it, saved as JSON `(verify: the runtime's form,
-Q-2491-1)`, optionally with an `environments` list of the environments and their variables. The script makes no network
+Q-2491-1)`, optionally with an `environments` list of the environments, their variables and each one's pasted setup script
+as `setup_script` `(verify: the runtime's form, Q-2552-1)`. The script makes no network
 call. Only tasks whose text names this repository are judged. One line per finding:
 
 | Line | Means |
@@ -93,11 +103,14 @@ call. Only tasks whose text names this repository are judged. One line per findi
 | `no role: <environment> of <task> sets no AGK_AGENT` | its environment names no role, so no guard runs |
 | `role: <task> is <role>; ...` | its environment names another role |
 | `stale: <task> from <sha>; refresh: ...` | its text was filled from an older template; the line refreshes it |
+| `stale: <task> holds a clone step; refresh: ...` | its text still makes a second clone |
+| `stale: setup script of <environment> ...; refresh: ...` | its setup script lacks the line that refreshes the clone |
 | `old: <task> ...` | a disabled AGK task older than 14 days, offered for deletion, never deleted |
 | `duplicate: <a> and <b>` | two enabled tasks of one job, tier, environment and schedule |
 
 It ends `cloud: ok` (exit 0) or `cloud: <n> findings` (exit 1); a list that cannot be read is exit 2 naming `--tasks`.
-Without an `environments` list it says `AGK_AGENT not judged`.
+Without an `environments` list it says `AGK_AGENT not judged, nor the setup script`; an environment saved without its
+setup script is named on a `setup script: not in the saved list` line.
 
 ## The steward
 

@@ -194,3 +194,10 @@ feature = "ADR-1040"
 since = "2026-12-20"
 kind = "none"
 reason = "a fixture of the kit's own tests; a suite that passes on a laptop leaves no line of its own"
+
+[[signal]]
+id = "cloud-clone-refresh"
+feature = "ADR-1039"
+since = "2026-12-20"
+kind = "none"
+reason = "a line of the cloud setup script, run before the session starts; it posts nothing to GitHub to count"
