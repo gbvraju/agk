@@ -4128,8 +4128,16 @@ def cleared_due(root, repo: str, state: dict) -> dict[str, str] | None:
 
 def release_idle(root, name: str) -> None:
     """Release the lease this pass took and started no conductor job under (brief #2526
-    answer 3); a refusal (another holder took it meanwhile) is printed and changes no exit."""
-    code, said = session.quietly(lease, root, "--release", name)
+    answer 3); a refusal (another holder took it meanwhile) or a failed read is printed and
+    changes no exit. Kept while a conductor of this name runs here: a job of an earlier pass
+    shares its token (`LEASE_ENV`) and may still rely on it (fix list 7930424753 items 1, 2)."""
+    if any(found[0] == name for found in launch.live_conductors(Path(root))):
+        print(f"watchdog: lease kept: conductor {name} still runs on this machine")
+        return
+    try:
+        code, said = session.quietly(lease, root, "--release", name)
+    except CheckError as exc:
+        code, said = 1, str(exc)
     print("watchdog: lease released (no job started)" if code == 0
           else f"watchdog: lease not released: {said}")  # fmt: skip
 

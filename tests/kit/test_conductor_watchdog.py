@@ -692,6 +692,7 @@ def pass_world(tmp_path, monkeypatch):
     for attr, value in doubles.items():
         monkeypatch.setattr(conductor, attr, value)
     monkeypatch.setattr(session, "quietly", quietly)
+    monkeypatch.setattr(conductor.launch, "live_conductors", lambda root: [])
     seen["root"] = tmp_path
     return seen
 
@@ -760,6 +761,43 @@ def test_2526_a_refused_release_is_printed_and_the_exit_unchanged(pass_world, ca
     code, out = run_pass(pass_world, capsys)
     assert code == 0
     assert "watchdog: lease not released: lease: held by c2 until 2026-12-15T10:10:00Z" in out
+
+
+def test_2526_a_release_whose_read_fails_is_printed_and_the_exit_unchanged(
+    pass_world, capsys, monkeypatch
+):
+    """REQ-071: fix list comment 7930424753 item 1: `lease` raises `CheckError` when the plan
+    issue's comments cannot be read; the release prints it and the pass's own exit stands."""
+    import conductor
+    import session
+
+    pass_world["records"] = ([], {})
+
+    def quietly(act, *args):
+        if act is conductor.lease and args[1] == "--release":
+            raise conductor.CheckError("the comments of #61 cannot be read")
+        return 0, ""
+
+    monkeypatch.setattr(session, "quietly", quietly)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0
+    assert "watchdog: lease not released: the comments of #61 cannot be read" in out
+
+
+def test_2526_no_release_while_a_conductor_of_this_name_runs(pass_world, capsys, monkeypatch):
+    """REQ-071: fix list comment 7930424753 item 2: a job of the pass that outlived its lease
+    window shares the pass's token; while it runs on this machine the lease is kept for it."""
+    import launch
+
+    pass_world["records"] = ([], {})
+    alive = [("c1", 4242, pass_world["root"], {"session": "c1"})]
+    monkeypatch.setattr(launch, "live_conductors", lambda root: alive)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0 and pass_world["lease"][-1] != "--release"
+    assert "watchdog: lease kept: conductor c1 still runs on this machine" in out
+    alive[:] = [("c2", 4343, None, None)]  # another conductor's run never keeps it
+    run_pass(pass_world, capsys)
+    assert pass_world["lease"][-1] == "--release"
 
 
 def test_2526_a_failed_comments_read_gives_no_review_reason_and_says_so(

@@ -1,1 +1,1 @@
-- A machine's scheduled pass starts a review job when a pull request waits for a verdict, releases the conductor lease when it starts nothing, and `autopilot.py status` names the waiting review instead of saying no brief is ready (brief #2526, ADR-1031)
+- A machine's scheduled pass starts a review job when a pull request waits for a verdict, releases the conductor lease when it starts nothing (keeping it while its own earlier job still runs), and `autopilot.py status` names the waiting review instead of saying no brief is ready (brief #2526, ADR-1031)

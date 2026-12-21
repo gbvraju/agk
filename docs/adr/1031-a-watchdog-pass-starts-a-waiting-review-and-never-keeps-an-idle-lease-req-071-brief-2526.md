@@ -31,8 +31,11 @@ pass released a lease it took. `autopilot.py next` then found the lease held, an
    read gives no review reason, prints `watchdog: no review reason: <what>` and leaves the other reasons standing.
 3. **The lease is never kept idle.** A pass that took the lease and starts no conductor job, on any path, releases it
    (`lease --release <name>`) after the plan steps that run under it and prints
-   `watchdog: lease released (no job started)`; a refused release is printed and changes no exit. A pass that starts a
-   conductor job keeps the lease for it.
+   `watchdog: lease released (no job started)`; a refused release, or one whose read fails (`CheckError`), is printed as
+   `watchdog: lease not released: <why>` and changes no exit. A pass that starts a conductor job keeps the lease for
+   it. A pass also keeps it, printing `watchdog: lease kept: conductor <name> still runs on this machine`, while a
+   conductor of its own name runs here: a job of an earlier pass shares the pass's lease token (`AGK_LEASE_SESSION`), so
+   `owns` cannot tell the two apart, and a release would free the lease that job relies on.
 4. **Status names the review.** `autopilot.py status` prints `review: #<n> waits for a verdict (<k> waiting)` after the
    `queue:` line when a review is due, and then no `quiet: no brief is ready` line; while paused it prints no review
    line, and a read that fails prints `review: unknown (<what>)` without changing the exit.
