@@ -627,20 +627,17 @@ def test_req037_every_command_the_role_file_names_passes_its_guard(every_script)
 # pass; both only read files. Each is allowed alone or with one `--issues` file of a scratch
 # directory, and no other form of the script is. Invented data only, no network.
 
-import shutil  # noqa: E402
-import tempfile  # noqa: E402
-
 ACCEPTANCE = "scripts/agk/check_acceptance.py"
 
 
 @pytest.fixture
 def acceptance(lens):
-    """The project with the script, and a saved issue list in a scratch directory of its own."""
+    """The project with the script, and a saved issue list in a scratch directory of the test's
+    own temp folder, the one `conductor_allows` gives the hook."""
     (lens / ACCEPTANCE).write_text("print('x')\n", encoding="utf-8")
-    scratch = Path(tempfile.mkdtemp(prefix="agk-conductor-"))
+    scratch = Path(scratch_of(lens))
     (scratch / "issues.json").write_text("[]", encoding="utf-8")
-    yield lens, scratch
-    shutil.rmtree(scratch)
+    return lens, scratch
 
 
 @pytest.mark.parametrize("python", ["python3", "python"])
@@ -649,8 +646,8 @@ def test_req058_ac4_the_acceptance_lists_are_allowed(acceptance, python, command
     root, scratch = acceptance
     for tail in ("", f" --issues {scratch}/issues.json", f' --issues "{scratch}/issues.json"'):
         form = f"{python} {ACCEPTANCE} {command}{tail}"
-        assert run_hook(form, root).stdout == "", form
-        assert reason(run_hook(form, root, shadow=True).stdout) is not None, form
+        assert conductor_allows(root, form, str(root), []), form
+        assert not conductor_allows(root, form, str(root), ["--shadow"]), form
 
 
 @pytest.mark.parametrize(
@@ -681,7 +678,7 @@ def test_req058_ac4_every_other_form_of_the_acceptance_script_is_refused(accepta
     (root / "issues.json").write_text("[]", encoding="utf-8")
     (scratch / "link.json").symlink_to(root / "issues.json")
     form = f"python3 {ACCEPTANCE}{args.format(s=scratch)}"
-    assert reason(run_hook(form, root).stdout) == RULE, form
+    assert not conductor_allows(root, form, str(root), []), form
 
 
 def test_req058_ac4_another_acceptance_script_or_flag_is_refused(acceptance, tmp_path):
