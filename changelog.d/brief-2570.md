@@ -1,0 +1,1 @@
+- The conductor's role file shows the path of its two acceptance commands in double quotes, so its guard accepts them when the path has a space (brief #2570, ADR-0950)
