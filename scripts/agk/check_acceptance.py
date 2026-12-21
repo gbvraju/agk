@@ -8,6 +8,7 @@ verbatim entry of `kit/manifest.json`; a step of `agk-governance` after `check_r
     python3 scripts/agk/check_acceptance.py [--comments FILE | --queue] [--root DIR]
     python3 scripts/agk/check_acceptance.py status [--root DIR]
     python3 scripts/agk/check_acceptance.py draft <slug> [--root DIR]
+    python3 scripts/agk/check_acceptance.py goals|due [--issues FILE] [--root DIR]
 
 The check reads every `docs/acceptance/<slug>.md` and prints `ok acceptance (<n> records)`, or one
 `FAIL acceptance: rule <n>: <file>: <problem>` line per problem and exits 1, naming the rule of
@@ -17,6 +18,11 @@ writes nothing; a record the check refuses for anything but its status is never 
 `draft` prints, writing nothing, the record rule 3 asks for a discovery document: one goal `G-1`
 quoting the whole `success` answer (one per line of a longer answer), `not met`, status
 `proposed`; the `accept` skill saves it and splits it (brief #2420, ADR-1005).
+`goals` prints one line `Goal: <slug> G-<n>` per `not met` goal of each accepted record and `due`
+one line `Accept: <slug>` per discovery document that has goals and no record, for the conductor to
+file one brief each (rule 8, brief #2430). With `--issues FILE` (the saved open issues) a line that
+an open issue's body carries on a line of its own is left out; a list that cannot be read is
+refused, never taken as empty. Both write nothing and print no quote.
 
 Files and git only: no network, and no piece of evidence is ever run or opened beyond parsing a
 named test file. The discovery document is read through `front_door.py`. An `accepted` status
@@ -76,7 +82,7 @@ NAME = "acceptance"
 FOLDER = "docs/acceptance"
 USAGE = (
     "usage: check_acceptance.py [--comments FILE | --queue] [--root DIR] | status [--root DIR]"
-    " | draft <slug> [--root DIR]"
+    " | draft <slug> [--root DIR] | goals|due [--issues FILE] [--root DIR]"
 )
 NO_GOALS = "not known yet"
 NOT_MET = "not met"
@@ -410,16 +416,63 @@ def cmd_status(root: Path) -> int:
     return 0
 
 
+def carried_lines(path: Path | None) -> set[str]:
+    """The lines of the saved open issues' bodies. A failed read is refused, never read as `no
+    issue`: the conductor would file every brief a second time."""
+    if path is None:
+        return set()
+    unread = CheckError("the issue list cannot be read (option: --issues)")
+    text = read(path)
+    try:
+        items = comments_of(path)
+    except CheckError:
+        raise unread from None
+    empty_list = bool(text) and not text.strip("[], \r\n") and "[" in text
+    if any("body" not in item for item in items) or not (items or empty_list):
+        raise unread
+    bodies = [item["body"] for item in items if item.get("state") != "closed"]
+    return {ln.rstrip() for body in bodies if isinstance(body, str) for ln in body.splitlines()}
+
+
+def unmet_goals(root: Path) -> list[str]:
+    """Rule 8: the `Goal:` line of each `not met` goal of the accepted records."""
+    out = []
+    for path in records(root):
+        if inspect(root, path, QUEUE)[1].startswith("accepted"):  # the state reads no yes
+            lines = (read(path) or "").split("\n")
+            goals = form_of(path.name, path.stem, lines)[1]
+            out += [f"Goal: {path.stem} G-{n}" for n, _, evidence in goals if evidence == NOT_MET]
+    return out
+
+
+def due_records(root: Path) -> list[str]:
+    """The `Accept:` line of each discovery document with goals (`draft` takes it) and no record."""
+    slugs = [path.stem for path in sorted((root / DIR).glob("*.md"))]
+    missing = [slug for slug in slugs if not (root / FOLDER / f"{slug}.md").exists()]
+    return [f"Accept: {slug}" for slug in missing if draft(root, slug)[1]]
+
+
+def cmd_unfiled(root: Path, command: str, issues: Path | None) -> int:
+    """`goals` and `due`: their lines that no open issue carries (brief #2430)."""
+    carried = carried_lines(issues)
+    for line in unmet_goals(root) if command == "goals" else due_records(root):
+        if line not in carried:
+            print(line)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
     status = args[:1] == ["status"]
+    unfiled = args[0] if args[:1] in (["goals"], ["due"]) else None
     slug = args[1] if args[:1] == ["draft"] and len(args) > 1 else None
-    args = args[1:] if status else args[2:] if slug is not None else args
-    queue = not status and slug is None and "--queue" in args
+    args = args[1:] if status or unfiled else args[2:] if slug is not None else args
+    queue = not status and unfiled is None and slug is None and "--queue" in args
     args = [a for a in args if a != "--queue"] if queue else args
     opts = dict(option_pairs(args, strict=False))
     known = {"--root"} if status or slug is not None else {"--root", "--comments"}
+    known = {"--root", "--issues"} if unfiled else known
     root = Path(opts["--root"]) if "--root" in opts else None
     bad_root = root is not None and not root.is_dir()
     both = queue and "--comments" in opts
@@ -430,6 +483,9 @@ def main(argv: list[str] | None = None) -> int:
     base = root or repo_root()
     if slug is not None:
         return run(NAME, lambda: cmd_draft(base, slug))
+    if unfiled is not None:
+        issues = Path(opts["--issues"]) if "--issues" in opts else None
+        return run(NAME, lambda: cmd_unfiled(base, unfiled, issues))
     return run(NAME, lambda: cmd_status(base) if status else cmd_check(base, comments, queue))
 
 
