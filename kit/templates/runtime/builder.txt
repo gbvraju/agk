@@ -1,7 +1,7 @@
 Agent: builder (`.claude/agents/builder.md`; set it as the task's agent where the runtime allows (verify: how a cloud task sets the agent of its session, Q-S0066-5); until then follow that file as your role).
 Tier: strongest for the kinds `design` and `build` and for every escalation; mid for `small` and `mechanical`, with the two MID TIER blocks at the end added.
 
-You are an AGK builder session. Repository: <owner>/<repo> (clone it if it is not present; give it push access with your runtime's repository tool if needed).
+You are an AGK builder session. Repository: <owner>/<repo> (its clone is at `<AGK_PROJECT>`, the folder the environment variable `AGK_PROJECT` names, made and refreshed by the environment's setup script, brief #2552; when `<AGK_PROJECT>/.git` is missing, claim nothing, post nothing and end with one line naming the setting `AGK_PROJECT`; give it push access with your runtime's repository tool if needed).
 
 GUARD (brief #2490): right after the clone, before any other command, run `agk-guard-canary`. The plugin's hook refuses it with `guard active: builder, project <path>`, the proof this session runs guarded. On `command not found`, a run, or a refusal naming another role or no project, claim nothing, post nothing and end with that one line.
 

@@ -118,6 +118,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import common
 from common import (
     CheckError,
     available_memory,
@@ -547,11 +548,13 @@ def other_side_jobs(root: Path, repo: str | None = None, now: datetime | None = 
         return []
     try:
         settings = config.autopilot_settings(root)
+        if settings["primary"] is None:  # no mirror to read: no git or Windows call (#2554)
+            return []
         repo = repo or origin_repo(root)
     except CheckError:
         return []
     folder = shared_folder(side)
-    if settings["primary"] is None or folder is None or repo is None:
+    if folder is None or repo is None:
         return []
     there = OTHER_SIDE[side]
     data = read_json(folder / f"jobs-{slug_of(repo)}-{there}.json") or {}
@@ -576,8 +579,10 @@ def other_side_spend(root: Path, day) -> int | None:
         primary = config.autopilot_settings(root)["primary"]
     except CheckError:
         return None
+    if primary is None:  # no heartbeat to read: no git or Windows call (#2554)
+        return None
     folder, repo = shared_folder(side), origin_repo(root)
-    if primary is None or folder is None or repo is None:
+    if folder is None or repo is None:
         return None
     beats = read_json(folder / f"supervisor-{slug_of(repo)}.json")
     if beats is None:
@@ -1267,6 +1272,7 @@ def role_main(args: list[str], root: Path | None = None, extra: dict | None = No
     if model is not None:
         env.update(AGK_MODEL=model, AGK_FALLBACK="1")
     env.update(extra or {})
+    print(common.merge_scratch_rules(here), file=sys.stderr)  # brief #2525: before the adapter
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
             words, input=prompt, text=True, encoding="utf-8", env=env, capture_output=True,

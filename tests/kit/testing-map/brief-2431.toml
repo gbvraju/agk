@@ -1,0 +1,8 @@
+# The testing map entries of brief #2431 (ADR-1003, amendments 314 and 315): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/release_pack.py"
+tests = ["tests/kit_dev/test_tag_pack.py"]
+
+[[map]]
+code = "scripts/agk/sbom.py"
+tests = ["tests/kit_dev/test_tag_pack.py"]

@@ -228,6 +228,12 @@ Checks one release's evidence pack: a folder named by its tag with exactly `test
 check or scan is a `warn pack:` line and passes. A tag that is not a release, or a repository with no release test, is one
 `refused:` line. No governance step runs it. See `docs/specs/0052-every-release-carries-one-evidence-pack-named-by-its-tag.md`.
 
+In this repository the tag workflow `agk-tag.yml`, on each pushed tag that passes `check_tag.py`, runs
+`release_pack.py make --tag <tag> --out <out>` and `check`, then `sbom.py make --ref <tag> --out <out>/bom.cdx.json` and
+`check`, keeps the folder as one workflow artifact `agk-evidence-<tag>` for 90 days and writes the SHA-256 of `pack.json`
+and of the bill in the run's summary; it attaches nothing to a release and commits nothing. Under `execution = "local"`
+no workflow runs, so a person runs the same two `make` commands with an `<out>` outside the repository. See ADR-1003.
+
 ## Doctor
 
     python3 scripts/agk/doctor.py [--kit-root PATH] [--repo OWNER/REPO] [--json] [ROOT]
@@ -652,7 +658,8 @@ guard there (`CLAUDE_CODE_REMOTE=true`) and reads the role from `AGK_AGENT` (`ar
 from `AGK_PROJECT`, a git clone holding `agk.toml`, which a workspace of several clones needs; `AGK_PROJECT` must
 exist when the session starts (while it is missing every call, the clone too, is refused), so it names a clone the
 environment's workspace already holds. With any role, the builder too, a cloud session with no single project is
-refused naming `AGK_PROJECT`. The conductor's guard allows the cloud job's clone and update of the project's own
+refused naming `AGK_PROJECT`. A kit script run from outside every repository takes that same clone as its project (a link
+or a relative path is refused); inside a repository the variable is not read (brief #2545, ADR-1035). The conductor's guard allows the cloud job's clone and update of the project's own
 repository, each a command of its own: `git clone`, `cd` into that clone, `git fetch -q origin` and `git checkout -q
 --detach origin/<default branch>` (Q-2490-1), and in the cloud `git -C <folder> fetch -q origin` and `git -C <folder>
 checkout -q --detach origin/<default branch>` with no `cd` (brief #2521, ADR-1029), never in the project folder or inside it, nor in a clone with a hook
@@ -671,7 +678,8 @@ job posts nothing and ends (brief #2490, ADR-1025, amendment 326). `AGK_AGENT=la
     python3 scripts/agk/cloud.py check --tasks FILE
 
 `plan` prints, from `agk.toml` and `kit/templates/runtime/`, the four cloud environments (`AGK steward`, `AGK
-conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (gitleaks at the governance
+conductor`, `AGK builder`, `AGK launcher`, each with `AGK_AGENT` and `AGK_PROJECT`), their one setup script (the project's
+clone at `AGK_PROJECT`, gitleaks at the governance
 workflow's pin and checksum, then `config/ci-tools.txt`) and the tasks bound to them; `--task NAME` prints one task's
 filled text, its first line a `Source:` line with the template's seal. The launcher names the tasks it fires by name;
 `ids` and `plan --tasks` take their ids from a saved task list. `plan` refuses `execution = "local"` naming
@@ -2185,7 +2193,7 @@ To let a team enable the plugin, `agk init` and `agk adopt` print two entries fo
 - A plugin runs with the user's privileges. This one ships no hook, server, monitor or `bin/`, and its scripts are the
   ones in this repository.
 - An agent that edits `.claude/settings.json` could point `extraKnownMarketplaces` at another source; the file is a
-  protected path class and its edit is an `ask` rule in `.claude/settings.json`.
+  protected path class and `permissions.deny` refuses its edit (brief #2551, ADR-1037).
 - Each command may ask for approval once per session. Releases are tags `vX.Y.Z`; a third-party marketplace does not
   auto-update by default, so an installed version changes only when the user updates.
 

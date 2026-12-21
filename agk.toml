@@ -84,11 +84,11 @@ max_builders = 12
 # How a builder starts (SPEC-0034): "start" by brief #2508 (ADR-1028), after "assign" by brief #776 (ADR-0402): the cloud launcher
 # starts builders by name from the plan, and no slot task runs, so an `Assign:` line to a slot would hold its brief forever.
 builder_start = "start"
-# Auto-start by the owner's direction of 2026-11-11 (brief #1030, ADR-0439): on the owner's Windows laptop the conductor's
-# re-plan starts each planned builder through this adapter, one Windows Terminal tab and worktree per session. The adapter
-# is this repository's own script (the kit installs no launcher) and needs PowerShell 7 (winget install Microsoft.PowerShell).
+# Auto-start by the owner's direction of 2026-11-11 (brief #1030, ADR-0439): sessions start through the WSL adapter,
+# `bash scripts/start-session-local.sh`, as `[autopilot] adapter` and as `launch_adapter` here (ADR-1034). The Windows standby
+# adapter, `[autopilot] adapter_windows`, is this repository's own script and needs PowerShell 7 (winget install Microsoft.PowerShell).
 auto_start = true
-launch_adapter = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
+launch_adapter = "bash scripts/start-session-local.sh"
 # A slot counts alive in `Builder pool down` when its lease marker was taken, renewed or released within these minutes (brief #960,
 # ADR-0412): one hourly run plus margin.
 slot_seen_minutes = 90
@@ -195,6 +195,7 @@ whole_tests = [
   "tests/kit/test_drift_release_comments.py",  # whole: the drift workflow (or its proposal) passes every option the audit reads
   "tests/kit/test_actions_gates.py",  # whole: every job of every kit workflow (or its proposal) reads AGK_ACTIONS (ADR-0994)
   "tests/kit_dev/test_dependency_scan_workflow.py",  # whole: the dependency scan workflow (or its proposal) keeps SPEC-0054 rule 6's form
+  "tests/kit/test_machine_pin.py",  # whole: every kit script's reads of the machine, pinned for the kit tests (ADR-1040)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
@@ -1965,3 +1966,9 @@ input = 2
 output = 10
 cache_write = 2.50
 cache_read = 0.10
+
+[autopilot]
+adapter = "bash scripts/start-session-local.sh"
+adapter_windows = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
+adapter_wsl = "bash scripts/start-session-local.sh"
+primary = "wsl"

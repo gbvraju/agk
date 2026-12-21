@@ -79,6 +79,7 @@ from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import common
 import conductor
 import guard_logs
 import launch
@@ -86,7 +87,7 @@ import merge_cleared
 import metrics
 import session
 import session_plan
-from common import CheckError, personal_table, root_hint, utf8_output
+from common import CheckError, personal_table, root_hint, utf8_output, work_root
 
 import config
 
@@ -556,6 +557,7 @@ def machine_checks(root: Path) -> list[str]:
         out.append("ok: the adapter is set and runs")
     else:
         out.append(f"warn: the adapter is unset or does not run (setting: {setting})")
+    out += common.settings_problems(root) or ["ok: the settings files load"]  # brief #2525
     return out
 
 
@@ -565,6 +567,7 @@ def autopilot_on(root: Path, turn_on: bool) -> int:
     what = "installed" if turn_on else "removed"
     print(f"autopilot: scheduler entry {what}" if code == 0 else f"autopilot: entry not {what}")
     if turn_on:
+        print(common.merge_scratch_rules(root))  # brief #2525 answer 2
         print("\n".join(machine_checks(root)))
     print("\n".join(mode_change(settings["mode"], "on" if turn_on else "off")))
     return 0 if code == 0 else 1
@@ -833,7 +836,7 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
     now = now or datetime.now(UTC)
-    root = Path.cwd()
+    root, named = Path.cwd(), False
     if "--root" in args:
         at = args.index("--root")
         if at + 1 >= len(args):
@@ -841,7 +844,9 @@ def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
             return 2
         root = Path(args[at + 1])
         del args[at : at + 2]
+        named = True
     try:
+        root = root if named else work_root()  # outside a repository AGK_PROJECT (ADR-1035)
         return command(root, args, now)
     except CheckError as exc:  # brief #1452 (ADR-0610): one line, never a traceback
         print(f"refused: {exc}{root_hint(root)}", file=sys.stderr)

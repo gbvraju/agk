@@ -325,7 +325,10 @@ def test_ac1_no_check_gate_or_prepush_step_runs_the_scorecard():
         # rule 6, build (e), brief #2419, ADR-1002); no other workflow and no gate names it.
         if path.name != "drift-audit.yml":
             assert "scorecard.py" not in text, path.name
-        assert "release_pack" not in text, path.name
+        # The tag workflow makes the pack on a release tag (SPEC-0052 rule 11, amendment 314,
+        # ADR-1003); no gate, prepush step or other workflow runs it.
+        if path.name != "agk-tag.yml":
+            assert "release_pack" not in text, path.name
 
 
 # --- the [scorecard] setting (rule 3) ----------------------------------------------------------

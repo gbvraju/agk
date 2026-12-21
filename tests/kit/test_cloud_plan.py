@@ -168,6 +168,136 @@ def test_req073_plan_one_setup_script_pins_gitleaks_and_installs_the_tools(proje
         assert "curl " not in body and "gitleaks_" not in body, item["name"]
 
 
+def project_folder(data: dict) -> str:
+    """The one `AGK_PROJECT` of the plan's environments."""
+    folders = {e["variables"]["AGK_PROJECT"] for e in data["environments"]}
+    assert len(folders) == 1, folders
+    return folders.pop()
+
+
+def test_req073_plan_the_setup_script_makes_the_clone_first(project):
+    """REQ-073: brief #2545 answers 2 and 8 (ADR-1035): the setup script makes the clone every
+    environment's `AGK_PROJECT` names, before it needs a file of it, and skips one that exists."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    lines = data["setup_script"].splitlines()
+    line = f"[ -d {folder}/.git ] || git clone -q https://github.com/{REPO} {folder}"
+    assert lines.count(line) == 1
+    at = lines.index(line)
+    assert lines[1] == "set -euo pipefail" and at == 2
+    assert all(at < i for i, x in enumerate(lines) if "gitleaks" in x or "pip install" in x)
+    assert f"  {line}" in run(project, "plan").stdout.splitlines()
+
+
+def test_req073_the_setup_scripts_clone_line_runs_once(project, tmp_path):
+    """REQ-073: brief #2545 answer 6: run twice, the second run makes no clone and goes on."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    line = next(x for x in data["setup_script"].splitlines() if "git clone" in x)
+    target, log, stub = tmp_path / "made", tmp_path / "log", tmp_path / "bin"
+    stub.mkdir()
+    (stub / "git").write_text(
+        f'#!/bin/sh\necho "$@" >> {log}\nmkdir -p {target}/.git\n', encoding="utf-8"
+    )
+    (stub / "git").chmod(0o755)
+    body = "set -euo pipefail\n" + line.replace(folder, str(target)) + "\necho after\n"
+    for _ in range(2):
+        out = subprocess.run(  # nosec B603 B607 - the plan's own line with a stub git
+            ["bash", "-c", body],
+            capture_output=True,
+            text=True,
+            env={"PATH": f"{stub}:/usr/bin:/bin"},
+        )
+        assert out.returncode == 0 and out.stdout == "after\n", out.stderr
+    assert log.read_text(encoding="utf-8").count("clone -q") == 1
+
+
+def refresh_line(folder: str, branch: str = "main") -> str:
+    return (
+        f"git -C {folder} fetch -q origin && git -C {folder} checkout -q --detach origin/{branch}"
+    )
+
+
+@pytest.mark.parametrize("branch", ["main", "trunk"])
+@pytest.mark.parametrize("layout", ["installed", "plugin"])
+def test_req073_the_setup_script_refreshes_the_clone(project, branch, layout):
+    """REQ-073: brief #2552 answers 1, 4 and 7 (ADR-1039): right after the clone line, the refresh
+    line names the same folder, `AGK_PROJECT`, and the project's default branch, in both layouts."""
+    version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))[
+        "version"
+    ]
+    pin = f'plugin_version = "{version}"\n' if layout == "plugin" else ""
+    settings(
+        project,
+        f'version = "{version}"\n'
+        + BASE_TOML.replace('"main"', f'"{branch}"')
+        + f'\n[kit]\nlayout = "{layout}"\n{pin}',
+    )
+    data = plan_json(project)
+    folder = project_folder(data)
+    lines = data["setup_script"].splitlines()
+    at = next(i for i, x in enumerate(lines) if "git clone" in x)
+    assert folder in lines[at]
+    assert lines[at + 1] == refresh_line(folder, branch)
+
+
+def git(where: Path, *args: str) -> str:
+    identity = ("-c", "user.name=Example", "-c", "user.email=dev@example.com")
+    return subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", *identity, *args], cwd=where, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def test_req073_the_setup_script_brings_an_old_clone_to_the_default_branch(project, tmp_path):
+    """REQ-073: brief #2552 answers 1 and 6: the plan's own two lines, run with a local origin:
+    the first session clones, a later one moves the clone to the new head, and a clone whose
+    local change is in the way stops the setup."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    source, target = tmp_path / "origin", tmp_path / "made"
+    source.mkdir()
+    git(source, "init", "-q", "-b", "main")
+    (source / "a.txt").write_text("one\n", encoding="utf-8")
+    git(source, "add", "a.txt")
+    git(source, "commit", "-q", "-m", "one")
+    lines = data["setup_script"].splitlines()
+    at = next(i for i, x in enumerate(lines) if "git clone" in x)
+    body = "\n".join([lines[1], *lines[at : at + 2], "echo after"])
+    body = body.replace(f"https://github.com/{REPO}", str(source)).replace(folder, str(target))
+
+    def setup() -> subprocess.CompletedProcess:
+        return subprocess.run(  # nosec B603 B607 - the plan's own lines with a local origin
+            ["bash", "-c", body], cwd=tmp_path, capture_output=True, text=True
+        )
+
+    first = setup()
+    assert first.returncode == 0 and first.stdout == "after\n", first.stderr
+    assert git(target, "rev-parse", "HEAD") == git(source, "rev-parse", "HEAD")
+    (source / "a.txt").write_text("two\n", encoding="utf-8")
+    git(source, "commit", "-q", "-am", "two")
+    second = setup()
+    assert second.returncode == 0, second.stderr
+    assert git(target, "rev-parse", "HEAD") == git(source, "rev-parse", "HEAD")
+    (source / "a.txt").write_text("three\n", encoding="utf-8")
+    git(source, "commit", "-q", "-am", "three")
+    (target / "a.txt").write_text("local\n", encoding="utf-8")
+    third = setup()
+    assert third.returncode != 0 and "after" not in third.stdout
+    assert (target / "a.txt").read_text(encoding="utf-8") == "local\n"
+
+
+def test_req073_the_conductor_and_launcher_texts_run_the_projects_scripts(project):
+    """REQ-073: brief #2545 answers 3 and 8: the filled texts define `<kit>` as the scripts of the
+    folder `AGK_PROJECT` names (or the plugin's form); no placeholder of it is left."""
+    data = plan_json(project)
+    folder = project_folder(data)
+    for row in data["tasks"]:
+        if row["template"] not in ("conductor.txt", "launcher.txt"):
+            continue
+        assert f"KIT: `<kit>` is `{folder}/scripts/agk`, or " in row["text"], row["name"]
+        assert "<AGK_PROJECT>" not in row["text"], row["name"]
+
+
 def test_req073_plan_five_tasks_each_bound_to_its_environment(project):
     """REQ-073: answer 1, launcher twice, conductor, builder strongest and mid; the steward's own
     task and the owner's chat in `AGK steward`; each with its tier and the AGK plugin."""
@@ -446,6 +576,85 @@ def test_req073_check_judges_only_this_repositorys_tasks(project):
     proc = run(project, "check", "--tasks", str(saved(project, tasks, ENVS)))
     assert proc.returncode == 0, proc.stdout
     assert "trig_0gone" not in proc.stdout
+
+
+# --- brief #2552 answer 3 (ADR-1039): a pasted setup script or text that is behind ----------------
+
+
+def with_script(script: str, only: str | None = None) -> list[dict]:
+    """The four environments, SCRIPT as the pasted setup script (of ONLY, when named)."""
+    return [{**e, "setup_script": script} if only in (None, e["name"]) else e for e in ENVS]
+
+
+def test_req073_check_accepts_the_planned_setup_script(project):
+    """REQ-073: brief #2552 answer 3, the plan's own script and texts: `cloud: ok`."""
+    envs = with_script(plan_json(project)["setup_script"])
+    proc = run(project, "check", "--tasks", str(saved(project, healthy(project), envs)))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.strip() == "cloud: ok"
+
+
+def test_req073_check_finds_a_setup_script_without_the_refresh_line(project):
+    """REQ-073: brief #2552 answers 3 and 7, stale once per environment, never with a value."""
+    script = plan_json(project)["setup_script"]
+    old = "\n".join(x for x in script.splitlines() if " fetch " not in x)
+    envs = with_script(old)
+    proc = run(project, "check", "--tasks", str(saved(project, healthy(project), envs)))
+    assert proc.returncode == 1
+    found = [x for x in proc.stdout.splitlines() if x.startswith("stale: ")]
+    names = ("AGK steward", "AGK conductor", "AGK builder", "AGK launcher")
+    assert len(found) == len(names)
+    for name in names:
+        line = next(x for x in found if x.startswith(f"stale: setup script of {name} "))
+        assert "cloud.py plan" in line and "/home/user" not in line
+
+
+def test_req073_check_wants_the_refresh_of_the_projects_default_branch(project):
+    """REQ-073: brief #2552 answers 3 and 4, a script that refreshes to another branch, and one
+    whose line is commented out, are stale."""
+    script = plan_json(project)["setup_script"]
+    for bad in (script.replace("origin/main", "origin/old"), script.replace("git -C", "# git -C")):
+        envs = with_script(bad, only="AGK conductor")
+        proc = run(project, "check", "--tasks", str(saved(project, healthy(project), envs)))
+        assert proc.returncode == 1
+        assert "stale: setup script of AGK conductor " in proc.stdout
+
+
+def test_req073_check_says_when_no_setup_script_was_saved(project):
+    """REQ-073: brief #2552 answer 3, a list with no setup script is not called checked."""
+    proc = run(project, "check", "--tasks", str(saved(project, healthy(project), ENVS)))
+    assert proc.returncode == 0
+    assert "setup script: not in the saved list for " in proc.stdout
+
+
+def test_req073_check_judges_no_other_projects_setup_script(project):
+    """REQ-073: brief #2552 answer 3, an environment of another project is not judged."""
+    other = {
+        **env("env_x", "Other", AGK_AGENT="builder", AGK_PROJECT="/home/user/other"),
+        "setup_script": "#!/bin/bash\n",
+    }
+    envs = [*with_script(plan_json(project)["setup_script"]), other]
+    proc = run(project, "check", "--tasks", str(saved(project, healthy(project), envs)))
+    assert proc.returncode == 0, proc.stdout
+
+
+@pytest.mark.parametrize("sealed", [True, False])
+def test_req073_check_finds_a_text_with_a_clone_step(project, sealed):
+    """REQ-073: brief #2552 answers 3 and 7, a pasted text that still makes a clone is stale, with
+    the template's current seal or an older one."""
+    tasks = healthy(project)
+    item = next(t for t in tasks if t["name"] == "AGK conductor")
+    message = item["job_config"]["ccr"]["events"][0]["data"]["message"]
+    message["content"] += f"\nRun `git clone -q https://github.com/{REPO} /srv/second`.\n"
+    if not sealed:
+        message["content"] = re.sub(
+            r"\(template [0-9a-f]+\)", "(template 000000000000)", message["content"], count=1
+        )
+    proc = run(project, "check", "--tasks", str(saved(project, tasks, ENVS)))
+    assert proc.returncode == 1
+    found = [x for x in proc.stdout.splitlines() if x.startswith("stale: AGK conductor ")]
+    assert len(found) == 1 and "holds a clone step" in found[0]
+    assert 'cloud.py plan --task "AGK conductor"' in found[0] and "/srv" not in proc.stdout
 
 
 @pytest.mark.parametrize("content", ["not json", '{"something": 1}', "[1, 2]"])
