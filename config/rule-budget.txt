@@ -5,7 +5,7 @@
 CLAUDE.md 235 2
 constitution/principles.md 269 12
 config/core-rules.md 666 27
-config/session-rules.md 3497 38
+config/session-rules.md 3499 38
 .claude/agents/architect-review.md 763 13
 .claude/agents/architect.md 657 17
 .claude/agents/builder.md 417 5
