@@ -713,7 +713,7 @@ def pick(
             session.brief_number(pull),
         )
         named.add(brief)
-        own =conductor.newest(said, conductor.ALIVE) or session.moment(pull.get("created_at"))
+        own = conductor.newest(said, conductor.ALIVE) or session.moment(pull.get("created_at"))
         head = str((pull.get("head") or {}).get("sha") or "")
         owing = merge_cleared.builder_owed(said, head, authors)  # brief #1879: AUTHORS listed
         facts = {"own": own, "owed": conductor.newest(owing, conductor.OWED),
