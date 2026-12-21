@@ -1,8 +1,9 @@
-"""A run of the kit's tests leaves no temporary folder behind for a test that passed (brief #2568, ADR-1045).
+"""A kit test run leaves no temporary folder behind for a passing test (brief #2568, ADR-1045).
 
-REQ-062. The kit's pytest settings keep only the newest run's folders, and only those of failed tests, so one
-run cannot fill a small temporary folder for the next. The last test keeps the class closed: every command of
-`agk.toml` that runs the kit's tests reads those settings. Invented data only, no network.
+REQ-062. The kit's pytest settings keep only the newest run's folders, and only those of failed
+tests, so one run cannot fill a small temporary folder for the next. The last test keeps the class
+closed: every command of `agk.toml` that runs the kit's tests reads those settings. Invented data
+only, no network.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ SCRATCH = (
 
 
 def test_the_settings_keep_only_failed_folders_of_one_run():
-    """REQ-062: brief #2568, answers 1 and 5: both retention options, read from the kit's pytest settings."""
+    """REQ-062: brief #2568, answers 1 and 5: both retention options of the kit's settings."""
     parser = configparser.ConfigParser()
     parser.read(INI, encoding="utf-8")
     assert parser.get("pytest", "tmp_path_retention_policy", fallback=None) == "failed"
@@ -46,8 +47,8 @@ def test_a_run_removes_a_passing_folder_and_keeps_a_failing_one(tmp_path):
     base = tmp_path / "base"
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
     done = subprocess.run(  # nosec B603 - fixed argument list, no shell
-        [sys.executable, "-m", "pytest", "-c", str(INI), "-q", "-p", "no:cacheprovider", "-p", "no:xdist",
-         f"--basetemp={base}", str(scratch / "test_scratch.py")],
+        [sys.executable, "-m", "pytest", "-c", str(INI), "-q", "-p", "no:cacheprovider",
+         "-p", "no:xdist", f"--basetemp={base}", str(scratch / "test_scratch.py")],
         cwd=scratch, env=env, capture_output=True, text=True, timeout=120, check=False,
     )
     assert done.returncode == 1, done.stdout + done.stderr
@@ -68,7 +69,7 @@ def commands(value):
 
 
 def test_every_kit_test_command_reads_the_kit_settings():
-    """REQ-062: brief #2568, answer 6: no command of agk.toml runs the kit's tests without its settings."""
+    """REQ-062: brief #2568, answer 6: every kit-test command of agk.toml reads the settings."""
     with (ROOT / "agk.toml").open("rb") as handle:
         config = tomllib.load(handle)
     runs = []
