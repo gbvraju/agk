@@ -236,3 +236,10 @@ feature = "ADR-1044"
 since = "2026-12-21"
 kind = "none"
 reason = "a guard allowance for two read-only lists; the briefs filed from them carry SPEC-0051's own Goal: and Accept: lines"
+
+[[signal]]
+id = "pass-starts-waiting-review"
+feature = "ADR-1031"
+since = "2026-12-21"
+kind = "none"
+reason = "the scheduled pass prints its review reason and lease release on the machine only; the review it starts leaves the conductor's own Verdict: comment"
