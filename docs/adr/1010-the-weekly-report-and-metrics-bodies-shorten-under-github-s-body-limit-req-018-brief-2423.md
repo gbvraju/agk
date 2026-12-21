@@ -31,7 +31,9 @@ of 30 columns per record (SPEC-0007 rule 14), and W46 was 60,971 characters. Not
    every field` stands before the totals. `--print-body --full` (or `--full` alone, the body being the default mode)
    prints every column whatever the length; `--full` with another mode is a usage error.
 4. **Still over.** Either script prints its body, one line on standard error naming the limit (`limit: BODY_LIMIT`,
-   never the value) and exits 4, so the workflow fails red and writes nothing rather than post a cut body as whole.
+   never the value) and exits 4. `product-report.yml` then writes nothing and fails red. `metrics.yml` still files the
+   core-field body, whose own line says the table is shortened, when GitHub accepts it, then fails the job red
+   (Q-2423-4).
 5. **No setting.** GitHub's limit is not a project's choice. `execution = "local"`, `[kit] layout = "plugin"` and
    `[personal] forge = "files"` run no workflow; by hand the same rule applies. `--inbox` is not a body and is never
    shortened.
@@ -50,4 +52,6 @@ in `tests/kit/test_product_report.py` or `tests/kit/test_metrics.py`, not a Mond
 - Q-B26b-2 (2026-12-16): no new write for the full list; `report.json` in the artifact holds it.
 - Q-2423-1 (2026-12-16): the metrics line says `metrics.py --today <date> prints every field`, word for word from
   amendment 318, while the full table needs `--full` on an oversized week; a later amendment may name `--full`.
+- Q-2423-4 (2026-12-21): making `metrics.yml` write nothing on exit 4, as the brief's answer 4 says, needs a workflow
+  change, which the brief excludes; for the maintainers to decide.
 - GitHub counts the limit in characters `(verify)`; both scripts count Python characters (code points).

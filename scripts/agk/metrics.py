@@ -3052,7 +3052,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     body, incomplete = report(ctx, today, issues, full=options["full"])
     sys.stdout.write(body)
-    if len(body) > BODY_LIMIT:  # brief #2423 answer 4: never a cut body posted as whole
+    # brief #2423 answer 4 and ADR-1010 decision 4: print the body, name the limit, exit 4;
+    # `metrics.yml` still files that body when GitHub accepts it, then fails the job red (Q-2423-4)
+    if len(body) > BODY_LIMIT:
         print(OVER_LIMIT, file=sys.stderr)
         return 4
     return 1 if incomplete else 0
