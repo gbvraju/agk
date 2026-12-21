@@ -1,0 +1,9 @@
+# The testing map entries of brief #2430 (ADR-0340): read after the inline map of agk.toml.
+# The conductor files one brief per unmet goal and per product due for acceptance (REQ-058 AC4).
+[[map]]
+code = "scripts/agk/check_acceptance.py"
+tests = ["tests/kit/test_acceptance_conductor.py"]
+
+[[map]]
+code = ".claude/agents/conductor.md"
+tests = ["tests/kit/test_acceptance_conductor.py"]
