@@ -2670,6 +2670,7 @@ REPORT_FIGURE = re.compile(
     r"\bUsage: (\d+) tokens(?: \(input (\d+), cache write (\d+), cache read (\d+), "
     r"output (\d+)(?:, other (\d+))?\))?"
 )
+TYPED_NOT_SHOWN = re.compile(r"\bUsage: not shown(?! \()")  # usage.py always adds a class
 SUM_KINDS = ("input", "cache_write", "cache_read", "output")
 SUM_ROLES = "conductor, reviewer, steward: not read (their lines are not Report: lines)"
 
@@ -2719,19 +2720,24 @@ def sums_usd(figures: dict, row: dict | None) -> Decimal | None:
 
 
 def coverage_line(src: Any, details: list[dict], start: date | None = None) -> str:
-    """`usage reported: <k> of <n> reports` of the pull requests' `Report:` lines (answer 4)."""
-    reports = reported = unread = 0
+    """`usage reported: <k> of <n> reports` of the pull requests' `Report:` lines (answer 4), with
+    `; typed <t>` the lines whose `Usage: not shown` has no class, which `usage.py` never prints
+    (brief #2435 answer 3); with none the line is as before."""
+    reports = reported = unread = typed = 0
     for detail in details:
         number = detail.get("number")
         comments = src.get(f"comments-{number}", f"repos/{{repo}}/issues/{number}/comments")
         if not isinstance(comments, list):
             unread += 1
             continue
-        figures = report_figures(report_lines(comments, start))
+        lines = report_lines(comments, start)
+        figures = report_figures(lines)
         reports += figures["reports"]
         reported += figures["reported"]
+        typed += sum(1 for line in lines if TYPED_NOT_SHOWN.search(line))
     lacking = f" ({unread} pull requests unread)" if unread else ""
-    return f"usage reported: {reported} of {reports} reports{lacking}"
+    by_hand = f"; typed {typed}" if typed else ""
+    return f"usage reported: {reported} of {reports} reports{by_hand}{lacking}"
 
 
 def missing_of(figures: dict) -> str:

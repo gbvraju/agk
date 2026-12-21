@@ -1002,6 +1002,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/metrics.py"
 tests = [
+  "tests/kit/test_session_report.py",  # brief #2435: the typed usage count
   "tests/kit/test_usage_reads.py",
   "tests/kit/test_weekly_reads.py",
   "tests/kit/test_ground_skill.py",
@@ -1471,6 +1472,7 @@ tests = [
 [[testing.map]]
 code = "scripts/agk/session.py"
 tests = [
+  "tests/kit/test_session_report.py",  # brief #2435 (Covered-by ADR-0835)
   "tests/kit/test_ready_record.py",  # brief #2456 (ADR-1013)
   "tests/kit/test_launcher_guard.py",  # brief #2521 (ADR-1029)
   "tests/kit/test_after_merge_pass.py",

@@ -1,0 +1,1 @@
+- A builder posts each `Report:` with `session.py report --pr N --file FILE`, which adds the `Usage:` and `Reads:` figures `usage.py` measures since its previous `Report:`; the weekly usage line adds `; typed <k>` for reports whose usage was typed by hand (brief #2435, Covered-by ADR-0835)

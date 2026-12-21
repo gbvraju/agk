@@ -130,7 +130,7 @@ def test_a_typed_usage_or_reads_line_is_replaced(proj, tmp_path, home):
         [],
         brief=[comment(3, "builder", "taken: builder-c 2026-11-10", "2026-11-10T11:00:00Z")],
     )
-    text = "Report: abc1234 draft; Usage: not shown\nReads: 9 large of 9\nUsage: 12 tokens\nWho: x\n"
+    text = "Report: abc1234 draft; Usage: not shown\nReads: 9 large of 9\nUsage: 12 tokens\nWho: x"
     out = run(proj, stub, home, "--pr", "7", "--file", str(report_file(tmp_path, text)))
     assert out.returncode == 0, out.stdout + out.stderr
     lines = posted(stub).splitlines()
@@ -203,7 +203,7 @@ def test_metrics_counts_typed_not_shown_lines():
     """REQ-052 AC4: answer 3, a `Usage: not shown` with no class is typed; none, byte for byte."""
     typed = [
         comment(1, "b", "Report: a ready; Usage: not shown", "2026-11-10T09:00:00Z"),
-        comment(2, "b", "Report: b ready; Usage: not shown (no-transcript)", "2026-11-10T10:00:00Z"),
+        comment(2, "b", "Report: b; Usage: not shown (no-transcript)", "2026-11-10T10:00:00Z"),
         comment(3, "b", "Report: c ready; Usage: 5 tokens", "2026-11-10T11:00:00Z"),
     ]
 
