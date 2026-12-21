@@ -12,9 +12,33 @@ from __future__ import annotations
 import os
 import sys
 
-# The machine's own variables. AGK_LEASE_SESSION is the lease token the supervisor gives a job it
-# starts: it outranks the mark a lease test writes.
-VARIABLES = ("WSL_DISTRO_NAME", "WSL_INTEROP", "AGK_LEASE_SESSION")
+# What a launcher sets on a job it starts (brief #2563, ADR-1043): a test run inside a builder or
+# reviewer job would inherit its role, session and tier. test_machine_pin.py reads the launchers and
+# fails on a name that is missing here.
+JOB_VARIABLES = (
+    "AGK_AGENT",
+    "AGK_ROLE",
+    "AGK_SESSION",
+    "AGK_BRIEF",
+    "AGK_BUILD",
+    "AGK_PR",
+    "AGK_SHA",
+    "AGK_KIND",
+    "AGK_JOB_KIND",
+    "AGK_ITEM",
+    "AGK_HEAD",
+    "AGK_TIER",
+    "AGK_EFFORT",
+    "AGK_MODEL",
+    "AGK_MODEL_FAST",
+    "AGK_FALLBACK",
+    "AGK_SHOW_JOBS",
+    "AGK_STEWARD_START",
+    "CLAUDE_CODE_ENABLE_AWAY_SUMMARY",
+)
+# The machine's own variables, then the job's. AGK_LEASE_SESSION is the lease token the supervisor
+# gives a job it starts: it outranks the mark a lease test writes.
+VARIABLES = ("WSL_DISTRO_NAME", "WSL_INTEROP", "AGK_LEASE_SESSION", *JOB_VARIABLES)
 MODULES = ("launch", "autopilot", "doctor")
 KERNEL = "Linux version 6.6.0-generic (example)\n"
 MARK = "_agk_machine_pin"

@@ -110,6 +110,22 @@ def test_the_pin_clears_a_side_the_machine_gives(tmp_path):
     assert [json.loads(line) for line in out.splitlines()] == [PINNED, PINNED]
 
 
+def test_the_pin_clears_the_role_of_the_job_that_runs_the_tests():
+    """REQ-062: brief #2563, answers 1 and 5: a builder job's role, pinned afresh, and its child."""
+    read = "import os; print([n for n in ('AGK_AGENT', 'AGK_ROLE') if n in os.environ])"
+    code = (
+        "import subprocess, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import machine_pin\n"
+        "machine_pin.pin_process()\n"
+        f"exec({read!r}); sys.stdout.flush()\n"
+        f"subprocess.run([sys.executable, '-c', {read!r}], check=True)\n"
+    )
+    job = {"AGK_AGENT": "builder", "AGK_ROLE": "builder", "PYTHONPATH": ""}
+    out = child(code, str(ROOT / "tests" / "kit"), **job)
+    assert out.splitlines() == ["[]", "[]"]
+
+
 def test_a_test_sets_its_own_side_and_processes(tmp_path, monkeypatch):
     """REQ-062: answer 1: a value the test sets wins, and its own `run` reaches the real reader."""
     import doctor
@@ -291,6 +307,59 @@ def test_the_reader_scan_sees_each_form(tmp_path):
         encoding="utf-8",
     )
     assert readers(script) == {"example.py:A", "example.py:c", "example.py:D", "example.py:f"}
+
+
+# The scripts that set a job's variables (brief #2563, answer 6), and each variable the pin leaves
+# in place, with its reason. None today: a test that needs one sets it itself.
+LAUNCHERS = ("scripts/agk/launch.py", "scripts/agk/conductor.py", "scripts/start-session-local.sh")
+KEPT_JOB_VARIABLES: dict[str, str] = {}
+
+
+def job_variables(path: Path) -> set[str]:
+    """The `AGK_` variables one launcher names in code: in Python a whole string or a keyword of a
+    call, in a shell script any word outside a comment line."""
+    text = path.read_text(encoding="utf-8")
+    if path.suffix != ".py":
+        code = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("#"))
+        return set(re.findall(r"\bAGK_[A-Z_]+", code))
+    names = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.keyword):
+            name = node.arg
+        else:
+            name = node.value if isinstance(node, ast.Constant) else None
+        if isinstance(name, str) and re.fullmatch(r"AGK_[A-Z_]+", name):
+            names.add(name)
+    return names
+
+
+def test_every_variable_a_launcher_sets_on_a_job_is_cleared_or_kept():
+    """REQ-062: brief #2563, answer 6: a new job variable needs its pin, or its reason, here."""
+    import launch
+
+    found = set(launch.QUIET).union(*(job_variables(ROOT / name) for name in LAUNCHERS))
+    left = found - set(machine_pin.VARIABLES) - set(KEPT_JOB_VARIABLES)
+    assert not left, (
+        f"{sorted(left)}: clear it in tests/kit/machine_pin.py VARIABLES, or name it as kept here"
+    )
+
+
+def test_the_job_variable_scan_sees_each_form(tmp_path):
+    """REQ-062: brief #2563, answer 6: the scan of the test above finds a name in each form."""
+    script = tmp_path / "example.py"
+    script.write_text(
+        '"""AGK_DOC in a docstring."""\n'
+        "NAME = 'AGK_A'\n"
+        "env = {'AGK_B': '1'}\n"
+        "env['AGK_C'] = '1'\n"
+        "env.update(AGK_D='1')\n"
+        "print('set AGK_TEXT first')\n",
+        encoding="utf-8",
+    )
+    shell = tmp_path / "example.sh"
+    shell.write_text('# AGK_NOTE\nexport AGK_E=1\necho "${AGK_F:-}"\n', encoding="utf-8")
+    assert job_variables(script) == {"AGK_A", "AGK_B", "AGK_C", "AGK_D"}
+    assert job_variables(shell) == {"AGK_E", "AGK_F"}
 
 
 # What loses or goes round the pin in a test file: the pattern, the files reviewed, and the way out.
