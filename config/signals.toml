@@ -208,3 +208,10 @@ feature = "ADR-1002"
 since = "2026-12-16"
 kind = "none"
 reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"
+
+[[signal]]
+id = "weekly-body-limit"
+feature = "ADR-1010"
+since = "2026-12-16"
+kind = "none"
+reason = "a fixed shortening rule in two renderers; the shortened body names itself and no runtime event is counted"
