@@ -5133,8 +5133,8 @@ def review_records(root, repo: str | None = None) -> tuple[list, dict]:
     if personal_forge(root):
         import autopilot  # imported here: autopilot imports this module
 
-        pulls, _, said, _ = autopilot.forge_records(Path(root))
-        return pulls, said
+        records = autopilot.forge_records(Path(root))
+        return records[0], records[2]
     repo = repo or session.repo_name(root)
     pulls = session.pages(f"repos/{repo}/pulls?state=open")
     if pulls is None:
