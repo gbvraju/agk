@@ -201,3 +201,10 @@ feature = "ADR-1039"
 since = "2026-12-20"
 kind = "none"
 reason = "a line of the cloud setup script, run before the session starts; it posts nothing to GitHub to count"
+
+[[signal]]
+id = "scorecard-weekly"
+feature = "ADR-1002"
+since = "2026-12-16"
+kind = "none"
+reason = "a step of the weekly drift audit; its writes are agk-scorecard issues and the audit body's weeks section, not a log or comment line, and it runs only once the owner applies the proposal"

@@ -1,0 +1,1 @@
+- Weekly scorecard: the drift audit now runs it as a step that never blocks; its weeks go into the audit issue's body, even on a clean week, and the audit opens, comments on or closes the `agk-scorecard` issues; the conductor files one brief per open scorecard issue (brief #2419, ADR-1002, amendment 128 to SPEC-0004)
