@@ -291,7 +291,7 @@ def test_a_finding_whose_issue_write_failed_is_posted_an_hour_later(
 
 
 def test_an_unreadable_result_waits_an_hour(repo, monkeypatch) -> None:
-    """REQ-061 AC7: a result that stays unreadable starts the scanner once an hour, not each pass."""
+    """REQ-061 AC7: a result that stays unreadable starts the scanner only once an hour."""
     setting(repo, 'execution = "local"\n')
     Rest(monkeypatch, [])
     runs = scanned(monkeypatch, {"results": "not a list"})
