@@ -116,11 +116,11 @@ owner_only = false
 
 
 def with_gate(root: Path, extra: str, gate: str = GATE) -> Path:
-    """The derived skeleton with one gate of its own."""
+    """The derived skeleton with one gate of its own, reviewed on TODAY (amendment 129)."""
     assert derive(root).returncode == 0
     path = root / REL
     text = path.read_text(encoding="utf-8").replace("gates = []\n", "")
-    path.write_text(text + gate + extra, encoding="utf-8")
+    path.write_text(f"reviewed = {TODAY}\n" + text + gate + extra, encoding="utf-8")
     return path
 
 
@@ -378,13 +378,14 @@ def test_a_design_that_cites_another_playbook_does_not_fail_this_one(root: Path)
     assert check(root).returncode == 0
 
 
-def test_the_reviewed_key_is_refused_until_its_amendment_is_approved(root: Path) -> None:
+def test_the_reviewed_key_is_refused_as_a_string(root: Path) -> None:
+    """SPEC-0048 rule 25 by amendment 129 (brief #2429): a TOML local date, never a string."""
     assert derive(root).returncode == 0
     path = root / REL
     path.write_text(f'reviewed = "{TODAY}"\n' + path.read_text(encoding="utf-8"), encoding="utf-8")
     done = check(root)
     assert done.returncode == 1
-    assert "outside the format" in done.stdout
+    assert "`reviewed` has the wrong type" in done.stdout
 
 
 def test_the_shipped_playbooks_pass_with_nothing_to_flag() -> None:

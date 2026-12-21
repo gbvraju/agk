@@ -5,6 +5,7 @@
 format = 1
 work_type = "mcp-server"
 title = "The mcp-server gates on the usual flow: tool schema contract tests, declared permission scopes and a prompt-injection test set"
+reviewed = 2026-12-09
 heavy_steps = []
 evidence = [
   "the tool schema contract test output, with the test glob the map names for each schema file",

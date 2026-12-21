@@ -5,6 +5,7 @@
 format = 1
 work_type = "pilot"
 title = "A time-boxed customer capability demo: research, the owner's choice, a contract and mocks, a build in three lanes, a scripted demo and a report"
+reviewed = 2026-11-21
 heavy_steps = ["demo smoke run"]
 evidence = [
   "the research record with its sources and its recommendation marked as a proposal",

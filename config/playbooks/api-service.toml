@@ -6,6 +6,7 @@
 format = 1
 work_type = "api-service"
 title = "Contract first for a service other apps call: the foundation, then the contract and its tests, then the back end, then the joins"
+reviewed = 2026-12-09
 heavy_steps = []
 evidence = [
   "the contract test output, with the test glob the map names for each contract file",

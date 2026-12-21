@@ -224,6 +224,13 @@ kind = "none"
 reason = "a fixture of the kit's own tests; a suite that passes inside a job leaves no line of its own"
 
 [[signal]]
+id = "stale-playbooks"
+feature = "ADR-1006"
+since = "2026-12-21"
+kind = "none"
+reason = "a row of the weekly scorecard, kept in the audit issue's body and not in a log or comment line; the row's own weekly value is its record of use"
+
+[[signal]]
 id = "conductor-acceptance-commands"
 feature = "ADR-1044"
 since = "2026-12-21"

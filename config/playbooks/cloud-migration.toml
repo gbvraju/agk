@@ -5,6 +5,7 @@
 format = 1
 work_type = "cloud-migration"
 title = "Inventory, then wave plan, then cut-over, with a rollback rehearsal, committed plan diffs and the owner's apply"
+reviewed = 2026-12-09
 heavy_steps = []
 evidence = [
   "the inventory, wave plan and cut-over briefs with their Depends-on lines",

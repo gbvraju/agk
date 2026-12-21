@@ -5,6 +5,7 @@
 format = 1
 work_type = "voice-agent"
 title = "The voice-agent gates on the usual flow: a latency budget, an ASR/TTS evaluation set and barge-in and fallback scenarios"
+reviewed = 2026-12-08
 heavy_steps = []
 evidence = [
   "the declared latency budget",

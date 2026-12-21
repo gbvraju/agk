@@ -5,6 +5,7 @@
 format = 1
 work_type = "web-app"
 title = "Contract first, then mocks, then front end and back end in parallel, then joins by demo value"
+reviewed = 2026-11-29
 heavy_steps = ["e2e smoke run"]
 evidence = [
   "the contract test output",

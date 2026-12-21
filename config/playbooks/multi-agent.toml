@@ -5,6 +5,7 @@
 format = 1
 work_type = "multi-agent"
 title = "The multi-agent gates on the usual flow: role and handoff contracts, trace-based evaluation and declared cost and latency budgets"
+reviewed = 2026-12-09
 heavy_steps = []
 evidence = [
   "the contract file for each role and handoff, with the test glob the map names for it",

@@ -1,0 +1,13 @@
+# The testing map entries of brief #2429 (ADR-1006): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/playbook_format.py"
+tests = ["tests/kit/test_playbook_reviewed.py"]
+[[map]]
+code = "scripts/agk/front_door.py"
+tests = ["tests/kit/test_playbook_reviewed.py"]
+[[map]]
+code = "scripts/agk/scorecard.py"
+tests = ["tests/kit/test_playbook_reviewed.py"]
+[[map]]
+code = "scripts/agk/config.py"
+tests = ["tests/kit/test_playbook_reviewed.py"]
