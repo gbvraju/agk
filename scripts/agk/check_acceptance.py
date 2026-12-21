@@ -422,12 +422,12 @@ def carried_lines(path: Path | None) -> set[str]:
     if path is None:
         return set()
     unread = CheckError("the issue list cannot be read (option: --issues)")
-    text = read(path)
+    text = read(path) or ""
     try:
         items = comments_of(path)
     except CheckError:
         raise unread from None
-    empty_list = bool(text) and not text.strip("[], \r\n") and "[" in text
+    empty_list = "[" in text and not text.strip("[], \r\n")
     if any("body" not in item for item in items) or not (items or empty_list):
         raise unread
     bodies = [item["body"] for item in items if item.get("state") != "closed"]
