@@ -211,7 +211,7 @@ def test_the_playbook_names_no_vendor_product_or_tool() -> None:
         "secret",
     ):
         assert not re.search(rf"\b{re.escape(word)}s?\b", lowered), word
-    assert "reviewed" not in data(), "no amendment 129 key (SPEC-0048 rule 25)"
+    assert "reviewed" in data(), "the review date of amendment 129 (SPEC-0048 rule 25)"
 
 
 def test_the_playbook_is_shipped_verbatim() -> None:

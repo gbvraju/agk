@@ -5,6 +5,7 @@
 format = 1
 work_type = "rag-app"
 title = "Corpus with its privacy review, then the evaluation set, then retrieval, answers and joins, each run against the set"
+reviewed = 2026-12-09
 heavy_steps = ["evaluation run"]
 evidence = [
   "the evaluation set's version line",

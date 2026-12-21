@@ -351,6 +351,7 @@ def test_ac2_no_table_gives_the_kit_defaults(tmp_path):
     assert lines["old_failure_issues"] == 0 and lines["verify_oldest_days"] == 90
     assert lines["residuals_past_due"] == 0 and lines["pins_oldest_gap_days"] == 180
     assert lines["kit_releases_behind"] == 3 and lines["stale_guides"] == 0
+    assert lines["stale_playbooks"] == 0  # amendment 313 (brief #2429)
     for none in ("rule_words", "rule_lines", "verify_marks", "pins_behind"):
         assert lines[none] is None
 
@@ -406,7 +407,7 @@ def test_ac2_the_script_refuses_a_bad_table_without_the_value(repo, tmp_path):
 
 FRESH = (
     "verify_marks verify_oldest_days residuals_past_due pins_behind pins_oldest_gap_days "
-    "kit_releases_behind stale_guides"
+    "kit_releases_behind stale_guides stale_playbooks"
 ).split()
 SHA = "0123456789abcdef0123456789abcdef01234567"
 WORKFLOW = f"""jobs:
@@ -502,6 +503,7 @@ def test_ac5_saved_releases_give_each_freshness_metric(repo, tmp_path):
         "pins_oldest_gap_days": "180",  # 2026-01-01 to 2026-06-30, the prerelease skipped
         "kit_releases_behind": "2",  # v0.6.0 and v0.7.0; the draft skipped
         "stale_guides": "1",  # old.md is older than tool.py; new.md is newer
+        "stale_playbooks": "0",  # the project has no playbook (amendment 313)
     }
     assert got["verify_oldest_days"][1] == "90" and got["pins_behind"][1] == "-"
     assert "pins unknown: 2" in proc.stdout  # gamma's 404 and the Python package (verify)
@@ -863,10 +865,12 @@ def test_ac7_the_writer_calls_only_the_project_repository(repo, tmp_path_factory
     assert endpoints and all(e.startswith("repos/owner/name/") for e in endpoints), endpoints
 
 
-def test_ac6_shallow_files_sits_after_stale_guides_with_a_whole_number_line(repo, tmp_path):
-    """REQ-080 AC6 (brief #2401, `Q-H5-1`): the row after `stale_guides` and before
-    `goals_not_met`, line 0 by default; a line that is not a whole number is refused by name."""
-    assert scorecard.METRICS[-3:] == ["stale_guides", "shallow_files", "goals_not_met"]
+def test_ac6_shallow_files_sits_after_the_freshness_rows_with_a_whole_number_line(repo, tmp_path):
+    """REQ-080 AC6 (brief #2401, `Q-H5-1`): the row after the freshness rows and before
+    `goals_not_met`, line 0 by default; a line that is not a whole number is refused by name.
+    REQ-054 (amendment 313, brief #2429): `stale_playbooks` comes right after `stale_guides`."""
+    last = ["stale_guides", "stale_playbooks", "shallow_files", "goals_not_met"]
+    assert scorecard.METRICS[-4:] == last
     assert config.SCORECARD_LINES["shallow_files"] == 0
     project(repo, 'default_branch = "main"\n[scorecard]\nshallow_files = 1.5\n')
     with pytest.raises(config.ScorecardSettingError, match=r"setting: scorecard\.shallow_files"):

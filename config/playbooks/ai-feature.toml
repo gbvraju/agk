@@ -8,6 +8,7 @@
 format = 1
 work_type = "ai-feature"
 title = "The gen AI gates for a feature on the device, in the cloud or both: where the model runs and why, pinned versions, a measured bar, budgets and fallbacks"
+reviewed = 2026-12-08
 heavy_steps = []
 evidence = [
   "the AI feature record, one section per feature, with its placement, pins, bar, budgets and fallbacks",
