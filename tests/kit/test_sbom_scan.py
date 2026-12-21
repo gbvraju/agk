@@ -165,10 +165,13 @@ class Rest:
         return 0, "{}", ""
 
 
-def scanned(monkeypatch, result: dict | None) -> None:
-    """The heavy-lock run of `sbom.py scan` replaced by its outcome: RESULT saved, or not run."""
+def scanned(monkeypatch, result: dict | None) -> list[str]:
+    """The heavy-lock run of `sbom.py scan` replaced by its outcome: RESULT saved, or not run.
+    The list returned gains one entry per run started."""
+    runs: list[str] = []
 
     def run(root, name, folder: Path) -> tuple[int, str]:
+        runs.append(name)
         if result is None:
             return 1, sbom.SCAN_FAILED.removeprefix("not run: ")
         assert sbom.main(["make", "--out", str(folder / "bom.json")]) == 0
@@ -176,6 +179,7 @@ def scanned(monkeypatch, result: dict | None) -> None:
         return 0, "scanned"
 
     monkeypatch.setattr(conductor, "run_scan", run)
+    return runs
 
 
 def setting(repo, text: str) -> None:
@@ -242,6 +246,59 @@ def test_an_unreadable_result_is_never_said_clean(repo, monkeypatch, capsys, iss
     else:
         assert said == "scan: the result cannot be read; nothing posted"
         assert rest.writes == []
+
+
+def test_a_finding_whose_issue_read_failed_is_posted_an_hour_later(
+    repo, monkeypatch, capsys
+) -> None:
+    """REQ-061 AC5: an issue that cannot be read keeps the scan due; the finding is not lost."""
+    setting(repo, 'execution = "local"\n')
+    rest = Rest(monkeypatch, [])
+    monkeypatch.setattr(conductor.session, "gh", lambda endpoint, *a, **k: None)  # a failed read
+    runs = scanned(monkeypatch, RESULT)
+    state: dict = {}
+    conductor.pass_scan(repo.root, "o/r", "cb", state, NOW)
+    assert "scan: the issue cannot be read; nothing posted" in capsys.readouterr().out
+    assert rest.writes == [] and "scan" not in state
+    conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(minutes=59))
+    assert len(runs) == 1
+    rest = Rest(monkeypatch, [])  # GitHub answers again
+    later = NOW + timedelta(minutes=61)
+    conductor.pass_scan(repo.root, "o/r", "cb", state, later)
+    assert len(runs) == 2 and len(rest.bodies) == 1 and "GHSA-aaaa-bbbb-cccc" in rest.bodies[0]
+    assert state["scan"]["at"] == conductor.stamp_of(later)
+
+
+def test_a_finding_whose_issue_write_failed_is_posted_an_hour_later(
+    repo, monkeypatch, capsys
+) -> None:
+    """REQ-061 AC5: an issue that cannot be written keeps the scan due; the finding is not lost."""
+    setting(repo, 'execution = "local"\n')
+    Rest(monkeypatch, [])
+    monkeypatch.setattr(conductor.merge_cleared, "write_once", lambda *a, **k: (1, "", "HTTP 502"))
+    runs = scanned(monkeypatch, RESULT)
+    state: dict = {}
+    conductor.pass_scan(repo.root, "o/r", "cb", state, NOW)
+    assert "scan: the issue cannot be written" in capsys.readouterr().out
+    assert "scan" not in state
+    conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(minutes=59))
+    assert len(runs) == 1
+    rest = Rest(monkeypatch, [])  # GitHub answers again
+    later = NOW + timedelta(minutes=61)
+    conductor.pass_scan(repo.root, "o/r", "cb", state, later)
+    assert len(runs) == 2 and len(rest.bodies) == 1 and "GHSA-aaaa-bbbb-cccc" in rest.bodies[0]
+    assert state["scan"]["at"] == conductor.stamp_of(later)
+
+
+def test_an_unreadable_result_waits_an_hour(repo, monkeypatch) -> None:
+    """REQ-061 AC7: a result that stays unreadable starts the scanner once an hour, not each pass."""
+    setting(repo, 'execution = "local"\n')
+    Rest(monkeypatch, [])
+    runs = scanned(monkeypatch, {"results": "not a list"})
+    state: dict = {}
+    for minutes, started in ((0, 1), (59, 1), (61, 2), (119, 2)):
+        conductor.pass_scan(repo.root, "o/r", "cb", state, NOW + timedelta(minutes=minutes))
+        assert len(runs) == started and "scan" not in state
 
 
 def test_personal_mode_keeps_the_body_in_the_sidecar(repo, monkeypatch) -> None:
