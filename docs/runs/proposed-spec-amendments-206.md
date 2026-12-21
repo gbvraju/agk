@@ -51,3 +51,10 @@ reads a dependency's licence (gap G18, brief #1596).
   version)`; `requirements.lock` carries none, so the record's `Parts:` gives it, else `unknown` and red.
 - Q-1596-4: new `[[gates]]` rows in `default.toml`? Reading: no; the runner runs the steps as it runs `layers`, because a
   new row changes SPEC-0072 rule 2's and SPEC-0048 rule 21's fixed gate lists, which this amendment does not reach.
+
+## Applied
+
+Applied: 2026-12-17, items 1 to 5 word for word to `docs/specs/0054-every-dependency-is-scanned-and-listed-in-a-standard-bill-of-materials.md` by brief #2449
+(Covered-by: ADR-0676), on "Maintainer answer: amendment 206 approved" by the owner on #1642 (comment 7059690197,
+2026-11-21). Item 2 is applied in place in rule 3's field list: `licenses` after `hashes`, `node` in `library`'s classes
+and `pkg:npm/<name>@<version>` beside the other package URLs.
