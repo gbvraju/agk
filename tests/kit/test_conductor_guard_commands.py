@@ -620,3 +620,83 @@ def test_req037_every_command_the_role_file_names_passes_its_guard(every_script)
     assert len(forms) >= 12, forms
     refused = [f for f in forms if reason(run_hook(filled(f), every_script).stdout) is not None]
     assert refused == [], f"the role file names commands its guard refuses: {refused}"
+
+
+# --- the acceptance lists (brief #2430, ADR-1044) ----------------------------------------------
+# REQ-058 AC4. The role file's acceptance rule runs `check_acceptance.py due` and `goals` on the
+# pass; both only read files. Each is allowed alone or with one `--issues` file of a scratch
+# directory, and no other form of the script is. Invented data only, no network.
+
+ACCEPTANCE = "scripts/agk/check_acceptance.py"
+
+
+@pytest.fixture
+def acceptance(lens):
+    """The project with the script, and a saved issue list in a scratch directory of the test's
+    own temp folder, the one `conductor_allows` gives the hook."""
+    (lens / ACCEPTANCE).write_text("print('x')\n", encoding="utf-8")
+    scratch = Path(scratch_of(lens))
+    (scratch / "issues.json").write_text("[]", encoding="utf-8")
+    return lens, scratch
+
+
+@pytest.mark.parametrize("python", ["python3", "python"])
+@pytest.mark.parametrize("command", ["due", "goals"])
+def test_req058_ac4_the_acceptance_lists_are_allowed(acceptance, python, command):
+    root, scratch = acceptance
+    for tail in ("", f" --issues {scratch}/issues.json", f' --issues "{scratch}/issues.json"'):
+        form = f"{python} {ACCEPTANCE} {command}{tail}"
+        assert conductor_allows(root, form, str(root), []), form
+        assert not conductor_allows(root, form, str(root), ["--shadow"]), form
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "",
+        " status",
+        " draft example-signup",
+        " --queue",
+        " due --root .",
+        " due goals",
+        " due --issues",
+        " due --issues {s}/issues.json --root .",
+        " due --issues={s}/issues.json",
+        " due --comments {s}/issues.json",
+        " goals --issues {s}/absent.json",
+        " goals --issues {s}",
+        " goals --issues {s}/link.json",
+        " goals --issues {s}/../issues.json",
+        " goals --issues issues.json",
+        " goals > {s}/out.txt",
+        " goals; rm -rf x",
+        " goals && date -u",
+    ],
+)
+def test_req058_ac4_every_other_form_of_the_acceptance_script_is_refused(acceptance, args):
+    root, scratch = acceptance
+    (root / "issues.json").write_text("[]", encoding="utf-8")
+    (scratch / "link.json").symlink_to(root / "issues.json")
+    form = f"python3 {ACCEPTANCE}{args.format(s=scratch)}"
+    assert not conductor_allows(root, form, str(root), []), form
+
+
+def test_req058_ac4_another_acceptance_script_or_flag_is_refused(acceptance, tmp_path):
+    root, _ = acceptance
+    assert reason(run_hook(f"python3 -I {ACCEPTANCE} due", root).stdout) == RULE
+    assert reason(run_hook(f"python3 /elsewhere/{ACCEPTANCE} due", root).stdout) == RULE
+    foreign = tmp_path / "foreign.py"
+    foreign.write_text("print(1)\n", encoding="utf-8")
+    (root / ACCEPTANCE).unlink()
+    (root / ACCEPTANCE).symlink_to(foreign)
+    assert reason(run_hook(f"python3 {ACCEPTANCE} due", root).stdout) == RULE
+
+
+@pytest.mark.parametrize("command", ["due", "goals"])
+def test_req058_ac4_the_acceptance_lists_pass_in_the_plugin_form(tmp_path, command):
+    """`[kit] layout = "plugin"`: the plugin's own script, its folder written out (ADR-0631)."""
+    root = make_project(tmp_path, CLEAN)
+    form = f'python3 "{ROOT}/{ACCEPTANCE}" {command}'
+    assert conductor_allows(root, form, str(root), []), form
+    assert not conductor_allows(root, form, str(root), ["--shadow"]), form
+    assert not conductor_allows(root, f"{form} --root .", str(root), []), form

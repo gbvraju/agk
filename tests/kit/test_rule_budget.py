@@ -271,3 +271,5 @@ def test_req054_ac8_the_conductor_reads_scorecard_issues_within_its_budget():
     assert counts(text) <= (4604, 37)
     read = next(x for x in text.splitlines() if "`agk-scorecard`" in x)
     assert "`found-bug`" in read and "`Scorecard: #<n>`" in read
+    # REQ-058 AC4 (brief #2430 answer 3): the acceptance rule stands beside it, within the budget.
+    assert "Acceptance (SPEC-0051 rule 8):" in read
