@@ -263,3 +263,56 @@ def test_status_week_prints_the_week_and_unknown_for_what_it_cannot_read(
     assert autopilot.week(tmp_path, NOW) == 0
     out = capsys.readouterr().out
     assert "event to start: unknown" in out and "tokens per merged pull request: unknown" in out
+
+
+# --- brief #2526 (ADR-1031): status names a waiting review ------------------------------------
+
+
+def review_status(tmp_path, monkeypatch, capsys, toml: str = "", records=None) -> str:
+    import autopilot
+    import conductor
+    from test_conductor_watchdog import due_records
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    (root / "agk.toml").write_text(toml, encoding="utf-8")
+    monkeypatch.setattr(autopilot, "claude_processes", lambda: [])
+    found = records or due_records()
+    monkeypatch.setattr(conductor, "review_records", lambda root, repo=None: found)
+    reads(monkeypatch, plan=QUIET_PLAN)
+    assert autopilot.main(["status", "--root", str(root)]) == 0
+    return capsys.readouterr().out
+
+
+def test_2526_status_names_the_waiting_review_and_says_no_quiet_brief_line(
+    tmp_path, monkeypatch, capsys
+):
+    """REQ-071: brief #2526 answers 4 and 8: the `review:` line after `queue:`, no quiet line."""
+    out = review_status(tmp_path, monkeypatch, capsys).splitlines()
+    queue = out.index("queue: Start 0: no brief is ready.")
+    assert out[queue + 1] == "review: #2512 waits for a verdict (2 waiting)"
+    assert "quiet: no brief is ready" not in out
+
+
+def test_2526_status_with_nothing_due_is_as_before(tmp_path, monkeypatch, capsys):
+    """REQ-071: brief #2526 answer 8: nothing due, no `review:` line, the quiet line as today."""
+    out = review_status(tmp_path, monkeypatch, capsys, records=([{"number": 1}], {1: []}))
+    assert "review:" not in out and "quiet: no brief is ready" in out
+
+
+def test_2526_status_while_paused_says_paused_and_no_review(tmp_path, monkeypatch, capsys):
+    """REQ-071: brief #2526 answer 5 (`paused = true`): the paused line, no review line before it."""
+    out = review_status(tmp_path, monkeypatch, capsys, toml="paused = true\n")
+    assert "quiet: paused (setting: paused)" in out and "review:" not in out
+
+
+def test_2526_pick_is_unchanged_on_its_saved_records():
+    """REQ-071: brief #2526 answer 1: `pick` calls `review_due` and still takes the lowest number."""
+    import autopilot
+    from test_conductor_watchdog import due_records
+
+    pulls, comments = due_records()
+    jobs, held = autopilot.pick(pulls, [], comments, NOW, {}, ["boss"])
+    assert jobs[0] == {"kind": "review", "item": 2507, "session": "conductor"} and held == []
+    jobs, _ = autopilot.pick(pulls, [], {2518: comments[2518]}, NOW, {}, ["boss"])
+    assert all(j["kind"] != "review" for j in jobs)
