@@ -178,8 +178,8 @@ def test_req058_ac4_the_conductor_files_the_briefs_and_never_marks_a_goal_met():
     rule = next(ln for ln in text.splitlines() if "Acceptance (SPEC-0051 rule 8):" in ln)
     for part in (
         "with one GET (`per_page=100`)",
-        "`check_acceptance.py due --issues FILE`",
-        "`goals --issues FILE`",
+        '`check_acceptance.py due --issues "FILE"`',
+        '`goals --issues "FILE"`',
         "whose plan's milestones hold no open brief",
         "file one brief holding that line that runs the `accept` skill",
         "holding that line and the goal's quote as data",
