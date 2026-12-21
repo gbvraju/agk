@@ -4298,15 +4298,16 @@ def run_scan(root, name: str, folder: Path) -> tuple[int, str]:
 
 def keep_scan_issue(
     repo: str, body: str, folder: Path, clean: bool = False, unreadable: bool = False
-) -> str:
+) -> tuple[bool, str]:
     """Rule 8 by REST: edit the lowest open issue of the label and title in place, else open one
     for findings; with no finding (CLEAN) or an UNREADABLE result none is opened, each said as
     what it is, and the pass never closes one. The body goes in a file of FOLDER: a command line
-    has a length limit (32767 characters on Windows)."""
+    has a length limit (32767 characters on Windows). Returns whether GitHub could be read and
+    written, and the pass's line."""
     start = "scan: the result cannot be read; " if unreadable else "scan: "
     found = session.gh(f"repos/{repo}/issues?labels={SCAN_LABEL}&state=open&per_page=100")
     if not isinstance(found, list):
-        return f"{start}the issue cannot be read; nothing posted"
+        return False, f"{start}the issue cannot be read; nothing posted"
     numbers = sorted(
         i["number"] for i in found
         if isinstance(i, dict) and i.get("title") == SCAN_TITLE and "pull_request" not in i
@@ -4315,22 +4316,22 @@ def keep_scan_issue(
     if numbers:
         args = ["--method", "PATCH", f"repos/{repo}/issues/{numbers[0]}"]
     elif unreadable:
-        return f"{start}nothing posted"
+        return True, f"{start}nothing posted"
     elif clean:
-        return f"{start}no known weakness; no issue opened"
+        return True, f"{start}no known weakness; no issue opened"
     else:
         args = ["--method", "POST", f"repos/{repo}/issues", "-f", f"title={SCAN_TITLE}",
                 "-f", f"labels[]={SCAN_LABEL}"]  # fmt: skip
     kept = folder / "issue.md"
     kept.write_bytes(body.encode("utf-8"))
     if merge_cleared.write_once([*args, "-F", f"body=@{kept}"])[0]:
-        return f"{start}the issue cannot be written"
-    return f"{start}issue {'#' + str(numbers[0]) + ' edited' if numbers else 'opened'}"
+        return False, f"{start}the issue cannot be written"
+    return True, f"{start}issue {'#' + str(numbers[0]) + ' edited' if numbers else 'opened'}"
 
 
 def scan_waits(state: dict, now: datetime) -> bool:
-    """Whether the last run of the scanner failed less than SCAN_RETRY ago (a time ahead of NOW,
-    a clock set back, holds nothing)."""
+    """Whether the last scan failed (no result, an unreadable one, or an issue not read or written)
+    less than SCAN_RETRY ago (a time ahead of NOW, a clock set back, holds nothing)."""
     failed = when(str(state.get("scan_failed") or ""))
     return failed is not None and timedelta(0) <= now - failed < SCAN_RETRY
 
@@ -4338,8 +4339,9 @@ def scan_waits(state: dict, now: datetime) -> bool:
 def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bool = True) -> None:
     """Brief #2449: one scan when due (seven days, or a lock change), only where no workflow runs
     it; the result goes to rule 8's issue, or the sidecar in personal mode. A scan not run posts
-    nothing and stays due; after a failed run it starts again only SCAN_RETRY later. Without the
-    lease (no plan issue) only personal mode scans."""
+    nothing and stays due; after a failed run, an unreadable result or an issue that cannot be read
+    or written it stays due and starts again only SCAN_RETRY later. Without the lease (no plan
+    issue) only personal mode scans."""
     import sbom  # imported here: the pass reads it only when a scan may be due
 
     place = scan_place(root)
@@ -4365,7 +4367,6 @@ def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bo
                 state["scan_failed"] = stamp_of(now)
             print(f"scan: not run: {said}")
             return
-        state.pop("scan_failed", None)
         code, body = sbom.findings(str(folder / "result.json"), str(folder / "bom.json"))
         clean = code == 0 and body.split("\n", 1)[0] == SCAN_CLEAN
         if clean:
@@ -4380,11 +4381,14 @@ def pass_scan(root, repo: str, name: str, state: dict, now: datetime, leased: bo
         body = sbom.cut_body(body)
         if place == "personal":
             (Path(root) / SIDECAR_SCAN).write_text(body + "\n", encoding="utf-8")
-            line = f"scan: kept in the sidecar's {SIDECAR_SCAN}"
+            kept, line = True, f"scan: kept in the sidecar's {SIDECAR_SCAN}"
         else:
-            line = keep_scan_issue(repo, body, folder, clean=clean, unreadable=code != 0)
-    if code == 0:  # an unreadable result is said, never clean, and the scan stays due
+            kept, line = keep_scan_issue(repo, body, folder, clean=clean, unreadable=code != 0)
+    if code == 0 and kept:
         state["scan"] = {"at": stamp_of(now), "locks": digest}
+        state.pop("scan_failed", None)
+    else:  # an unreadable result, or a finding not posted: due again in an hour
+        state["scan_failed"] = stamp_of(now)
     print(line)
 
 
