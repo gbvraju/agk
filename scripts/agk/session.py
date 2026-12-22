@@ -5914,9 +5914,12 @@ def summary(root, number: int, file: Path) -> int:
 TYPED_USAGE = re.compile(r"[;,]?\s*\bUsage: .*$")  # a typed figure at the end of the first line
 
 
-def report_since(repo: str, pr: dict, comments: list | None, login: str) -> str | None:
+def report_since(repo: str, pr: dict, comments: list | None, login: str) -> tuple[str | None, bool]:
     """The time of the author's newest `Report:`, else of the author's newest `taken:` on the
-    brief (SPEC-0049 rule 4); None when neither is found or the comments cannot be read."""
+    brief (SPEC-0049 rule 4), and whether a needed read failed: (None, True) when the pull
+    request's comments or, for a first `Report:`, the brief's cannot be read."""
+    if comments is None:
+        return None, True
     me = login.lstrip("@").lower()
 
     def newest(items: object, prefix: str) -> str | None:
@@ -5931,8 +5934,11 @@ def report_since(repo: str, pr: dict, comments: list | None, login: str) -> str 
     found = newest(comments, "Report:")
     brief = brief_number(pr)
     if found is None and brief is not None:
-        found = newest(pages(f"repos/{repo}/issues/{brief}/comments"), "taken:")
-    return found
+        taken = pages(f"repos/{repo}/issues/{brief}/comments")
+        if taken is None:
+            return None, True
+        found = newest(taken, "taken:")
+    return found, False
 
 
 def report(root, number: int, file: Path) -> int:
@@ -5952,12 +5958,12 @@ def report(root, number: int, file: Path) -> int:
         raise CheckError("the pull request cannot be read")
     comments = pages(f"repos/{repo}/issues/{number}/comments")
     login = str((pr.get("user") or {}).get("login") or "")
-    since = report_since(repo, pr, comments, login) if comments is not None else None
+    since, unread = report_since(repo, pr, comments, login)
     when = usage.stamp(since) if since else None
     env = dict(os.environ)
     used = usage.session_line(env, [], when, helpers=True)
     reads = usage.session_line(env, [], when, helpers=True, reads=True)
-    if comments is None:
+    if unread:
         used += " (since: unread)"
     lines = text.splitlines()
     first = TYPED_USAGE.sub("", lines[0]).rstrip()

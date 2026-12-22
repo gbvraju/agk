@@ -153,6 +153,44 @@ def test_unread_comments_measure_the_whole_session_and_say_so(proj, tmp_path, ho
     )
 
 
+def test_an_unread_brief_on_a_first_report_says_so(proj, tmp_path, home):
+    """REQ-052 AC4: answer 6, a first `Report:` whose brief comments cannot be read (the pull
+    request's are read) measures the whole session and marks it, never as since the take."""
+    stub = world(tmp_path, [], brief="FAIL")
+    out = run(proj, stub, home, "--pr", "7", "--file", str(report_file(tmp_path, "Report: a b\n")))
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert posted(stub).splitlines()[0] == (
+        "Report: a b; Usage: 107 tokens (input 105, cache write 0, cache read 0, output 2)"
+        " (since: unread)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("reason", "restarts"),
+    [("blocked: Q-1 waits for the owner", True), ("to builder-d", False), ("done", False)],
+)
+def test_a_hand_over_posted_by_the_command_is_still_a_hand_over(
+    proj, tmp_path, home, reason, restarts
+):
+    """REQ-052 AC4: answer 6, a `Report: <head> handing over: <reason>` line with its usage
+    suffix is read as a hand-over by `route.py` and `session.py`, with the same restart rule."""
+    import route  # noqa: PLC0415 - route imports session; only this test needs it
+    import session  # noqa: PLC0415
+
+    stub = world(tmp_path, [])
+    text = f"Report: abc1234 handing over: {reason}\nWho: AGK builder\n"
+    out = run(proj, stub, home, "--pr", "7", "--file", str(report_file(tmp_path, text)))
+    assert out.returncode == 0, out.stdout + out.stderr
+    first = posted(stub).splitlines()[0]
+    assert first.startswith(f"Report: abc1234 handing over: {reason}; Usage: 107 tokens (")
+    assert session.HANDED_OVER.match(first)
+    assert (found := route.handover_reason(first)) is not None
+    assert found.startswith(reason)
+    said = comment(9, "builder", first, "2026-11-10T13:00:00Z")
+    f = {"author": "builder", "authors": [], "comments": [said], "commit": {}}
+    assert (route.handed_over(f) is not None) is restarts
+
+
 def test_no_session_id_is_a_measured_not_shown_line(proj, tmp_path, home):
     """REQ-052 AC4: answer 4, a runtime with no session id posts the classed line, never 0."""
     stub = world(tmp_path, [])
@@ -197,6 +235,7 @@ def test_the_prompt_and_the_rule_name_the_command():
     rule17 = next(x for x in rules.splitlines() if x.startswith("17. "))
     assert "session.py report --pr <n> --file <file>" in prompt
     assert "`session.py report`" in rule17
+    assert "`Usage: not shown`, split or classed (from `usage.py`" in rule17  # ADR-0835 dec. 4
 
 
 def test_metrics_counts_typed_not_shown_lines():
