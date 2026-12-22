@@ -353,3 +353,103 @@ def test_ac1_intake_reads_its_status_lines_through_the_shared_function():
     """REQ-028 AC1: rule 10 (the final-commit mode of SPEC-0020 reuses it)."""
     source = (ROOT / "scripts" / "agk" / "intake.py").read_text(encoding="utf-8")
     assert "final_commit_problems" in source and "def hunk_lines" not in source
+
+
+# --- the reviewer's checklist is not a fix item (brief 2580) -------------------------------------
+
+# Two fix lists in the shape of the ones that held a pull request red (invented text): numbered
+# `Checklist:` answers before the tagged items.
+CHECKLIST_TWO = (
+    "Verdict: fix list 0066abc\n"
+    "Read: 2 files\n"
+    "Rules: session rule 7\n"
+    "Not proven: the failing step.\n"
+    "Lens:\n"
+    "- security: unchanged.\n"
+    "Gaps:\n"
+    "- kit: none.\n"
+    "Checklist:\n"
+    "2. false-declaration: the body says every check is ok. Fix item 2.\n"
+    "9. process-order: pushed before CI was read. Fix item 1.\n"
+    "The new commits are sound as read.\n"
+    "\n"
+    "1. Make the checks green on the head. (rule: config/session-rules.md 7)\n"
+    "2. Put the prepared body on the pull request. (rule: constitution/principles.md 10)\n"
+    "\n"
+    "Passed: 9 rules\n"
+    "Who: AGK conductor\n"
+)
+CHECKLIST_ONE = (
+    "Verdict: fix list 0066abc\n"
+    "Read: 1 file\n"
+    "Checklist:\n"
+    "9. process-order: the report came before CI\n"
+    "   on the head was read.\n"
+    "\n"
+    "1. Post the report after CI. (rule: config/session-rules.md 7)\n"
+    "Who: AGK conductor\n"
+)
+
+
+def tags_scenario(repo) -> None:
+    repo.commit({"README.md": "base\n"}, "base")
+    repo.branch()
+    files = {"config/reviewers.yaml": CONFIG, "agk.toml": 'rule_tags_from = "2026-01-01"\n'}
+    repo.commit(files, "reviewed")
+
+
+def test_req071_checklist_answers_are_not_fix_items():
+    """REQ-071: brief 2580 answers 1 and 2 (a numbered checklist answer, indented lines too)."""
+    from common import fix_items
+
+    assert [i[:2] for i in fix_items(CHECKLIST_TWO)] == ["1.", "2."]
+    assert all("(rule: " in i for i in fix_items(CHECKLIST_TWO))
+    only = "1. Post the report after CI. (rule: config/session-rules.md 7)"
+    assert fix_items(CHECKLIST_ONE) == [only]
+
+
+@pytest.mark.parametrize("body", [CHECKLIST_TWO, CHECKLIST_ONE])
+def test_req071_a_fix_list_with_checklist_answers_passes_the_tag_check(repo, tmp_path, body):
+    """REQ-071: brief 2580 answer 5 (both shapes pass from `rule_tags_from` on)."""
+    tags_scenario(repo)
+    out = check(repo, comments_file(tmp_path, body))
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "warning" not in out.stdout
+
+
+def test_req071_an_untagged_item_after_the_checklist_still_fails(repo, tmp_path):
+    """REQ-071: brief 2580 answers 2, 3 and 5 (a real item after the blank line reads as today)."""
+    tags_scenario(repo)
+    body = CHECKLIST_ONE.replace("Who: AGK conductor\n", "2. Rerun prepush.\nWho: AGK conductor\n")
+    out = check(repo, comments_file(tmp_path, body))
+    assert out.returncode == 1
+    assert "1 fix-list item names no rule" in out.stdout + out.stderr
+
+
+def test_req071_a_fix_list_with_no_checklist_reads_as_today():
+    """REQ-071: brief 2580 answers 2 and 5."""
+    from common import fix_items
+
+    body = "Verdict: fix list 0066abc\nRead: 1 file\n\n1. Fix it.\n   now. (rule: none)\n2. More.\n"
+    assert fix_items(body) == ["1. Fix it. now. (rule: none)", "2. More."]
+    assert fix_items("Verdict: cleared 0066abc\nChecklist:\n1. a\n\n2. b\n") == []
+
+
+def test_req071_a_verdict_in_the_full_order_yields_only_its_fix_items():
+    """REQ-071: brief 2580 answer 6 (every section of the verdict shape, in its order)."""
+    from common import fix_items
+
+    shape = (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
+    sections = ("Read:", "Rules:", "Not proven:", "Lens:", "Gaps:", "Checklist:")
+    order = [shape.index(f"`{s}`", shape.index("The shape of a verdict.")) for s in sections]
+    assert order == sorted(order)
+    checklist = "\n".join(f"{n}. answer {n}: n/a" for n in range(1, 11))
+    body = (
+        "Verdict: fix list 0066abc\nRead: 3 files\nRules: principle 1\nNot proven: none\nLens:\n"
+        "- security: none.\n- honesty: none.\n- portability: none.\n- size: none.\n"
+        "- duplication: none.\nGaps:\n- kit: none.\n"
+        f"Checklist:\n{checklist}\n\n"
+        "1. First. (rule: none)\n2. Second\n   continued. (rule: CLAUDE.md 3)\n\n"
+        "Passed: 4 rules\nWho: AGK conductor\n"
+    )
+    assert fix_items(body) == ["1. First. (rule: none)", "2. Second continued. (rule: CLAUDE.md 3)"]
