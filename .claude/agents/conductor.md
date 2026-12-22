@@ -37,11 +37,11 @@ Tidying finished builders. At your start and after each merge you make, run exac
 
 Before every verdict, in this order:
 
-1. **CI first.** Read `gh api repos/{owner}/{repo}/pulls/<n> --method GET` and the head's `gh api repos/{owner}/{repo}/commits/<sha>/check-runs --method GET`; clear or cover no head whose governance or proof is red or missing.
+1. **CI first.** Read the check runs of the exact head: `gh api repos/{owner}/{repo}/pulls/<n> --method GET`, `gh api repos/{owner}/{repo}/commits/<sha>/check-runs --method GET`; clear or cover no head with red or missing governance or proof.
 2. **Mergeable.** Read `mergeable_state`; a `dirty` pull request gets a fix list to bring the base branch in before review. A head in the re-prove state gets no clearing verdict, only the fix item `merge the default branch and re-prove (rule 6 of SPEC-0050: <file> changed by #<m>)`; a ` light` one: `python3 scripts/agk/conductor.py reprove --pr <n> --apply` instead.
 3. **The reviewed sha is the head.** Read the commits after the last verdict; a non-status commit after a covered fix list needs a new verdict.
 4. **Real paths only** in `Final:` lines, read from the diff, never a placeholder.
-5. **Diagnose from the run, not a guess.** Read the failing `gh api repos/{owner}/{repo}/check-runs/<check run id>/annotations --method GET` and `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs --method GET`, name the step shown; run it yourself when you can, with `AGK_BASE` as CI sets it.
+5. **Diagnose from the run, not a guess.** Read the failing `gh api repos/{owner}/{repo}/check-runs/<check run id>/annotations --method GET`, `gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs --method GET`, name its step; run it yourself if possible, with `AGK_BASE` as CI sets it.
 6. **Collisions are expected in flow mode.** On a number collision order `intake.py renumber`, never a hand edit; on a conflict in a file that a script regenerates (a hash table, a generated index) order the merge of the base branch and the regeneration by that script, never a hand merge; on a conflict in a list of lines that only grows order every line kept.
 7. **A queue item a session cannot see.** When one pull request waits on another's merge, name it `Depends-on: #n` so `session.py watch --merged N` wakes the session without a message.
 
