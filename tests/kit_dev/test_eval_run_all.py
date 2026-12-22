@@ -72,7 +72,7 @@ def stub(tmp_path: Path, monkeypatch) -> dict:
     shutil.copy(KIT_ROOT / "evals" / "rubric.toml", records / "evals" / "rubric.toml")
     shutil.copy(KIT_ROOT / "agk.toml", records / "agk.toml")
     monkeypatch.setattr(eval_run, "RECORDS", records)
-    monkeypatch.setattr(eval_run, "today", lambda: DAY, raising=False)  # the clock: DAY
+    monkeypatch.setattr(eval_run, "today", lambda: DAY)  # the clock: DAY
     monkeypatch.setattr(eval_run, "kit_of", lambda: {"version": "0.68.0", "sha": KIT_SHA})
     tools = tmp_path / "bin"  # an invented gitleaks for the preflight (brief #2346 answer 5)
     tools.mkdir()

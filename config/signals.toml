@@ -278,3 +278,10 @@ feature = "ADR-1054"
 since = "2026-12-22"
 kind = "none"
 reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
+
+[[signal]]
+id = "test-day-fixed-once"
+feature = "ADR-1048"
+since = "2026-12-22"
+kind = "none"
+reason = "a fixed day in the tests writes no line of its own; the sign is no governance run that crosses midnight UTC red for a day read twice"
