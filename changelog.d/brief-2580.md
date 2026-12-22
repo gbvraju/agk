@@ -1,0 +1,1 @@
+- A reviewer's numbered checklist answers in a fix list are no longer read as fix items, so they no longer fail the rule-tag check of the clearance step; an untagged real item still fails (brief #2580, ADR-1049)
