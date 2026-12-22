@@ -250,3 +250,10 @@ feature = "ADR-1045"
 since = "2026-12-21"
 kind = "none"
 reason = "two pytest settings of the kit's own tests; a run that leaves only failed tests' folders writes no line of its own"
+
+[[signal]]
+id = "checklist-answers-not-fix-items"
+feature = "ADR-1049"
+since = "2026-12-22"
+kind = "none"
+reason = "one reader skips the Checklist: section of a verdict; a fix list read without its checklist writes no line of its own"

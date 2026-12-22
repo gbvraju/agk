@@ -614,14 +614,19 @@ RULE_TAGS_FROM = "rule_tags_from"
 def fix_items(body: str) -> list[str]:
     """The numbered items of a `Verdict: fix list <sha>` comment (brief 647): each line that
     starts `<n>. ` at the left margin, joined with the indented lines right after it; an empty
-    list for any other comment."""
+    list for any other comment. The reviewer's `Checklist:` section, from its line to the first
+    blank line, holds numbered answers, never items (brief 2580, ADR-1049)."""
     lines = body.splitlines()
     if not lines or FIX_LIST.fullmatch(lines[0].strip()) is None:
         return []
     items: list[list[str]] = []
-    open_item = False
+    open_item = in_checklist = False
     for line in lines[1:]:
-        if FIX_ITEM.match(line):
+        if line.startswith("Checklist:"):
+            in_checklist, open_item = True, False
+        elif in_checklist:
+            in_checklist = bool(line.strip())  # the first blank line ends the checklist
+        elif FIX_ITEM.match(line):
             items.append([line.strip()])
             open_item = True
         elif open_item and line[:1].isspace() and line.strip():
