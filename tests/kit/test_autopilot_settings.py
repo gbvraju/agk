@@ -593,17 +593,30 @@ def test_req071_a_link_a_folder_bad_bytes_or_an_allow_not_a_list_is_never_writte
     assert (tmp_path / "target.json").read_text(encoding="utf-8") == "{}"
 
 
-def test_req071_the_plugin_rules_written_first_are_kept(tmp_path):
-    """REQ-071: brief #2525 answer 5 (`[kit] layout = "plugin"`: local_rules, then the merge)."""
+@pytest.mark.parametrize("temp", ["/tmp", "fresh"])
+def test_req071_the_plugin_rules_written_first_are_kept(tmp_path, monkeypatch, temp):
+    """REQ-071: brief #2525 answer 5 (`[kit] layout = "plugin"`: local_rules, then the merge).
+    The merge adds only the scratch rules the copied rules lack: with the temp folder at `/tmp`
+    the kit's own `Edit(//tmp/agk-*/**)` (brief #2569) is already there."""
+    import tempfile
+
     import common
 
+    if temp == "fresh":
+        (tmp_path / "temp").mkdir()
+        temp = str(tmp_path / "temp")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: temp)
     kit = Path(__file__).resolve().parents[2]
     path = local_file(tmp_path)
     path.write_bytes(common.local_rules(kit))
     before = json.loads(path.read_text(encoding="utf-8"))["permissions"]
-    assert common.merge_scratch_rules(tmp_path) == "local rules: added 2 (scratch folder)"
+    missing = [rule for rule in common.scratch_rules() if rule not in before["allow"]]
+    assert missing, "a scratch rule the kit's settings lack is added"
+    line = common.merge_scratch_rules(tmp_path)
+    assert line == f"local rules: added {len(missing)} (scratch folder)"
     after = json.loads(path.read_text(encoding="utf-8"))["permissions"]
-    assert after["allow"] == [*before["allow"], *common.scratch_rules()]
+    assert after["allow"] == [*before["allow"], *missing]
+    assert all(rule in after["allow"] for rule in common.scratch_rules())
     assert {k: v for k, v in after.items() if k != "allow"} == {
         k: v for k, v in before.items() if k != "allow"
     }
