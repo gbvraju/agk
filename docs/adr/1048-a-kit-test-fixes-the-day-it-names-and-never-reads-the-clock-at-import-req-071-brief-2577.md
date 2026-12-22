@@ -6,7 +6,7 @@
 - Related: brief #2577, brief #2346, ADR-0970, SPEC-0064 rule 5, plan #661
 - Requirements: REQ-071
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`, `config/` (its signal row)
+Protected classes: `scripts/agk/`, `tests/kit/`, `tests/kit_dev/`, `docs/`, `config/` (its signal row)
 
 ## Context
 
