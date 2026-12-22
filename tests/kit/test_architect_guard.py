@@ -489,3 +489,88 @@ def test_req078_an_installed_project_refuses_the_plugins_path(tmp_path, flags):
     clean project."""
     root = make_project(tmp_path, "", installed=True)
     assert not guard_allows(root, f'python3 "{KIT_ROOT}" governance', flags)
+
+
+# --- brief #2581 (ADR-1050): no `.` or `..` segment in a `gh api` address -------------------------
+
+DOT_RULE_MARK = "architect guard rule 9: a gh api address has a . or .. segment"
+CONDUCTOR_HOOK = HOOK.parent / "conductor_guard.py"
+DOT_ADDRESSES = [
+    "gh api repos/o/r/commits/x/../../check-runs/1/annotations",
+    "gh api repos/o/r/commits/x/%2e%2e/%2e%2e/check-runs/1/annotations",
+    "gh api repos/o/r/commits/x/%2E%2E/%2E%2E/check-runs/1/annotations",
+    "gh api repos/o/r/commits/x/.%2e/check-runs",
+    "gh api repos/o/r/pulls/7/./files",
+    "gh api repos/o/r/pulls/7/%2e/files",
+    "gh api repos/o/r/issues/7/comments/..",
+    "gh api /repos/o/r/commits/x/../../check-runs/1/annotations",
+    "gh api --method GET repos/o/r/issues/7/../../pulls/7",
+    "gh api 'repos/o/r/commits/x/../../check-runs?per_page=1'",
+]
+DOT_FREE = [
+    "gh api repos/o/r/commits/x/check-runs",
+    "gh api repos/o/r/pulls/7 --jq '.. | .sha? // empty'",
+    "gh api repos/o/r/pulls/7 -q ..",
+    "gh api 'repos/o/r/search?q=../x'",
+    "gh api repos/o/r/contents/a..b",
+    "gh api repos/o/r/branches/v1.2",
+    "gh api repos/o/r/contents/.github/x.yml",
+    "gh api /repos/o/r/pulls/7",
+]
+
+
+@pytest.mark.parametrize("command", DOT_ADDRESSES)
+def test_req071_a_dot_segment_in_the_address_is_refused_with_its_own_line(project, command):
+    """REQ-071: brief #2581 answers 1 and 5 (a `..` or `.` segment, plain or `%2e`, is refused)."""
+    proc = run_hook({"tool_name": "Bash", "tool_input": {"command": command}}, project)
+    verdict = denied(proc.stdout)
+    assert verdict and verdict["permissionDecision"] == "deny", command
+    assert verdict["permissionDecisionReason"] == DOT_RULE_MARK, command
+    assert command not in proc.stdout
+
+
+@pytest.mark.parametrize("command", DOT_FREE)
+def test_req071_dots_that_are_not_a_whole_segment_pass(project, command):
+    """REQ-071: brief #2581 answers 2 and 5 (a query, a `--jq` filter, a name with dots, a
+    leading `/`)."""
+    proc = run_hook({"tool_name": "Bash", "tool_input": {"command": command}}, project)
+    assert proc.returncode == 0 and proc.stdout == "", command
+
+
+def test_req071_a_dot_segment_post_is_refused_too(project):
+    """REQ-071: brief #2581 answer 1 (the comment POST reads the same address)."""
+    command = "gh api --method POST repos/o/r/issues/7/../../pulls/7/comments -f body=hi"
+    proc = run_hook({"tool_name": "Bash", "tool_input": {"command": command}}, project)
+    verdict = denied(proc.stdout)
+    assert verdict and verdict["permissionDecisionReason"] == DOT_RULE_MARK
+
+
+def test_req071_both_guards_refuse_the_same_dot_address(project):
+    """REQ-071: brief #2581 answer 6 (the class stays closed: the conductor's guard refuses it
+    through the shared judge, so a guard that stops using it fails here)."""
+    sys.path.insert(0, str(HOOK.parent))
+    import architect_guard
+    import conductor_guard
+
+    assert conductor_guard.gh_api_allowed is architect_guard.gh_api_allowed
+    command = DOT_ADDRESSES[0]
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(project)}
+    for hook in (HOOK, CONDUCTOR_HOOK):
+        proc = subprocess.run(  # nosec B603 - fixed argument list, no shell
+            [sys.executable, str(hook)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            env={"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project)},
+        )
+        verdict = denied(proc.stdout)
+        assert verdict and verdict["permissionDecision"] == "deny", hook.name
+    allowed = DOT_FREE[0]
+    proc = subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(CONDUCTOR_HOOK)],
+        input=json.dumps({**payload, "tool_input": {"command": allowed}}),
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project)},
+    )
+    assert proc.stdout == "", "the conductor still reads a plain address"
