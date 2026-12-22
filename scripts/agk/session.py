@@ -244,6 +244,7 @@ from common import (
 )
 from facts import ORIGIN
 from metrics import (
+    SIGNALS_FILE,
     author_of,
     counted_authors,
     latest_verdict_body,
@@ -2439,9 +2440,17 @@ def literal(glob: str) -> str:
     return re.split(r"[*?]", glob, maxsplit=1)[0]
 
 
+# Shared-mechanical without a `merge=union` mark (brief #2589, Q-2589-1 answer A, ADR-1054): every
+# brief with an ADR appends a `[[signal]]` row (ADR-1018), so the plan never holds a brief for the
+# file; a union merge would fuse two appended blocks, so the second pull request merges the
+# default branch and keeps both rows. The file's one name stays in `metrics` (ADR-1018).
+SHARED_MECHANICAL = ("changelog.d/**", SIGNALS_FILE)
+
+
 def shared_patterns(root) -> list[str]:
-    """Shared-mechanical paths (SPEC-0034 rule 7a): changelog.d/ and the `merge=union` files."""
-    found = ["changelog.d/**"]
+    """Shared-mechanical paths (SPEC-0034 rule 7a): `SHARED_MECHANICAL` and the `merge=union`
+    files."""
+    found = list(SHARED_MECHANICAL)
     try:
         text = (root / ".gitattributes").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):

@@ -792,3 +792,82 @@ def test_a_brief_without_the_label_gets_no_delete(fb_router):
     _, done = fb_router
     route.finish_brief(FB_REPO, 2306, dry=False)
     assert "DELETE" not in [m for m, _ in done]
+
+
+# --- brief #2589 (REQ-071): the signals list is shared-mechanical -------------------------------
+# Every brief with an ADR appends a `[[signal]]` row to `config/signals.toml` (ADR-1018), so the
+# plan reads the file as shared-mechanical (Q-2589-1 answer A, ADR-1054) and never holds a brief
+# for it. It carries no `merge=union` mark, which would fuse two appended blocks: the second pull
+# request merges the default branch and keeps both rows, and a duplicate `id` is refused.
+# Invented rows and trees; no network.
+
+SIG_ROOT = Path(__file__).resolve().parents[2]
+SIG_FILE = "config/signals.toml"
+APPEND_ONLY = [  # ADR-0084 (the logs) and ADR-1018 (the signal rows)
+    "docs/runs/decisions-log.md",
+    "docs/runs/residuals.md",
+    "docs/runs/architect-catches-*.md",
+    SIG_FILE,
+]
+SIG_BASE = 'from = "2026-11-27"\n\n' + (
+    '[[signal]]\nid = "base-row"\nfeature = "ADR-0001"\nsince = "2026-11-28"\n'
+    'kind = "none"\nreason = "invented"\n'
+)
+
+
+def sig_row(rid: str, feature: str) -> str:
+    return (
+        f'\n[[signal]]\nid = "{rid}"\nfeature = "{feature}"\nsince = "2026-11-29"\n'
+        f'kind = "none"\nreason = "invented {feature}"\n'
+    )
+
+
+def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub, tmp_path):
+    """REQ-071 (brief #2589 answer 5): neither brief is held for the other by the signals list,
+    in a project whose `.gitattributes` does not name the file."""
+    from test_session_flow import PULLS
+
+    assert not (proj.root / ".gitattributes").exists()
+    stub.serve(PULLS, [])
+    listing(stub, [])
+    free(stub)
+    wave = tmp_path / "wave"
+    wave.mkdir()
+    (wave / "a.md").write_text(brief(f"{SIG_FILE}, src/f0.py"), encoding="utf-8")
+    (wave / "b.md").write_text(brief(f"{SIG_FILE}, src/f1.py"), encoding="utf-8")
+    out = plan(proj, stub, "--what-if", str(wave))
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert out.stdout.splitlines()[0] == "What-if: 2 of 2 can start together."
+    assert "waits for" not in out.stdout
+
+
+def test_2589_both_rows_kept_after_a_merge_of_main_are_read():
+    """REQ-071 (brief #2589, Q-2589-1 answer A): the second pull request keeps both rows."""
+    import metrics
+
+    text = SIG_BASE + sig_row("row-a", "ADR-0002") + sig_row("row-b", "ADR-0003")
+    _, rows = metrics.signal_rows(text)
+    assert sorted(r["id"] for r in rows) == ["base-row", "row-a", "row-b"]
+
+
+def test_2589_a_duplicate_id_after_a_merge_of_main_is_refused():
+    """REQ-071 (brief #2589 answer 2): the registry check fails rather than a wrong row passing."""
+    import metrics
+
+    text = SIG_BASE + sig_row("same-row", "ADR-0002") + sig_row("same-row", "ADR-0003")
+    with pytest.raises(metrics.SignalRefused):
+        metrics.signal_rows(text)
+
+
+def test_2589_every_append_only_registry_is_shared_mechanical():
+    """REQ-071 (brief #2589 answer 6): an ADR-0084 or ADR-1018 registry the plan holds for fails."""
+    shared = [session.glob_regex(p) for p in session.shared_patterns(SIG_ROOT)]
+    assert [p for p in APPEND_ONLY if not any(r.fullmatch(p) for r in shared)] == []
+
+
+def test_2589_the_signals_list_is_shared_without_a_union_mark(tmp_path):
+    """REQ-071 (Q-2589-1 answer A): the file is shared with no `.gitattributes` at all, and the
+    kit's own attributes never mark it `merge=union`, which would fuse two appended blocks."""
+    assert SIG_FILE in session.shared_patterns(tmp_path)
+    lines = (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    assert [ln for ln in lines if ln.split()[:1] == [SIG_FILE]] == []

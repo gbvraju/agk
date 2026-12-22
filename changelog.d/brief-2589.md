@@ -1,0 +1,1 @@
+- Work items that each add a row to the signals list no longer wait for one another: the plan and the claim read `config/signals.toml` as shared-mechanical, with no union mark, and the second pull request keeps both rows (brief #2589, ADR-1054)

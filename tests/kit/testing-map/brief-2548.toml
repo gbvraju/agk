@@ -1,0 +1,16 @@
+# The testing map entries of brief #2548 (ADR-1036): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/launch.py"
+tests = ["tests/kit/test_start_adapter_reader.py"]
+
+[[map]]
+code = "scripts/agk/conductor.py"
+tests = ["tests/kit/test_start_adapter_reader.py"]
+
+[[map]]
+code = "scripts/agk/session.py"
+tests = ["tests/kit/test_start_adapter_reader.py"]
+
+[[map]]
+code = ".claude/hooks/conductor_guard.py"
+tests = ["tests/kit/test_start_adapter_reader.py"]

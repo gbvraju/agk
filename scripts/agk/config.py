@@ -1353,6 +1353,12 @@ def autopilot_settings(root: Path) -> dict:
         source = config_source(root)
     except (OSError, ValueError):
         raise _refuse_autopilot() from None
+    return autopilot_of(source)
+
+
+def autopilot_of(source: dict) -> dict:
+    """`autopilot_settings` of the settings SOURCE as read (a checkout's, or a commit's agk.toml:
+    brief #2548), by the same rule."""
     legacy = legacy_autopilot(source)
     found: dict = {"mode": None, "interval_minutes": AUTOPILOT_INTERVAL, "daily_budget": None}
     found |= {"show_jobs": False, "legacy": legacy, "adapter": None}
