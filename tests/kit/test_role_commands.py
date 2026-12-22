@@ -21,6 +21,7 @@ import re
 import shutil
 import sys
 import tempfile
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -214,8 +215,8 @@ def fill(text: str, scratch: dict[str, str]) -> str:
 
 def make_scratch(base: Path) -> dict[str, dict[str, str]]:
     """Per role, the {file}, {dir} and {adapter} of FILL; `base` is the system temp folder."""
-    flow = (KIT / "agk.toml").read_text(encoding="utf-8")
-    adapter = re.search(r'^launch_adapter = "([^"]+)"', flow, re.M)
+    found = tomllib.loads((KIT / "agk.toml").read_text(encoding="utf-8"))  # brief #2548:
+    adapter = (found.get("autopilot") or {}).get("adapter")  # the `[autopilot] adapter` it reads
     out = {}
     for name in roles():
         pattern = SCRATCH.get(name, "agk-conductor-roles-{pid}")
@@ -225,7 +226,7 @@ def make_scratch(base: Path) -> dict[str, dict[str, str]]:
         out[name] = {
             "file": str(folder / "plan.md"),
             "dir": str(folder),
-            "adapter": adapter.group(1) if adapter else "start",  # the form quotes it (#2288)
+            "adapter": adapter or "start",  # the form quotes it (#2288)
         }
     return out
 
@@ -906,6 +907,37 @@ def test_merge_and_start_forms_need_their_settings_in_both_places(
     word = "merge_cleared.py --pr <n> --sha" if merge == "false" else "--adapter"
     named = [k for k in both if word in k]
     assert named and all(both[k] and not one[k] for k in named), named
+
+
+def pilot(scratch, adapter: str | None = None) -> str:
+    """`auto_start` in `[flow]` and the adapter in `[autopilot]`, as `/agk:wsl` leaves them."""
+    own = scratch["conductor"]["adapter"] if adapter is None else adapter
+    return f'[flow]\nauto_start = true\n[autopilot]\nadapter = "{own}"\n'
+
+
+def test_the_adapter_forms_pass_with_the_autopilot_adapter_alone(tmp_path, monkeypatch, scratch):
+    """REQ-071: brief #2548 answer 2, the adapter forms pass with `[autopilot] adapter` and no
+    `[flow] launch_adapter` in the checkout and at `origin/main`."""
+    found = decisions(make_project(tmp_path, pilot(scratch)), monkeypatch, scratch)
+    named = [k for k in found if "--adapter" in k]
+    assert named and all(found[k] for k in named), named
+
+
+@pytest.mark.parametrize("where", ["here", "there"])
+def test_the_adapter_forms_never_read_the_flow_adapter_beside_the_table(
+    tmp_path, monkeypatch, scratch, where
+):
+    """REQ-071: brief #2548 answers 4 and 5, the old key beside `[autopilot]` is not read: the
+    forms are refused when the table's adapter differs from them, here or at `origin/main`."""
+    beside = flow(scratch) + '[autopilot]\nadapter = "another-start.sh"\n'
+    on = flow(scratch)
+    found = decisions(
+        make_project(tmp_path, beside if where == "here" else on, on if where == "here" else beside),
+        monkeypatch,
+        scratch,
+    )
+    named = [k for k in found if "--adapter" in k]
+    assert named and not any(found[k] for k in named), named
 
 
 @pytest.fixture(scope="module")

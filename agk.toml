@@ -197,6 +197,7 @@ whole_tests = [
   "tests/kit_dev/test_dependency_scan_workflow.py",  # whole: the dependency scan workflow (or its proposal) keeps SPEC-0054 rule 6's form
   "tests/kit/test_machine_pin.py",  # whole: every kit script's reads of the machine, pinned for the kit tests (ADR-1040)
   "tests/kit/test_pytest_retention.py",  # whole: every kit-test command of agk.toml reads the kit's pytest settings (ADR-1045)
+  "tests/kit/test_start_adapter_reader.py",  # whole: every kit script and hook reads the session adapter by one rule (ADR-1036)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path
