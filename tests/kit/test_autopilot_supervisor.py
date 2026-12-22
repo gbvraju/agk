@@ -351,7 +351,9 @@ def test_req071_the_steward_start_of_the_conductor_is_the_supervisors(tmp_path, 
     supervisor's: `ready --start` with `auto_start` on starts nothing itself)."""
     calls: list = []
     monkeypatch.setattr(steward_owner.launch, "role_main", lambda *a, **k: calls.append(a) or 0)
-    monkeypatch.setattr(steward_owner.launch, "launch_settings", lambda root: (True, "adapter"))
+    monkeypatch.setattr(  # brief #2548: the start adapter the supervisor reads
+        steward_owner.launch, "start_settings", lambda root: (True, "adapter", "autopilot.adapter")
+    )
     monkeypatch.setattr(steward_owner, "not_ready", lambda root, plan, trace: [])
     opts = type("Opts", (), {"plan": tmp_path / "p", "trace": tmp_path / "t",
                              "session": "conductor-1", "start": True})()  # fmt: skip

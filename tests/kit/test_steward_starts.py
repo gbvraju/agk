@@ -174,7 +174,9 @@ def plan_root(tmp_path, monkeypatch):
     (tmp_path / "trace.txt").write_text("| row |\nok plan: 4 of 4 in-scope source lines\n")
     calls: list = []
     monkeypatch.setattr(steward_owner.launch, "role_main", lambda a: calls.append(a) or 0)
-    monkeypatch.setattr(steward_owner.launch, "launch_settings", lambda root: (True, ADAPTER))
+    monkeypatch.setattr(  # brief #2548: the start adapter the supervisor reads
+        steward_owner.launch, "start_settings", lambda root: (True, ADAPTER, "autopilot.adapter")
+    )
     return tmp_path, calls
 
 
@@ -202,7 +204,9 @@ def test_req066_a_ready_plan_leaves_the_conductor_start_to_the_supervisor(
     monkeypatch.setattr(steward_owner, "repo_root", lambda: root)
     assert ready(root) == 0
     assert calls == [] and "the supervisor starts the conductor" in capsys.readouterr().out
-    monkeypatch.setattr(steward_owner.launch, "launch_settings", lambda root: (False, None))
+    monkeypatch.setattr(
+        steward_owner.launch, "start_settings", lambda root: (False, None, "flow.launch_adapter")
+    )
     assert ready(root) == 0
     assert calls == [["role", "--role", "conductor", "--session", "c1"]]
 

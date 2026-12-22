@@ -85,10 +85,9 @@ max_builders = 12
 # starts builders by name from the plan, and no slot task runs, so an `Assign:` line to a slot would hold its brief forever.
 builder_start = "start"
 # Auto-start by the owner's direction of 2026-11-11 (brief #1030, ADR-0439): sessions start through the WSL adapter,
-# `bash scripts/start-session-local.sh`, as `[autopilot] adapter` and as `launch_adapter` here (ADR-1034). The Windows standby
-# adapter, `[autopilot] adapter_windows`, is this repository's own script and needs PowerShell 7 (winget install Microsoft.PowerShell).
+# `bash scripts/start-session-local.sh`, as `[autopilot] adapter` (ADR-1034), which the conductor's start reads too (ADR-1036).
+# The Windows standby adapter, `[autopilot] adapter_windows`, is this repository's own script and needs PowerShell 7 (winget install Microsoft.PowerShell).
 auto_start = true
-launch_adapter = "bash scripts/start-session-local.sh"
 # A slot counts alive in `Builder pool down` when its lease marker was taken, renewed or released within these minutes (brief #960,
 # ADR-0412): one hourly run plus margin.
 slot_seen_minutes = 90
@@ -197,6 +196,7 @@ whole_tests = [
   "tests/kit_dev/test_dependency_scan_workflow.py",  # whole: the dependency scan workflow (or its proposal) keeps SPEC-0054 rule 6's form
   "tests/kit/test_machine_pin.py",  # whole: every kit script's reads of the machine, pinned for the kit tests (ADR-1040)
   "tests/kit/test_pytest_retention.py",  # whole: every kit-test command of agk.toml reads the kit's pytest settings (ADR-1045)
+  "tests/kit/test_start_adapter_reader.py",  # whole: every kit script and hook reads the session adapter by one rule (ADR-1036)
 ]
 # A change of an installed file (kit/manifest.json, kit/templates/, config/forms/) selects every test file that imports
 # one of these helpers of tests/kit_dev/conftest.py or takes one as a fixture, since such a test never names the path

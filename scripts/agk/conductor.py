@@ -1457,11 +1457,11 @@ def steward_lines(root, kept: dict, answerers: set[str], now) -> list[str]:
 
 
 def configured_start_adapter(root) -> str | None:
-    """`launch_adapter` when `auto_start` is on with it in the checkout and on the default branch
-    alike, else None."""
+    """The start adapter (`launch.start_adapter`, brief #2548) when `auto_start` is on with it in
+    the checkout and on the default branch alike, else None."""
     try:
-        here = launch.launch_settings(Path(root))
-        there = launch.launch_settings(Path(root), f"origin/{launch.default_branch(Path(root))}")
+        here = launch.start_settings(Path(root))
+        there = launch.start_settings(Path(root), f"origin/{launch.default_branch(Path(root))}")
     except (CheckError, OSError):
         return None
     return here[1] if here == there and here[0] is True and here[1] else None
@@ -3593,8 +3593,12 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         print("watchdog: agk paused; nothing started")
         return 0
     branch = launch.default_branch(root)
-    here = launch.launch_settings(root)
-    main_ = launch.launch_settings(root, f"origin/{branch}")
+    try:  # brief #2548: the adapter the supervisor reads, refused naming its setting
+        here = launch.start_settings(root)
+        main_ = launch.start_settings(root, f"origin/{branch}")
+    except CheckError as exc:
+        print(f"watchdog: nothing started: {exc}")
+        return 1
     if not (here[0] and here[1]) or here != main_:
         print(f"watchdog: nothing started: no adapter to start a conductor {WATCHDOG_SETTINGS}")
         return 1
@@ -5552,7 +5556,7 @@ def start_reviewer(root, repo: str, slot: str, number: int, head: str) -> int:
         AGK_PR=str(number),
         AGK_SHA=head,
     )
-    adapter = launch.launch_settings(root)[1] or ""
+    adapter = launch.start_adapter(root) or ""  # brief #2548: the adapter the supervisor reads
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
             shlex.split(adapter),
@@ -5620,8 +5624,8 @@ def review(root, number: int, start: bool) -> int:
         print("review: agk paused; nothing started")
         return 0
     branch = launch.default_branch(root)
-    here = launch.launch_settings(root)
-    if not (here[0] and here[1]) or here != launch.launch_settings(root, f"origin/{branch}"):
+    here = launch.start_settings(root)  # brief #2548
+    if not (here[0] and here[1]) or here != launch.start_settings(root, f"origin/{branch}"):
         print(f"review: nothing started: no adapter to start a reviewer {REVIEW_START_SETTINGS}")
         return 1
     if not launch.memory_allows(root):

@@ -115,11 +115,14 @@ def test_the_tab_opens_only_after_the_worktree_is_settled():
 
 def test_auto_start_is_on_with_the_windows_adapter():
     """REQ-037: answer 2 and answer 3 (b); ADR-1034: the workforce runs in WSL 2, the Windows
-    adapter kept as `adapter_windows` beside it."""
+    adapter kept as `adapter_windows` beside it; ADR-1036: the conductor's start reads
+    `[autopilot] adapter`, and `[flow] launch_adapter` is gone."""
     import config
 
     settings = config.autopilot_settings(ROOT)
-    assert launch.launch_settings(ROOT) == (True, "bash scripts/start-session-local.sh")
+    assert launch.launch_settings(ROOT) == (True, None)
+    assert launch.start_adapter(ROOT, side=None) == "bash scripts/start-session-local.sh"
+    assert launch.start_adapter(ROOT, side="wsl") == "bash scripts/start-session-local.sh"
     assert settings["adapter_windows"] == ADAPTER
     assert settings["primary"] == "wsl"
 

@@ -93,9 +93,10 @@ changed); and `python3 scripts/agk/session.py rollover` (brief #1251 answer 3c),
 and `python3 scripts/agk/launch.py prompts --plan <file>`, the project's own regular `launch.py` and
 the plan a regular file of a scratch directory, which prints the prompts and starts nothing. The
 same command with `--adapter <command>` after it, which starts the planned sessions, is allowed only
-when the `[flow]` table of the project's agk.toml sets `auto_start = true` and `launch_adapter`,
+when the `[flow]` table of the project's agk.toml sets `auto_start = true` and a start adapter is
+set (`[autopilot] adapter` when that table exists, else `[flow] launch_adapter`: brief #2548),
 both in the checkout and at `origin/<default_branch>` as last fetched (no network call), with the
-same adapter, and the one word after `--adapter` equals `launch_adapter` exactly; an agk.toml that
+same adapter, and the one word after `--adapter` equals that adapter exactly; an agk.toml that
 cannot be read, either setting of the wrong kind or a default branch git cannot read allows no
 adapter.
 Brief #1322 (SPEC-0059 rule 2, ADR-0559): exactly `python3 scripts/agk/launch.py role --role steward
@@ -233,12 +234,12 @@ try:  # the one reading of a brief, `check_brief.py`'s (brief 276)
     BRIEF_RESULT = check_brief.brief_result  # the whole check, its study included (brief #1813)
 except ImportError:  # without the check no brief is filed
     BRIEF_RESULT = None
-try:  # the one reading of `auto_start` and `launch_adapter`, launch.py's (brief #331)
+try:  # the one reading of `auto_start` and the start adapter, launch.py's (briefs #331, #2548)
     import launch
 
-    LAUNCH_SETTINGS = launch.launch_settings
+    START_SETTINGS = launch.start_settings
 except ImportError:  # without it no adapter runs
-    LAUNCH_SETTINGS = None
+    START_SETTINGS = None
 try:  # the one reading of `auto_merge`, merge_cleared.py's (brief #531)
     import merge_cleared
 
@@ -517,7 +518,7 @@ def same_repo(path: object) -> bool:
 
 def default_branch() -> str | None:
     """The project's `default_branch` (launch.py's reading), or None when it cannot be read."""
-    if LAUNCH_SETTINGS is None:
+    if START_SETTINGS is None:
         return None
     try:
         return launch.default_branch(Path(project_root()))
@@ -1130,17 +1131,18 @@ def route_allowed(words: list[str], cwd: object) -> bool:
 
 
 def configured_adapter() -> str | None:
-    """`launch_adapter` when the flow table of agk.toml sets it and `auto_start = true` both in the
+    """The start adapter (`launch.start_adapter`: `[autopilot] adapter` when that table exists,
+    else `[flow] launch_adapter`, brief #2548) when it is set and `auto_start = true` both in the
     checkout and at `origin/<default_branch>` (as last fetched, with no network call here), with
     the same adapter, else None: turning the setting off on the default branch stops a conductor
     whose checkout is older. An agk.toml that cannot be read, a setting of the wrong kind or a
     default branch git cannot read gives None (brief #331, the verdict on 2d53a5d)."""
-    if LAUNCH_SETTINGS is None:
+    if START_SETTINGS is None:
         return None
     root = Path(project_root())
     try:
-        here = LAUNCH_SETTINGS(root)
-        there = LAUNCH_SETTINGS(root, f"origin/{launch.default_branch(root)}")
+        here = START_SETTINGS(root)
+        there = START_SETTINGS(root, f"origin/{launch.default_branch(root)}")
     except launch.CheckError:
         return None
     if here != there or here[0] is not True:
@@ -1195,7 +1197,7 @@ def stuck_check_allowed(words: list[str], cwd: object) -> bool:
 def auto_merge_on_both() -> bool:
     """`[flow] auto_merge` reads `on` in the checkout's agk.toml and at `origin/<default_branch>`
     as last fetched (no network call here); anything that cannot be read is off (brief #531)."""
-    if AUTO_MERGE is None or LAUNCH_SETTINGS is None:
+    if AUTO_MERGE is None or START_SETTINGS is None:
         return False
     root = Path(project_root())
     try:
