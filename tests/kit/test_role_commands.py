@@ -931,11 +931,8 @@ def test_the_adapter_forms_never_read_the_flow_adapter_beside_the_table(
     forms are refused when the table's adapter differs from them, here or at `origin/main`."""
     beside = flow(scratch) + '[autopilot]\nadapter = "another-start.sh"\n'
     on = flow(scratch)
-    found = decisions(
-        make_project(tmp_path, beside if where == "here" else on, on if where == "here" else beside),
-        monkeypatch,
-        scratch,
-    )
+    here, there = (beside, on) if where == "here" else (on, beside)
+    found = decisions(make_project(tmp_path, here, there), monkeypatch, scratch)
     named = [k for k in found if "--adapter" in k]
     assert named and not any(found[k] for k in named), named
 

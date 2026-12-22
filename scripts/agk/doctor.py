@@ -2087,7 +2087,7 @@ def launch_adapter_result(
 
     file, line = ADAPTERS["win32" if (platform or sys.platform) == "win32" else "posix"]
     try:
-        auto, adapter = launch.launch_settings(root)
+        auto, adapter, _ = launch.start_settings(root)  # brief #2548: the supervisor's adapter
     except CheckError as err:
         return Result("fail", message=f"{err}")
     if not auto:
@@ -2160,7 +2160,7 @@ def model_names_result(root: Path) -> Result:
     import launch
 
     try:
-        auto, adapter = launch.launch_settings(root)
+        auto, adapter, _ = launch.start_settings(root)  # brief #2548
         pilot = models.autopilot_settings(root)  # brief #1480 (ADR-0628): [autopilot] adapter
         on = pilot["mode"] == "on" and pilot["adapter"] is not None
         started = (auto and adapter is not None) or on
@@ -2355,7 +2355,7 @@ def machine_wsl_lines(root: Path) -> list[str]:
     import launch
 
     try:
-        adapter = launch.launch_settings(root)[1]
+        adapter = launch.start_adapter(root)  # brief #2548: the adapter the supervisor reads
     except CheckError:
         adapter = None
     in_wsl = sys.platform.startswith("linux") and inside_wsl()

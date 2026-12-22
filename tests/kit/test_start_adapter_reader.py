@@ -65,7 +65,7 @@ def project(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def no_side(monkeypatch, tmp_path):
-    """A Linux machine that is not WSL: no `WSL_DISTRO_NAME`, a `/proc/version` without Microsoft."""
+    """A Linux machine that is not WSL: no `WSL_DISTRO_NAME`, a `/proc/version` without it."""
     version = tmp_path / "version"
     version.write_text("Linux version 6.1.0 (builder@example.com)\n", encoding="utf-8")
     monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
@@ -140,7 +140,7 @@ def test_an_adapter_of_the_wrong_kind_is_refused_naming_the_setting(project, no_
 
 
 def test_the_re_plan_starts_with_the_autopilot_adapter(project, no_side):
-    """REQ-071: answer 2, after `/agk:wsl` (no `[flow] launch_adapter`) the start keeps its adapter."""
+    """REQ-071: answer 2, after `/agk:wsl` (no `[flow] launch_adapter`) the start has an adapter."""
     settings(project, pilot())
     assert conductor.configured_start_adapter(project) == NEW
 
@@ -260,7 +260,9 @@ def test_the_guard_reads_the_flow_adapter_without_the_table(project, tmp_path):
         (pilot("adapter = 3\n"), True),
     ],
 )
-def test_the_guard_refuses_the_start_where_the_settings_do_not_agree(project, tmp_path, here, there):
+def test_the_guard_refuses_the_start_where_the_settings_do_not_agree(
+    project, tmp_path, here, there
+):
     """REQ-071: answers 4 and 5, `auto_start` off or different, a table in one place only, or an
     adapter of the wrong kind: the form is refused, as today."""
     settings(project, here, there)
@@ -269,22 +271,23 @@ def test_the_guard_refuses_the_start_where_the_settings_do_not_agree(project, tm
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the WSL side is read on Linux only")
 def test_the_guard_on_the_wsl_side_allows_the_wsl_adapter(project, monkeypatch):
-    """REQ-071: answer 4, the guard allows the adapter of its own side, the one the re-plan names."""
+    """REQ-071: answer 4, the guard allows its own side's adapter, the one the re-plan names."""
     sys.path.insert(0, str(ROOT / ".claude" / "hooks"))
     import conductor_guard
 
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
     monkeypatch.setenv("WSL_DISTRO_NAME", "Ubuntu-example")
     settings(project, pilot(SIDES))
-    assert conductor_guard.configured_adapter() == WSL == conductor.configured_start_adapter(project)
+    found = conductor_guard.configured_adapter()
+    assert found == WSL == conductor.configured_start_adapter(project)
 
 
 # --- answer 7: the class stays closed ------------------------------------------------------------
 
-# The one home of the rule: `launch.py` reads `[flow] launch_adapter` in the functions below and
-# nowhere else. `wsl.py adapter_value` is the writer's reading of a settings text by the same rule
+# The one home of the rule: `launch.py` reads `[flow] launch_adapter` in `flow_values` and nowhere
+# else. `wsl.py adapter_value` is the writer's reading of a settings text by the same rule
 # (brief #2215), left as it is by answer 1.
-RULE_HOMES = {("scripts/agk/launch.py", "launch_settings"), ("scripts/agk/wsl.py", "adapter_value")}
+RULE_HOMES = {("scripts/agk/launch.py", "flow_values"), ("scripts/agk/wsl.py", "adapter_value")}
 
 
 def readers(path: Path) -> list[str]:

@@ -6,7 +6,7 @@
 - Related: ADR-0190, ADR-0628, ADR-1027, ADR-1034, brief #331, brief #1480, brief #2215, brief #2492, plan #661
 - Requirements: REQ-071
 
-Protected classes: `scripts/agk/`, `.claude/`, `agk.toml`, `tests/kit/`, `config/`
+Protected classes: `scripts/agk/`, `.claude/`, `agk.toml`, `tests/kit/`, `tests/kit_dev/`, `config/`
 
 ## Context
 
@@ -28,7 +28,8 @@ repository, set to the WSL adapter, only to keep the conductor's start working.
    `launch.side_adapter` read through the same rule (`launch.adapter_of`), and `config.autopilot_of` validates a
    settings table read at a ref as `config.autopilot_settings` validates the checkout's. A value of the wrong kind is
    refused naming the setting, never the value. `launch.start_settings(root, ref=None)` is `auto_start` of `[flow]`,
-   read as before, with that adapter.
+   read as before, with that adapter and the setting it is read from, so an `[autopilot]` table in one place only
+   never agrees with the other place, even where the two hold the same command (answer 5).
 2. **The guard and the re-plan.** `conductor_guard.configured_adapter` and `conductor.configured_start_adapter` read
    `start_settings` in place of `launch_settings`, their rule unchanged: the same adapter and `auto_start = true` in the
    checkout and at `origin/<default branch>`, else None; the guard allows exactly that one adapter, as one word. The
@@ -43,7 +44,9 @@ repository, set to the WSL adapter, only to keep the conductor's start working.
 4. **This repository.** The `[flow] launch_adapter` line of `agk.toml` and its comment's sentence are removed; the
    conductor's start reads `[autopilot] adapter` (or `adapter_wsl` on the WSL side). This answers ADR-1034's sentence
    that the key is kept because the conductor's start reads only it. `tests/kit/test_role_commands.py` fills the
-   `<launch_adapter>` of a role form from `[autopilot] adapter` and gains the cases of answer 2.
+   `<launch_adapter>` of a role form from `[autopilot] adapter` and gains the cases of answer 2;
+   `tests/kit_dev/test_windows_launcher.py` pins this checkout's start adapter as `[autopilot] adapter`, and the
+   tests that stubbed `launch_settings` for the steward's and the watchdog's start stub `start_settings`.
 5. `config/signals.toml` gains the row `start-adapter-one-reader` of kind `none` (ADR-1018).
 
 ## Consequences

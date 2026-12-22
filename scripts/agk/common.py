@@ -1658,10 +1658,15 @@ def clone_shared_by(root: Path) -> str | None:
     cloud = os.environ.get(REMOTE_RUNTIME) == "true"
     if settings.get("execution") == "local" and not cloud:
         return "setting: execution"
-    flow = settings.get("flow")
-    adapter = flow.get("launch_adapter") if isinstance(flow, dict) else None
-    if isinstance(adapter, str) and adapter.strip() and not cloud:
-        return "setting: [flow] launch_adapter"
+    import launch  # brief #2548: the adapter read where the supervisor reads it
+
+    try:
+        adapter, setting = launch.adapter_of(settings)
+    except CheckError:
+        adapter, setting = None, ""
+    if adapter and not cloud:
+        table, _, key = setting.partition(".")
+        return f"setting: [{table}] {key}"
     if any(p.name.startswith("agk-") for p in worktree_paths(root)[1:]):
         return "found: another agk-* worktree"
     return None
