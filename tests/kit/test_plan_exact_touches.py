@@ -792,3 +792,99 @@ def test_a_brief_without_the_label_gets_no_delete(fb_router):
     _, done = fb_router
     route.finish_brief(FB_REPO, 2306, dry=False)
     assert "DELETE" not in [m for m, _ in done]
+
+
+# --- brief #2589 (REQ-071): the signals list merges by union -----------------------------------
+# Every brief with an ADR appends a `[[signal]]` row to `config/signals.toml` (ADR-1018), so the
+# file is marked `merge=union` beside the append-only logs (ADR-0084): the plan never holds a brief
+# for it, two appended rows merge into both, and a duplicate `id` the union leaves is refused.
+# Invented rows in temporary repositories; no network.
+
+SIG_ROOT = Path(__file__).resolve().parents[2]
+SIG_FILE = "config/signals.toml"
+APPEND_ONLY = [  # ADR-0084 (the logs) and ADR-1018 (the signal rows)
+    "docs/runs/decisions-log.md",
+    "docs/runs/residuals.md",
+    "docs/runs/architect-catches-*.md",
+    SIG_FILE,
+]
+SIG_BASE = 'from = "2026-11-27"\n\n' + (
+    '[[signal]]\nid = "base-row"\nfeature = "ADR-0001"\nsince = "2026-11-28"\n'
+    'kind = "none"\nreason = "invented"\n'
+)
+
+
+def sig_row(rid: str, feature: str) -> str:
+    return (
+        f'\n[[signal]]\nid = "{rid}"\nfeature = "{feature}"\nsince = "2026-11-29"\n'
+        f'kind = "none"\nreason = "invented {feature}"\n'
+    )
+
+
+def union_merge(tmp_path: Path, ours: str, theirs: str) -> str:
+    """The signals file after two branches each append to a copy and merge, under the kit's
+    own `.gitattributes`."""
+    where = tmp_path / "union"
+    (where / "config").mkdir(parents=True)
+
+    def git(*args: str) -> None:
+        subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+            cwd=where, check=True, capture_output=True, text=True,
+        )  # fmt: skip
+
+    git("init", "-q", "-b", "main")
+    (where / ".gitattributes").write_text(
+        (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (where / SIG_FILE).write_text(SIG_BASE, encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    for name, extra in (("theirs", theirs), ("ours", ours)):
+        git("checkout", "-q", "-b", name, "main")
+        (where / SIG_FILE).write_text(SIG_BASE + extra, encoding="utf-8")
+        git("commit", "-qam", name)
+    git("merge", "-q", "--no-edit", "theirs")
+    return (where / SIG_FILE).read_text(encoding="utf-8")
+
+
+def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub, tmp_path):
+    """REQ-071 (brief #2589 answer 5): neither brief is held for the other by the signals list."""
+    from test_session_flow import PULLS
+
+    proj.commit({".gitattributes": (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8")}, "ga")
+    stub.serve(PULLS, [])
+    listing(stub, [])
+    free(stub)
+    wave = tmp_path / "wave"
+    wave.mkdir()
+    (wave / "a.md").write_text(brief(f"{SIG_FILE}, src/f0.py"), encoding="utf-8")
+    (wave / "b.md").write_text(brief(f"{SIG_FILE}, src/f1.py"), encoding="utf-8")
+    out = plan(proj, stub, "--what-if", str(wave))
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert out.stdout.splitlines()[0] == "What-if: 2 of 2 can start together."
+    assert "waits for" not in out.stdout
+
+
+def test_2589_a_union_merge_of_two_appended_rows_keeps_both(tmp_path):
+    """REQ-071 (brief #2589 answer 5): `signal_rows` reads both rows after the merge."""
+    import metrics
+
+    text = union_merge(tmp_path, sig_row("row-a", "ADR-0002"), sig_row("row-b", "ADR-0003"))
+    _, rows = metrics.signal_rows(text)
+    assert sorted(r["id"] for r in rows) == ["base-row", "row-a", "row-b"]
+
+
+def test_2589_a_duplicate_id_after_a_union_merge_is_refused(tmp_path):
+    """REQ-071 (brief #2589 answer 2): the registry check fails rather than a wrong row passing."""
+    import metrics
+
+    text = union_merge(tmp_path, sig_row("same-row", "ADR-0002"), sig_row("same-row", "ADR-0003"))
+    with pytest.raises(metrics.SignalRefused):
+        metrics.signal_rows(text)
+
+
+def test_2589_every_append_only_registry_is_marked_merge_union():
+    """REQ-071 (brief #2589 answer 6): a registry of ADR-0084 or ADR-1018 without the mark fails."""
+    marked = session.shared_patterns(SIG_ROOT)
+    assert [p for p in APPEND_ONLY if p not in marked] == []

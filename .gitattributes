@@ -5,3 +5,5 @@
 docs/runs/decisions-log.md merge=union
 docs/runs/residuals.md merge=union
 docs/runs/architect-catches-*.md merge=union
+# agk (brief #2589): the signal rows (ADR-1018) are appended `[[signal]]` blocks, so they merge by union too.
+config/signals.toml merge=union
