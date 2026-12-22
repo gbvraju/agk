@@ -33,7 +33,7 @@ KIT_JOBS = {
     "agk-tag.yml": ["agk-tag"],
     "dependency-scan.yml": ["dependency-scan"],
     "drift-audit.yml": ["report", "file"],
-    "governance.yml": ["governance"],
+    "governance.yml": ["governance", "kit-suite"],  # the kit's shards (brief #2437, ADR-1015)
     "merger.yml": ["merger", "sweep-gate", "sweep"],
     "metrics.yml": ["metrics"],
     "product-report.yml": ["product-report"],

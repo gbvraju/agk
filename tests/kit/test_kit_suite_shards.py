@@ -152,7 +152,7 @@ def kit_tree(tmp_path: Path) -> Path:
         'default_branch = "main"\nlint_paths = ["scripts/agk"]\n[testing]\nworkers = 1\n',
         encoding="utf-8",
     )
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)  # nosec B603 B607
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)  # nosec B603 B607 - fixed list
     return root
 
 
