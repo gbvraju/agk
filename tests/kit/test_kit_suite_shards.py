@@ -280,7 +280,7 @@ def test_the_proposal_shards_the_push_run_only():
     assert "(github.event_name != 'push' || hashFiles('kit/agk-kit.mk') == '')" in condition
 
 
-# --- the job `kit-suite`'s own pause and set-up steps (Q-2437-5, ADR-1015 decision 7) ---------------
+# --- the job `kit-suite`'s own pause and set-up steps (Q-2437-5, ADR-1015 decision 7) -------------
 
 RUN = "${{ steps.kit.outputs.run == 'true' }}"
 
@@ -366,9 +366,11 @@ def test_the_kit_suite_pause_step_reads_the_pushed_commit(tmp_path):
         subprocess.run(["git", "config", key, value], cwd=root, check=True)  # nosec B603 B607
     base = 'version = "0.59.0"\ndefault_branch = "main"\n'
     proc, out = run_kit_paused(root, base, tmp_path)
-    assert proc.returncode == 0 and "run=true" in out and "agk paused" not in proc.stdout, proc.stderr
+    assert proc.returncode == 0, proc.stderr
+    assert "run=true" in out and "agk paused" not in proc.stdout
     proc, out = run_kit_paused(root, base + "paused = true\n", tmp_path)
-    assert proc.returncode == 0 and proc.stdout == "agk paused\n" and "run=false" in out, proc.stderr
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "agk paused\n" and "run=false" in out
     proc, out = run_kit_paused(root, base + 'paused = "yes"\n', tmp_path)
     assert proc.returncode != 0 and "run=" not in out
     assert "setting: paused in agk.toml" in proc.stdout and "yes" not in proc.stdout
