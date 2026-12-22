@@ -611,6 +611,122 @@ def test_every_role_form_is_allowed(name, form, scratch, tmp_path, monkeypatch):
     assert not found, "; ".join(found)
 
 
+# Brief #2569 (ADR-1046): the forms a builder's rules order are in an `allow` entry, so a job
+# nobody watches never stops on one. The section of the forms page that lists them, the rule 7
+# form for opening a pull request and the test form of the builder's own files.
+FORMS_PAGE = KIT / "docs" / "guides" / "session-forms.md"
+FORMS_SECTION = "## Builder command forms"
+COMMAND = re.compile(r"^(?:gh|git|python3)\s")
+# `...` of the rule 7 form, as a builder types it (invented values).
+OPEN_REST = "-f head=<branch> -f base=main -f title=<one line> -F body=@<body file>"
+
+
+def builder_section() -> str:
+    """The text of the forms page's `Builder command forms` section, empty when it is missing."""
+    text = FORMS_PAGE.read_text(encoding="utf-8")
+    if FORMS_SECTION not in text:
+        return ""
+    return text.split(FORMS_SECTION, 1)[1].split("\n## ", 1)[0]
+
+
+def builder_ordered_forms() -> list[tuple[str, str]]:
+    """(where, form) of every command form a builder is ordered to run by name: each span of the
+    section, the rule 7 form of `config/session-rules.md` and each test run of its own files."""
+    out = [("session-forms.md", s) for s in SPAN.findall(builder_section()) if COMMAND.match(s)]
+    rules = (KIT / "config" / "session-rules.md").read_text(encoding="utf-8")
+    out += [
+        ("session rule 7", s.replace("...", OPEN_REST))
+        for s in SPAN.findall(rules)
+        if s.startswith("gh api repos/{owner}/{repo}/pulls -f")
+    ]
+    for source in ROLES["builder"].sources:
+        out += [
+            (rel(source), s)
+            for s in SPAN.findall(source.read_text(encoding="utf-8"))
+            if s.startswith("python3 -m pytest")
+        ]
+    return out
+
+
+def typed(form: str, scratch: dict[str, str]) -> str:
+    """The form as a builder types it, every placeholder filled (FILL, and the names below)."""
+    form = form.replace("{owner}/{repo}", "example/repo").replace("<default branch>", "main")
+    return fill(form.replace("<files>", "tests/kit/test_example.py"), scratch)
+
+
+def settings_allow(command: str, tool: str = "Bash") -> str | None:
+    """The `allow` entry of `.claude/settings.json` that holds this command or path, else None.
+    An `Edit(//<path>)` entry names an absolute path; `**` and `*` match any characters."""
+    permissions = json.loads((KIT / ".claude" / "settings.json").read_text())["permissions"]
+    for entry in permissions.get("allow", []):
+        pattern = re.fullmatch(rf"{tool}\((.*)\)", entry)
+        if not pattern:
+            continue
+        glob = pattern.group(1).replace(":*", "*")
+        if tool == "Edit":
+            glob = glob[1:] if glob.startswith("//") else glob
+            glob = glob.replace("**", "*")
+        if fnmatch.fnmatchcase(command, glob):
+            return entry
+    return None
+
+
+def test_the_forms_page_has_a_builder_section():
+    """REQ-071: brief #2569 answer 1, the forms page lists a builder's command forms."""
+    section = builder_section()
+    assert section, f"docs/guides/session-forms.md: no `{FORMS_SECTION.removeprefix('## ')}`"
+    for part in ("git merge origin/<default branch>", "python3 -m pytest -c tests/kit/pytest.ini"):
+        assert part in section, f"{FORMS_SECTION}: names no `{part}` form"
+    assert "gh api repos/{owner}/{repo}/pulls/<n> --jq" in section, f"{FORMS_SECTION}: no read"
+
+
+@pytest.mark.parametrize(
+    ("where", "form"), builder_ordered_forms(), ids=lambda x: str(x).split(" -")[0][:60]
+)
+def test_every_builder_ordered_form_is_in_an_allow_entry(where, form, scratch):
+    """REQ-071: brief #2569 answers 5 and 6, a form a builder's rules order is allowed by an
+    `allow` entry of `.claude/settings.json` and held by no `deny` or `ask` entry, so an unattended
+    builder never stops on it."""
+    command = typed(form, scratch["builder"])
+    assert not settings_rule(command), f"{where} `{form}`: held by {settings_rule(command)}"
+    assert settings_allow(command), f"{where} `{form}`: in no allow entry"
+
+
+def test_the_rule_7_form_is_a_builder_ordered_form():
+    """REQ-071: brief #2569 answer 5, the open form of session rule 7 is among the judged forms."""
+    assert any(w == "session rule 7" for w, _ in builder_ordered_forms())
+
+
+def test_a_draft_under_a_kit_temp_folder_is_allowed_to_the_file_tool():
+    """REQ-071: brief #2569 answer 1, a draft under `/tmp/agk-<name>/` is held by an `Edit(...)`
+    allow entry (Claude Code matches no `Write(...)` path rule)."""
+    assert settings_allow("/tmp/agk-builder-s1/body.md", tool="Edit")
+
+
+def test_a_read_naming_a_merge_field_stays_denied():
+    """REQ-071: brief #2569 answer 2, the deny entry for `gh api *merge*` stays."""
+    assert settings_rule("gh api repos/example/repo/pulls/7 --jq .mergeable_state")
+
+
+def test_an_unlisted_form_is_in_no_allow_entry():
+    """REQ-071: brief #2569 answer 6, the allow check refuses a form no entry holds (invented)."""
+    assert settings_allow("gh api -X DELETE repos/example/repo/git/refs/heads/x") is None
+    assert settings_allow("python3 -m pytest -q -c tests/kit/pytest.ini tests/kit/x.py") is None
+
+
+@pytest.mark.parametrize("where", ["prompt", "builder.txt"])
+def test_the_builder_start_texts_point_at_the_forms_section(where):
+    """REQ-071: brief #2569 answer 1, the start prompt and the cloud builder text name it."""
+    import session
+
+    text = (
+        session.PROMPT_HEAD + session.PROMPT_TAIL
+        if where == "prompt"
+        else (RUNTIME / "builder.txt").read_text(encoding="utf-8")
+    )
+    assert "docs/guides/session-forms.md" in text and "Builder command forms" in text, where
+
+
 @pytest.mark.parametrize("site", START_CASES)
 def test_every_supervised_start_says_it_is_one_short_job(site):
     """REQ-071: answer 2, a supervised start carries the short-job line, a person's start none."""
