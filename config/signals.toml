@@ -287,6 +287,13 @@ kind = "none"
 reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
 
 [[signal]]
+id = "test-day-fixed-once"
+feature = "ADR-1048"
+since = "2026-12-22"
+kind = "none"
+reason = "a fixed day in the tests writes no line of its own; the sign is no governance run that crosses midnight UTC red for a day read twice"
+
+[[signal]]
 id = "read-retried-after-timeout"
 feature = "ADR-1047"
 since = "2026-12-22"
