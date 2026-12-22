@@ -1457,11 +1457,11 @@ def steward_lines(root, kept: dict, answerers: set[str], now) -> list[str]:
 
 
 def configured_start_adapter(root) -> str | None:
-    """`launch_adapter` when `auto_start` is on with it in the checkout and on the default branch
-    alike, else None."""
+    """The start adapter (`launch.start_adapter`, brief #2548) when `auto_start` is on with it in
+    the checkout and on the default branch alike, else None."""
     try:
-        here = launch.launch_settings(Path(root))
-        there = launch.launch_settings(Path(root), f"origin/{launch.default_branch(Path(root))}")
+        here = launch.start_settings(Path(root))
+        there = launch.start_settings(Path(root), f"origin/{launch.default_branch(Path(root))}")
     except (CheckError, OSError):
         return None
     return here[1] if here == there and here[0] is True and here[1] else None
@@ -3593,8 +3593,12 @@ def watchdog(root, name: str, scripted: bool = False, only: bool = False) -> int
         print("watchdog: agk paused; nothing started")
         return 0
     branch = launch.default_branch(root)
-    here = launch.launch_settings(root)
-    main_ = launch.launch_settings(root, f"origin/{branch}")
+    try:  # brief #2548: the adapter the supervisor reads, refused naming its setting
+        here = launch.start_settings(root)
+        main_ = launch.start_settings(root, f"origin/{branch}")
+    except CheckError as exc:
+        print(f"watchdog: nothing started: {exc}")
+        return 1
     if not (here[0] and here[1]) or here != main_:
         print(f"watchdog: nothing started: no adapter to start a conductor {WATCHDOG_SETTINGS}")
         return 1
@@ -4126,6 +4130,43 @@ def cleared_due(root, repo: str, state: dict) -> dict[str, str] | None:
     return seen if any(kept.get(n) != v for n, v in seen.items()) else None
 
 
+def release_idle(root, name: str) -> None:
+    """Release the lease this pass took and started no conductor job under (brief #2526
+    answer 3); a refusal (another holder took it meanwhile) or a failed read is printed and
+    changes no exit. Kept while a conductor of this name runs here: a job of an earlier pass
+    shares its token (`LEASE_ENV`) and may still rely on it (ADR-1031 decision 3)."""
+    if any(found[0] == name for found in launch.live_conductors(Path(root))):
+        print(f"watchdog: lease kept: conductor {name} still runs on this machine")
+        return
+    try:
+        code, said = session.quietly(lease, root, "--release", name)
+    except CheckError as exc:
+        code, said = 1, str(exc)
+    print("watchdog: lease released (no job started)" if code == 0
+          else f"watchdog: lease not released: {said}")  # fmt: skip
+
+
+REVIEW_WHY = "a pull request waits for a verdict (#{n}, {k} waiting)"  # brief #2526 answer 2
+
+
+def pass_reviews(root, repo: str, now: datetime) -> list[int]:
+    """The pull requests `review_due` finds waiting for a verdict, read within the pass, when
+    `[autopilot] mode` lets a review job start (an owner job: the budget never stops it); []
+    with the line said when a read fails or the mode is `off` (brief #2526 answers 2 and 5)."""
+    import autopilot  # imported here: autopilot imports this module
+
+    try:
+        due = review_due(*review_records(root, repo))
+        allowed, why = autopilot.job_allowed(Path(root), "review", now) if due else (True, "")
+    except CheckError as exc:
+        print(f"watchdog: no review reason: {exc}")
+        return []
+    if not allowed:
+        print(f"watchdog: review not started: {why}")
+        return []
+    return due
+
+
 def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
     """Hold the lease, run the scripts of the pass, start one conductor job only when needed and
     never a second one while the last may still run; start the steward job of a waiting question
@@ -4155,93 +4196,100 @@ def watchdog_pass(root, name: str, repo: str, adapter: str) -> int:
             keep_state(root, state)
         print(f"watchdog: {said}; nothing started")
         return 0 if code == merge_cleared.EXIT_HELD else 1
-    issue = plan_issue(root)
-    holder = (
-        None
-        if issue is None
-        else lease_holder(plan_comments(repo, issue), verdict_authors(root), now)
-    )
-    state["own_until"] = stamp_of(holder[1]) if holder else None  # the script's own take
-    if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
-        plan_pass(root, state, now)
-        after_merge_pass(root, repo, state)  # brief #2413: a person's merge under events or off
-        pass_scan(root, repo, name, state, now)  # brief #2449: where no workflow scans
-    keep_state(root, state)
+    started: dict[str, int] = {}
     try:
-        fingerprint, starts, swept, sweep_text = pass_facts(root)
-    except CheckError as exc:
-        print(f"watchdog: nothing started: {exc}")
-        return 1
-    pass_status(root, state, sweep_text)  # brief #2428 answer 2: detached, never waited on
-    keep_state(root, state)
-    read = {"seen_at": stamp_of(now), "pulls": digest}
-    last = when(str(state.get("job_at") or ""))
-    logged = logged_escalations(root, name, state) if not state.get("log_read") else []
-    steward = steward_due(state, sweep_text, now)
-    early = None
-    if light_numbers(sweep_text):  # brief #2056 answer 2: before the `why` test, no model
-        early = stop_reason(root, repo, starts, steward, sweep_text)
-        if early[0] is None:
-            pass_reprove(root, repo, state, sweep_text)
-            keep_state(root, state)
-    cleared = cleared_due(root, repo, state)
-    why = [
-        text
-        for text, yes in (
-            ("the queue changed", fingerprint != state.get("fingerprint")),
-            ("the plan starts a brief", starts),
-            ("a sweep line changed", swept != state.get("sweep")),
-            ("no job ran for 24 hours", last is None or now - last >= JOB_DAY),
-            (CLEARED_WHY, cleared is not None),
+        issue = plan_issue(root)
+        holder = (
+            None
+            if issue is None
+            else lease_holder(plan_comments(repo, issue), verdict_authors(root), now)
         )
-        if yes
-    ]
-    if not why and not logged and not steward:
-        if state.get("tier") == "mid" and not state.get("log_read"):
-            state["log_read"] = True  # the last job ended without an escalation
+        state["own_until"] = stamp_of(holder[1]) if holder else None  # the script's own take
+        if holder and holder[0] == name:  # brief #2444 answer 5: only the lease holder writes
+            plan_pass(root, state, now)
+            after_merge_pass(root, repo, state)  # brief #2413: a person's merge, events or off
+            pass_scan(root, repo, name, state, now)  # brief #2449: where no workflow scans
+        keep_state(root, state)
+        try:
+            fingerprint, starts, swept, sweep_text = pass_facts(root)
+        except CheckError as exc:
+            print(f"watchdog: nothing started: {exc}")
+            return 1
+        pass_status(root, state, sweep_text)  # brief #2428 answer 2: detached, never waited on
+        keep_state(root, state)
+        read = {"seen_at": stamp_of(now), "pulls": digest}
+        last = when(str(state.get("job_at") or ""))
+        logged = logged_escalations(root, name, state) if not state.get("log_read") else []
+        steward = steward_due(state, sweep_text, now)
+        waiting = pass_reviews(root, repo, now)  # brief #2526 answer 2
+        early = None
+        if light_numbers(sweep_text):  # brief #2056 answer 2: before the `why` test, no model
+            early = stop_reason(root, repo, starts or bool(waiting), steward, sweep_text)
+            if early[0] is None:
+                pass_reprove(root, repo, state, sweep_text)
+                keep_state(root, state)
+        cleared = cleared_due(root, repo, state)
+        review = REVIEW_WHY.format(n=waiting[0], k=len(waiting)) if waiting else ""
+        why = [
+            text
+            for text, yes in (
+                ("the queue changed", fingerprint != state.get("fingerprint")),
+                ("the plan starts a brief", starts),
+                ("a sweep line changed", swept != state.get("sweep")),
+                ("no job ran for 24 hours", last is None or now - last >= JOB_DAY),
+                (CLEARED_WHY, cleared is not None),
+                (review, bool(waiting)),
+            )
+            if yes
+        ]
+        if not why and not logged and not steward:
+            if state.get("tier") == "mid" and not state.get("log_read"):
+                state["log_read"] = True  # the last job ended without an escalation
+            state.update(read)
+            keep_state(root, state)
+            print("watchdog: nothing changed; no job started")
+            record_health({}, now)
+            return 0
+        stop, items = early or stop_reason(root, repo, starts or bool(waiting), steward, sweep_text)
+        if stop:  # rule 12: said once, checked again on every pass
+            said_before = stop == state.get("quiet")
+            print("watchdog: no job started; the stop rule still holds" if said_before
+                  else f"watchdog: quiet: {stop}")  # fmt: skip
+            state.update(read, quiet=stop)
+            keep_state(root, state)
+            record_health({}, now)
+            return 0
+        state.pop("quiet", None)
+        line, allowed = memory_line(root)
+        print(line)
+        if not allowed:
+            print(
+                "watchdog: nothing started: free memory is below one builder "
+                "(setting: builder_memory_gb)"
+            )
+            return 1
+        if (why or logged) and conductor_gate(root, now):  # brief #1409: one per machine
+            code = conductor_job(root, name, repo, adapter, (state, now, why, logged, items))
+            if code:
+                return code
+            state.update(fingerprint=fingerprint, sweep=swept)
+            if cleared is not None:  # kept only once a job was started on it (brief #2058)
+                state.update(cleared=cleared)
+            started["conductor"] = 1
+        if steward:
+            if open_steward(root):
+                print("watchdog: steward open; no steward job started")
+            elif start_steward(root, adapter, steward):
+                print(f"watchdog: steward job started {steward}")
+                state.update(steward=steward, steward_at=stamp_of(now))
+                started["steward"] = 1
         state.update(read)
         keep_state(root, state)
-        print("watchdog: nothing changed; no job started")
-        record_health({}, now)
+        record_health(started, now)
         return 0
-    stop, items = early or stop_reason(root, repo, starts, steward, sweep_text)
-    if stop:  # rule 12: said once, checked again on every pass
-        said_before = stop == state.get("quiet")
-        print("watchdog: no job started; the stop rule still holds" if said_before
-              else f"watchdog: quiet: {stop}")  # fmt: skip
-        state.update(read, quiet=stop)
-        keep_state(root, state)
-        record_health({}, now)
-        return 0
-    state.pop("quiet", None)
-    line, allowed = memory_line(root)
-    print(line)
-    if not allowed:
-        print(
-            "watchdog: nothing started: free memory is below one builder "
-            "(setting: builder_memory_gb)"
-        )
-        return 1
-    started: dict[str, int] = {}
-    if (why or logged) and conductor_gate(root, now):  # brief #1409: one per machine
-        code = conductor_job(root, name, repo, adapter, (state, now, why, logged, items))
-        if code:
-            return code
-        state.update(fingerprint=fingerprint, sweep=swept)
-        if cleared is not None:  # kept only once a job was started on it (brief #2058)
-            state.update(cleared=cleared)
-        started["conductor"] = 1
-    if steward:
-        if open_steward(root):
-            print("watchdog: steward open; no steward job started")
-        elif start_steward(root, adapter, steward):
-            print(f"watchdog: steward job started {steward}")
-            state.update(steward=steward, steward_at=stamp_of(now))
-            started["steward"] = 1
-    state.update(read)
-    keep_state(root, state)
-    record_health(started, now)
-    return 0
+    finally:  # brief #2526 answer 3: the lease is never kept idle, whatever path ended the pass
+        if "conductor" not in started:
+            release_idle(root, name)
 
 
 # --- the local dependency scan (SPEC-0054 rule 6, amendment 206 item 4; brief #2449) ----------
@@ -5075,6 +5123,44 @@ def newest(comments: list, prefixes: tuple[str, ...]) -> datetime | None:
     return max(times, default=None)
 
 
+def review_due(pulls: list, comments: dict) -> list[int]:
+    """The one review rule (brief #2526 answer 1, ADR-1031): the open non-draft pull requests
+    whose newest `Report:` is newer than every OWED line, oldest `Report:` first; a `Report:` in
+    the same second as a verdict is not due. `autopilot.pick`, its status and the pass use it."""
+    due = []
+    for pull in pulls:
+        if not isinstance(pull, dict) or pull.get("draft") or pull.get("state", "open") != "open":
+            continue
+        said = comments.get(pull.get("number")) or []
+        report, owed = newest(said, ("Report:",)), newest(said, OWED)
+        if report and (owed is None or report > owed):
+            due.append((report, pull["number"]))
+    return [n for _, n in sorted(due)]
+
+
+def review_records(root, repo: str | None = None) -> tuple[list, dict]:
+    """The open pull requests and the comments of each non-draft one, for `review_due`: the files
+    forge's records in personal mode, else one comments read per open non-draft pull request
+    (brief #2526, Q-B30-1); CheckError naming the read that failed."""
+    if personal_forge(root):
+        import autopilot  # imported here: autopilot imports this module
+
+        records = autopilot.forge_records(Path(root))
+        return records[0], records[2]
+    repo = repo or session.repo_name(root)
+    pulls = session.pages(f"repos/{repo}/pulls?state=open")
+    if pulls is None:
+        raise CheckError("the open pull requests cannot be read")
+    said = {}
+    for pull in pulls:
+        if isinstance(pull, dict) and not pull.get("draft"):
+            n = pull.get("number")
+            if (found := session.pages(f"repos/{repo}/issues/{n}/comments")) is None:
+                raise CheckError(f"the comments of #{n} cannot be read")
+            said[n] = found
+    return pulls, said
+
+
 def owed_of(comments: list, sha: str, authors: list[str] | None) -> datetime | None:
     """The newest line the builder owes an answer to, leaving out a verdict that clears the head
     SHA and, when the newest verdict is one, every older verdict (`merge_cleared.builder_owed`,
@@ -5470,7 +5556,7 @@ def start_reviewer(root, repo: str, slot: str, number: int, head: str) -> int:
         AGK_PR=str(number),
         AGK_SHA=head,
     )
-    adapter = launch.launch_settings(root)[1] or ""
+    adapter = launch.start_adapter(root) or ""  # brief #2548: the adapter the supervisor reads
     try:
         done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
             shlex.split(adapter),
@@ -5538,8 +5624,8 @@ def review(root, number: int, start: bool) -> int:
         print("review: agk paused; nothing started")
         return 0
     branch = launch.default_branch(root)
-    here = launch.launch_settings(root)
-    if not (here[0] and here[1]) or here != launch.launch_settings(root, f"origin/{branch}"):
+    here = launch.start_settings(root)  # brief #2548
+    if not (here[0] and here[1]) or here != launch.start_settings(root, f"origin/{branch}"):
         print(f"review: nothing started: no adapter to start a reviewer {REVIEW_START_SETTINGS}")
         return 1
     if not launch.memory_allows(root):

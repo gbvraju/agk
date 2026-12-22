@@ -22,9 +22,12 @@ a failing adapter is reported once, with a `not started:` line for each session 
 never called again. With `--adapter` a plan without a valid `capacity.slots` starts nothing, and
 no run starts or prints more than `[flow] max_builders` (3 by default) of the folder it runs in;
 each session past it gets a `not started:` line. `launch_settings` reads `auto_start` and
-`launch_adapter` of the `[flow]` table of agk.toml, in the checkout or at a commit, the two
-settings by which the conductor's review pass starts the planned sessions itself (its guard reads
-them through this function, in the checkout and on the default branch).
+`launch_adapter` of the `[flow]` table of agk.toml, in the checkout or at a commit. Brief #2548
+(ADR-1036): `start_settings` gives `auto_start` with `start_adapter`, the adapter read where the
+supervisor reads it (`adapter_of`: `[autopilot] adapter` when that table exists, else `[flow]
+launch_adapter`), the two settings by which the conductor's review pass starts the planned
+sessions itself (its guard reads them through this function, in the checkout and on the default
+branch).
 
 Brief 402 (ADR-0219): with `--resume` it reads the plan's list `running` instead of `start`, one
 entry per session that holds work (a live take or an open builder pull request: `session`,
@@ -306,7 +309,12 @@ def launch_settings(root: Path, ref: str | None = None) -> tuple[bool, str | Non
     """(`auto_start`, `launch_adapter`) of the `[flow]` table of agk.toml, in the checkout or, with
     REF, as it stands at that commit: off and none when unset (an empty `launch_adapter` is unset);
     a value of the wrong kind is refused naming the setting, never the value."""
-    table = flow_of(checkout_text(root) if ref is None else text_at(root, ref))
+    return flow_values(flow_of(checkout_text(root) if ref is None else text_at(root, ref)))
+
+
+def flow_values(table: dict) -> tuple[bool, str | None]:
+    """(`auto_start`, `launch_adapter`) of a `[flow]` TABLE as read, refused as `launch_settings`
+    says: the one place that reads the old key (brief #2548)."""
     auto = table.get("auto_start", False)
     if not isinstance(auto, bool):
         raise CheckError("auto_start of the flow table must be true or false")
@@ -318,24 +326,54 @@ def launch_settings(root: Path, ref: str | None = None) -> tuple[bool, str | Non
     return auto, adapter
 
 
-def autopilot_adapter(root: Path, side: str | None = "") -> tuple[str | None, str]:
-    """(the adapter the autopilot starts jobs with, the setting it is read from): with an
-    `[autopilot]` table its `adapter` (`autopilot.adapter`) and never `[flow] launch_adapter`;
-    without one, today's `launch_adapter` (`flow.launch_adapter`), for one release (brief #1480,
-    ADR-0628); on a side of a laptop with WSL, `side_adapter` first (brief #2492). A refused value
-    names the setting, never the value."""
-    import config
-
+def settings_at(root: Path, ref: str | None = None) -> dict:
+    """The settings as written in the checkout (agk.toml, else `[tool.agk]`) or, with REF, agk.toml
+    at that commit ({} when it has none); a file that cannot be read is refused."""
     try:
-        has_table = "autopilot" in config.config_source(root)
-    except (OSError, ValueError):
-        has_table = False
-    if has_table:
-        own, setting = side_adapter(root, side)
-        if setting is not None:
-            return own, setting
-        return config.autopilot_settings(root)["adapter"], "autopilot.adapter"
-    return launch_settings(root)[1], "flow.launch_adapter"
+        if ref is None:
+            return common.settings_file(Path(root))
+        text = text_at(root, ref)
+        return {} if text is None else tomllib.loads(text)
+    except (OSError, UnicodeDecodeError, ValueError):
+        raise CheckError("agk.toml cannot be read") from None
+
+
+def adapter_of(source: dict, side: str | None = "") -> tuple[str | None, str]:
+    """(the session adapter of the settings SOURCE, the setting it is read from), the one rule
+    (brief #1480, ADR-0628; brief #2492; brief #2548): with an `[autopilot]` table its `adapter`
+    (`autopilot.adapter`), on a side of a laptop with WSL the side's own adapter first, and never
+    `[flow] launch_adapter`; without one that old key (`flow.launch_adapter`, Q-C3-1). SIDE ""
+    reads this machine's side. A refused value names the setting, never the value."""
+    if "autopilot" not in source:
+        flow = source.get("flow")
+        return flow_values(flow if isinstance(flow, dict) else {})[1], "flow.launch_adapter"
+    found = config.autopilot_of(source)
+    side = supervisor_side() if side == "" else side
+    table = source["autopilot"]
+    if side is not None and any(k in table for k in SIDE_KEYS):
+        return found[f"adapter_{side}"] or found["adapter"], f"autopilot.adapter_{side}"
+    return found["adapter"], "autopilot.adapter"
+
+
+def autopilot_adapter(root: Path, side: str | None = "") -> tuple[str | None, str]:
+    """(the adapter the autopilot starts jobs with, the setting it is read from), by `adapter_of`
+    in the checkout."""
+    return adapter_of(settings_at(root), side)
+
+
+def start_adapter(root: Path, ref: str | None = None, side: str | None = "") -> str | None:
+    """The adapter the conductor's start runs, read where the supervisor reads it (`adapter_of`),
+    in the checkout or, with REF, at that commit (brief #2548, ADR-1036)."""
+    return adapter_of(settings_at(root, ref), side)[0]
+
+
+def start_settings(root: Path, ref: str | None = None) -> tuple[bool, str | None, str]:
+    """(`auto_start` of `[flow]`, read as before, the start adapter, the setting it is read from),
+    in the checkout or at REF: what the conductor's guard and its starts compare in the checkout
+    and on the default branch, so an `[autopilot]` table in one place only never agrees (brief
+    #2548 answer 5)."""
+    adapter, setting = adapter_of(settings_at(root, ref))
+    return launch_settings(root, ref)[0], adapter, setting
 
 
 # --- two sides of one laptop (brief #2492, SPEC-0064 rule 2, amendment 327, ADR-1027) --------
@@ -376,13 +414,13 @@ def side_adapter(root: Path, side: str | None = "") -> tuple[str | None, str | N
     if side is None:
         return None, None
     try:
-        table = config.config_source(root).get("autopilot")
-    except (OSError, ValueError):
+        source = settings_at(root)
+    except CheckError:
         return None, None
+    table = source.get("autopilot")
     if not isinstance(table, dict) or not any(k in table for k in SIDE_KEYS):
         return None, None
-    found = config.autopilot_settings(root)
-    return found[f"adapter_{side}"] or found["adapter"], f"autopilot.adapter_{side}"
+    return adapter_of(source, side)
 
 
 SHARED: dict = {}  # the shared folder, read once a process

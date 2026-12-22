@@ -502,7 +502,7 @@ def ready(root: Path, opts: argparse.Namespace) -> tuple[int, list[str]]:
     args = ["role", "--role", "conductor", "--session", opts.session]
     if not opts.start:
         return 0, ["ready: run python3 scripts/agk/launch.py " + " ".join(args)]
-    auto, adapter = launch.launch_settings(root)
+    auto, adapter, _ = launch.start_settings(root)  # brief #2548: the adapter the supervisor reads
     if auto and adapter:  # brief #1387 (ADR-0585): this start is the supervisor's
         return 0, ["ready: the supervisor starts the conductor at its next pass "
                    "(python3 scripts/agk/conductor.py watchdog --pass)"]  # fmt: skip

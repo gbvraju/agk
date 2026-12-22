@@ -65,6 +65,7 @@ class Pass:
             "logged_escalations": lambda *a: [],
             "steward_due": lambda *a: None,
             "cleared_due": lambda *a: None,  # main 9b6ab96a (brief #2058): no cleared head here
+            "review_records": lambda root, repo=None: ([], {}),  # brief #2526: no review due
             "stop_reason": lambda *a: (stop, []),
             "record_health": lambda *a: None,
             "default_tip": lambda root: self.tip,

@@ -238,11 +238,46 @@ kind = "none"
 reason = "a guard allowance for two read-only lists; the briefs filed from them carry SPEC-0051's own Goal: and Accept: lines"
 
 [[signal]]
+id = "pass-starts-waiting-review"
+feature = "ADR-1031"
+since = "2026-12-21"
+kind = "none"
+reason = "the scheduled pass prints its review reason and lease release on the machine only; the review it starts leaves the conductor's own Verdict: comment"
+
+[[signal]]
 id = "kit-tests-keep-failed-temp-folders"
 feature = "ADR-1045"
 since = "2026-12-21"
 kind = "none"
 reason = "two pytest settings of the kit's own tests; a run that leaves only failed tests' folders writes no line of its own"
+
+[[signal]]
+id = "builder-forms-allowed"
+feature = "ADR-1046"
+since = "2026-12-22"
+kind = "none"
+reason = "an allowed command leaves no line of its own; the sign is a scheduled builder's pull request opened by its own job, with no Question: about a refused form"
+
+[[signal]]
+id = "checklist-answers-not-fix-items"
+feature = "ADR-1049"
+since = "2026-12-22"
+kind = "none"
+reason = "one reader skips the Checklist: section of a verdict; a fix list read without its checklist writes no line of its own"
+
+[[signal]]
+id = "start-adapter-one-reader"
+feature = "ADR-1036"
+since = "2026-12-22"
+kind = "none"
+reason = "one reader of the session adapter; a start through the adapter the supervisor reads writes no line of its own"
+
+[[signal]]
+id = "signals-list-shared-mechanical"
+feature = "ADR-1054"
+since = "2026-12-22"
+kind = "none"
+reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
 
 [[signal]]
 id = "kit-suite-shards"

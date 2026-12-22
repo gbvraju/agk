@@ -282,7 +282,8 @@ def test_ac7_the_conductor_only_watchdog_runs_no_builder_pass(monkeypatch, tmp_p
     ran: list[str] = []
     monkeypatch.setattr(conductor.session, "paused_default", lambda root: False)
     monkeypatch.setattr(conductor.launch, "default_branch", lambda root: "main")
-    monkeypatch.setattr(conductor.launch, "launch_settings", lambda root, ref=None: (True, "x"))
+    found = (True, "x", "flow.launch_adapter")  # brief #2548: the adapter the supervisor reads
+    monkeypatch.setattr(conductor.launch, "start_settings", lambda root, ref=None: found)
     monkeypatch.setattr(conductor, "plan_issue", lambda root: 7)
     monkeypatch.setattr(conductor.session, "repo_name", lambda root: "example-org/example")
     monkeypatch.setattr(conductor, "watchdog_once", lambda *a: ran.append("conductor") or 0)

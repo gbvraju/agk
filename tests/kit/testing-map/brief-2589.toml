@@ -1,0 +1,4 @@
+# The testing map entries of brief #2589 (ADR-1054): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/metrics.py"
+tests = ["tests/kit/test_plan_exact_touches.py"]

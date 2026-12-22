@@ -1,0 +1,1 @@
+- The conductor's builder start, its guard, the watchdog and the reviewer start read the session adapter where the supervisor reads it, `[autopilot] adapter` when that table exists, so a project moved to WSL keeps its conductor start and needs no copy of the adapter in `[flow] launch_adapter` (brief #2548, ADR-1036)

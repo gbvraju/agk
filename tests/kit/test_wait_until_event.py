@@ -516,7 +516,8 @@ def test_1310f_an_unchanged_fingerprint_starts_no_job_and_a_change_one(local, ca
     local["facts"]["fingerprint"] = "fingerprint bbb"
     code, out = passed(local, capsys)
     assert code == 0 and "the queue changed" in out and len(jobs(local)) == 2
-    assert local["leases"] == ["--take conductor-local False"] * 4
+    take, release = "--take conductor-local False", "--release conductor-local True"
+    assert local["leases"] == [take, take, release, take, release, take]  # brief #2526 answer 3
 
 
 def test_1310f_the_job_does_one_pass_with_recaps_off(local, capsys):
