@@ -1,0 +1,79 @@
+# The testing map entries of brief #2576 (ADR-1047): read after the inline map of agk.toml.
+# One entry for each kit script that the guard of answer 6 names (DIRECT_CALLERS), so a change to
+# any of them selects the test. Not a `scripts/agk/*.py` glob: that would cover every new script,
+# and the brief check could no longer warn about a new script with no map entry (rule 4c).
+[[map]]
+code = "scripts/agk/common.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/day_zero.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/doctor.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/evidence.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/failures.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/gh_get.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/local_mode.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/merge_cleared.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/metrics.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/minutes.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/plan_intake.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/prepush.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/route.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/scorecard.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/session.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/setup.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/steward.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/steward_owner.py"
+tests = ["tests/kit/test_session_reads.py"]
+
+[[map]]
+code = "scripts/agk/workflow_apply.py"
+tests = ["tests/kit/test_session_reads.py"]
