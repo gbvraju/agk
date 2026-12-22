@@ -1,0 +1,1 @@
+- The kit's full suite names its slowest test files and its workers in the weekly line, can run one of up to 16 shards with `AGK_SHARD=<i>/<n>`, and holds itself to its own 600 s budget (brief #2437, ADR-1015)
