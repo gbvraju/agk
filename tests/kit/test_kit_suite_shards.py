@@ -127,7 +127,8 @@ def test_a_shard_with_one_folder_calls_pytest_once(tmp_path):
 def test_a_failure_in_the_first_folder_still_runs_the_second(tmp_path):
     """REQ-051: brief #2437 answer 9 (every failure is named: the second call still runs)."""
     root = tree(tmp_path, 1, 1)
-    command, _ = shard_command(root, "false tests/kit tests/kit_dev -q", "tests/kit tests/kit_dev", 1, 1)
+    folders = "tests/kit tests/kit_dev"
+    command, _ = shard_command(root, f"false {folders} -q", folders, 1, 1)
     command = command.replace("false tests/kit_dev", "echo second tests/kit_dev")
     proc = subprocess.run(  # nosec B603 B607 - fixed argument list
         ["sh", "-c", command], capture_output=True, text=True, timeout=60
@@ -263,7 +264,7 @@ def proposal() -> str:
 
 
 def test_the_proposal_shards_the_push_run_only():
-    """REQ-051: brief #2437 answer 4 (a `kit-suite` matrix of four on a push; pull requests as today)."""
+    """REQ-051: brief #2437 answer 4 (a `kit-suite` matrix of four on a push only)."""
     text = proposal()
     assert re.search(r"(?m)^on:\n(?:  .*\n)*  push:", text)
     job = text.split("\n  kit-suite:\n", 1)[1]
