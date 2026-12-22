@@ -22,8 +22,10 @@ jobs), a `git merge` with an option before the branch, and a read of a pull requ
 1. **The allow list.** `.claude/settings.json` allows the forms a builder's rules order: the POST that opens a pull
    request, `gh api repos/*/pulls -f *` and `gh api repos/*/pulls -F *`; a read of one pull request by a filter,
    `gh api repos/*/pulls/* --jq *`; the kit's selected-test form, `python3 -m pytest -c tests/kit/pytest.ini *`; and a
-   draft under a kit temp folder, `Edit(//tmp/agk-*/**)` (Claude Code matches path rules by `Edit(...)` only). The deny
-   entry `Bash(gh api *merge*)` and every other deny entry stay: a deny wins over an allow.
+   draft under a kit temp folder, `Edit(//tmp/agk-*/**)` (Claude Code matches path rules by `Edit(...)` only). Two
+   deny entries are added beside the `PUT` ones, `Bash(gh api *-X DELETE*)` and `Bash(gh api *--method DELETE*)`, so a
+   DELETE through the new read entry is refused. The deny entry `Bash(gh api *merge*)` and every other deny entry stay:
+   a deny wins over an allow.
 2. **The forms page.** `docs/guides/session-forms.md` gains the section `Builder command forms`: each command alone (no
    inline script, redirect or variable assignment in front); the open form; `git merge origin/<default branch>` with no
    option between `merge` and the branch; a read of a pull request by a field that does not hold the word `merge`; the
@@ -41,13 +43,14 @@ jobs), a `git merge` with an option before the branch, and a read of a pull requ
 A scheduled builder opens its own draft, runs its tests and reads its pull request with no approval. A form outside the
 section may still wait for one; the builder names it in its `Report:` or `Question:` and ends, as before. Conductor
 and steward forms, the kit's settings and a machine's own `.claude/settings.local.json` are unchanged. The settings
-file is deny-protected from every session (ADR-1037 decision 4), so its four `Bash` lines and the one `Edit` line of
-decision 1 are written by a person in this pull request.
+file is deny-protected from every session (ADR-1037 decision 4), so its seven lines of decision 1 (four `Bash` allow
+lines, one `Edit` allow line and two `Bash` deny lines) are written by a person in this pull request.
 
 ## Residual
 
 - 2026-12-22: Claude Code's `*` in a Bash rule matches any characters, spaces included, so
   `gh api repos/*/pulls/* --jq *` also matches a call that adds `-X PATCH` before `--jq`; a builder may already edit its
-  own pull request, and a merge stays denied by name (verify: how Claude Code matches `*` across words).
+  own pull request, and a merge stays denied by name (verify: how Claude Code matches `*` across words). A `DELETE`
+  (`-X DELETE` or `--method DELETE`) is now denied; `-X PATCH` is not.
 - 2026-12-22: the brief names a `Write(//tmp/agk-*/**)` entry to replace; `.claude/settings.json` on `main` holds none
   (the warning comes from a machine's own settings), so the `Edit(...)` entry is added and nothing is removed.
