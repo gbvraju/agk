@@ -1,0 +1,1 @@
+- The architect's, reviewer's and conductor's guards refuse a `gh api` address with a `.` or `..` segment, plain or percent-encoded, so an allowed address can no longer reach another one (brief #2581, ADR-1050)
