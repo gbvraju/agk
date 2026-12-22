@@ -1,0 +1,1 @@
+- A builder the schedule starts is told the exact command forms its rules order, and the kit's tests fail when such a form is not allowed, so an unattended builder no longer stops on a command nobody is there to approve (brief #2569, ADR-1046)
