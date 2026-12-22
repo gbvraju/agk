@@ -4,7 +4,7 @@ A value read from the clock when a test file is collected is the day of the coll
 run: a run that crosses midnight UTC then compares two days (main 843483c3, 2026-12-22). This check
 lists every read of `datetime.now`, `datetime.utcnow`, `datetime.today`, `date.today` or `time.time`
 that runs at import in `tests/kit` and `tests/kit_dev`, and fails on any. A read inside a function
-body runs when the test runs and is allowed. Invented sources for the tests of the check; no network.
+body runs when the test runs and is allowed. Invented sources test the check; no network.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def test_req071_a_read_inside_a_test_runs_at_run_time_and_is_allowed():
 
 
 def test_req071_reads_in_a_class_body_a_default_or_a_decorator_run_at_import():
-    """REQ-071: brief #2577 answer 6, a class body, a default value and a decorator run at import."""
+    """REQ-071: brief #2577 answer 6, a class body, a default and a decorator run at import."""
     source = (
         "import time\nfrom datetime import date\n"
         "class T:\n    DAY = date.today()\n"
@@ -115,7 +115,7 @@ def test_req071_reads_in_a_class_body_a_default_or_a_decorator_run_at_import():
 
 
 def test_req071_the_kit_reads_every_test_folder(tmp_path):
-    """REQ-071: brief #2577 answer 6, both folders are read and each read is named by path and line."""
+    """REQ-071: brief #2577 answer 6, both folders are read; a read is named by path and line."""
     for folder in FOLDERS:
         (tmp_path / folder / "deep").mkdir(parents=True)
         (tmp_path / folder / "deep" / "test_a.py").write_text(
@@ -144,10 +144,10 @@ def test_req071_no_new_kit_test_reads_the_clock_at_import():
     """REQ-071: brief #2577 answer 6, the class stays closed: a new import-time read fails.
 
     KNOWN lists the reads found when the check was added (outside brief #2577's files); it only
-    shrinks: a read fixed in its file is taken off, and an entry that is no longer found fails too."""
+    shrinks: a read fixed in its file is taken off, and an entry no longer found fails too."""
     reads = kit_test_reads()
     new = [r for r in reads if known([r])[0] not in KNOWN]
-    assert new == [], "a test reads the clock at import (read it inside the test): " + "; ".join(new)
+    assert new == [], "a test reads the clock at import (read it in the test): " + "; ".join(new)
     gone = sorted(set(KNOWN) - set(known(reads)))
     assert gone == [], "take these off KNOWN in tests/kit/test_clock_reads.py: " + "; ".join(gone)
 
