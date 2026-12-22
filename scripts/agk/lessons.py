@@ -51,7 +51,7 @@ same shape, so the ladder reads it with the others. Three more commands, files o
   `false` it prints `owner list: <row> recommend <level>`. A row whose guard cell holds `pending
   #<n>` prints `pending`; a paused project prints one line and nothing else.
 - `quiet`: with `ladder_auto_file = true`, each row due for more than 7 days (counted from
-  2026-12-22 at the earliest, the first day of the filing step) whose guard cell holds no
+  `QUIET_FROM` at the earliest, the first day of the filing step) whose guard cell holds no
   `pending #<n>` prints `quiet <row>: ...` and the pass exits 1.
 """
 
