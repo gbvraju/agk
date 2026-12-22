@@ -1,0 +1,1 @@
+- A run of the kit's own tests removes the temporary folder of every test that passed and keeps only the newest run's folders of failed tests, so a small temporary folder no longer fills; no kit script changes (brief #2568, ADR-1045)
