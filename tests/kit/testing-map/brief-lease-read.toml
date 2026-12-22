@@ -1,8 +1,5 @@
 # The testing map entries of brief #2576 (ADR-1047): read after the inline map of agk.toml.
+# The guard of answer 6 reads every kit script, so a change to any of them selects the test.
 [[map]]
-code = "scripts/agk/session.py"
-tests = ["tests/kit/test_session_reads.py"]
-
-[[map]]
-code = "scripts/agk/conductor.py"
+code = "scripts/agk/*.py"
 tests = ["tests/kit/test_session_reads.py"]
