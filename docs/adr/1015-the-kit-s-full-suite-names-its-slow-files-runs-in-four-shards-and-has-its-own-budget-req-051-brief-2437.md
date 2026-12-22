@@ -6,10 +6,12 @@
 - Related: SPEC-0044, SPEC-0055, REQ-051, brief #2437, ADR-0220, ADR-0232, ADR-0305, ADR-0328, ADR-0505, plan #661
 - Requirements: REQ-051
 
-Protected classes: `scripts/agk/`, `kit/`, `agk.toml`, `tests/kit/`, `config/`
+Protected classes: `scripts/agk/`, `kit/`, `agk.toml`, `tests/kit/`, `config/`, `.github/workflows/`
 
-The proposed workflow file `.agk/workflow-proposals/governance.yml` is a proposal the owner applies to
-`.github/workflows/governance.yml` (ADR-0505); the `config/` change is the ADR's row in `config/signals.toml` (ADR-1018).
+The `.github/workflows/` change is the job `kit-suite` and the push condition of `Tests of the checks` in
+`.github/workflows/governance.yml`, applied on this branch by the owner's `/agk:workflow-apply` (ADR-0505, Q-2437-1 and
+Q-2437-4, comment 7955125929, commit 28486619); no proposal file is left on the head. The `config/` change is the ADR's
+row in `config/signals.toml` (ADR-1018).
 
 ## Context
 
@@ -33,13 +35,14 @@ workers are already on (ADR-0305); more speed needs more runners.
    conftest), a failed call still running the next, after the line `tests: shard <i> of <n>, <k> test files`. A
    malformed value fails the target with `tests: AGK_SHARD is <i>/<n> with 1 <= i <= n <= 16 (setting: AGK_SHARD)`.
    Without it the run is today's. A selected run (a pull request) ignores a valid value.
-4. **The workflow proposal.** `.agk/workflow-proposals/governance.yml` is the whole governance workflow with, on a push,
-   the step `Tests of the checks` skipped where `kit/agk-kit.mk` exists and a job `kit-suite` (matrix `shard: [1, 2, 3,
+4. **The workflow.** `.github/workflows/governance.yml`, as the owner applied it on this branch with
+   `/agk:workflow-apply` (comment 7955125929, commit 28486619; no proposal file is left on the head), skips on a push
+   the step `Tests of the checks` where `kit/agk-kit.mk` exists and adds a job `kit-suite` (matrix `shard: [1, 2, 3,
    4]`, `fail-fast: false`, the `AGK_ACTIONS` and paused conditions of the job `governance`) whose step `Kit suite
    shard` runs `AGK_SHARD="$SHARD/4" make -f agk.mk agk-test`. Its steps have names no step of the job `governance`
    has; the tests that read the whole file as one job are scoped by decision 7. Pull requests and the merge queue are
    unchanged. In a project the job's steps after the checkout are skipped and `Tests of the checks` runs on a push as
-   before. The owner applies it with `/agk:workflow-apply` (Q-2437-1).
+   before.
 5. **Metrics read the shards.** `metrics.push_test_step`: a push run with `kit-suite` jobs counts its longest shard's
    `Kit suite shard` step as the run's seconds; one shard unread makes the run `unknown`; all shards skipped is a run
    that did not run tests. A run with no shard job is read as before (`pr_test_step`).
@@ -59,7 +62,7 @@ workers are already on (ADR-0305); more speed needs more runners.
 
 ## Consequences
 
-The push run's tests fall from about 24 minutes to the longest shard once the proposal is applied; no test is removed
+The push run's tests fall from about 24 minutes to the longest shard; no test is removed
 or skipped; the weekly line names the slowest files and the workers, so an over-budget week has its input. About six
 more runner minutes per push for the shards' set-up. A project keeps its 300 s default and its own command; a project's
 push run gains four `kit-suite` jobs that only check out (Q-2437-2).
@@ -71,3 +74,6 @@ push run gains four `kit-suite` jobs that only check out (Q-2437-2).
 - Q-B30-3: four shards.
 - Q-2437-2: the four short `kit-suite` jobs of a project's push run (no kit file: checkout only); a job-level condition
   cannot read a file (verify).
+- Q-2437-6 (open, for the maintainers): the router judges the default branch by the check runs named in
+  `required_checks` (`proof`, `governance`) alone, so a red `kit-suite` shard on a push to main does not make the
+  default branch red; this ADR picks no option.
