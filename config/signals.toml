@@ -286,3 +286,10 @@ since = "2026-12-22"
 kind = "log"
 step = "Kit suite shard"
 pattern = '^tests: shard \d+ of \d+, \d+ test files?$'
+
+[[signal]]
+id = "gh-api-dot-segment"
+feature = "ADR-1050"
+since = "2026-12-22"
+kind = "none"
+reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
