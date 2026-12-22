@@ -6,7 +6,7 @@
 - Related: ADR-0851, ADR-0957, ADR-1037, brief #2053, brief #2318, brief #2551, plan #661
 - Requirements: REQ-071
 
-Protected classes: `.claude/`, `scripts/agk/`, `kit/`, `docs/`, `tests/kit/`
+Protected classes: `.claude/`, `scripts/agk/`, `kit/`, `docs/`, `tests/kit/`, `config/`
 
 ## Context
 

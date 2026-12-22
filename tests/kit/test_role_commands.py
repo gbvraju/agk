@@ -700,7 +700,8 @@ def test_the_rule_7_form_is_a_builder_ordered_form():
 def test_a_draft_under_a_kit_temp_folder_is_allowed_to_the_file_tool():
     """REQ-071: brief #2569 answer 1, a draft under `/tmp/agk-<name>/` is held by an `Edit(...)`
     allow entry (Claude Code matches no `Write(...)` path rule)."""
-    assert settings_allow("/tmp/agk-builder-s1/body.md", tool="Edit")
+    draft = "/tmp/agk-builder-s1/body.md"  # nosec B108 - an invented path matched, never opened
+    assert settings_allow(draft, tool="Edit")
 
 
 def test_a_read_naming_a_merge_field_stays_denied():
