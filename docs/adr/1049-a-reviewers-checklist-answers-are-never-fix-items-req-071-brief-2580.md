@@ -7,7 +7,7 @@
 - Requirements: REQ-071
 - Amends: ADR-0310 (decision 2)
 
-Protected classes: `scripts/agk/`, `docs/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `docs/`, `tests/kit/`, `config/` (its signal row)
 
 ## Context
 
