@@ -531,7 +531,8 @@ def test_req071_a_dot_segment_in_the_address_is_refused_with_its_own_line(projec
 
 @pytest.mark.parametrize("command", DOT_FREE)
 def test_req071_dots_that_are_not_a_whole_segment_pass(project, command):
-    """REQ-071: brief #2581 answers 2 and 5 (a query, a `--jq` filter, a name with dots, a leading `/`)."""
+    """REQ-071: brief #2581 answers 2 and 5 (a query, a `--jq` filter, a name with dots, a
+    leading `/`)."""
     proc = run_hook({"tool_name": "Bash", "tool_input": {"command": command}}, project)
     assert proc.returncode == 0 and proc.stdout == "", command
 
