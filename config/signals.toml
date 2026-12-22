@@ -280,6 +280,13 @@ kind = "none"
 reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
 
 [[signal]]
+id = "gh-api-dot-segment"
+feature = "ADR-1050"
+since = "2026-12-22"
+kind = "none"
+reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
+
+[[signal]]
 id = "read-retried-after-timeout"
 feature = "ADR-1047"
 since = "2026-12-22"
