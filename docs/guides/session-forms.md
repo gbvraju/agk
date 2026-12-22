@@ -5,8 +5,9 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 -->
 # Session forms
 
-The command forms and lists that session rules 10, 18 and 32 of `config/session-rules.md` and the conductor's no-edit
-rule (`.claude/agents/conductor.md`) point at (ADR-0957, brief #2318). Every must and never stays in its rule; this page
+The command forms and lists that session rules 10, 18 and 32 of `config/session-rules.md`, the conductor's no-edit
+rule (`.claude/agents/conductor.md`) and a builder's start texts point at (ADR-0957, brief #2318; ADR-1046, brief
+#2569). Every must and never stays in its rule; this page
 holds only the forms a session needs when it acts, as the rules carried them before. A rule that points here names the
 section.
 
@@ -39,3 +40,23 @@ directory, `docs/` included, and every command that is not a read, the two queue
 (alone or with `--issues <file>`, a file of a scratch directory; ADR-1044), the one comment POST, brief creation or
 the bounded run. A change to the guard's command list (`.claude/hooks/conductor_guard.py`) changes this section in the
 same pull request.
+
+## Builder command forms
+
+Session rules 7, 21 and 31 and the builder's start texts (ADR-1046, brief #2569). A builder job nobody watches runs
+only what `.claude/settings.json` allows; any other form waits for an approval nobody gives. Run each command alone: no
+inline script, no redirect and no variable assignment in front.
+
+- Open the draft pull request (session rule 7), a POST to `pulls` only:
+  `gh api repos/{owner}/{repo}/pulls -f draft=true -f head=<branch> -f base=<default branch> -f title=<one line> -F body=@<body file>`.
+- Merge the default branch with no option between `merge` and the branch: `git merge origin/<default branch>`.
+- Read a pull request by a field that does not hold the word `merge`:
+  `gh api repos/{owner}/{repo}/pulls/<n> --jq .head.sha`, or `--jq .body`. A read that names such a field
+  (`mergeable_state`, `merged`) stays refused by the deny entry that keeps merges out of sessions; leave it out.
+- Run the tests of a change, the kit's selected-test form: `python3 -m pytest -c tests/kit/pytest.ini -q <files>`.
+- Write a draft (a body, a summary, a report) with the file tool, inside the worktree or under `/tmp/agk-<name>/`,
+  never with a shell redirect.
+
+A form outside this list may still wait for an approval: a builder that meets one names it in its `Report:` or
+`Question:` and ends, as before. A rule that orders a builder a new form allows it in `.claude/settings.json` in the
+same pull request; `tests/kit/test_role_commands.py` fails until it does.
