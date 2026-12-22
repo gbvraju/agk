@@ -6,8 +6,10 @@
 - Related: SPEC-0044, SPEC-0055, REQ-051, brief #2437, ADR-0220, ADR-0232, ADR-0305, ADR-0328, ADR-0505, plan #661
 - Requirements: REQ-051
 
-Protected classes: `scripts/agk/`, `kit/`, `agk.toml`, `tests/kit/`, and the proposed workflow file
-`.agk/workflow-proposals/governance.yml` (a proposal the owner applies to `.github/workflows/governance.yml`, ADR-0505)
+Protected classes: `scripts/agk/`, `kit/`, `agk.toml`, `tests/kit/`, `config/`
+
+The proposed workflow file `.agk/workflow-proposals/governance.yml` is a proposal the owner applies to
+`.github/workflows/governance.yml` (ADR-0505); the `config/` change is the ADR's row in `config/signals.toml` (ADR-1018).
 
 ## Context
 
