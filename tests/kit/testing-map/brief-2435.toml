@@ -6,3 +6,7 @@ tests = ["tests/kit/test_session_report.py"]
 [[map]]
 code = "scripts/agk/metrics.py"
 tests = ["tests/kit/test_session_report.py"]
+
+[[map]]
+code = "scripts/agk/route.py"
+tests = ["tests/kit/test_session_report.py"]
