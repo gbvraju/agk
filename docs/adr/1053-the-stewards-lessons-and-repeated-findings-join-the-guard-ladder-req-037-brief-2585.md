@@ -36,12 +36,13 @@ request is counted nowhere (root cause `quiet-ladder`).
 3. **The steward files the guard brief.** `lessons.py plan` lists the guard briefs to file today. With
    `[steward] ladder_auto_file = true`, each row due to climb and each new repeat row is written as a guard brief by the
    brief practice, with its row and one `Guard-row: <row>` line, and filed by `steward_owner.py file-brief --guard <row>`
-   with the label `agk-brief` above `auto_file`. It is refused while an open brief carries the same `Guard-row:` line
-   (`pending #<n>`), after 3 guard briefs made that UTC day, when its `Priority:` is not the row's (1 when its cost is one
-   hour or more, else 2), when the row is not due, in a paused project, and when it fails the brief check (the row then
-   goes on the owner's list). A guard brief that changes a spec rule still needs the person's yes. The builder adds the
-   row in that guard's pull request. With `false`, the default and the kit's templates, the rows go on the owner's list
-   with the guard recommended. `auto_file` keeps its meaning for every other brief.
+   with the label `agk-brief`: at or below `auto_file` alone, above it only on the owner's word with its `Owner said`
+   line, as SPEC-0059 rules 6 and 12 say. It is refused while an open brief carries the same `Guard-row:` line
+   (`pending #<n>`), after 3 guard briefs made that UTC day whatever their state, when its `Priority:` is not the row's
+   (1 when its cost is one hour or more, else 2), when the row is not due, in a paused project, and when it fails the
+   brief check (the row then goes on the owner's list). A guard brief that changes a spec rule still needs the person's
+   yes. The builder adds the row in that guard's pull request. With `false`, the default and the kit's templates, the
+   rows go on the owner's list with the guard recommended.
 4. **Settings.** `[steward] ladder_auto_file`: `true` or `false` (default). `[steward] repeat_after`: a whole number from
    2 to 10 (default 3) or `false`. Any other value is refused naming `setting: steward.ladder_auto_file` or
    `setting: steward.repeat_after`, never the value, and works as `false`; the rest of the `[steward]` table still reads.

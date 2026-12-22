@@ -61,11 +61,13 @@ its owner list. With `[steward] ladder_auto_file = true`
 each row due to climb and each new repeat row prints `file <row> priority <p> guard <level>`: priority 1 when the row's
 cost is one hour or more, else 2; at most 3 a day (`later` for the rest). The steward writes each guard brief by the
 brief practice, with the row inside it and one line `Guard-row: <row>` (`review-repeat:<name>` for a repeat), and files
-it with `steward_owner.py file-brief --guard <row> [--saved FILE]`, which refuses it while an open brief carries the
-same `Guard-row:` line (`pending #<n>`), after 3 guard briefs made that day, when its priority is not the row's, when
-the row is not due, in a paused project, or when it fails the brief check (then the row goes on the owner's list). The
-builder adds or updates the row in that guard's pull request. With `false`, the default and the kit's templates, `plan`
-prints `owner list: <row> recommend <level>` and nothing is filed. `auto_file` keeps its meaning for every other brief.
+it with `steward_owner.py file-brief --guard <row> [--saved FILE]`: at or below `[steward] auto_file` alone, above it
+only on the owner's word (`--said FILE --at TIME`, which adds its `Owner said` line), as SPEC-0059 rules 6 and 12 say.
+It refuses the brief while an open brief carries the same `Guard-row:` line (`pending #<n>`), after 3 guard briefs made
+that UTC day, open or closed, when its priority is not the row's, when the row is not due, in a paused project, or when
+it fails the brief check (then the row goes on the owner's list). The builder adds or updates the row in that guard's
+pull request. With `false`, the default and the kit's templates, `plan` prints `owner list: <row> recommend <level>`
+and nothing is filed.
 A `test` or `check` row is never due, and a `workflow` guard stays the owner's (ADR-0309). In personal mode the guard
 brief is printed for the developer to file.
 

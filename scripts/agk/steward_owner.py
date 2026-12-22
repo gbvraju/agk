@@ -1800,8 +1800,9 @@ def file_brief(
     """Answer 2: open one `agk-brief` at or below `auto_file`, or on the person's explicit yes;
     brief #2002 answer 5: a brief that changes a rule only on the yes, which approves each
     amendment it names (or, for a plain yes, that the session's recorded open ask named).
-    Brief #2585 answer 3 (ADR-1053): with GUARD, a row's guard brief, filed on
-    `[steward] ladder_auto_file = true` alone (`guard_refusal`)."""
+    Brief #2585 answer 3 (ADR-1053): with GUARD, a row's guard brief, filed only when
+    `guard_refusal` passes it; fix list 7971617710 item 1, way (a): SPEC-0059 rules 6 and 12 hold,
+    so above `auto_file` it still needs the person's yes and carries its `Owner said` line."""
     import check_brief
     import reviewers
     import steward_outbound as outbound
@@ -1826,20 +1827,14 @@ def file_brief(
     limit = steward_settings(root)["auto_file"]
     draft = [f"brief draft: {title}", *body.rstrip().splitlines()]
     changes, granted, quotes = check_brief.fit_changes(body), set(), []
-    if guard is not None:
-        if said is not None:
-            return 2, ["refused: --guard files without the person's words (setting: --guard)"]
-        if refusal := guard_refusal(root, body, guard, now, saved):
-            return 1, [*draft, f"not filed: {refusal}"]
-        limit = None  # the due row stands for `auto_file`; a spec change still needs the yes
+    if guard is not None and (refusal := guard_refusal(root, body, guard, now, saved)):
+        return 1, [*draft, f"not filed: {refusal}"]
     if said is None and changes:
         return 1, [*draft, "not filed: a spec change needs the person's yes"
                    " (setting: steward.auto_file)"]  # fmt: skip
     if said is None:
         priority = PRIORITY.search(body)
-        if limit is not None and (
-            limit is False or priority is None or int(priority[1]) > limit
-        ):
+        if limit is False or priority is None or int(priority[1]) > limit:
             return 1, [*draft, "not filed: above what the steward files without the person's yes"
                        " (setting: steward.auto_file)"]  # fmt: skip
     else:
@@ -1892,7 +1887,7 @@ def file_brief(
         raise CheckError("the brief could not be filed")
     why = "the person's yes" if said else "at or below steward.auto_file"
     if guard is not None:
-        why = f"the guard of {guard} (steward.ladder_auto_file)"
+        why = f"the guard of {guard} (steward.ladder_auto_file), {why}"
     code, lines = steward.record(
         root, "Decision", f"#{made['number']} filed as a brief: {why}", steward.gh_api
     )
@@ -1920,7 +1915,8 @@ def guard_refusal(
     None. Filed only with `[steward] ladder_auto_file = true`, in a project not paused, for a row
     `lessons.py plan` lists as due (a new repeat row from SAVED), with the body's one `Guard-row:`
     line naming it and its `Priority:` the row's; never while an open brief holds the same row
-    (`pending #<n>`), and at most `DAILY_CAP` guard briefs made the same UTC day."""
+    (`pending #<n>`), and at most `DAILY_CAP` guard briefs made the same UTC day, whatever their
+    state (fix list 7971617710 item 2)."""
     import lessons
 
     from config import ladder_settings
@@ -1945,19 +1941,26 @@ def guard_refusal(
         return f"its priority is {entry[1]}"
     if personal_table(root) is not None:
         return None  # personal mode prints the brief; no forge is read
-    briefs = session.pages(
-        f"repos/{session.repo_name(root)}/issues?labels={session.LABEL}&state=open"
-    )
+    issues = f"repos/{session.repo_name(root)}/issues?labels={session.LABEL}"
+    today = f"{now:%Y-%m-%d}"
+    briefs = session.pages(f"{issues}&state=open")
     if briefs is None:
         raise steward.Unreadable("the open briefs")
-    today, made = now.strftime("%Y-%m-%d"), 0
     for issue in briefs:
-        if not isinstance(issue, dict) or "pull_request" in issue:
-            continue
-        rows = GUARD_ROW.findall(str(issue.get("body") or ""))
-        if guard in rows:
+        if isinstance(issue, dict) and "pull_request" not in issue and guard in GUARD_ROW.findall(
+            str(issue.get("body") or "")
+        ):
             return f"{guard} is pending #{issue.get('number')}"
-        made += bool(rows) and str(issue.get("created_at") or "").startswith(today)
+    # `since` reads by update time, so every brief made today is in it; `created_at` picks them
+    recent = session.pages(f"{issues}&state=all&since={today}T00:00:00Z")
+    if recent is None:
+        raise steward.Unreadable("the briefs of today")
+    made = sum(
+        1 for issue in recent
+        if isinstance(issue, dict) and "pull_request" not in issue
+        and GUARD_ROW.findall(str(issue.get("body") or ""))
+        and str(issue.get("created_at") or "").startswith(today)
+    )  # fmt: skip
     if made >= lessons.DAILY_CAP:
         return (f"{made} guard briefs today, the daily cap"
                 " (setting: steward.ladder_auto_file)")  # fmt: skip
