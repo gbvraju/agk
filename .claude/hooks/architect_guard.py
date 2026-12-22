@@ -148,6 +148,11 @@ PATH_RULE = "architect guard rule 9: writes only under docs/ and constitution/vi
 BASH_RULE = "architect guard rule 9: this command is not on the architect's list"
 POWERSHELL_RULE = "architect guard: rule 9 denies the PowerShell tool; use Bash (tool: PowerShell)"
 REVIEW_RULE = "architect guard rule 9: the review agent writes only in its scratch directory"
+# Brief #2581 (ADR-1050): GitHub resolves a `.` or `..` segment, so an allowed glob reached
+# another address.
+DOT_SEGMENT_RULE = "architect guard rule 9: a gh api address has a . or .. segment"
+PERCENT_DOT = re.compile(r"%2e", re.IGNORECASE)
+PERCENT_SLASH = re.compile(r"%2f", re.IGNORECASE)
 # Brief #1050 (ADR-0444): the reviewer slot's steps. The scratch test is the conductor guard's
 # (`conductor_guard.scratch_dir`) with this role's name; it is copied, not imported, because that
 # function reads the conductor's name and the conductor's guard imports this file.
@@ -392,9 +397,26 @@ def gh_api_methods(words: list[str]) -> list[str]:
     return [value for kind, _, value in gh_api_items(words[2:]) if kind == "method"]
 
 
+def dot_segment(endpoint: str) -> bool:
+    """The address, before its query string, has a whole `.` or `..` segment, plain or
+    percent-encoded (`%2e`, and `%2f` read as `/`); a name with dots such as `a..b` or `v1.2`
+    is not one (brief #2581 answers 1 and 2)."""
+    path = endpoint.split("?", 1)[0].split("#", 1)[0]
+    path = PERCENT_SLASH.sub("/", PERCENT_DOT.sub(".", path))
+    return any(part in (".", "..") for part in path.split("/"))
+
+
+def gh_api_dot_address(words: list[str]) -> bool:
+    """A `gh api` command one of whose addresses has a `.` or `..` segment (brief #2581)."""
+    return words[:2] == ["gh", "api"] and any(
+        kind == "positional" and dot_segment(arg) for kind, arg, _ in gh_api_items(words[2:])
+    )
+
+
 def gh_api_allowed(words: list[str]) -> bool:
     """Every option is one the guard knows: the method in each form `gh` reads (`--method V`,
-    `--method=V`, `-X V`, `-XV`, `-X=V`), a field, a read-only option; any other is denied."""
+    `--method=V`, `-X V`, `-XV`, `-X=V`), a field, a read-only option; any other is denied. The
+    address starts `repos/` and has no `.` or `..` segment (brief #2581)."""
     method = None
     endpoint = None
     flags: set[str] = set()
@@ -410,6 +432,8 @@ def gh_api_allowed(words: list[str]) -> bool:
                 return False
             endpoint = arg
     if endpoint is None or not endpoint.lstrip("/").startswith("repos/"):
+        return False
+    if dot_segment(endpoint):
         return False
     if method == "GET" or (method is None and not flags):
         return not (flags & {"--input"})
@@ -615,7 +639,11 @@ def decide(payload: dict, review: bool = False) -> str | None:
         target = data.get("file_path", data.get("notebook_path"))
         return None if path_allowed(target, project_root()) else PATH_RULE
     if tool == "Bash":
-        return None if bash_allowed(data.get("command"), review) else BASH_RULE
+        command = data.get("command")
+        if bash_allowed(command, review):
+            return None
+        words = tokens_of(command) if isinstance(command, str) else None
+        return DOT_SEGMENT_RULE if words and gh_api_dot_address(words) else BASH_RULE
     return None
 
 
