@@ -642,18 +642,23 @@ GUARD_BODY = (
 
 
 class Forge:
-    """`session.gh` and `session.pages` recorded: the open briefs and the one POST."""
+    """`session.gh` and `session.pages` recorded: the open briefs, the closed ones and the POST."""
 
     def __init__(self, open_briefs: list[dict] | None = None) -> None:
         self.open = open_briefs or []
+        self.closed: list[dict] = []
         self.created: list[dict] = []
+        self.asked: list[str] = []
 
     def pages(self, endpoint: str):
-        return list(self.open)
+        self.asked.append(endpoint)
+        return list(self.open) + (list(self.closed) if "state=all" in endpoint else [])
 
     def __call__(self, endpoint: str, *extra: str, method: str = "GET"):
         if method == "POST" and endpoint == "repos/acme/widgets/issues":
             fields = dict(x.partition("=")[::2] for x in extra[1::2])
+            if fields.get("body", "").startswith("@"):
+                fields["body"] = Path(fields["body"][1:]).read_text(encoding="utf-8")
             self.created.append(fields)
             return {"number": 50}
         raise AssertionError((method, endpoint))
@@ -665,7 +670,7 @@ def filing(tmp_path, monkeypatch):
     import steward_owner
 
     root = project(tmp_path, [DUE_RULE, DUE_COSTLY])
-    settings(root, 'review_mode = "solo"\n[steward]\nladder_auto_file = true\n')
+    settings(root, 'review_mode = "solo"\n[steward]\nladder_auto_file = true\nauto_file = 2\n')
     (root / "config").mkdir()
     (root / "config" / "neutrality.txt").write_text("zebracorp\n", encoding="utf-8")
     (root / "config" / "reviewers.yaml").write_text(
@@ -686,25 +691,53 @@ def filing(tmp_path, monkeypatch):
     return root, forge, records, steward_owner
 
 
-def guard_file(filing, body: str = GUARD_BODY, guard: str = "x-catches-1#1"):
+def guard_file(filing, body: str = GUARD_BODY, guard: str = "x-catches-1#1", said: str = ""):
     root, _, _, steward_owner = filing
     draft = root / "draft.md"
     draft.write_text(body, encoding="utf-8")
     now = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+    words = None
+    if said:
+        words = root / "said.txt"
+        words.write_text(said, encoding="utf-8")
     return steward_owner.file_brief(
-        root, draft, "A wait never ends early", None, None, None, now, guard=guard
-    )
+        root, draft, "A wait never ends early", words, "2026-12-22T11:50Z" if said else None,
+        None, now, guard=guard,
+    )  # fmt: skip
 
 
-def test_a_due_row_is_filed_as_one_guard_brief_above_auto_file(filing):
-    """REQ-037: answer 3, with `ladder_auto_file` on, a due row's guard brief is filed with the
-    label `agk-brief` though `auto_file` is 0, and the filing is recorded."""
+def test_a_due_row_at_or_below_auto_file_is_filed_as_one_guard_brief(filing):
+    """REQ-037: answer 3, with `ladder_auto_file` on, a due row's guard brief at or below
+    `auto_file` is filed with the label `agk-brief`, and the filing is recorded."""
     _, forge, records, _ = filing
     code, lines = guard_file(filing)
     assert code == 0, lines
     assert [c.get("labels[]") for c in forge.created] == ["agk-brief"]
     assert lines[0] == "brief filed: #50 (agk-brief)"
     assert records[0][0] == "Decision" and "x-catches-1#1" in records[0][1]
+
+
+def test_a_guard_brief_above_auto_file_waits_for_the_owners_word(filing):
+    """REQ-037: answer 3, fix list 7971617710 item 1, way (a): SPEC-0059 rules 6 and 12 hold on
+    the `--guard` path; above `auto_file` a guard brief is not filed without the owner's word."""
+    root, forge, _, _ = filing
+    settings(root, 'review_mode = "solo"\n[steward]\nladder_auto_file = true\n')
+    code, lines = guard_file(filing)
+    assert code == 1 and forge.created == []
+    assert lines[-1] == ("not filed: above what the steward files without the person's yes"
+                         " (setting: steward.auto_file)")  # fmt: skip
+
+
+def test_the_owners_yes_files_a_guard_brief_above_auto_file_with_its_line(filing):
+    """REQ-037: fix list 7971617710 item 1, way (a): the owner's word files it, and the brief
+    carries the `Owner said` line SPEC-0059 rule 6 asks for."""
+    root, forge, records, _ = filing
+    settings(root, 'review_mode = "solo"\n[steward]\nladder_auto_file = true\n')
+    code, lines = guard_file(filing, said="Yes, go ahead.")
+    assert code == 0, lines
+    body = forge.created[0]["body"].rstrip().splitlines()
+    assert body[-2:] == ['Owner said (2026-12-22T11:50Z): "Yes, go ahead."', "Who: AGK steward"]
+    assert "x-catches-1#1" in records[0][1] and "the person's yes" in records[0][1]
 
 
 def test_a_row_with_an_open_guard_brief_is_never_filed_twice(filing):
@@ -727,6 +760,34 @@ def test_the_fourth_guard_brief_of_a_day_is_not_filed(filing):
     assert lines[-1] == (
         "not filed: 3 guard briefs today, the daily cap (setting: steward.ladder_auto_file)"
     )
+
+
+def test_a_closed_guard_brief_made_today_counts_toward_the_daily_cap(filing):
+    """REQ-037: fix list 7971617710 item 2, the guard briefs made that UTC day count whatever
+    their state, read since the day's start; a closed one holds no row."""
+    _, forge, _, _ = filing
+    forge.open = [{"number": 41, "title": "t1", "body": "Guard-row: y-catches-1#1\n",
+                   "created_at": "2026-12-22T01:00:00Z"}]  # fmt: skip
+    forge.closed = [{"number": 40 + n, "title": f"t{n}", "body": f"Guard-row: y-catches-1#{n}\n",
+                     "state": "closed", "created_at": f"2026-12-22T0{n}:00:00Z"}
+                    for n in (2, 3)]  # fmt: skip
+    code, lines = guard_file(filing)
+    assert code == 1 and forge.created == []
+    assert lines[-1] == (
+        "not filed: 3 guard briefs today, the daily cap (setting: steward.ladder_auto_file)"
+    )
+    assert "repos/acme/widgets/issues?labels=agk-brief&state=all&since=2026-12-22T00:00:00Z" in (
+        forge.asked
+    )
+
+
+def test_a_closed_guard_brief_of_the_same_row_does_not_hold_it(filing):
+    """REQ-037: fix list 7971617710 item 2, only an open brief holds its row (`pending`)."""
+    _, forge, _, _ = filing
+    forge.closed = [{"number": 40, "title": "t", "body": "Guard-row: x-catches-1#1\n",
+                     "state": "closed", "created_at": "2026-12-20T10:00:00Z"}]  # fmt: skip
+    code, lines = guard_file(filing)
+    assert code == 0, lines
 
 
 @pytest.mark.parametrize(
