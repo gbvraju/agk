@@ -24,7 +24,9 @@ sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
 import eval_run  # noqa: E402
 
 LAYERS = eval_run.LAYERS
-DAY = datetime.now(UTC).date().isoformat()
+# An invented day that the script's clock is fixed to (brief #2577 answer 1): never read at import.
+DAY = "2026-12-02"
+NEXT = "2026-12-03"
 KIT_SHA = "c" * 40
 STUB = r"""
 import json, os, pathlib, subprocess, sys
@@ -70,6 +72,7 @@ def stub(tmp_path: Path, monkeypatch) -> dict:
     shutil.copy(KIT_ROOT / "evals" / "rubric.toml", records / "evals" / "rubric.toml")
     shutil.copy(KIT_ROOT / "agk.toml", records / "agk.toml")
     monkeypatch.setattr(eval_run, "RECORDS", records)
+    monkeypatch.setattr(eval_run, "today", lambda: DAY, raising=False)  # the clock: DAY
     monkeypatch.setattr(eval_run, "kit_of", lambda: {"version": "0.68.0", "sha": KIT_SHA})
     tools = tmp_path / "bin"  # an invented gitleaks for the preflight (brief #2346 answer 5)
     tools.mkdir()
@@ -464,6 +467,32 @@ def test_ac8_a_first_record_is_review_and_still_prints_the_accept_line(stub, cap
     out = capsys.readouterr().out
     assert gate_line(out).startswith(f"Gate: REVIEW {DAY} (first record")
     assert out.strip().splitlines()[-1].startswith("accept: ")
+
+
+class Midnight(datetime):
+    """The clock 30 seconds after midnight UTC of the day after DAY."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 12, 3, 0, 0, 30, tzinfo=UTC)
+
+
+def test_req071_the_day_is_the_utc_date_of_the_clock(monkeypatch):
+    """REQ-071: brief #2577 answer 1, the script's one day function reads the clock as `date -u`."""
+    monkeypatch.setattr(eval_run, "datetime", Midnight)
+    assert eval_run.today() == NEXT
+
+
+def test_req071_a_run_across_midnight_utc_names_the_tests_day(stub, capsys, monkeypatch):
+    """REQ-071: brief #2577 answers 2 and 5, the clock past midnight changes no result."""
+    accepted_record(stub, "2026-11-29", 3, rubric=digest(stub))
+    monkeypatch.setenv("STUB_MODEL", "claude-opus-5-5")
+    monkeypatch.setattr(eval_run, "datetime", Midnight)
+    assert run_all(stub) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[-3] == f"Gate: SHIP {DAY}"
+    assert lines[-1].startswith(f"accept: python3 scripts/agk/eval_record.py accept {DAY} ")
+    assert record(stub).is_file()
 
 
 def test_ac8_an_incomplete_product_prints_a_review_gate_and_writes_no_record(stub, capsys):
