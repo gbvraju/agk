@@ -215,6 +215,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import usage  # brief #2435: the measured Report line
 from check_specs import CONTEXTS, CONTEXTS_PREFIX, CONTEXTS_RULE, contexts_problems
 from common import (
     PAUSED_LINE,
@@ -283,6 +284,7 @@ USAGE = (
     "       session.py review-queue [--all | --fingerprint]\n"
     "       session.py resume --pr N\n"
     "       session.py summary --pr N --file FILE\n"
+    "       session.py report --pr N --file FILE\n"
     "       session.py ids [--exclude-pr N]\n"
     "       session.py demand\n"
     "       session.py plan [--json] [--record] [--if-changed] | plan --what-if DIR\n"
@@ -302,6 +304,7 @@ USAGE = (
 COMMANDS = (
     "watch",
     "summary",
+    "report",
     "next",
     "claim",
     "after",
@@ -5906,6 +5909,74 @@ def summary(root, number: int, file: Path) -> int:
     return 0
 
 
+# --- the measured Report (brief #2435, SPEC-0045 rule 8, ADR-0835) -----------------------------
+
+TYPED_USAGE = re.compile(r"[;,]?\s*\bUsage: .*$")  # a typed figure at the end of the first line
+
+
+def report_since(repo: str, pr: dict, comments: list | None, login: str) -> tuple[str | None, bool]:
+    """The time of the author's newest `Report:`, else of the author's newest `taken:` on the
+    brief (SPEC-0049 rule 4), and whether a needed read failed: (None, True) when the pull
+    request's comments or, for a first `Report:`, the brief's cannot be read."""
+    if comments is None:
+        return None, True
+    me = login.lstrip("@").lower()
+
+    def newest(items: object, prefix: str) -> str | None:
+        times = [
+            str(c.get("created_at") or "")
+            for c in (items if isinstance(items, list) else [])
+            if isinstance(c, dict) and author_of(c) == me and first_line(c).startswith(prefix)
+        ]
+        times = [t for t in times if usage.SINCE.fullmatch(t)]
+        return max(times, default=None)
+
+    found = newest(comments, "Report:")
+    brief = brief_number(pr)
+    if found is None and brief is not None:
+        taken = pages(f"repos/{repo}/issues/{brief}/comments")
+        if taken is None:
+            return None, True
+        found = newest(taken, "taken:")
+    return found, False
+
+
+def report(root, number: int, file: Path) -> int:
+    """Post one `Report:` whose first line ends with the `Usage:` figure `usage.py --helpers`
+    measures since the author's previous `Report:` and whose second line is its `Reads:` line;
+    a typed figure in the file is replaced (brief #2435 answer 1)."""
+    try:
+        text = file.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        text = ""
+    if not text.startswith("Report: "):
+        print("report: refused: the file is missing, empty or not a Report: (option: --file)")
+        return 2
+    repo = repo_name(root)
+    pr = gh(f"repos/{repo}/pulls/{number}")
+    if not isinstance(pr, dict) or not isinstance(pr.get("head"), dict):
+        raise CheckError("the pull request cannot be read")
+    comments = pages(f"repos/{repo}/issues/{number}/comments")
+    login = str((pr.get("user") or {}).get("login") or "")
+    since, unread = report_since(repo, pr, comments, login)
+    when = usage.stamp(since) if since else None
+    env = dict(os.environ)
+    used = usage.session_line(env, [], when, helpers=True)
+    reads = usage.session_line(env, [], when, helpers=True, reads=True)
+    if unread:
+        used += " (since: unread)"
+    lines = text.splitlines()
+    first = TYPED_USAGE.sub("", lines[0]).rstrip()
+    rest = [x for x in lines[1:] if not x.lstrip().startswith(("Usage:", "Reads:"))]
+    body = "\n".join([f"{first}; {used}", reads, *rest])
+    head = str(pr["head"].get("sha"))
+    if gh(f"repos/{repo}/issues/{number}/comments", "-f", f"body={body}", method="POST") is None:
+        print("report: not posted (the comment cannot be written)")
+        return 1
+    print(f"report: posted at {head[:7]}\n{used}")
+    return 0
+
+
 # --- the progress comment (SPEC-0033 rule 3) --------------------------------------------------
 
 
@@ -6230,6 +6301,7 @@ def main(argv: list[str] | None = None) -> int:
         "prompt": {"--brief", "--session", "--follow-up"},
         "fallback": {"--kind", "--after"},
         "summary": {"--pr", "--file"},
+        "report": {"--pr", "--file"},
         "ask-lines": {"--pr"},
     }
     if not set(opts) <= allowed[cmd] or len(opts) != pairs:
@@ -6259,7 +6331,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif cmd in ("resume", "ask-lines"):
         ok = number_of(opts.get("--pr"))
-    elif cmd == "summary":
+    elif cmd in ("summary", "report"):
         ok = number_of(opts.get("--pr")) and "--file" in opts
     elif cmd == "claim":
         ok = bool(SESSION_ID.fullmatch(opts.get("--session", ""))) and number_of(
@@ -6320,6 +6392,8 @@ def main(argv: list[str] | None = None) -> int:
             return ask_lines(root, int(opts["--pr"]))
         if cmd == "summary":
             return summary(root, int(opts["--pr"]), Path(opts["--file"]))
+        if cmd == "report":
+            return report(root, int(opts["--pr"]), Path(opts["--file"]))
         if cmd == "ids":
             return ids(root, int(opts["--exclude-pr"]) if "--exclude-pr" in opts else None)
         if cmd in ("demand", "push-check"):
