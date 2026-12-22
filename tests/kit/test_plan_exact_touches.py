@@ -794,11 +794,12 @@ def test_a_brief_without_the_label_gets_no_delete(fb_router):
     assert "DELETE" not in [m for m, _ in done]
 
 
-# --- brief #2589 (REQ-071): the signals list merges by union -----------------------------------
+# --- brief #2589 (REQ-071): the signals list is shared-mechanical -------------------------------
 # Every brief with an ADR appends a `[[signal]]` row to `config/signals.toml` (ADR-1018), so the
-# file is marked `merge=union` beside the append-only logs (ADR-0084): the plan never holds a brief
-# for it, two appended rows merge into both, and a duplicate `id` the union leaves is refused.
-# Invented rows in temporary repositories; no network.
+# plan reads the file as shared-mechanical (Q-2589-1 answer A, ADR-1054) and never holds a brief
+# for it. It carries no `merge=union` mark, which would fuse two appended blocks: the second pull
+# request merges the default branch and keeps both rows, and a duplicate `id` is refused.
+# Invented rows and trees; no network.
 
 SIG_ROOT = Path(__file__).resolve().parents[2]
 SIG_FILE = "config/signals.toml"
@@ -821,38 +822,12 @@ def sig_row(rid: str, feature: str) -> str:
     )
 
 
-def union_merge(tmp_path: Path, ours: str, theirs: str) -> str:
-    """The signals file after two branches each append to a copy and merge, under the kit's
-    own `.gitattributes`."""
-    where = tmp_path / "union"
-    (where / "config").mkdir(parents=True)
-
-    def git(*args: str) -> None:
-        subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
-            cwd=where, check=True, capture_output=True, text=True,
-        )  # fmt: skip
-
-    git("init", "-q", "-b", "main")
-    (where / ".gitattributes").write_text(
-        (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    (where / SIG_FILE).write_text(SIG_BASE, encoding="utf-8")
-    git("add", "-A")
-    git("commit", "-qm", "base")
-    for name, extra in (("theirs", theirs), ("ours", ours)):
-        git("checkout", "-q", "-b", name, "main")
-        (where / SIG_FILE).write_text(SIG_BASE + extra, encoding="utf-8")
-        git("commit", "-qam", name)
-    git("merge", "-q", "--no-edit", "theirs")
-    return (where / SIG_FILE).read_text(encoding="utf-8")
-
-
 def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub, tmp_path):
-    """REQ-071 (brief #2589 answer 5): neither brief is held for the other by the signals list."""
+    """REQ-071 (brief #2589 answer 5): neither brief is held for the other by the signals list,
+    in a project whose `.gitattributes` does not name the file."""
     from test_session_flow import PULLS
 
-    proj.commit({".gitattributes": (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8")}, "ga")
+    assert not (proj.root / ".gitattributes").exists()
     stub.serve(PULLS, [])
     listing(stub, [])
     free(stub)
@@ -866,25 +841,33 @@ def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub
     assert "waits for" not in out.stdout
 
 
-def test_2589_a_union_merge_of_two_appended_rows_keeps_both(tmp_path):
-    """REQ-071 (brief #2589 answer 5): `signal_rows` reads both rows after the merge."""
+def test_2589_both_rows_kept_after_a_merge_of_main_are_read():
+    """REQ-071 (brief #2589, Q-2589-1 answer A): the second pull request keeps both rows."""
     import metrics
 
-    text = union_merge(tmp_path, sig_row("row-a", "ADR-0002"), sig_row("row-b", "ADR-0003"))
+    text = SIG_BASE + sig_row("row-a", "ADR-0002") + sig_row("row-b", "ADR-0003")
     _, rows = metrics.signal_rows(text)
     assert sorted(r["id"] for r in rows) == ["base-row", "row-a", "row-b"]
 
 
-def test_2589_a_duplicate_id_after_a_union_merge_is_refused(tmp_path):
+def test_2589_a_duplicate_id_after_a_merge_of_main_is_refused():
     """REQ-071 (brief #2589 answer 2): the registry check fails rather than a wrong row passing."""
     import metrics
 
-    text = union_merge(tmp_path, sig_row("same-row", "ADR-0002"), sig_row("same-row", "ADR-0003"))
+    text = SIG_BASE + sig_row("same-row", "ADR-0002") + sig_row("same-row", "ADR-0003")
     with pytest.raises(metrics.SignalRefused):
         metrics.signal_rows(text)
 
 
-def test_2589_every_append_only_registry_is_marked_merge_union():
-    """REQ-071 (brief #2589 answer 6): a registry of ADR-0084 or ADR-1018 without the mark fails."""
-    marked = session.shared_patterns(SIG_ROOT)
-    assert [p for p in APPEND_ONLY if p not in marked] == []
+def test_2589_every_append_only_registry_is_shared_mechanical():
+    """REQ-071 (brief #2589 answer 6): an ADR-0084 or ADR-1018 registry the plan holds for fails."""
+    shared = [session.glob_regex(p) for p in session.shared_patterns(SIG_ROOT)]
+    assert [p for p in APPEND_ONLY if not any(r.fullmatch(p) for r in shared)] == []
+
+
+def test_2589_the_signals_list_is_shared_without_a_union_mark(tmp_path):
+    """REQ-071 (Q-2589-1 answer A): the file is shared with no `.gitattributes` at all, and the
+    kit's own attributes never mark it `merge=union`, which would fuse two appended blocks."""
+    assert SIG_FILE in session.shared_patterns(tmp_path)
+    lines = (SIG_ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    assert [ln for ln in lines if ln.split()[:1] == [SIG_FILE]] == []
