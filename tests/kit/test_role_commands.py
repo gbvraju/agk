@@ -758,7 +758,7 @@ def reviewer_forms() -> list[tuple[str, str]]:
 
 
 def review_typed(form: str, scratch: dict[str, str]) -> str:
-    """The form as a reviewer types it: `<owner>/<repo>` and `{owner}/{repo}` the base repository."""
+    """The form as a reviewer types it: `<owner>/<repo>` and `{owner}/{repo}` the base repo."""
     return typed(form.replace("<owner>/<repo>", "example/repo"), scratch)
 
 
