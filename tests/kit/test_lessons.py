@@ -368,7 +368,7 @@ def test_the_steward_log_is_on_the_ladder_with_its_rows(tmp_path, capsys):
     root = steward_log(
         tmp_path,
         [
-            row(1, "2026-12-01", "list-wrong", "(unknown)", "a time written from a guess", "lesson"),
+            row(1, "2026-12-01", "list-wrong", "(unknown)", "a time from a guess", "lesson"),
             row(2, "2026-12-02", "answer-wrong", "24 h", "policy read for evidence", "pending #9"),
         ],
     )
@@ -377,6 +377,17 @@ def test_the_steward_log_is_on_the_ladder_with_its_rows(tmp_path, capsys):
     assert "row steward-catches-1#1 lesson" in out.splitlines()
     assert "row steward-catches-1#2 lesson" in out.splitlines()
     assert "not on the ladder: steward-catches-1" not in out
+
+
+def test_a_personal_sidecars_steward_log_is_read_from_its_steward_folder(tmp_path, capsys):
+    """REQ-037: answer 6, in personal mode the log is the sidecar's `docs/runs/steward/`."""
+    folder = tmp_path / "docs" / "runs" / "steward"
+    folder.mkdir(parents=True)
+    text = STEWARD_HEADER + row(1, "2026-12-01", "list-wrong", "2 h", "a guess", "lesson")
+    (folder / "steward-catches-1.md").write_text(text, encoding="utf-8")
+    code, out = ladder(tmp_path, capsys, today="2026-12-22")
+    assert code == 0, out
+    assert "due steward-catches-1#1 lesson -> rule: its cost is one hour or more" in out
 
 
 def test_this_repositorys_steward_log_is_on_the_ladder_and_checkable():
@@ -470,7 +481,7 @@ def test_each_repeat_after_value_sets_the_threshold(tmp_path, capsys, value, row
     root = steward_log(tmp_path, [])
     settings(root, f"[steward]\nrepeat_after = {value}\n")
     comments = [verdict(n, ["process-order"]) for n in (11, 12, 13)]
-    comments += [verdict(n, ["stale-claim"]) for n in (11, 12)]
+    comments += [verdict(n, ["stale-claim"], sha=OTHER) for n in (11, 12)]
     code, out = run(root, capsys, "repeats", "--saved", str(saved(root, comments)))
     assert code == 0, out
     assert len([ln for ln in out if "| review-repeat |" in ln]) == rows
@@ -501,8 +512,8 @@ DUE_COSTLY = row(2, "2026-11-01", "watch", "2 h", "a name match", "lesson")
 
 @pytest.mark.parametrize(
     ("text", "filed"),
-    [("[steward]\nladder_auto_file = true\n", True), ("[steward]\nladder_auto_file = false\n", False),
-     ("", False)],
+    [("[steward]\nladder_auto_file = true\n", True),
+     ("[steward]\nladder_auto_file = false\n", False), ("", False)],
 )  # fmt: skip
 def test_plan_files_each_due_row_only_with_ladder_auto_file(tmp_path, capsys, text, filed):
     """REQ-037: answers 3 and 4, `true` files each due row (priority 1 when its cost is one hour
@@ -595,7 +606,7 @@ def test_quiet_fails_a_row_due_for_more_than_7_days_without_a_pending_guard(
 
 def test_quiet_passes_a_pending_row_and_a_ladder_without_auto_filing(tmp_path, capsys):
     """REQ-037: answer 8, a pending guard holds the row; with the setting off nothing is quiet."""
-    pending = row(1, "2026-11-01", "watch", "(unknown)", "no wake while idle", f"{RULE}; pending #4")
+    pending = row(1, "2026-11-01", "watch", "(unknown)", "no wake", f"{RULE}; pending #4")
     root = project(tmp_path, [pending])
     settings(root, "[steward]\nladder_auto_file = true\n")
     assert run(root, capsys, "quiet", "--today", "2027-02-01")[0] == 0
@@ -713,7 +724,9 @@ def test_the_fourth_guard_brief_of_a_day_is_not_filed(filing):
                    "created_at": "2026-12-22T0{n}:00:00Z"} for n in range(1, 4)]  # fmt: skip
     code, lines = guard_file(filing)
     assert code == 1 and forge.created == []
-    assert lines[-1] == "not filed: 3 guard briefs today, the daily cap (setting: steward.ladder_auto_file)"
+    assert lines[-1] == (
+        "not filed: 3 guard briefs today, the daily cap (setting: steward.ladder_auto_file)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -781,7 +794,7 @@ def test_personal_mode_prints_the_guard_brief_and_files_nothing(filing, monkeypa
 
 
 def test_a_review_repeat_row_is_filed_from_the_saved_comments(filing):
-    """REQ-037: answers 2 and 3, a new repeat row (`review-repeat:<name>`) is filed at priority 2."""
+    """REQ-037: answers 2 and 3, a new repeat row (`review-repeat:<name>`) files at priority 2."""
     root, forge, _, steward_owner = filing
     comments = [verdict(n, ["process-order"]) for n in (11, 12, 13)]
     path = saved(root, comments)

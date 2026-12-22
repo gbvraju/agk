@@ -285,3 +285,10 @@ feature = "ADR-1050"
 since = "2026-12-22"
 kind = "none"
 reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
+
+[[signal]]
+id = "guard-ladder-filed"
+feature = "ADR-1053"
+since = "2026-12-22"
+kind = "none"
+reason = "read from the lessons.py ladder count line (rows due, rows climbed per 30 days); a filed guard brief writes no signal line of its own yet"
