@@ -55,7 +55,9 @@ lesson |`, or `known <name>: <row>` once the log holds it.
 
 ## Filing the guard briefs
 
-At each start the steward runs `lessons.py plan --saved FILE` (and `repeats`). With `[steward] ladder_auto_file = true`
+At each start the steward runs `metrics.py --save-checklist`, then `lessons.py repeats --saved FILE` and
+`lessons.py plan --saved FILE` on the file it saved, and puts each `owner list:` line and each guard brief not filed on
+its owner list. With `[steward] ladder_auto_file = true`
 each row due to climb and each new repeat row prints `file <row> priority <p> guard <level>`: priority 1 when the row's
 cost is one hour or more, else 2; at most 3 a day (`later` for the rest). The steward writes each guard brief by the
 brief practice, with the row inside it and one line `Guard-row: <row>` (`review-repeat:<name>` for a repeat), and files

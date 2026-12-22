@@ -329,11 +329,15 @@ def ladder_switches(root: Path) -> tuple[dict, list[str]]:
 
 
 def checklist_names(root: Path) -> list[str]:
-    """The names of `config/review-checklist.md`: the project's own, else the kit's."""
-    for path in (
-        root / "config" / "review-checklist.md",
-        Path(__file__).resolve().parents[2] / "config" / "review-checklist.md",
-    ):
+    """The names of `config/review-checklist.md`, where the layout puts the kit's file
+    (`kit_root.kit_file`, ADR-0759), else the copy beside this script."""
+    import kit_root
+
+    try:
+        found = [kit_root.kit_file(root, "config/review-checklist.md")]
+    except (CheckError, kit_root.Refused):
+        found = []
+    for path in [*found, Path(__file__).resolve().parents[2] / "config" / "review-checklist.md"]:
         if path.is_file():
             return CHECKLIST_NAME.findall(path.read_text(encoding="utf-8", errors="replace"))
     return []
