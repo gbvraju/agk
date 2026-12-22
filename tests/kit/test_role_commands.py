@@ -43,7 +43,7 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 WHEN = "2026-11-27T10:00:00Z"
 # Placeholder class -> its filled value; {file} and {dir} sit under a temp `agk-conductor-<name>`.
 FILL = {
-    "number": ("7", ("<n>", "<N>", "<number>", "<pr>")),
+    "number": ("7", ("<n>", "<N>", "<number>", "<pr>", "<job id>", "<check run id>")),
     "sha": (SHA, ("<sha>", "<head>", "<that sha>", "<full head>")),
     "session": ("s1", ("<session>", "<session name>", "<id>", "<name>", "<a short name>")),
     "time": (WHEN, ("<last line read>", "<the time of your previous Report:>", "<time>")),
@@ -718,6 +718,126 @@ def test_an_unlisted_form_is_in_no_allow_entry():
     """REQ-071: brief #2569 answer 6, the allow check refuses a form no entry holds (invented)."""
     assert settings_allow("gh api -X DELETE repos/example/repo/git/refs/heads/x") is None
     assert settings_allow("python3 -m pytest -q -c tests/kit/pytest.ini tests/kit/x.py") is None
+
+
+# Brief #2582 (ADR-1051): the reads and the bounded run the reviewer's role names are in an
+# `allow` entry, so a reviewer pass nobody watches never stops on one. A form is a `gh api` or
+# `git worktree` span of the conductor role's files; a span that is only the start of another
+# form (`git worktree add` in a sentence) is a mention, and a write (a method other than GET, a
+# field) is no read and is judged by answer 2 alone.
+REVIEW_COMMAND = re.compile(r"^(?:gh api|git worktree)\s")
+WRITE = re.compile(r"(?:^|\s)(?:-X|--method|-f|-F|--field|--raw-field|--input)(?:\s|=)")
+READ_ONLY = re.compile(r"\s--method GET$")
+# The known gaps, each a strict expected failure until its pull request removes it.
+REVIEW_EXPECTED = {
+    "skills/review-pass/SKILL.md:82": "Q-2582-1",  # the plain pull request read; skills/ is not
+    # in brief #2582's Touches, so the skill keeps its form until a brief changes it
+}
+
+
+def reviewer_forms() -> list[tuple[str, str]]:
+    """(file:line, form) of every read `gh api` and `git worktree` span of the reviewer's role
+    (the conductor's sources), mentions and writes left out."""
+    spans = []
+    for source in ROLES["conductor"].sources:
+        for number, text in paragraphs(source):
+            spans += [
+                (f"{rel(source)}:{number}", s.strip())
+                for s in SPAN.findall(text)
+                if REVIEW_COMMAND.match(s.strip())
+            ]
+    file = {}  # a mention is the start of another form of its own file
+    for where, s in spans:
+        file.setdefault(where.rsplit(":", 1)[0], set()).add(s)
+    return [
+        (where, s)
+        for where, s in spans
+        if not any(o.startswith(s + " ") for o in file[where.rsplit(":", 1)[0]])
+        and not (WRITE.search(s) and not READ_ONLY.search(s))
+    ]
+
+
+def review_typed(form: str, scratch: dict[str, str]) -> str:
+    """The form as a reviewer types it: `<owner>/<repo>` and `{owner}/{repo}` the base repository."""
+    return typed(form.replace("<owner>/<repo>", "example/repo"), scratch)
+
+
+REVIEW_CASES = [
+    pytest.param(
+        where,
+        form,
+        id=f"{where}-{form.split(' ')[2]}",
+        marks=(
+            [pytest.mark.xfail(strict=True, reason=REVIEW_EXPECTED[where])]
+            if where in REVIEW_EXPECTED
+            else []
+        ),
+    )
+    for where, form in reviewer_forms()
+]
+
+
+def test_the_reviewer_role_names_each_read_and_the_bounded_run():
+    """REQ-071: brief #2582 answer 1, the role names the pull request read, its check runs, a
+    check run's annotations, a job's log and the two worktree commands, each once, unquoted."""
+    forms = [f for w, f in reviewer_forms() if w.startswith(".claude/agents/conductor.md:")]
+    for part in (
+        "pulls/<n> --method GET",
+        "commits/<sha>/check-runs --method GET",
+        "check-runs/<check run id>/annotations --method GET",
+        "actions/jobs/<job id>/logs --method GET",
+        "git worktree add <scratch> <sha>",
+        "git worktree remove --force <scratch>",
+    ):
+        named = [f for f in forms if part in f]
+        assert len(named) == 1, f"the reviewer's role names `{part}` {len(named)} times"
+        assert '"' not in named[0].split(" ")[2], f"`{named[0]}`: the address is quoted"
+    wheres = {w for w, _ in reviewer_forms()}
+    assert set(REVIEW_EXPECTED) <= wheres, "REVIEW_EXPECTED: stale"
+
+
+@pytest.mark.parametrize(("where", "form"), REVIEW_CASES)
+def test_every_reviewer_read_form_is_in_an_allow_entry(where, form, scratch):
+    """REQ-071: brief #2582 answers 5 and 6, each read and bounded-run form of the reviewer's role
+    is in an `allow` entry of `.claude/settings.json`, in no `deny` or `ask` entry, and passes the
+    conductor's own guard, so an unattended pass never stops on one."""
+    command = review_typed(form, scratch["conductor"])
+    assert not settings_rule(command), f"{where} `{form}`: held by {settings_rule(command)}"
+    assert settings_allow(command), f"{where} `{form}`: in no allow entry"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api repos/example/repo/pulls/7 -X PATCH -f state=closed",
+        "gh api repos/example/repo/pulls/7/reviews -f event=APPROVE",
+        "gh api -X PATCH repos/example/repo/actions/jobs/7/logs",
+        "gh api repos/example/repo/check-runs/7/annotations -X PATCH",
+        "gh api repos/example/repo/commits/7/check-runs -f name=x",
+        "gh api repos/example/repo/actions/jobs/7/logs --method POST",
+        "git worktree add /home/x/project 0123456",
+        "git worktree remove --force /home/x/project",
+    ],
+)
+def test_a_write_or_a_worktree_outside_the_scratch_is_in_no_allow_entry(command):
+    """REQ-071: brief #2582 answer 2, the new entries hold no write and no worktree outside a
+    kit scratch folder (invented commands)."""
+    assert settings_allow(command) is None, command
+
+
+def test_the_deny_entries_still_win_over_the_new_reads():
+    """REQ-071: brief #2582 answer 2, a read naming `merge` or a PUT stays denied."""
+    assert settings_rule("gh api repos/example/repo/pulls/7/merge --method GET")
+    assert settings_rule("gh api repos/example/repo/pulls/7 -X PUT --method GET")
+
+
+def test_the_reviewer_forms_pass_the_conductor_guard(scratch):
+    """REQ-071: brief #2582 answer 2, the pull request, check-run, annotation and log reads pass
+    the conductor's guard as written (the worktree forms need a fetched sha, judged at runtime)."""
+    role = ROLES["conductor"]
+    for where, form in reviewer_forms():
+        if form.startswith("gh api") and where not in REVIEW_EXPECTED:
+            assert judge(role, review_typed(form, scratch["conductor"])) is None, where
 
 
 @pytest.mark.parametrize("where", ["prompt", "builder.txt"])

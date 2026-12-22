@@ -1,0 +1,51 @@
+# ADR-1051: A reviewer pass is allowed the reads and the bounded run its role names
+
+- Status: Proposed
+- Date: 2026-12-22
+- Deciders: maintainers (brief #2582, filed on the owner's word in the steward chat, 2026-12-22)
+- Related: ADR-0851, ADR-1037, ADR-1046, brief #2569, brief #2582, plan #661
+- Requirements: REQ-071
+
+Protected classes: `.claude/`, `docs/`, `tests/kit/`
+
+## Context
+
+On 2026-12-22 three reviewer passes in a row on #2578, started by the watchdog on the owner's WSL 2 laptop, wrote
+under `Not proven:` that they could not read the failing job's log, its annotations or the head's check runs, nor run
+`git worktree add` for the bounded run, each refused for approval; a fourth pass stopped on a quoted comments address.
+The conductor's guard allows these reads, but a job started with `-p` has no one to approve, so a command that no
+`allow` entry of the settings matches is refused. ADR-1046 closed the same class for a builder's forms.
+
+## Decision
+
+1. **The forms.** `.claude/agents/conductor.md` names each read once, unquoted, with `--method GET` last: the pull
+   request (`gh api repos/{owner}/{repo}/pulls/<n> --method GET`), the head's check runs
+   (`.../commits/<sha>/check-runs --method GET`), a check run's annotations
+   (`.../check-runs/<check run id>/annotations --method GET`) and a job's log
+   (`.../actions/jobs/<job id>/logs --method GET`); and the bounded run's `git worktree add <scratch> <sha>` and
+   `git worktree remove --force <scratch>`.
+2. **The allow list.** `.claude/settings.json` allows exactly those forms:
+   `Bash(gh api repos/*/pulls/* --method GET)`, `Bash(gh api repos/*/commits/*/check-runs --method GET)`,
+   `Bash(gh api repos/*/check-runs/*/annotations --method GET)`, `Bash(gh api repos/*/actions/jobs/*/logs --method GET)`,
+   `Bash(git worktree add */agk-conductor-* *)` and `Bash(git worktree remove --force */agk-conductor-*)`. Each read
+   entry ends in `--method GET`, so a `*` that spans words cannot end the command in a write: `gh api` keeps the last
+   `--method` given, and with GET its fields are query parameters (verify: gh's handling of a repeated `--method`).
+   Each worktree entry names the kit's scratch prefix, and the conductor's guard still refuses any other folder and a
+   sha on no branch of `origin`. No deny entry changes; `merge`, `PUT` and `DELETE` stay denied and win.
+3. **The class stays closed.** `tests/kit/test_role_commands.py` reads every read `gh api` and `git worktree` span of
+   the conductor role's files (its agent file and the `review-pass` skill) and fails when one is in no `allow` entry
+   or is held by a `deny` or `ask` entry; a known gap is a strict expected failure by its file and line. Invented write
+   forms (`-X PATCH`, `-f`, `--method POST`) and a worktree outside a scratch folder must match no entry.
+
+## Consequences
+
+An unattended reviewer pass reads the failing job's log and annotations and runs its bounded check, so it names the
+failing step itself. The settings file is deny-protected from every session (ADR-1037 decision 4), so its six allow
+lines of decision 2 are written by a person in this pull request. Hosted runs start no session and are unchanged. The
+comment and brief POSTs the role names are writes and stay outside this decision.
+
+## Residual
+
+- 2026-12-22: the `review-pass` skill's plain pull request read (`gh api repos/<owner>/<repo>/pulls/<n>`, no
+  `--method GET`) matches none of the new entries; `skills/` is not in brief #2582's `Touches:`, so it stays a strict
+  expected failure (Q-2582-1) until a brief changes it.
