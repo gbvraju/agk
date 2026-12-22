@@ -35,13 +35,13 @@ REFUSED = "dial tcp 192.0.2.1:443: connect: connection refused"
 EP = f"repos/{REPO}/issues/7"
 
 
-def timeouts(stub, text: str = TIMEOUT) -> None:
+def timeouts(served, text: str = TIMEOUT) -> None:
     """What the stub's `gh` says on every call that has no fixture of its own."""
-    (stub.dir / "error.txt").write_text(text + "\n", encoding="utf-8")
+    (served.dir / "error.txt").write_text(text + "\n", encoding="utf-8")
 
 
-def plan_reads(stub) -> list[str]:
-    return [c[1] for c in stub.calls() if c[1].startswith(PLAN)]
+def plan_reads(served) -> list[str]:
+    return [c[1] for c in served.calls() if c[1].startswith(PLAN)]
 
 
 # --- through the conductor's lease (answers 1, 2 and 5) ----------------------------------------

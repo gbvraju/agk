@@ -1026,9 +1026,10 @@ def gh(endpoint: str, *extra: str, method: str = "GET") -> Any:
     """One `gh api` call; a failed or unreadable call is None. A rate limit is not a failure
     (brief #210 answer 6): the call waits until the reset time that GitHub reports and retries.
     A GET that got no answer (a timeout, a refused connection) is tried NETWORK_RETRIES more
-    times, NETWORK_WAIT apart; a write never is (brief #2576, ADR-1047). A GET goes through the read cache: `If-None-Match` with the last ETag, the cached body on a
-    304 (counted in CACHED), and no request at all for a comment page that the plan's `since` read
-    showed unchanged (brief #1251 build (b), ADR-0548)."""
+    times, NETWORK_WAIT apart; a write never is (brief #2576, ADR-1047). A GET goes through the
+    read cache: `If-None-Match` with the last ETag, the cached body on a 304 (counted in CACHED),
+    and no request at all for a comment page that the plan's `since` read showed unchanged (brief
+    #1251 build (b), ADR-0548)."""
     global LAST_ERROR, CALLS, CACHED, WAITS, WAITED
     key = (endpoint, *extra)
     if MEMO is not None and method == "GET" and key in MEMO:
