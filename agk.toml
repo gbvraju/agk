@@ -1969,6 +1969,7 @@ cache_write = 2.50
 cache_read = 0.10
 
 [autopilot]
+mode = "on"
 adapter = "bash scripts/start-session-local.sh"
 adapter_windows = "pwsh -NoProfile -File scripts/start-session-windows.ps1"
 adapter_wsl = "bash scripts/start-session-local.sh"

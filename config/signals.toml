@@ -278,3 +278,10 @@ feature = "ADR-1054"
 since = "2026-12-22"
 kind = "none"
 reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
+
+[[signal]]
+id = "autopilot-mode-on"
+feature = "ADR-1042"
+since = "2026-12-22"
+kind = "none"
+reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"
