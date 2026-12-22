@@ -313,11 +313,12 @@ def agent_refusal(target: Path, plan: Plan) -> None:
     item = found.get(PROJECT_SETTINGS)
     if item is None or item.content is None:
         return
+    import launch  # brief #2548: the adapter read where the supervisor reads it
+
     try:
-        flow = tomllib.loads((target / "agk.toml").read_text(encoding="utf-8")).get("flow")
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        flow = None
-    adapter = flow.get("launch_adapter") if isinstance(flow, dict) else None
+        adapter = launch.adapter_of(launch.settings_at(target))[0]
+    except CheckError:
+        adapter = None
     words = adapter.split() if isinstance(adapter, str) else []
     named = [w for w in words if "/" in w or "\\" in w]
     texts = []
