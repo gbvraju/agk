@@ -615,3 +615,251 @@ def test_1554_ten_watch_starts_within_240_seconds_write_the_lease_once(world, mo
     clock["now"] = start + timedelta(seconds=conductor.RENEW_EVERY)
     assert conductor.lease(root, "--take", "c1", takeover=False) == 0
     assert len(edits) == 2
+
+
+# --- brief #2526 (ADR-1031): the pass starts a waiting review and keeps no idle lease ----------
+
+DAY = "2026-12-15T"
+
+
+def said(n: int, body: str, at: str) -> dict:
+    return {"id": n, "user": {"login": "cb"}, "body": body, "created_at": f"{DAY}{at}Z"}
+
+
+def due_records() -> tuple[list, dict]:
+    """Saved records of 2026-12-15 (invented): two pull requests wait for a verdict, one is
+    cleared, one is a draft."""
+    pulls = [{"number": n, "draft": n == 2522, "state": "open"} for n in (2507, 2512, 2518, 2522)]
+    comments = {
+        2507: [said(1, "Verdict: fix list abc", "08:00:00"), said(2, "Report: def ok", "10:00:00")],
+        2512: [said(3, "Report: aaa ready", "09:00:00")],
+        2518: [said(4, "Report: bbb ok", "09:30:00"), said(5, "Verdict: cleared bbb", "09:40:00")],
+        2522: [said(6, "Report: ccc ready", "09:00:00")],
+    }
+    return pulls, comments
+
+
+@pytest.fixture
+def pass_world(tmp_path, monkeypatch):
+    """`watchdog_pass` with every read and start a double: nothing else changed since the last
+    job, so only the review rule can give a reason; the lease take and release are recorded."""
+    from datetime import UTC, datetime
+
+    import conductor
+    import session
+
+    seen: dict = {"lease": [], "jobs": [], "records": due_records(), "take": (0, "lease: taken")}
+    (tmp_path / "agk.toml").write_text("", encoding="utf-8")
+
+    def quietly(act, *args):
+        if act is conductor.lease:
+            seen["lease"].append(args[1])
+            return seen["take"] if args[1] == "--take" else (0, "lease: released by c1")
+        return 0, ""
+
+    def job(root, name, repo, adapter, facts):
+        seen["jobs"].append(list(facts[2]))
+        return seen.get("job_code", 0)
+
+    now = conductor.stamp_of(datetime.now(UTC))
+    state = {"fingerprint": "fp", "sweep": "sw", "job_at": now}
+    doubles = {
+        "job_running": lambda *a: False,
+        "change_reads": lambda *a: (False, "d"),
+        "refused_here": lambda root: False,
+        "plan_issue": lambda root: 61,
+        "plan_comments": lambda repo, issue: [],
+        "verdict_authors": lambda root: ["boss"],
+        "lease_holder": lambda *a: ("c1", datetime.now(UTC) + timedelta(minutes=9)),
+        "plan_pass": lambda *a: seen["lease"].append("plan_pass"),
+        "after_merge_pass": lambda *a: seen["lease"].append("after_merge_pass"),
+        "pass_scan": lambda *a, **k: None,
+        "pass_state": lambda root: dict(state),
+        "keep_state": lambda root, s: None,
+        "pass_facts": lambda root: ("fp", False, "sw", ""),
+        "pass_status": lambda *a: None,
+        "logged_escalations": lambda *a: [],
+        "steward_due": lambda *a: None,
+        "light_numbers": lambda text: False,
+        "cleared_due": lambda *a: None,
+        "stop_reason": lambda *a: (None, []),
+        "memory_line": lambda root: ("watchdog: memory plenty", True),
+        "conductor_gate": lambda root, now=None: True,
+        "conductor_job": job,
+        "record_health": lambda *a: None,
+        "review_records": lambda root, repo=None: seen["records"],
+    }
+    for attr, value in doubles.items():
+        monkeypatch.setattr(conductor, attr, value)
+    monkeypatch.setattr(session, "quietly", quietly)
+    monkeypatch.setattr(conductor.launch, "live_conductors", lambda root: [])
+    seen["root"] = tmp_path
+    return seen
+
+
+def run_pass(pass_world, capsys) -> tuple[int, str]:
+    import conductor
+
+    code = conductor.watchdog_pass(pass_world["root"], "c1", REPO, "adapter")
+    return code, capsys.readouterr().out
+
+
+def test_2526_review_due_lists_the_waiting_pull_requests_oldest_report_first():
+    """REQ-071: brief #2526 answer 1 and edge 7 (a draft and a cleared head are not due)."""
+    import conductor
+
+    pulls, comments = due_records()
+    assert conductor.review_due(pulls, comments) == [2512, 2507]
+    same = {2512: [said(1, "Report: a", "09:00:00"), said(2, "Verdict: cleared a", "09:00:00")]}
+    assert conductor.review_due(pulls, same) == []  # the same second: not due
+    closed = [{"number": 2512, "draft": False, "state": "closed"}]
+    assert conductor.review_due(closed, comments) == []  # closed between reads: skipped
+
+
+def test_2526_a_pass_with_a_due_review_starts_the_conductor_job_and_keeps_the_lease(
+    pass_world, capsys
+):
+    """REQ-071: brief #2526 answers 2, 3 and 8 (the class guard: a due review, no other change)."""
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0
+    assert pass_world["jobs"] == [["a pull request waits for a verdict (#2512, 2 waiting)"]]
+    assert pass_world["lease"] == ["--take", "plan_pass", "after_merge_pass"]  # kept for the job
+    assert "lease released" not in out
+
+
+def test_2526_an_idle_pass_releases_the_lease_after_the_plan_steps(pass_world, capsys):
+    """REQ-071: brief #2526 answers 3 and 8: nothing due, no job, the lease released."""
+    pulls, _ = due_records()
+    pass_world["records"] = (pulls, {})
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0 and pass_world["jobs"] == []
+    assert pass_world["lease"] == ["--take", "plan_pass", "after_merge_pass", "--release"]
+    assert "watchdog: nothing changed; no job started" in out
+    assert out.rstrip().endswith("watchdog: lease released (no job started)")
+
+
+def test_2526_a_failed_job_start_releases_the_lease(pass_world, capsys):
+    """REQ-071: brief #2526 edge 7: the take, a job start that fails, the release."""
+    pass_world["job_code"] = 1
+    code, _ = run_pass(pass_world, capsys)
+    assert code == 1 and pass_world["lease"][-1] == "--release"
+
+
+def test_2526_a_refused_release_is_printed_and_the_exit_unchanged(pass_world, capsys, monkeypatch):
+    """REQ-071: brief #2526 edge 7: another holder took the lease meanwhile."""
+    import conductor
+    import session
+
+    pass_world["records"] = ([], {})
+
+    def quietly(act, *args):
+        if act is conductor.lease and args[1] == "--release":
+            return 3, "lease: held by c2 until 2026-12-15T10:10:00Z"
+        return 0, ""
+
+    monkeypatch.setattr(session, "quietly", quietly)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0
+    assert "watchdog: lease not released: lease: held by c2 until 2026-12-15T10:10:00Z" in out
+
+
+def test_2526_a_release_whose_read_fails_is_printed_and_the_exit_unchanged(
+    pass_world, capsys, monkeypatch
+):
+    """REQ-071: fix list comment 7930424753 item 1: `lease` raises `CheckError` when the plan
+    issue's comments cannot be read; the release prints it and the pass's own exit stands."""
+    import conductor
+    import session
+
+    pass_world["records"] = ([], {})
+
+    def quietly(act, *args):
+        if act is conductor.lease and args[1] == "--release":
+            raise conductor.CheckError("the comments of #61 cannot be read")
+        return 0, ""
+
+    monkeypatch.setattr(session, "quietly", quietly)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0
+    assert "watchdog: lease not released: the comments of #61 cannot be read" in out
+
+
+def test_2526_no_release_while_a_conductor_of_this_name_runs(pass_world, capsys, monkeypatch):
+    """REQ-071: fix list comment 7930424753 item 2: a job of the pass that outlived its lease
+    window shares the pass's token; while it runs on this machine the lease is kept for it."""
+    import launch
+
+    pass_world["records"] = ([], {})
+    alive = [("c1", 4242, pass_world["root"], {"session": "c1"})]
+    monkeypatch.setattr(launch, "live_conductors", lambda root: alive)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0 and pass_world["lease"][-1] != "--release"
+    assert "watchdog: lease kept: conductor c1 still runs on this machine" in out
+    alive[:] = [("c2", 4343, None, None)]  # another conductor's run never keeps it
+    run_pass(pass_world, capsys)
+    assert pass_world["lease"][-1] == "--release"
+
+
+def test_2526_a_failed_comments_read_gives_no_review_reason_and_says_so(
+    pass_world, capsys, monkeypatch
+):
+    """REQ-071: brief #2526 edge 7: the read failing, the pass's other reasons stand."""
+    import conductor
+
+    def broken(root, repo=None):
+        raise conductor.CheckError("the comments of #2507 cannot be read")
+
+    monkeypatch.setattr(conductor, "review_records", broken)
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0 and pass_world["jobs"] == []
+    assert "watchdog: no review reason: the comments of #2507 cannot be read" in out
+
+
+@pytest.mark.parametrize(
+    "toml, starts",
+    [
+        ("", True),
+        ('[autopilot]\nmode = "on"\n', True),
+        ('[autopilot]\nmode = "assist"\n', True),
+        ('[autopilot]\nmode = "assist"\ndaily_budget = 1\n', True),
+        ('[autopilot]\nmode = "off"\n', False),
+    ],
+)
+def test_2526_the_review_job_by_autopilot_mode_and_budget(pass_world, capsys, toml, starts):
+    """REQ-071: brief #2526 answer 5: `off` starts nothing and still releases the lease; `assist`,
+    `on`, no table and a reached budget start the review job (an owner job)."""
+    (pass_world["root"] / "agk.toml").write_text(toml, encoding="utf-8")
+    code, out = run_pass(pass_world, capsys)
+    assert code == 0
+    assert bool(pass_world["jobs"]) is starts
+    assert (pass_world["lease"][-1] == "--release") is not starts
+    if not starts:
+        assert "watchdog: review not started: mode off (setting: autopilot.mode)" in out
+
+
+def test_2526_without_a_plan_issue_no_lease_is_released(pass_world, capsys):
+    """REQ-071: brief #2526 answer 5 (`[flow] plan_issue` unset): the take fails, none released."""
+    pass_world["take"] = (1, "lease: off (setting: flow.plan_issue)")
+    run_pass(pass_world, capsys)
+    assert pass_world["lease"] == ["--take"]
+
+
+@pytest.mark.parametrize("mode", ["solo", "team"])
+def test_2526_the_rule_reads_the_same_in_solo_and_team(tmp_path, mode):
+    """REQ-071: brief #2526 answer 5 (`review_mode`): the rule reads no setting."""
+    import conductor
+
+    (tmp_path / "agk.toml").write_text(f'review_mode = "{mode}"\n', encoding="utf-8")
+    assert conductor.review_due(*due_records()) == [2512, 2507]
+
+
+def test_2526_personal_mode_reads_the_files_forge(tmp_path, monkeypatch):
+    """REQ-071: brief #2526 answer 5 (`[personal] forge = "files"`): no `gh`, the forge's."""
+    import autopilot
+    import conductor
+
+    (tmp_path / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
+    pulls, comments = due_records()
+    monkeypatch.setattr(autopilot, "forge_records", lambda root: (pulls, [], comments, None))
+    monkeypatch.setattr(conductor.session, "pages", lambda endpoint: pytest.fail(endpoint))
+    assert conductor.review_due(*conductor.review_records(tmp_path)) == [2512, 2507]
