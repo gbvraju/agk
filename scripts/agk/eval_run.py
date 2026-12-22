@@ -1089,13 +1089,18 @@ def held(path: Path) -> bool:
     return True
 
 
+def today() -> str:
+    """The day `all` names, as `date -u`: the one read of it, which a test fixes (brief #2577)."""
+    return datetime.now(UTC).date().isoformat()
+
+
 def all_command(args: list[str]) -> int:
     """Brief #2263: every product's runs, the medians, the record and the person's accept line."""
     import eval_record
 
     no_ci()
     opts, names = all_options(args)
-    day = datetime.now(UTC).date().isoformat()  # as `date -u`, the day `write` names
+    day = today()
     have = eval_record.of_day(RECORDS, day)
     if "--fresh" in opts and have and have.get("status") == "accepted":
         raise Usage(f"the record is already accepted (path class: {eval_record.FOLDER}/)")
