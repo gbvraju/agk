@@ -404,7 +404,8 @@ def test_req071_checklist_answers_are_not_fix_items():
 
     assert [i[:2] for i in fix_items(CHECKLIST_TWO)] == ["1.", "2."]
     assert all("(rule: " in i for i in fix_items(CHECKLIST_TWO))
-    assert fix_items(CHECKLIST_ONE) == ["1. Post the report after CI. (rule: config/session-rules.md 7)"]
+    only = "1. Post the report after CI. (rule: config/session-rules.md 7)"
+    assert fix_items(CHECKLIST_ONE) == [only]
 
 
 @pytest.mark.parametrize("body", [CHECKLIST_TWO, CHECKLIST_ONE])
@@ -417,7 +418,7 @@ def test_req071_a_fix_list_with_checklist_answers_passes_the_tag_check(repo, tmp
 
 
 def test_req071_an_untagged_item_after_the_checklist_still_fails(repo, tmp_path):
-    """REQ-071: brief 2580 answers 2, 3 and 5 (a real item after the blank line is read as today)."""
+    """REQ-071: brief 2580 answers 2, 3 and 5 (a real item after the blank line reads as today)."""
     tags_scenario(repo)
     body = CHECKLIST_ONE.replace("Who: AGK conductor\n", "2. Rerun prepush.\nWho: AGK conductor\n")
     out = check(repo, comments_file(tmp_path, body))

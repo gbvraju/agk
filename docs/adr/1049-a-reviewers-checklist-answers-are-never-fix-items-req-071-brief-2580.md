@@ -5,6 +5,7 @@
 - Deciders: maintainers (brief #2580, filed on the owner's word of 2026-12-22T09:20Z: "yes")
 - Related: brief #2580, brief 647, ADR-0310, pull request #2578, plan #661
 - Requirements: REQ-071
+- Amends: ADR-0310 (decision 2)
 
 Protected classes: `scripts/agk/`, `docs/`, `tests/kit/`
 
