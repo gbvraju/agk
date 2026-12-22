@@ -785,7 +785,7 @@ def test_the_reviewer_role_names_each_read_and_the_bounded_run():
         "pulls/<n> --method GET",
         "commits/<sha>/check-runs --method GET",
         "check-runs/<check run id>/annotations --method GET",
-        "actions/jobs/<job id>/logs --method GET",
+        "actions/jobs/<job id> --method GET",
         "git worktree add <scratch> <sha>",
         "git worktree remove --force <scratch>",
     ):
@@ -794,6 +794,50 @@ def test_the_reviewer_role_names_each_read_and_the_bounded_run():
         assert '"' not in named[0].split(" ")[2], f"`{named[0]}`: the address is quoted"
     wheres = {w for w, _ in reviewer_forms()}
     assert set(REVIEW_EXPECTED) <= wheres, "REVIEW_EXPECTED: stale"
+
+
+# A job's log and its record as GitHub serves them (invented). The log's lines carry colour
+# escapes, and `gh api` refuses to print such a response (measured on #2594, fix list
+# 7967830662: exit 1, "the response contains terminal escape sequences"); the job's record
+# names each step with its conclusion, which `gh api` prints.
+RECORDED_LOG = (
+    "2026-12-22T21:00:00.0000000Z \x1b[36;1mpython3 -m pytest -q tests/kit\x1b[0m\n"
+    "2026-12-22T21:00:09.0000000Z FAILED tests/kit/test_x.py::test_y\n"
+)
+RECORDED_JOB = {
+    "id": 7,
+    "steps": [
+        {"name": "Set up job", "conclusion": "success"},
+        {"name": "Tests of the checks", "conclusion": "failure"},
+        {"name": "Complete job", "conclusion": "success"},
+    ],
+}
+ESCAPE = re.compile("\x1b\\[")
+STEP_FIELD = re.compile(r"name the step whose (\w+) is (\w+)")
+
+
+def test_the_role_names_the_failing_step_from_a_read_gh_prints():
+    """REQ-071: brief #2582 answer 1 (#2594 fix list item 1), the role's diagnosis read is one
+    that `gh api` prints: no raw job log, whose escapes it refuses, and the job's record, whose
+    field the role names gives the failing step of a recorded job."""
+    assert ESCAPE.search(RECORDED_LOG), "the recorded log carries an escape sequence"
+    forms = [f for w, f in reviewer_forms() if w.startswith(".claude/agents/conductor.md:")]
+    raw = [
+        f
+        for f in forms
+        if f.split(" ")[2].endswith("/logs") and "--allow-escape-sequences" not in f.split(" ")
+    ]
+    assert not raw, f"gh refuses a log with escape sequences: {raw}"
+    assert [f for f in forms if f.endswith("/actions/jobs/<job id> --method GET")]
+    step = next(
+        line
+        for line in (AGENTS / "conductor.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("5. **Diagnose")
+    )
+    field = STEP_FIELD.search(step)
+    assert field, "step 5 names no field of the job's steps"
+    failed = [s["name"] for s in RECORDED_JOB["steps"] if s.get(field[1]) == field[2]]
+    assert failed == ["Tests of the checks"]
 
 
 @pytest.mark.parametrize(("where", "form"), REVIEW_CASES)
@@ -815,6 +859,7 @@ def test_every_reviewer_read_form_is_in_an_allow_entry(where, form, scratch):
         "gh api repos/example/repo/check-runs/7/annotations -X PATCH",
         "gh api repos/example/repo/commits/7/check-runs -f name=x",
         "gh api repos/example/repo/actions/jobs/7/logs --method POST",
+        "gh api repos/example/repo/actions/jobs/7/rerun --method POST",
         "git worktree add /home/x/project 0123456",
         "git worktree remove --force /home/x/project",
     ],
