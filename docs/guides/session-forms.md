@@ -53,10 +53,11 @@ inline script, no redirect and no variable assignment in front.
 - Read a pull request by a field that does not hold the word `merge`:
   `gh api repos/{owner}/{repo}/pulls/<n> --jq .head.sha`, or `--jq .body`. A read that names such a field
   (`mergeable_state`, `merged`) stays refused by the deny entry that keeps merges out of sessions; leave it out.
-- Run the tests of a change, the kit's selected-test form: `python3 -m pytest -c tests/kit/pytest.ini -q <files>`.
+- Run the tests of a change, the kit's selected-test form, `<kit tests>` being the kit's own test folder:
+  `python3 -m pytest -c <kit tests>/pytest.ini -q <files>`.
 - Write a draft (a body, a summary, a report) with the file tool, inside the worktree or under `/tmp/agk-<name>/`,
   never with a shell redirect.
 
 A form outside this list may still wait for an approval: a builder that meets one names it in its `Report:` or
 `Question:` and ends, as before. A rule that orders a builder a new form allows it in `.claude/settings.json` in the
-same pull request; `tests/kit/test_role_commands.py` fails until it does.
+same pull request; the kit's role-commands test fails until it does.

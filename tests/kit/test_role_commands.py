@@ -651,6 +651,9 @@ def builder_ordered_forms() -> list[tuple[str, str]]:
 def typed(form: str, scratch: dict[str, str]) -> str:
     """The form as a builder types it, every placeholder filled (FILL, and the names below)."""
     form = form.replace("{owner}/{repo}", "example/repo").replace("<default branch>", "main")
+    # The installed forms page names the kit's test folder by placeholder (brief #2569: an
+    # installed tree never mentions it, test_init and test_adopt).
+    form = form.replace("<kit tests>", "tests/kit")
     return fill(form.replace("<files>", "tests/kit/test_example.py"), scratch)
 
 
@@ -675,7 +678,8 @@ def test_the_forms_page_has_a_builder_section():
     """REQ-071: brief #2569 answer 1, the forms page lists a builder's command forms."""
     section = builder_section()
     assert section, f"docs/guides/session-forms.md: no `{FORMS_SECTION.removeprefix('## ')}`"
-    for part in ("git merge origin/<default branch>", "python3 -m pytest -c tests/kit/pytest.ini"):
+    parts = ("git merge origin/<default branch>", "python3 -m pytest -c <kit tests>/pytest.ini")
+    for part in parts:
         assert part in section, f"{FORMS_SECTION}: names no `{part}` form"
     assert "gh api repos/{owner}/{repo}/pulls/<n> --jq" in section, f"{FORMS_SECTION}: no read"
 
