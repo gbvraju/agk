@@ -360,10 +360,10 @@ def test_the_kit_suite_pause_step_reads_the_pushed_commit(tmp_path):
     `run=false`; a value that is not a boolean fails the job and never skips the shard."""
     root = tmp_path / "proj"
     root.mkdir()
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)  # nosec B603 B607
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)  # nosec B603 B607 - fixed list
     config = {"user.email": "t@example.invalid", "user.name": "t", "commit.gpgsign": "false"}
     for key, value in config.items():
-        subprocess.run(["git", "config", key, value], cwd=root, check=True)  # nosec B603 B607
+        subprocess.run(["git", "config", key, value], cwd=root, check=True)  # nosec B603 B607 - fixed
     base = 'version = "0.59.0"\ndefault_branch = "main"\n'
     proc, out = run_kit_paused(root, base, tmp_path)
     assert proc.returncode == 0, proc.stderr
