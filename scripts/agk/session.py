@@ -328,6 +328,8 @@ COMMANDS = (
     "ask-lines",
 )
 PAGE = 100
+NETWORK_RETRIES = 2  # a GET that could not connect is tried again at most twice (ADR-1047)
+NETWORK_WAIT = 0.5  # seconds before each such try: a failing read gains about one second
 PAUSED_EXIT = 5
 PAUSED_COMMANDS = frozenset({"claim", "next", "queue", "watch", "after", "slot", "rollover"})
 PAUSED_REFUSAL = (
@@ -434,6 +436,7 @@ CALLS = 0  # the `gh api` calls this run made (brief #1251 answer 5, ADR-0529)
 CACHED = 0  # of them, the ones answered from the read cache (brief #1251 build (b))
 MEMO: dict | None = None  # within one plan run, each GET read once (ADR-0529 decision 2)
 RATE_LIMIT = re.compile(r"rate limit|HTTP 429", re.IGNORECASE)
+HTTP_STATUS = re.compile(r"\(HTTP \d{3}\)")  # what `gh` adds when GitHub answered with a status
 RATE_WAITS = 5  # rate limits waited out for one call before it counts as failed
 RESET_SLACK = 1.0  # seconds after the reset time that GitHub reports
 SECONDARY_WAIT = 60.0  # a secondary limit with no retry-after: 60 s, doubled per try (ADR-0565)
@@ -1022,7 +1025,8 @@ def split_response(text: str) -> tuple[int | None, dict[str, str], str]:
 def gh(endpoint: str, *extra: str, method: str = "GET") -> Any:
     """One `gh api` call; a failed or unreadable call is None. A rate limit is not a failure
     (brief #210 answer 6): the call waits until the reset time that GitHub reports and retries.
-    A GET goes through the read cache: `If-None-Match` with the last ETag, the cached body on a
+    A GET that got no answer (a timeout, a refused connection) is tried NETWORK_RETRIES more
+    times, NETWORK_WAIT apart; a write never is (brief #2576, ADR-1047). A GET goes through the read cache: `If-None-Match` with the last ETag, the cached body on a
     304 (counted in CACHED), and no request at all for a comment page that the plan's `since` read
     showed unchanged (brief #1251 build (b), ADR-0548)."""
     global LAST_ERROR, CALLS, CACHED, WAITS, WAITED
@@ -1047,8 +1051,8 @@ def gh(endpoint: str, *extra: str, method: str = "GET") -> Any:
         STORE.forget(endpoint)
         forget_read(endpoint)
     fields = who_fields(endpoint, method, extra)  # a comment ends `Who: AGK` (ADR-0546)
-    tries = 0
-    for attempt in range(RATE_WAITS + 1):
+    tries = attempt = dropped = 0
+    while True:
         CALLS += 1
         pace(method)
         etag = None if entry is None else str(entry["etag"])
@@ -1077,10 +1081,15 @@ def gh(endpoint: str, *extra: str, method: str = "GET") -> Any:
             if MEMO is not None and method == "GET":
                 MEMO[key] = found
             return found
+        if method == "GET" and dropped < NETWORK_RETRIES and not_connected(status, proc.stderr):
+            dropped += 1  # brief #2576 (ADR-1047): a write is never sent twice
+            time.sleep(NETWORK_WAIT)
+            continue
         limited = RATE_LIMIT.search(proc.stderr) or status == 429
         wait = rate_wait(headers if status else {}, tries) if limited else None
         if wait is None or attempt == RATE_WAITS:
             return None
+        attempt += 1
         seconds, kind = wait
         tries += kind == "secondary"
         capped = kind == "secondary" and seconds > SECONDARY_CAP
@@ -1091,7 +1100,12 @@ def gh(endpoint: str, *extra: str, method: str = "GET") -> Any:
         time.sleep(seconds)
         if capped:
             return None  # brief #1335 answer 4: the caller's unreadable path runs
-    return None
+
+
+def not_connected(status: int | None, stderr: str) -> bool:
+    """Brief #2576 answer 1: the call got no answer from GitHub (a timeout, a refused or reset
+    connection), as `gh` says it; an HTTP status, a 404 or a 403, is GitHub's answer."""
+    return status is None and not HTTP_STATUS.search(stderr) and bool(UNREACHABLE.search(stderr))
 
 
 def wait_kind(kind: str, seconds: float) -> str:
