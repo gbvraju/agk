@@ -593,7 +593,7 @@ def test_req071_a_link_a_folder_bad_bytes_or_an_allow_not_a_list_is_never_writte
     assert (tmp_path / "target.json").read_text(encoding="utf-8") == "{}"
 
 
-@pytest.mark.parametrize("temp", ["/tmp", "fresh"])
+@pytest.mark.parametrize("temp", ["/tmp", "fresh"])  # nosec B108 - a folder name, never written
 def test_req071_the_plugin_rules_written_first_are_kept(tmp_path, monkeypatch, temp):
     """REQ-071: brief #2525 answer 5 (`[kit] layout = "plugin"`: local_rules, then the merge).
     The merge adds only the scratch rules the copied rules lack: with the temp folder at `/tmp`
