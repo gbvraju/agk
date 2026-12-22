@@ -1801,7 +1801,7 @@ def file_brief(
     brief #2002 answer 5: a brief that changes a rule only on the yes, which approves each
     amendment it names (or, for a plain yes, that the session's recorded open ask named).
     Brief #2585 answer 3 (ADR-1053): with GUARD, a row's guard brief, filed only when
-    `guard_refusal` passes it; fix list 7971617710 item 1, way (a): SPEC-0059 rules 6 and 12 hold,
+    `guard_refusal` passes it; fix list on 7a875865 item 1, way (a): SPEC-0059 rules 6 and 12 hold,
     so above `auto_file` it still needs the person's yes and carries its `Owner said` line."""
     import check_brief
     import reviewers
@@ -1916,7 +1916,7 @@ def guard_refusal(
     `lessons.py plan` lists as due (a new repeat row from SAVED), with the body's one `Guard-row:`
     line naming it and its `Priority:` the row's; never while an open brief holds the same row
     (`pending #<n>`), and at most `DAILY_CAP` guard briefs made the same UTC day, whatever their
-    state (fix list 7971617710 item 2)."""
+    state (fix list on 7a875865 item 2)."""
     import lessons
 
     from config import ladder_settings
