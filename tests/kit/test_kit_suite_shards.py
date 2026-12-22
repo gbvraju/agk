@@ -278,3 +278,97 @@ def test_the_proposal_shards_the_push_run_only():
     own = text.split("\n  kit-suite:\n", 1)[0].split("      - name: Tests of the checks\n", 1)[1]
     condition = own.split("\n", 1)[0]
     assert "(github.event_name != 'push' || hashFiles('kit/agk-kit.mk') == '')" in condition
+
+
+# --- the job `kit-suite`'s own pause and set-up steps (Q-2437-5, ADR-1015 decision 7) ---------------
+
+RUN = "${{ steps.kit.outputs.run == 'true' }}"
+
+
+def kit_suite_steps() -> list[tuple[str, str]]:
+    """(name or `uses` action, block) of each step of the job `kit-suite`, in order."""
+    job = proposal().split("\n  kit-suite:\n", 1)[1].split("\n    steps:\n", 1)[1]
+    job = re.split(r"\n  (?=\S)", job, maxsplit=1)[0]
+    out = []
+    for block in re.split(r"(?m)^      - ", job)[1:]:
+        named = re.match(r"name: (.+)", block)
+        uses = re.match(r"uses: (\S+)", block)
+        out.append((named.group(1).strip() if named else uses.group(1).split("@")[0], block))
+    return out
+
+
+def condition_of(block: str) -> str:
+    found = re.search(r"(?m)^        if: (.+)$", block)
+    return found.group(1) if found else ""
+
+
+def test_every_kit_suite_step_after_its_pause_step_runs_only_while_not_paused():
+    """REQ-009, REQ-051: the pause rule (ADR-0196) covers the job `kit-suite`: before `Kit suite
+    paused` only the checkout and Python; every later step runs only on its `run == 'true'`."""
+    steps = kit_suite_steps()
+    labels = [label for label, _ in steps]
+    at = labels.index("Kit suite paused")
+    assert labels[:at] == ["actions/checkout", "actions/setup-python"]
+    assert labels[at + 1 :] == ["Kit suite tooling", "Kit suite shard"]
+    assert "\n        id: kit\n" in steps[at][1]
+    assert condition_of(steps[at][1]) == "${{ hashFiles('kit/agk-kit.mk') != '' }}"
+    for label, block in steps[at + 1 :]:
+        assert condition_of(block) == RUN, label
+
+
+def test_the_kit_suite_tooling_installs_the_pin_file_and_nothing_else():
+    """REQ-051 (brief #698, ADR-0328): the job's one `pip install` is the pin file, and the step
+    fails by name when pytest or pytest-xdist is missing."""
+    steps = dict(kit_suite_steps())
+    whole = "".join(steps.values())
+    installs = re.findall(r"pip install ([^\n|]+)", whole)
+    assert [i.strip() for i in installs] == ["-r config/ci-tools.txt"]
+    tooling = steps["Kit suite tooling"]
+    assert "pytest could not be installed\"; exit 1;" in tooling
+    assert "pytest-xdist could not be installed\"; exit 1;" in tooling
+    assert 'python -c "import xdist"' in tooling
+
+
+def kit_paused_script() -> str:
+    block = dict(kit_suite_steps())["Kit suite paused"]
+    script = block.split("run: |\n", 1)[1]
+    text = "\n".join(line[10:] for line in script.splitlines())
+    doctor = ROOT / "scripts" / "agk" / "doctor.py"
+    return text.replace("python3 scripts/agk/doctor.py", f'"{sys.executable}" "{doctor}"')
+
+
+def run_kit_paused(root: Path, toml: str, tmp_path: Path):
+    (root / "agk.toml").write_text(toml, encoding="utf-8")
+    for args in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "state"]):
+        subprocess.run(["git", *args], cwd=root, check=True)  # nosec B603 B607 - fixed list
+    out = tmp_path / "out"
+    out.write_text("", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_BASE_REF", "AGK_BASE", "CI")}
+    env["GITHUB_OUTPUT"] = str(out)
+    proc = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["bash", "-e", "-c", kit_paused_script()],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    return proc, out.read_text(encoding="utf-8")
+
+
+def test_the_kit_suite_pause_step_reads_the_pushed_commit(tmp_path):
+    """REQ-009 (ADR-0196): unpaused it writes `run=true`; paused it prints the one line and writes
+    `run=false`; a value that is not a boolean fails the job and never skips the shard."""
+    root = tmp_path / "proj"
+    root.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)  # nosec B603 B607
+    config = {"user.email": "t@example.invalid", "user.name": "t", "commit.gpgsign": "false"}
+    for key, value in config.items():
+        subprocess.run(["git", "config", key, value], cwd=root, check=True)  # nosec B603 B607
+    base = 'version = "0.59.0"\ndefault_branch = "main"\n'
+    proc, out = run_kit_paused(root, base, tmp_path)
+    assert proc.returncode == 0 and "run=true" in out and "agk paused" not in proc.stdout, proc.stderr
+    proc, out = run_kit_paused(root, base + "paused = true\n", tmp_path)
+    assert proc.returncode == 0 and proc.stdout == "agk paused\n" and "run=false" in out, proc.stderr
+    proc, out = run_kit_paused(root, base + 'paused = "yes"\n', tmp_path)
+    assert proc.returncode != 0 and "run=" not in out
+    assert "setting: paused in agk.toml" in proc.stdout and "yes" not in proc.stdout

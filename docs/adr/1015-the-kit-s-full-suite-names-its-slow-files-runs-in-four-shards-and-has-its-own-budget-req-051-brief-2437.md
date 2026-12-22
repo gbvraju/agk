@@ -37,7 +37,7 @@ workers are already on (ADR-0305); more speed needs more runners.
    the step `Tests of the checks` skipped where `kit/agk-kit.mk` exists and a job `kit-suite` (matrix `shard: [1, 2, 3,
    4]`, `fail-fast: false`, the `AGK_ACTIONS` and paused conditions of the job `governance`) whose step `Kit suite
    shard` runs `AGK_SHARD="$SHARD/4" make -f agk.mk agk-test`. Its steps have names no step of the job `governance`
-   has, so the tests that read that job's steps by name read the same steps. Pull requests and the merge queue are
+   has; the tests that read the whole file as one job are scoped by decision 7. Pull requests and the merge queue are
    unchanged. In a project the job's steps after the checkout are skipped and `Tests of the checks` runs on a push as
    before. The owner applies it with `/agk:workflow-apply` (Q-2437-1).
 5. **Metrics read the shards.** `metrics.push_test_step`: a push run with `kit-suite` jobs counts its longest shard's
@@ -45,6 +45,17 @@ workers are already on (ADR-0305); more speed needs more runners.
    that did not run tests. A run with no shard job is read as before (`pr_test_step`).
 6. **The kit's budget.** `agk.toml` `[testing] budget_seconds = 600`: four shards of about 1424 s of four-worker work
    each, plus set-up, leave about 400 to 550 s (Q-B30-1). `impact.DEFAULT_BUDGET` (300) and the template are unchanged.
+7. **A change of checks (principle 11, Q-2437-5).** Seven workflow tests were written when `governance.yml` had one job
+   and read the whole file as that job: the edited-run condition (`test_ci_saving`), the one `pip install`
+   (`test_ci_tools`), the secret scan last and every later step `!cancelled()` (`test_workflow`), every step after
+   `Paused` skipped while paused (`test_pause`) and the scan's script cut at the next step (`test_secret_scan`, two
+   tests). With the job `kit-suite` applied they read its steps too and fail. Each now reads the job `governance`
+   alone (in `test_pause`, the file's first job), up to the next job, and asserts what it asserted before; no
+   assertion is removed. The job `kit-suite` gets its own tests in `tests/kit/test_kit_suite_shards.py`: before `Kit
+   suite paused` only the checkout and Python, every later step only on its `run == 'true'` output; its one `pip
+   install` is the pin file and the tooling step fails by name without pytest or xdist; and the pause step, run
+   against invented repositories, writes `run=true`, or prints `agk paused` and writes `run=false`, or fails on a
+   value that is not a boolean, naming the setting. The workflow is unchanged (the owner's answer A, 2026-12-22).
 
 ## Consequences
 

@@ -254,6 +254,13 @@ def step_blocks(text: str) -> list[tuple[str, str]]:
     return out
 
 
+def first_job(text: str) -> str:
+    """The workflow's first job (`governance`, `proof`) alone, up to the next job: the job
+    `kit-suite` has its own pause test (brief #2437 Q-2437-5, ADR-1015 decision 7)."""
+    jobs = text.split("\njobs:\n", 1)[1].split("\n", 1)[1]
+    return re.split(r"\n  (?=\S)", jobs, maxsplit=1)[0]
+
+
 def condition(block: str) -> str:
     found = re.search(r"(?m)^        if: (.+)$", block)
     return found.group(1) if found else ""
@@ -262,7 +269,7 @@ def condition(block: str) -> str:
 @pytest.mark.parametrize("name", ["governance.yml", "proof.yml"])
 def test_every_step_after_the_paused_step_is_skipped_while_paused(name):
     """REQ-009: answer 1 (success: the Paused step runs and every later step is skipped)."""
-    blocks = step_blocks(workflow(name))
+    blocks = step_blocks(first_job(workflow(name)))
     labels = [label for label, _ in blocks]
     assert "Paused" in labels
     at = labels.index("Paused")
