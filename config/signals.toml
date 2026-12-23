@@ -280,6 +280,14 @@ kind = "none"
 reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
 
 [[signal]]
+id = "kit-suite-shards"
+feature = "ADR-1015"
+since = "2026-12-22"
+kind = "log"
+step = "Kit suite shard"
+pattern = '^tests: shard \d+ of \d+, \d+ test files?$'
+
+[[signal]]
 id = "pack-manifest"
 feature = "ADR-0838"
 since = "2026-11-27"

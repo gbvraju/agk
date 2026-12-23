@@ -100,7 +100,10 @@ def test_install_tooling_installs_the_pin_file_and_nothing_else():
     run_text = governance_step("Install tooling").split("run:", 1)[1]
     installs = re.findall(r"pip install ([^\n|]+)", run_text)
     assert [i.strip() for i in installs] == ["-r config/ci-tools.txt"]
-    whole = GOVERNANCE.read_text(encoding="utf-8")
+    # the job `governance` alone: the job `kit-suite` installs the same pin file and has its own
+    # test (brief #2437 Q-2437-5, ADR-1015 decision 7)
+    whole = GOVERNANCE.read_text(encoding="utf-8").split("\njobs:\n  governance:\n", 1)[1]
+    whole = re.split(r"\n  (?=\S)", whole, maxsplit=1)[0]
     assert len(re.findall(r"pip install", whole)) == 1, "a tool is installed outside the pin file"
 
 

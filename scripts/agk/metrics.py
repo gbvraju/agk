@@ -933,6 +933,12 @@ FULL_KINDS = ("always_full", "unmapped", "share", "thorough", "other")
 FULL_PATHS_SHOWN = 5
 SLOWEST_SHOWN = 10  # the weekly report's slowest test files (brief #878 answer 4)
 WORKERS_LINE = re.compile(r"(\d+) workers? \[\d+ items?\]")
+# The printed command's `-n <k>` and `--durations-min=<s>`: with `-q` xdist prints no workers line
+# (brief #2437 answers 1 and 2).
+WORKERS_COMMAND = re.compile(r"-m pytest\b.*?\s-n\s+(\d+)(?:\s|$)")
+DURATIONS_MIN = re.compile(r"-m pytest\b.*?\s--durations-min[= ](\d+(?:\.\d+)?)(?:\s|$)")
+SHARD_JOB = "kit-suite"  # the kit's shard jobs of a push run, `kit-suite (<i>)` (ADR-1015)
+SHARD_STEP = "Kit suite shard"  # each shard job's test step
 TIMED_LOGS = 5  # how many of the newest default branch runs are read for a durations table
 RAN = ("success", "failure")  # a step or job that ran to its end; skipped and cancelled did not
 PASSED_OVER = ("skipped", "cancelled")
@@ -1212,10 +1218,12 @@ def steps_of(job: dict) -> list:
     return steps if isinstance(steps, list) else []
 
 
-def pr_test_step(jobs: list[dict]) -> tuple[str, int | None, dict | None]:
+def pr_test_step(
+    jobs: list[dict], names: tuple[str, ...] = (TESTS_STEP, KIT_TESTS_STEP)
+) -> tuple[str, int | None, dict | None]:
     """The step that ran a run's tests: `Project tests`, else the kit's own: (`ran`, its seconds
     or None, its job), (`not-run`, None, None) or (`unknown`, None, None)."""
-    for name in (TESTS_STEP, KIT_TESTS_STEP):
+    for name in names:
         pairs = [
             (j, s)
             for j in jobs
@@ -1452,6 +1460,20 @@ def pr_tests_lines(ctx: Context, details: list[dict]) -> tuple[str, ...]:
     return lines
 
 
+def push_test_step(jobs: list[dict]) -> tuple[str, int | None, dict | None]:
+    """A push run's test step (brief #2437 answer 5): with `kit-suite` shard jobs, the longest
+    shard's, and `unknown` when a shard's step cannot be read; else `pr_test_step` as before."""
+    shards = [j for j in jobs if str(j.get("name") or "").split(" (", 1)[0] == SHARD_JOB]
+    if not shards:
+        return pr_test_step(jobs)
+    states = [pr_test_step([j], (SHARD_STEP,)) for j in shards]
+    if all(state == "not-run" for state, _, _ in states):
+        return "not-run", None, None
+    if any(state != "ran" or took is None for state, took, _ in states):
+        return UNKNOWN, None, None
+    return max(states, key=lambda s: s[1] or 0)
+
+
 def default_branch_runs(ctx: Context, details: list[dict]) -> tuple[list[tuple], int]:
     """Each governance push run of a merge commit whose test step ran, newest first, as (created
     at, its job's id, seconds), and how many could not be read (brief #878 answer 4)."""
@@ -1471,7 +1493,7 @@ def default_branch_runs(ctx: Context, details: list[dict]) -> tuple[list[tuple],
                 continue
             seen.add(run_.get("id"))
             jobs = jobs_of(ctx.src, run_.get("id"))
-            state, took, job = pr_test_step(jobs) if jobs is not None else (UNKNOWN, None, None)
+            state, took, job = push_test_step(jobs) if jobs is not None else (UNKNOWN, None, None)
             if state == "not-run":
                 continue
             if state == UNKNOWN or took is None or job is None:
@@ -1490,7 +1512,12 @@ def timing_of_log(log: str, took: int) -> tuple[str, str] | None:
         return None
     top = sorted(sums.items(), key=lambda kv: (-kv[1], kv[0]))[:SLOWEST_SHOWN]
     slowest = ", ".join(f"{p} {round(s)}s" for p, s in top)
+    least = next((m for m in map(DURATIONS_MIN.search, lines) if m), None)
+    if least is not None:
+        slowest += f" (tests of {least[1]} s or more)"
     found = next((m for m in map(WORKERS_LINE.search, lines) if m), None)
+    if found is None:
+        found = next((m for m in map(WORKERS_COMMAND.search, lines) if m), None)
     if found is None or not took:
         return slowest, UNKNOWN
     workers = int(found[1])

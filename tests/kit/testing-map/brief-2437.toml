@@ -1,0 +1,12 @@
+# The testing map entries of brief #2437 (ADR-1015): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/project_tests.py"
+tests = ["tests/kit/test_kit_suite_shards.py"]
+
+[[map]]
+code = "scripts/agk/metrics.py"
+tests = ["tests/kit/test_kit_suite_shards.py"]
+
+[[map]]
+code = "kit/agk-kit.mk"
+tests = ["tests/kit/test_kit_suite_shards.py"]

@@ -89,7 +89,7 @@ def test_agk_test_adds_n_when_the_interpreter_imports_xdist(tmp_path):
     """REQ-051 AC2: SPEC-0044 rule 4 (`agk-test` takes `prepush.full_command`'s `-n`)."""
     proc = run_suite(tmp_path, "workers = 2\n", xdist=True)
     out = proc.stdout + proc.stderr
-    assert "-c tests/kit/pytest.ini tests/kit -q -n 2" in out, out
+    assert "-c tests/kit/pytest.ini tests/kit -q --durations=0 --durations-min=0.5 -n 2" in out, out
     assert "(fake xdist, 2 workers)" in out, out
     assert NO_XDIST not in out
 
