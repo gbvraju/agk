@@ -23,8 +23,8 @@ ac_coverage = "block"
 experimental_reviewer = true
 # One open pull request per person (strict) or any number with Depends-on (flow); a change of mode needs an ADR in the same pull request.
 pr_mode = "flow"
-# The checks the router judges a pull request (and the default branch) by: the latest run of each listed check, and the latest status of each listed context. A check that is not listed (a preview build of a hosting service, say) never labels a pull request red; a listed check that has not reported keeps it running. A change needs an ADR.
-required_checks = ["proof", "governance"]
+# The checks the router judges a pull request (and the default branch) by: the latest run of each listed check, and the latest status of each listed context. A check that is not listed (a preview build of a hosting service, say) never labels a pull request red; a listed check that has not reported keeps it running. A listed name also covers its matrix runs, `name (<anything>)`, and the merger reads a listed job skipped on a head as not red while another listed check passed there (ADR-1056). A change needs an ADR.
+required_checks = ["proof", "governance", "kit-suite"]
 # Where the heavy checks run (ADR-0237): "hosted" again by brief #2508 (ADR-1028), after "local" by brief #1471 (ADR-0626): the repository is public and its loop runs in the cloud, which needs `cloud.py plan` (refused in local mode) and keeps no local record, so CI's proof and governance are the gate again. A change needs an ADR.
 execution = "hosted"
 # The GitHub Apps an agent posts through (slugs). A comment GitHub records as posted through one of them never counts as a person's approval, and while the list is not empty a review never counts either (a review shows no app); a project that wants reviews to count sets an empty list. A change needs an ADR.

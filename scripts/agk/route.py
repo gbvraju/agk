@@ -498,6 +498,18 @@ def latest_statuses(statuses: list[dict]) -> list[dict]:
     return list(newest.values())
 
 
+def listed_as(name: object, names: set[str]) -> str | None:
+    """The listed name that NAME reports for, or None (brief #2597, ADR-1056): the name itself, or
+    `X` for `X (<anything>)`, GitHub's name for each run of the matrix job `X`. A name that only
+    begins with `X` (`X-extra`, `X(1)`) is another name."""
+    text = str(name or "")
+    if text in names:
+        return text
+    if not text.endswith(")"):
+        return None
+    return next((n for n in sorted(names) if text.startswith(f"{n} (")), None)
+
+
 def judged(
     checks: list[dict],
     statuses: list[dict],
@@ -509,7 +521,8 @@ def judged(
 
     With `required` (the `required_checks` of agk.toml) only a run named in it and a status whose
     context is named in it are judged; a check that is not listed never decides a label. Without
-    it every run and status counts. The router's own job is never judged. With `wait` false (the
+    it every run and status counts; a listed name also covers its matrix runs (`listed_as`). The
+    router's own job is never judged. With `wait` false (the
     default branch, where a workflow such as `proof` may never run) a listed name that has not
     reported is not waited for: the head waits only for the names that have a run or a status.
     With `cancelled_unreported` (the router's labels, brief #1656 answer 2, ADR-0690) a judged
@@ -519,13 +532,14 @@ def judged(
     latest = latest_statuses(statuses)
     if required is not None:
         names = {x for x in required if x != ROUTER_JOB}
-        runs = [c for c in runs if c.get("name") in names]
-        latest = [s for s in latest if s.get("context") in names]
+        runs = [c for c in runs if listed_as(c.get("name"), names)]
+        latest = [s for s in latest if listed_as(s.get("context"), names)]
     kept = [c for c in runs if not cancelled_unreported or c.get("conclusion") != NOT_REPORTED_RUN]
     dropped = len(kept) < len(runs)
     if required is None:
         return kept, latest, wait and dropped
-    seen = {c.get("name") for c in kept} | {s.get("context") for s in latest}
+    seen = {listed_as(c.get("name"), names) for c in kept}
+    seen |= {listed_as(s.get("context"), names) for s in latest}
     return kept, latest, wait and bool(names - seen)
 
 

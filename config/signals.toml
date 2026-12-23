@@ -1334,3 +1334,10 @@ since = "2026-12-23"
 kind = "none"
 setting = "flow.write_check"
 reason = "the write hook's feedback goes to the session only and writes no line; the sign is fewer governance reds for neutrality or licence-notice on pull requests"
+
+[[signal]]
+id = "matrix-runs-judged"
+feature = "ADR-1056"
+since = "2026-12-23"
+kind = "none"
+reason = "the router's read of the checks writes no line of its own; the sign is the red-branch brief the router opens naming a failing shard such as kit-suite (3)"
