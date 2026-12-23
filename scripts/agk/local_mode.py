@@ -334,9 +334,11 @@ class CatchUp:
 
 
 def catch_up(src: Any, branch: str, since: datetime, required: list[str]) -> CatchUp:
-    """The latest run of each required check on the head of `branch` since local mode began."""
-    from route import latest_runs
+    """The latest run of each required check on the head of `branch` since local mode began; a
+    listed name also covers its matrix runs `name (<anything>)`, each judged (brief #2597)."""
+    from route import latest_runs, listed_as
 
+    names = set(required)
     status, head = src.get("commit", f"/repos/{{repo}}/commits/{branch}")
     sha = head.get("sha") if status == 200 and isinstance(head, dict) else None
     if not isinstance(sha, str) or not sha:
@@ -356,25 +358,28 @@ def catch_up(src: Any, branch: str, since: datetime, required: list[str]) -> Cat
         r
         for r in data.get("check_runs") or []
         if isinstance(r, dict)
-        and r.get("name") in required
+        and listed_as(r.get("name"), names)
         and r.get("head_sha", sha) == sha
         and (s := stamp(r.get("started_at"))) is not None
         and s >= since
     ]
-    latest = {str(r.get("name")): r for r in latest_runs(runs)}
+    latest: dict[str, list[dict]] = {}
+    for r in latest_runs(runs):
+        latest.setdefault(str(listed_as(r.get("name"), names)), []).append(r)
     if not latest:
         return CatchUp(["catch-up: not run yet"], False)
     lines, failed, done = [], [], True
     for name in required:
-        item = latest.get(name)
-        if item is None:
+        items = latest.get(name)
+        if not items:
             lines.append(f"catch-up {name}: not run yet")
             done = False
-        elif item.get("status") != "completed":
+        elif any(x.get("status") != "completed" for x in items):
             lines.append(f"catch-up {name}: running on {sha[:7]}")
             done = False
         else:
-            conclusion = str(item.get("conclusion") or "unknown")
+            ends = [str(x.get("conclusion") or "unknown") for x in items]
+            conclusion = next((c for c in ends if c not in OK_CONCLUSIONS), ends[0])
             lines.append(f"catch-up {name}: {conclusion} on {sha[:7]}")
             if conclusion not in OK_CONCLUSIONS:
                 failed.append(name)

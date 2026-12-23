@@ -18,6 +18,7 @@ from test_merge_cleared_verdict import (
     ON,
     REPO,
     SHA12,
+    merge_cleared,
     merge_cleared_run,
     one_line,
     toml,
@@ -171,6 +172,67 @@ def test_red_wins_over_pending(tmp_path, conclusion):
     proc, made = ci(tmp_path, runs=runs)
     assert one_line(proc) == RED and proc.returncode == 3
     assert writes(made) == []
+
+
+# --- a skipped required check (brief #2597, Q-2597-1 answer A) ----------------------------------
+
+KIT_REQUIRED = ["proof", "governance", "kit-suite"]
+
+
+def evidence_of(monkeypatch, runs, statuses=()):
+    """`ci_evidence` on saved runs and statuses of the head, no `gh` at all."""
+
+    def pages(endpoint, what, key=None):
+        return list(runs) if endpoint.endswith("/check-runs") else list(statuses)
+
+    monkeypatch.setattr(merge_cleared, "read_pages", pages)
+    return lambda: merge_cleared.ci_evidence(REPO, HEAD, KIT_REQUIRED)
+
+
+def test_2597_a_skipped_required_job_beside_a_green_one_is_not_red(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (a push-only job is skipped on a pull request head)."""
+    runs = [*GREEN_RUNS, run("kit-suite", "skipped", rid=40)]
+    evidence_of(monkeypatch, runs)()
+
+
+def test_2597_every_required_job_skipped_still_holds(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (with Actions off everything is skipped: the hold stays)."""
+    runs = [run(n, "skipped", rid=i) for i, n in enumerate(KIT_REQUIRED)]
+    with pytest.raises(merge_cleared.Held, match="a required check is red"):
+        evidence_of(monkeypatch, runs)()
+
+
+def test_2597_a_skipped_job_beside_only_another_skipped_or_pending_one_holds(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (only a required name that ended success lets it pass)."""
+    runs = [
+        run("proof", "skipped", rid=1),
+        run("governance", None, "in_progress", rid=2),
+        run("kit-suite", "skipped", rid=3),
+    ]
+    with pytest.raises(merge_cleared.Held):
+        evidence_of(monkeypatch, runs)()
+
+
+def test_2597_a_green_unlisted_check_does_not_free_a_skipped_listed_one(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (the success must be another required name's)."""
+    runs = [run(n, "skipped", rid=i) for i, n in enumerate(KIT_REQUIRED)]
+    runs.append(run("lint-extra", "success", rid=9))
+    with pytest.raises(merge_cleared.Held, match="a required check is red"):
+        evidence_of(monkeypatch, runs)()
+
+
+def test_2597_a_red_required_job_still_holds_beside_a_skipped_one(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (only skipped is read as not red; failure stays red)."""
+    runs = [GREEN_RUNS[0], run("governance", "failure", rid=2), run("kit-suite", "skipped", rid=3)]
+    with pytest.raises(merge_cleared.Held, match="a required check is red"):
+        evidence_of(monkeypatch, runs)()
+
+
+def test_2597_a_skipped_run_and_a_red_status_of_one_name_hold(monkeypatch):
+    """REQ-071: brief #2597, Q-2597-1 A (not red only when all its reports are skipped)."""
+    runs = [*GREEN_RUNS, run("kit-suite", "skipped", rid=40)]
+    with pytest.raises(merge_cleared.Held, match="a required check is red"):
+        evidence_of(monkeypatch, runs, [status("kit-suite", "failure")])()
 
 
 def test_local_mode_reads_no_commit_status(tmp_path):

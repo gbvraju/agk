@@ -365,6 +365,38 @@ def test_the_required_checks_are_read_from_the_setting(repo, tmp_path):
     assert "governance" not in out.split("catch-up", 1)[1]
 
 
+MATRIX_TOML = 'default_branch = "main"\nrequired_checks = ["governance", "kit-suite"]\n'
+
+
+def test_2597_a_listed_matrix_job_is_caught_up_by_its_runs(repo, tmp_path):
+    """REQ-071: brief #2597 (a listed `kit-suite` runs on main as `kit-suite (1)` to `(4)`)."""
+    repo.write("agk.toml", MATRIX_TOML)
+    checks = [check("governance", "success", HEAD, "2026-10-30T12:00:00Z", 7)]
+    checks += [
+        check(f"kit-suite ({i})", "success", HEAD, "2026-10-30T12:01:00Z", 10 + i)
+        for i in range(1, 5)
+    ]
+    checks.append(check("kit-suite-extra", "failure", HEAD, "2026-10-30T12:02:00Z", 20))
+    out = local_mode(repo, api(tmp_path, DISABLED, MERGES, checks), "leave").stdout
+    assert "catch-up kit-suite: success on ccccccc" in out
+    assert "catch-up: green" in out
+
+
+def test_2597_one_red_shard_makes_the_catch_up_red(repo, tmp_path):
+    """REQ-071: brief #2597 (a red `kit-suite (3)` is a red `kit-suite`)."""
+    repo.write("agk.toml", MATRIX_TOML)
+    checks = [check("governance", "success", HEAD, "2026-10-30T12:00:00Z", 7)]
+    checks += [
+        check(f"kit-suite ({i})", "failure" if i == 3 else "success", HEAD,
+              "2026-10-30T12:01:00Z", 10 + i)
+        for i in range(1, 5)
+    ]  # fmt: skip
+    proc = local_mode(repo, api(tmp_path, DISABLED, MERGES, checks), "leave")
+    assert proc.returncode == 3, proc.stdout
+    assert "catch-up kit-suite: failure on ccccccc" in proc.stdout
+    assert "catch-up: red on ccccccc (kit-suite)" in proc.stdout
+
+
 @pytest.mark.parametrize(
     "args",
     [
