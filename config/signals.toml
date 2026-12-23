@@ -292,3 +292,17 @@ feature = "ADR-1051"
 since = "2026-12-22"
 kind = "none"
 reason = "an allowed read leaves no line of its own; the sign is a reviewer pass on a red head whose Not proven: names no refused read"
+
+[[signal]]
+id = "test-day-fixed-once"
+feature = "ADR-1048"
+since = "2026-12-22"
+kind = "none"
+reason = "a fixed day in the tests writes no line of its own; the sign is no governance run that crosses midnight UTC red for a day read twice"
+
+[[signal]]
+id = "read-retried-after-timeout"
+feature = "ADR-1047"
+since = "2026-12-22"
+kind = "none"
+reason = "a GET tried again after a passing network error prints nothing of its own; the sign is fewer reviewer passes that end on a list that cannot be read"
