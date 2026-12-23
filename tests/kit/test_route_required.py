@@ -144,6 +144,111 @@ def test_the_default_branch_waits_only_for_the_listed_checks_that_ran_there():
     )
 
 
+# --- a listed name covers its matrix runs (brief #2597, ADR-1056) -------------------------------
+
+SUITE = [*REQUIRED, "kit-suite"]
+
+
+def shards(*conclusions: str | None) -> list[dict]:
+    return [run(f"kit-suite ({n})", 10 + n, c) for n, c in enumerate(conclusions, 1)]
+
+
+def test_2597_a_failing_shard_of_a_listed_matrix_job_makes_the_default_branch_red():
+    """REQ-071: brief #2597 answer 1: `kit-suite` listed judges `kit-suite (3)`."""
+    checks = [run("governance", 2), *shards("success", "success", "failure", "success")]
+    assert route.branch_state(checks, [], SUITE) == "red"
+    name, _ = route.failing(checks, [], "acme/widgets", "abc", SUITE)
+    assert name == "kit-suite (3)"
+
+
+def test_2597_four_passing_shards_keep_the_default_branch_green():
+    """REQ-071: brief #2597 answer 1: the shards alone are the listed name's report."""
+    assert route.branch_state(shards("success", "success", "success", "success"), [], SUITE) == (
+        "green"
+    )
+    running = shards("success", None, "success", "success")
+    assert route.branch_state([run("governance", 2), *running], [], SUITE) == "pending"
+
+
+def test_2597_a_name_that_only_begins_with_a_listed_name_is_ignored():
+    """REQ-071: brief #2597 answer 2: `kit-suite-extra` and `kit-suite(1)` are other names."""
+    checks = [run("governance", 2), bad("kit-suite-extra"), bad("kit-suite(1)"), bad("kit-suite ")]
+    assert route.branch_state(checks, [], SUITE) == "green"
+    assert route.failing(checks, [], "acme/widgets", "abc", SUITE)[0] == ""
+
+
+def test_2597_a_pull_request_whose_listed_matrix_job_is_skipped_is_not_held_by_it():
+    """REQ-071: brief #2597 answer 2: GitHub reports one `kit-suite` run, `skipped`, on a pull
+    request (measured on pull request #2599's head): it counts as reported and is not red."""
+    checks = [run("proof", 1), run("governance", 2), run("kit-suite", 3, "skipped")]
+    assert decide(checks, required=SUITE) == "agk:review"
+    assert decide([*checks, *shards("success", "failure")], required=SUITE) == "agk:ci-red"
+
+
+def test_2597_a_listed_status_context_covers_its_matrix_contexts_too():
+    """REQ-071: brief #2597 answer 2: a status context is matched the same way."""
+    green = [run("governance", 2)]
+    red = [status("ci/build (linux)", 7, "failure")]
+    assert route.branch_state(green, red, [*REQUIRED, "ci/build"]) == "red"
+    assert route.branch_state(green, red, REQUIRED) == "green"
+
+
+def test_2597_a_project_without_the_job_is_unchanged():
+    """REQ-071: brief #2597 answer 2: nothing listed, nothing new judged."""
+    checks = [run("governance", 2), *shards("failure")]
+    assert route.branch_state(checks, [], REQUIRED) == "green"
+
+
+# Jobs of the governance workflow that run on a push to the default branch and may stay out of
+# `required_checks`, each with its reason (brief #2597 answer 6). None today.
+PUSH_EXEMPT: dict[str, str] = {}
+
+
+def push_jobs(text: str) -> list[str]:
+    """The jobs of a workflow TEXT whose job-level `if:` lets a push to the default branch run them
+    (no `if:`, or one that names the `push` event or the default branch)."""
+    jobs: dict[str, str] = {}
+    name = None
+    inside = False
+    for line in text.splitlines():
+        if line == "jobs:":
+            inside = True
+            continue
+        if not inside:
+            continue
+        if line and not line.startswith(" "):
+            break
+        if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+            name = line.strip()[:-1]
+            jobs[name] = ""
+        elif name and line.startswith("    if:"):
+            jobs[name] = line.split("if:", 1)[1]
+    return [
+        job for job, cond in jobs.items()
+        if not cond or "'push'" in cond or "default_branch" in cond
+    ]  # fmt: skip
+
+
+def test_2597_every_job_that_runs_on_a_push_to_the_default_branch_is_a_required_check():
+    """REQ-071: brief #2597 answer 6: a job that can fail on main without raising the alarm."""
+    root = Path(__file__).resolve().parents[2]
+    text = (root / ".github" / "workflows" / "governance.yml").read_text(encoding="utf-8")
+    jobs = push_jobs(text)
+    assert "governance" in jobs and "kit-suite" in jobs
+    required = set(common.required_checks(root))
+    unjudged = sorted(j for j in jobs if j not in required and j not in PUSH_EXEMPT)
+    assert unjudged == [], f"not in required_checks of agk.toml and not exempt: {unjudged}"
+
+
+def test_2597_the_push_job_reader_sees_a_job_without_a_condition_and_skips_a_pull_request_one():
+    """REQ-071: brief #2597 answer 6: the reader itself, on invented text."""
+    text = (
+        "on: [push]\njobs:\n  a:\n    runs-on: x\n  b:\n    if: github.event_name == 'push'\n"
+        "  c:\n    if: github.event_name == 'pull_request'\n    runs-on: x\n"
+    )
+    assert push_jobs(text) == ["a", "b"]
+
+
 def test_the_red_brief_names_a_listed_check_not_an_unlisted_one():
     checks = [bad("a-preview"), bad("proof")]
     name, _ = route.failing(checks, [], "acme/widgets", "abc", REQUIRED)
