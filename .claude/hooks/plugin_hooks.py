@@ -46,8 +46,14 @@ setting); else the git top level of `CLAUDE_PROJECT_DIR` (or the input's `cwd`);
 folder that is no git repository is a workspace whose one clone holding `agk.toml` is the project,
 and with none or several any role of the session (the builder too) is refused naming `AGK_PROJECT`,
 as is a role in the cloud whose folder's project holds no `agk.toml`. It fails closed:
-input it cannot read, or a guard that is missing, crashes or passes `GUARD_SECONDS`, denies a
-PreToolUse call (or blocks a stop once) with the one line `DENY`, never the guard's message.
+input it cannot read, or a guard that is missing, crashes or passes the budget, denies a
+PreToolUse call (or blocks a stop once) with the line `DENY`, never the guard's message.
+Brief #2608 (ADR-1059): the git call and the guards of one PreToolUse call share `HOOK_SECONDS`
+from the start of `main`, one under the registered timeout; a guard that would start with under
+`LEAST_SECONDS` left is denied as its timeout. `DENY` names one cause (`<guard> timeout`,
+`<guard> crash`, `<guard> missing`, `hook input`, `setting agk.toml`, `setting plugin settings`),
+never a path, and each denial is kept in the refusal log (`guard_logs.record_refusal`, hook
+`plugin hooks`) of the project the hook found, or of today's folder before it is found.
 Standard library; no network.
 """
 
@@ -61,6 +67,7 @@ import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 import tomllib
 from pathlib import Path
+from time import monotonic
 
 HOOKS = Path(__file__).resolve().parent
 # the agents' matcher; PowerShell reaches the role's guard, which refuses it (brief #1763)
@@ -73,8 +80,16 @@ ROLE_GUARDS = {
     "shadow": ("conductor_guard.py", "--shadow"),
     "steward": ("steward_guard.py",),
 }
-GUARD_SECONDS = 4  # each PreToolUse guard; two fit the hook's 10-second budget
-DENY = "plugin hooks: cannot-judge (hook input or guard): ask the person to run it"
+# brief #2608 (ADR-1059): the git call and every guard of one call share one budget, one under
+# the registered `"timeout": 10` (Q-1214b-1); a guard is not started with under LEAST_SECONDS left
+HOOK_SECONDS = 9.0
+LEAST_SECONDS = 1.0
+DENY = "plugin hooks: cannot-judge ({}): ask the person to run it"
+CAUSES = ("hook input", "setting agk.toml", "setting plugin settings")  # beside `<guard> <kind>`
+CAUSE = re.compile(r"[a-z_]+\.py (?:timeout|crash|missing)|hook input|setting agk\.toml|"
+                   r"setting plugin settings")  # fmt: skip
+UNREADABLE = {"agk.toml": "setting agk.toml", "settings": "setting plugin settings"}
+SCRIPTS = HOOKS.parents[1] / "scripts" / "agk"  # the refusal log's writer (ADR-0593)
 FLOOR_TOOLS = {"bash", "powershell"}
 PARTS = re.compile(r"&&|\|\||[;|&\n]")  # the parts of a compound line, each matched alone
 FLOOR_CLASSES = (
@@ -242,6 +257,15 @@ def floor(payload: dict) -> str | None:
     return None
 
 
+DEADLINE: list[float] = []  # the end of this call's budget, set once by `main`
+FOUND: list[Path] = []  # the project `main` found; empty before it is known (today's folder)
+
+
+def left() -> float:
+    """The seconds of the hook's budget left (brief #2608 answer 1 (a))."""
+    return (DEADLINE[0] if DEADLINE else monotonic() + HOOK_SECONDS) - monotonic()
+
+
 def project_root(start: Path) -> Path:
     """The git top level of `start`, as `kit_root.project_root` (SPEC-0071 rule 2)."""
     try:
@@ -251,7 +275,7 @@ def project_root(start: Path) -> Path:
             capture_output=True,
             text=True,
             encoding="utf-8",
-            timeout=GUARD_SECONDS,
+            timeout=max(left(), 0.01),  # brief #2608: it counts against the budget
         )
     except (OSError, subprocess.TimeoutExpired):
         return start
@@ -349,12 +373,35 @@ def refuse(reason: str) -> int:
     return 0
 
 
-def deny(event: str, payload: object = None) -> int:
-    """The one fixed line: a PreToolUse denial, or a blocked stop (once, as `stop_check.py`)."""
+def keep(payload: object, cause: str) -> bool:
+    """Brief #2608 answer 1 (c): the denial is one line of the refusal log (ADR-0593), its cause
+    the reason; a log that cannot be written, or no kit scripts beside the hook, changes nothing.
+    Once the project is found (`FOUND`), the line goes to that project's log: in a cloud workspace
+    the session's folder is no clone, and `AGK_PROJECT` may name another clone than `cwd`."""
+    try:
+        if FOUND:
+            os.environ["CLAUDE_PROJECT_DIR"] = str(FOUND[0])  # the log writer reads it first
+        sys.path.insert(0, str(SCRIPTS))
+        import guard_logs  # noqa: PLC0415 - the kit's own folder, only when something is denied
+
+        named = agent_role(payload) if isinstance(payload, dict) else None
+        own = os.environ.get("AGK_AGENT") or ""
+        role = named or (own if own in ROLES else "unknown")
+        return guard_logs.record_refusal(payload, "plugin hooks", cause, role)
+    except Exception:  # noqa: BLE001 - keeping the line never changes the decision
+        return False
+
+
+def deny(event: str, payload: object, cause: str) -> int:
+    """The fixed line naming its cause, never a path, command or guard message (brief #2608): a
+    PreToolUse denial, or a blocked stop (once, as `stop_check.py`); each one is kept."""
+    line = DENY.format(cause if CAUSE.fullmatch(cause) else "hook input")
     if event == "pre":
-        return refuse(DENY)
+        keep(payload, cause)
+        return refuse(line)
     if not (isinstance(payload, dict) and payload.get("stop_hook_active")):
-        print(json.dumps({"decision": "block", "reason": DENY}))
+        keep(payload, cause)
+        print(json.dumps({"decision": "block", "reason": line}))
     return 0
 
 
@@ -371,6 +418,8 @@ def name_roles(out: bytes, both: str) -> bytes:
 
 
 def main(argv: list[str]) -> int:
+    DEADLINE[:] = [monotonic() + HOOK_SECONDS]  # brief #2608 answer 1 (a): from the start
+    FOUND.clear()
     event = argv[0] if argv else ""
     raw = sys.stdin.buffer.read()
     if event == "permission":  # brief #2551: never an allow, and never a refusal, on an error
@@ -387,6 +436,7 @@ def main(argv: list[str]) -> int:
         try:
             held = roles(payload)
             root = find_project(start, bool(held))  # any role, the builder too
+            FOUND[:] = [root]  # a denial from here on is kept in this project's log
         except Setting as refused:
             return refuse(str(refused)) if event == "pre" else 0
         if event == "pre" and canary(payload):  # brief #2490 answer 4: the one-call proof
@@ -400,26 +450,33 @@ def main(argv: list[str]) -> int:
             if refused:
                 return refuse(REFUSED.format(refused))
         runs = plan(event, payload, root)
+    except Unreadable as unreadable:
+        return deny(event if event == "stop" else "pre", payload, UNREADABLE[str(unreadable)])
     except (ValueError, UnicodeDecodeError, OSError):
-        return deny(event if event == "stop" else "pre", payload)
+        return deny(event if event == "stop" else "pre", payload, "hook input")
     both = f" (roles: agent {held[0]}, AGK_AGENT {held[1]})" if len(held) == 2 else ""
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root)}  # each guard sees the top level
     for guard, *args in runs:
         script = HOOKS / guard
+        if not script.is_file():
+            return deny(event, payload, f"{guard} missing")
+        seconds = left() if event == "pre" else None  # the Stop event: no limit, as today
+        if seconds is not None and seconds < LEAST_SECONDS:
+            return deny(event, payload, f"{guard} timeout")  # brief #2608: not started at all
         try:
-            if not script.is_file():
-                raise OSError("guard")
             proc = subprocess.run(  # nosec B603 - fixed argument list, no shell
                 [sys.executable, str(script), *args],
                 input=raw,
                 capture_output=True,
                 env=env,
-                timeout=GUARD_SECONDS if event == "pre" else None,
+                timeout=seconds,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            return deny(event, payload)
+        except subprocess.TimeoutExpired:
+            return deny(event, payload, f"{guard} timeout")
+        except OSError:
+            return deny(event, payload, f"{guard} crash")
         if proc.returncode != 0:  # a crash: its message may name a path, so it is not passed on
-            return deny(event, payload)
+            return deny(event, payload, f"{guard} crash")
         if proc.stdout.strip():  # a refusal: passed back unchanged, naming both roles if two
             sys.stdout.buffer.write(name_roles(proc.stdout, both))
             return 0
