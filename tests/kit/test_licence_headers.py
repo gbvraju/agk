@@ -236,7 +236,8 @@ def test_one_file_mode_reads_only_the_named_file(repo):
 
 def test_one_file_mode_names_a_json_kit_file_without_the_annotation(repo):
     """REQ-014: a file that cannot hold a comment needs the annotation in one-file mode too."""
-    kit_repo(repo, {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")}, reuse="version = 1\n")
+    headed = {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")}
+    kit_repo(repo, headed, reuse="version = 1\n")
     repo.write(".claude/new.json", "{}\n")
     proc = repo.run("check_licence_notice.py", "--file", ".claude/new.json")
     assert proc.returncode == 1
@@ -251,7 +252,8 @@ def test_one_file_mode_passes_files_that_are_not_kit_files(repo):
     repo.write("docs/note.md", "x\n")
     outside = repo.root.parent / "outside.py"
     outside.write_text("x = 1\n")
-    for rel in ("kit/templates/x.py", "LICENSE", "docs/note.md", "scripts/agk/gone.py", str(outside)):
+    names = ("kit/templates/x.py", "LICENSE", "docs/note.md", "scripts/agk/gone.py", str(outside))
+    for rel in names:
         proc = repo.run("check_licence_notice.py", "--file", rel)
         assert (proc.returncode, proc.stdout) == (0, ""), rel
 
