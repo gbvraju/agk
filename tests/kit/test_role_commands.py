@@ -49,7 +49,15 @@ FILL = {
     "time": (WHEN, ("<last line read>", "<the time of your previous Report:>", "<time>")),
     "file": (
         "{file}",
-        ("<file>", "<that file>", "<body file>", "<the scratch file>", "FILE", "<path>"),
+        (
+            "<file>",
+            "<that file>",
+            "<body file>",
+            "<title file>",
+            "<the scratch file>",
+            "FILE",
+            "<path>",
+        ),
     ),
     "dir": ("{dir}", ("<scratch directory>", "<s>", "<scratch>")),
     "text": ("one line", ("<one line>", "<message>")),
@@ -231,9 +239,15 @@ def make_scratch(base: Path) -> dict[str, dict[str, str]]:
     return out
 
 
-def settings_rule(command: str) -> str | None:
-    """The `deny` or `ask` entry of `.claude/settings.json` that holds this command, else None."""
-    permissions = json.loads((KIT / ".claude" / "settings.json").read_text())["permissions"]
+def kit_permissions() -> dict[str, list[str]]:
+    """The `permissions` table of the kit's `.claude/settings.json`."""
+    return json.loads((KIT / ".claude" / "settings.json").read_text())["permissions"]
+
+
+def settings_rule(command: str, permissions: dict | None = None) -> str | None:
+    """The `deny` or `ask` entry of `.claude/settings.json` (or of PERMISSIONS, the same table of
+    another settings file) that holds this command, else None."""
+    permissions = kit_permissions() if permissions is None else permissions
     for kind in ("deny", "ask"):
         for entry in permissions.get(kind, []):
             pattern = re.fullmatch(r"Bash\((.*)\)", entry)
@@ -618,8 +632,13 @@ def test_every_role_form_is_allowed(name, form, scratch, tmp_path, monkeypatch):
 FORMS_PAGE = KIT / "docs" / "guides" / "session-forms.md"
 FORMS_SECTION = "## Builder command forms"
 COMMAND = re.compile(r"^(?:gh|git|python3)\s")
-# `...` of the rule 7 form, as a builder types it (invented values).
-OPEN_REST = "-f head=<branch> -f base=main -f title=<one line> -F body=@<body file>"
+# `...` of the rule 7 form, as a builder types it (invented values). Brief #2610: the title is
+# read from a file, as the body is, so no free text of the person's is on the line.
+OPEN_REST = "-f head=<branch> -f base=main -F body=@<body file>"
+TITLE_FIELD = "-F title=@<title file>"
+# Brief #2610 answer 6: a free-text placeholder filled with the word a broad deny entry names
+# (`Bash(gh api *merge*)`), as three of the kit's last 100 pull request titles hold it.
+FREE_TEXTS = {"plain": "one line", "merge-word": "Merge the merge queue fix"}
 
 
 def builder_section() -> str:
@@ -649,8 +668,11 @@ def builder_ordered_forms() -> list[tuple[str, str]]:
     return out
 
 
-def typed(form: str, scratch: dict[str, str]) -> str:
-    """The form as a builder types it, every placeholder filled (FILL, and the names below)."""
+def typed(form: str, scratch: dict[str, str], text: str = FREE_TEXTS["plain"]) -> str:
+    """The form as a builder types it, every placeholder filled (FILL, and the names below);
+    TEXT fills the free-text placeholders (`<one line>`, `<message>`)."""
+    for name in FILL["text"][1]:
+        form = form.replace(name, text)
     form = form.replace("{owner}/{repo}", "example/repo").replace("<default branch>", "main")
     # The installed forms page names the kit's test folder by placeholder (brief #2569: an
     # installed tree never mentions it, test_init and test_adopt).
@@ -658,10 +680,13 @@ def typed(form: str, scratch: dict[str, str]) -> str:
     return fill(form.replace("<files>", "tests/kit/test_example.py"), scratch)
 
 
-def settings_allow(command: str, tool: str = "Bash") -> str | None:
-    """The `allow` entry of `.claude/settings.json` that holds this command or path, else None.
-    An `Edit(//<path>)` entry names an absolute path; `**` and `*` match any characters."""
-    permissions = json.loads((KIT / ".claude" / "settings.json").read_text())["permissions"]
+def settings_allow(
+    command: str, tool: str = "Bash", permissions: dict | None = None
+) -> str | None:
+    """The `allow` entry of `.claude/settings.json` (or of PERMISSIONS) that holds this command or
+    path, else None. An `Edit(//<path>)` entry names an absolute path; `**` and `*` match any
+    characters."""
+    permissions = kit_permissions() if permissions is None else permissions
     for entry in permissions.get("allow", []):
         pattern = re.fullmatch(rf"{tool}\((.*)\)", entry)
         if not pattern:
@@ -685,16 +710,81 @@ def test_the_forms_page_has_a_builder_section():
     assert "gh api repos/{owner}/{repo}/pulls/<n> --jq" in section, f"{FORMS_SECTION}: no read"
 
 
+@pytest.mark.parametrize("free", list(FREE_TEXTS))
 @pytest.mark.parametrize(
     ("where", "form"), builder_ordered_forms(), ids=lambda x: str(x).split(" -")[0][:60]
 )
-def test_every_builder_ordered_form_is_in_an_allow_entry(where, form, scratch):
+def test_every_builder_ordered_form_is_in_an_allow_entry(where, form, free, scratch):
     """REQ-071: brief #2569 answers 5 and 6, a form a builder's rules order is allowed by an
     `allow` entry of `.claude/settings.json` and held by no `deny` or `ask` entry, so an unattended
-    builder never stops on it."""
-    command = typed(form, scratch["builder"])
+    builder never stops on it; brief #2610 answer 6, also with its free text holding `merge`."""
+    command = typed(form, scratch["builder"], FREE_TEXTS[free])
     assert not settings_rule(command), f"{where} `{form}`: held by {settings_rule(command)}"
     assert settings_allow(command), f"{where} `{form}`: in no allow entry"
+
+
+def open_forms() -> list[tuple[str, str]]:
+    """(where, form) of the ordered forms that open a pull request (a POST to `pulls`)."""
+    start = "gh api repos/{owner}/{repo}/pulls -f"
+    return [(w, f) for w, f in builder_ordered_forms() if f.startswith(start)]
+
+
+def test_the_open_forms_read_the_title_from_a_file():
+    """REQ-071: brief #2610 answer 1, the forms page and session rule 7 open the draft with the
+    title read from a file, as the body is, and no form puts the title on the line."""
+    wheres = {w for w, _ in open_forms()}
+    assert {"session-forms.md", "session rule 7"} <= wheres, wheres
+    for where, form in open_forms():
+        assert TITLE_FIELD in form, f"{where} `{form}`: names no `{TITLE_FIELD}`"
+        assert "-f title=" not in form, f"{where} `{form}`: the title is on the line"
+
+
+def test_a_title_holding_merge_opens_the_draft_unattended(scratch):
+    """REQ-071: brief #2610 answers 1 and 5, the draft form typed for a title that holds `merge`,
+    `Merge` or `merged` (written to the title file, never on the line) is in an allow entry and
+    held by no deny entry; the same title on the line is held, which is why it leaves the line."""
+    body_file = scratch["builder"]["file"]
+    title_file = Path(body_file).with_name("title.txt")
+    for title in ("Merge the queue", "the merge queue", "a merged fix"):
+        title_file.write_text(title, encoding="utf-8")  # one line, no trailing newline
+        for where, form in open_forms():
+            filled = form.replace("<title file>", str(title_file))
+            command = typed(filled, scratch["builder"], title)  # the title wherever the form says
+            assert title not in command, f"{where}: the title is on the line"
+            assert not settings_rule(command), f"{where} `{command}`: held"
+            assert settings_allow(command), f"{where} `{command}`: in no allow entry"
+        on_line = f"gh api repos/example/repo/pulls -f draft=true -f title={title}"
+        if "merge" in title:  # the kit's model matches case-sensitively (verify, Q-1221cm-3)
+            assert settings_rule(on_line), "a title on the line meets the deny entry"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api repos/example/repo/pulls/7/merge -f merge_method=squash",
+        "gh api -X PUT repos/example/repo/pulls/7/merge",
+        "gh api repos/example/repo/pulls/7/merge --method PUT -F title=@/tmp/agk-s1/title.txt",
+        "gh api repos/example/repo/pulls -f draft=true -F title=@/tmp/agk-merge/title.txt",
+        "gh api repos/example/repo/pulls -f draft=true -f head=merge/brief-7 -f base=main",
+    ],
+)
+def test_a_line_naming_merge_outside_the_title_stays_denied(command):
+    """REQ-071: brief #2610 answer 2, a merge address with any method, a title file under a folder
+    whose name holds the word and a head that holds it stay denied (`gh api *merge*` unchanged)."""
+    assert settings_rule(command) == "settings deny", command
+
+
+def test_a_plugin_project_gives_the_open_form_the_same_verdicts(scratch):
+    """REQ-071: brief #2610 answers 3 and 5, the rules `local_rules` copies into a plugin or clean
+    project allow the open form with a title that holds `merge` and still deny a merge."""
+    from common import local_rules
+
+    copied = json.loads(local_rules(KIT))["permissions"]
+    for where, form in open_forms():
+        command = typed(form, scratch["builder"], FREE_TEXTS["merge-word"])
+        assert not settings_rule(command, copied), f"{where}: held in a plugin project"
+        assert settings_allow(command, permissions=copied), f"{where}: no allow in a plugin project"
+    assert settings_rule("gh api repos/example/repo/pulls/7/merge -X PUT", copied)
 
 
 def test_the_rule_7_form_is_a_builder_ordered_form():
@@ -757,9 +847,9 @@ def reviewer_forms() -> list[tuple[str, str]]:
     ]
 
 
-def review_typed(form: str, scratch: dict[str, str]) -> str:
+def review_typed(form: str, scratch: dict[str, str], text: str = FREE_TEXTS["plain"]) -> str:
     """The form as a reviewer types it: `<owner>/<repo>` and `{owner}/{repo}` the base repo."""
-    return typed(form.replace("<owner>/<repo>", "example/repo"), scratch)
+    return typed(form.replace("<owner>/<repo>", "example/repo"), scratch, text)
 
 
 REVIEW_CASES = [
@@ -840,12 +930,14 @@ def test_the_role_names_the_failing_step_from_a_read_gh_prints():
     assert failed == ["Tests of the checks"]
 
 
+@pytest.mark.parametrize("free", list(FREE_TEXTS))
 @pytest.mark.parametrize(("where", "form"), REVIEW_CASES)
-def test_every_reviewer_read_form_is_in_an_allow_entry(where, form, scratch):
+def test_every_reviewer_read_form_is_in_an_allow_entry(where, form, free, scratch):
     """REQ-071: brief #2582 answers 5 and 6, each read and bounded-run form of the reviewer's role
     is in an `allow` entry of `.claude/settings.json`, in no `deny` or `ask` entry, and passes the
-    conductor's own guard, so an unattended pass never stops on one."""
-    command = review_typed(form, scratch["conductor"])
+    conductor's own guard, so an unattended pass never stops on one; brief #2610 answer 6, also
+    with its free text holding `merge`."""
+    command = review_typed(form, scratch["conductor"], FREE_TEXTS[free])
     assert not settings_rule(command), f"{where} `{form}`: held by {settings_rule(command)}"
     assert settings_allow(command), f"{where} `{form}`: in no allow entry"
 

@@ -1,0 +1,8 @@
+# The testing map entries of brief #2610 (ADR-1061): read after the inline map of agk.toml.
+[[map]]
+code = "docs/guides/session-forms.md"
+tests = ["tests/kit/test_role_commands.py"]
+
+[[map]]
+code = "config/session-rules.md"
+tests = ["tests/kit/test_role_commands.py"]
