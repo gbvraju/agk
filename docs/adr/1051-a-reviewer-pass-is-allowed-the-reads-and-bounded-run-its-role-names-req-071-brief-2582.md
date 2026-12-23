@@ -31,11 +31,11 @@ The conductor's guard allows these reads, but a job started with `-p` has no one
    `Bash(gh api repos/*/pulls/* --method GET)`, `Bash(gh api repos/*/commits/*/check-runs --method GET)`,
    `Bash(gh api repos/*/check-runs/*/annotations --method GET)`, `Bash(gh api repos/*/actions/jobs/* --method GET)`,
    `Bash(git worktree add */agk-conductor-* *)` and `Bash(git worktree remove --force */agk-conductor-*)`. Each read
-   entry ends in `--method GET`, so a `*` that spans words cannot end the command in a write only if `gh api` keeps
-   the last `--method` given (`-X` is its short form), with GET's fields sent as query parameters (verify: the
-   measurement `GH_DEBUG=api gh api repos/octocat/agk-no-such-repo/issues/1 -X PATCH --method GET`, asked of the
-   maintainers in Q-2582-3 because a builder session's permission check refuses any `-X` or repeated `--method`; if
-   its debug output shows `PATCH`, the read entries change before this merges).
+   entry ends in `--method GET`, so a `*` that spans words cannot end the command in a write: `gh api` keeps the last
+   method flag given (`-X` is its short form). Measured by the steward on the owner's laptop, 2026-12-22 22:38Z
+   (Q-2582-3, comment 7971065084): `GH_DEBUG=api gh api repos/octocat/agk-no-such-repo/issues/1 -X PATCH --method GET`
+   sent `> GET /repos/octocat/agk-no-such-repo/issues/1 HTTP/1.1` and got `HTTP/2.0 404`; with gh 2.89.0,
+   `--method GET -X PATCH` sends `PATCH`, so the last flag wins.
    Each worktree entry names the kit's scratch prefix, and the conductor's guard still refuses any other folder and a
    sha on no branch of `origin`. No deny entry changes; `merge`, `PUT` and `DELETE` stay denied and win.
 3. **The class stays closed.** `tests/kit/test_role_commands.py` reads every read `gh api` and `git worktree` span of
