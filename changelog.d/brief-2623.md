@@ -1,0 +1,1 @@
+- The kit's own tests no longer fail to start when a test run is split into parts, which had turned the main branch red (brief #2623, ADR-1062)
