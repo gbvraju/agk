@@ -2298,6 +2298,21 @@ def base_arg(argv: Sequence[str] | None) -> str | None:
     return None
 
 
+# --- the protected classes a chat yes never lifts (brief #2611, ADR-1062) ----------------------
+# Read by the steward's ask (`steward_owner.lift_place`) and by the merge (`merge_cleared.py`'s
+# holds), so the two never judge one pull request apart. GitHub refuses the merger's token a merge
+# that changes a workflow without the workflow permission (verify): the owner merges it by hand.
+
+CHAT_UNLIFTED = (".github/workflows/",)
+
+
+def chat_unlifted(files: Sequence[dict]) -> str | None:
+    """The first class of `CHAT_UNLIFTED` that FILES (GitHub's listing of a pull request) change,
+    a file's old name read too, or None."""
+    names = [str(f.get(key) or "") for f in files for key in ("filename", "previous_filename")]
+    return next((k for k in CHAT_UNLIFTED if any(n.startswith(k) for n in names)), None)
+
+
 # --- the router's workflow_run list (brief #285, ADR-0165) ------------------------------------
 # `workflow_run` takes workflow names, not patterns, so the router names every workflow that holds
 # a check of `required_checks`. The list is the one line `    workflows: [...]` under

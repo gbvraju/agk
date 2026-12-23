@@ -270,6 +270,7 @@ from check_final_clearance import rows_unapproved  # noqa: E402
 from check_pr_body import unapplied_correction  # noqa: E402
 from check_protected_changes import COVERED_BY, COVERED_FORM  # noqa: E402
 from common import (  # noqa: E402
+    CHAT_UNLIFTED,
     CHECKOUT,
     DEFAULT_CONFIG,
     EXECUTIONS,
@@ -278,6 +279,7 @@ from common import (  # noqa: E402
     SPEC_RECORD,
     STATUS_LINE,
     CheckError,
+    chat_unlifted,
     cleared_items,
     covered_fix_list,
     differs_lines,
@@ -412,6 +414,7 @@ OWNER_HOLDS = (
     "licence widening",
 )  # #1358, #1709, #1931
 CHAT_LIFTS = ("release", "protected class")  # brief #2186 answer 3 (ADR-0908): an `Owner lift:`
+UNLIFTED_HOLDS = tuple(f"protected class {k}" for k in CHAT_UNLIFTED)  # but these (brief #2611)
 DESIGN_HOLD = "design approval (rule 5)"  # brief #1931 answer 1 (ADR-0799)
 LICENCE_HOLD = "licence widening (rule 5)"  # brief #1931 answer 2, owner-only (ADR-0799)
 LICENCES = "config/licences.toml"  # the setting `allowed` (gates/licences.py)
@@ -1683,7 +1686,8 @@ def hold_list(
 
     def hold(reason: str, owner_only: bool = False) -> None:
         nonlocal owner
-        if owner_only and chat and reason.startswith(CHAT_LIFTS):
+        kept = reason.startswith(UNLIFTED_HOLDS)  # brief #2611: the owner's own merge only
+        if owner_only and chat and reason.startswith(CHAT_LIFTS) and not kept:
             return  # brief #2186 answer 3: the owner's chat yes, posted for this head
         if owner_only:
             owner = owner or reason
@@ -1716,7 +1720,10 @@ def hold_list(
         hold(DESIGN_HOLD)  # brief #1931: never lifted by --owner
     if approved_still_draft(repo, files, comments, approvers, sha, records, pull, root):
         hold(DRAFT_HOLD)
-    if (klass := protected_class(files)) is not None:
+    klass = protected_class(files)
+    if chat:  # brief #2611: a class the lift never clears, even beside one it does
+        klass = chat_unlifted(files) or klass
+    if klass is not None:
         hold(f"protected class {klass} (rule 5)", True)
     if licence_widened(files):
         hold(LICENCE_HOLD, True)
@@ -1747,8 +1754,8 @@ def owner_lifted(comments: list, number: int, sha: str, signers: Signers | None)
     reading, `signers_of`), a comment `Owner lift: #<NUMBER> <SHA>` that the steward posted on the
     person's recorded chat yes (`reviewers.chat_yes`: the `Owner said` quote and the `Asked` line
     naming this head, `Who: ProductOwner` last) lifts a release or a protected-class hold for this
-    head alone, as `--owner` does; every other hold stands. A malformed `agent_apps` lifts
-    nothing."""
+    head alone, as `--owner` does, but never a class of `common.CHAT_UNLIFTED` (brief #2611,
+    ADR-1062); every other hold stands. A malformed `agent_apps` lifts nothing."""
     if signers is None or not signers.solo or not signers.person or signers.apps is None:
         return False
     for item in comments:

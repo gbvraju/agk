@@ -78,7 +78,9 @@ Brief #1690 (SPEC-0062 rules 13, 14 and 16, ADR-0703): `ask --target pr:N --line
 pull request's full head and the exact line to write as the session's one open ask; `approve`
 takes the person's yes to that latest open ask, re-reads the head, and posts a `Maintainer answer:`
 form with `Owner said`, `Asked` and `Who: ProductOwner`, or prints an `Approve:` or `Confirmed:`
-body ready to paste; anything else posts nothing.
+body ready to paste; anything else posts nothing. Brief #2611 (ADR-1062): an `Owner lift:` is
+never asked on a pull request that changes `.github/workflows/` (`common.CHAT_UNLIFTED`): the ask
+is refused with two `route:` lines, the owner's own merge command and `/agk:workflow-apply`.
 
 Brief #1715 (SPEC-0059 rule 6, ADR-0714): with `[steward] fix_briefs = true` and solo mode with
 one person listed, `fix-brief` replaces an open, untaken `agk-brief` issue's body (never an
@@ -137,6 +139,7 @@ from common import (  # noqa: E402
     OUTSIDE_PROJECT,
     CheckError,
     agent_apps,
+    chat_unlifted,
     paused,
     personal_table,
     repo_root,
@@ -1064,14 +1067,15 @@ def kit_evals(root: Path) -> bool:
     return (Path(root) / "evals" / "rubric.toml").is_file()
 
 
-def pull_state(root: Path, number: int) -> tuple[str, str, str]:
-    """(state, full head, link) of pull request N, read with one GET."""
+def pull_state(root: Path, number: int) -> tuple[str, str, str, str]:
+    """(state, full head, link, head branch) of pull request N, read with one GET."""
     repo = session.repo_name(root)
     pull = session.gh(f"repos/{repo}/pulls/{number}")
     if not isinstance(pull, dict) or not isinstance(pull.get("head"), dict):
         raise steward.Unreadable(f"#{number}")
     link = pull.get("html_url") or f"https://github.com/{repo}/pull/{number}"
-    return str(pull.get("state")), str(pull["head"].get("sha")), link
+    head = pull["head"]
+    return str(pull.get("state")), str(head.get("sha")), link, str(head.get("ref") or "")
 
 
 # --- the place of the line: asked only where the kit reads it (brief #2446, ADR-0908) ------------
@@ -1087,7 +1091,7 @@ PLACE = {  # answer 8: every form of POSTED and PRINTED names where the kit read
     "amendment": "`amendment_place`: the target carries the file or its `Owner needed:` asks it",
     "spec": "`fix_list_place`: no fix list open on the pinned head",
     "signoff": "the head pin of `line_form`",
-    "lift": "`lift_names`: the line names the asked pull request",
+    "lift": "`lift_names`: the line names the asked pull request; `lift_place`: a lift can merge it",
     "eval": "the head pin of `line_form`, in the kit only (`kit_evals`)",
 }
 
@@ -1204,6 +1208,31 @@ def place_refusal(
         return f"refused: the target cannot be read {BY_TARGET}", []
 
 
+def lift_place(root: Path, number: int, branch: str) -> tuple[list[str], list[str]]:
+    """Brief #2611 (ADR-1062): (the refusal and its routes, the notes) of a lift asked on pull
+    request NUMBER: one that changes a class a chat yes never lifts is the owner's own merge. The
+    install pull request is skipped: `merge_cleared.py --setup` merges it as the person."""
+    from check_protected_changes import PROPOSALS
+    from merge_cleared import OWNER_COMMAND, SETUP_BRANCH
+
+    if branch == SETUP_BRANCH:
+        return [], []
+    try:
+        files = pages(f"repos/{session.repo_name(root)}/pulls/{number}/files")
+    except steward.Unreadable:
+        return [f"refused: the target cannot be read {BY_TARGET}"], []
+    if chat_unlifted(files):
+        return [
+            "refused: a chat lift never merges a workflow change"
+            " (setting: --line, SPEC-0039 rule 5)",
+            f"route: {OWNER_COMMAND.format(number)}",
+            f"route: /agk:workflow-apply {number}",
+        ], []
+    if any(str(f.get("filename") or "").startswith(PROPOSALS) for f in files):
+        return [], [f"note: a workflow proposal is applied first, with /agk:workflow-apply {number}"]
+    return [], []
+
+
 def steward_session(root: Path) -> str | None:
     """The steward session asking now: `AGK_SESSION`, else the memory's newest
     `Started: steward <id>` with no `Ended:` after it (rule 13: an ask ends with its session)."""
@@ -1240,8 +1269,9 @@ def ask_target(
     if personal and not RECORD_ID.fullmatch(target):  # what `personal.py confirm` takes
         return 2, ["refused: the target is REQ-nnn, SPEC-nnnn or ADR-nnnn (setting: --target)"]
     head = link = None
+    branch = ""
     if number is not None and not personal:
-        state, head, link = pull_state(root, number)
+        state, head, link, branch = pull_state(root, number)
         if state != "open":
             return 2, [f"refused: the target is closed ({APPROVE_RULE})"]
     line = line_file.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
@@ -1255,6 +1285,10 @@ def ask_target(
     refusal, warned = place_refusal(root, form, None if personal else number, head, line)
     if refusal:
         return 2, [refusal]
+    if form == "lift" and number is not None and not personal:  # brief #2611
+        refused, warned = lift_place(root, number, branch)
+        if refused:
+            return 2, refused
     if personal and form in ("amendment", "spec"):  # brief #2446 answer 5: a record id
         warned = ["note: the place of the line is not read here (setting: personal.forge)"]
     if (sid := steward_session(root)) is None:
@@ -1371,7 +1405,7 @@ def approve(
     personal = personal_table(root) is not None
     head = None
     if not personal:
-        state, head, _ = pull_state(root, ask["number"])
+        state, head, _, _ = pull_state(root, ask["number"])
         if state != "open":
             return 2, [f"refused: the target is closed; nothing posted ({APPROVE_RULE})"]
         if head != ask["head"]:

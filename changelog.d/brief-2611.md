@@ -1,0 +1,1 @@
+- Steward: an `Owner lift:` is never asked on a pull request that changes `.github/workflows/`: the ask is refused and prints the owner's own merge command and `/agk:workflow-apply`, and `merge_cleared.py` no longer lets a posted lift clear that class, read from the same list (brief #2611, ADR-1062)
