@@ -62,6 +62,8 @@ def test_the_list_names_the_twelve_tables():
             "run_setup",
             "hands",  # #2276
             "setup_first",  # #2277
+            "ladder_auto_file",  # #2585
+            "repeat_after",  # #2585
         }
     )
 

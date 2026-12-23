@@ -1,0 +1,4 @@
+# The testing map entries of brief #2577 (ADR-1048): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/eval_run.py"
+tests = ["tests/kit_dev/test_eval_run_all.py"]
