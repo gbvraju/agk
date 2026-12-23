@@ -31,8 +31,17 @@ else:
     os.environ.pop("GITHUB_ACTIONS", None)
     # The runner's base and make variables (brief #2197, ADR-0912): a test that reads the runner's
     # base ref or jobserver flags passes on the builder's machine and fails only in CI. A test of a
-    # CI reading sets the variable itself with monkeypatch.setenv.
-    for _name in ("AGK_BASE", "GITHUB_BASE_REF", "CI", "MAKEFLAGS", "MAKELEVEL", "MFLAGS"):
+    # CI reading sets the variable itself with monkeypatch.setenv. The kit-suite job's AGK_SHARD too
+    # (brief #2605, ADR-1057): a test's own `make agk-test` would run one shard of its fixture.
+    for _name in (
+        "AGK_BASE",
+        "GITHUB_BASE_REF",
+        "CI",
+        "MAKEFLAGS",
+        "MAKELEVEL",
+        "MFLAGS",
+        "AGK_SHARD",
+    ):
         os.environ.pop(_name, None)
     # The machine's WSL side, process table and git line ends (brief #2554, ADR-1040), here and in
     # every Python child; a test that needs one sets it itself.

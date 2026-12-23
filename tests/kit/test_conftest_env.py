@@ -1,4 +1,4 @@
-"""REQ-062: the kit test process forgets the runner's base, make and shard variables (briefs #2197, #2605).
+"""REQ-062: the kit test process forgets the runner's base, make and shard variables (#2197, #2605).
 
 `tests/kit/conftest.py` pops them at collection, so a test never reads the runner's base ref or
 jobserver flags. Each harness runs in a child python with the variables set before the conftest is
@@ -103,9 +103,9 @@ def popped_names() -> set[str]:
 
 
 def test_every_agk_variable_the_kit_suite_job_sets_is_popped():
-    """REQ-062: brief #2605 (ADR-1057). Each `AGK_*` variable that the job `kit-suite` sets for its run
-    (an `env:` key or an assignment on its `run:` line) is popped at collection, so a shard's own
-    variable never reaches a test's `make agk-test`."""
+    """REQ-062: brief #2605 (ADR-1057). Each `AGK_*` variable that the job `kit-suite` sets for its
+    run (an `env:` key or an assignment on its `run:` line) is popped at collection, so a shard's
+    own variable never reaches a test's `make agk-test`."""
     job = WORKFLOW.read_text(encoding="utf-8").split("\n  kit-suite:\n", 1)[1]
     job = re.split(r"\n  [A-Za-z0-9_-]+:\n", job, maxsplit=1)[0]
     names = set(re.findall(r"\b(AGK_[A-Z_]+)=", job))
