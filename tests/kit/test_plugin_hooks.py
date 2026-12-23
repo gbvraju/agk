@@ -303,6 +303,7 @@ def fake_plugin(tmp_path: Path, guard: str, body: str | None) -> Path:
     hooks = tmp_path / "fake" / ".claude" / "hooks"
     hooks.mkdir(parents=True)
     shutil.copy(ROOT / ".claude/hooks/plugin_hooks.py", hooks / "plugin_hooks.py")
+    shutil.copy(ROOT / ".claude/settings.json", hooks.parent / "settings.json")  # the floor's list
     if body is not None:
         (hooks / guard).write_text(body, encoding="utf-8")
     return hooks / "plugin_hooks.py"
@@ -311,13 +312,21 @@ def fake_plugin(tmp_path: Path, guard: str, body: str | None) -> Path:
 CRASH = "import sys\nsys.exit('a failure at /home/member-example-1/private/path')\n"
 
 
-@pytest.mark.parametrize("body", [None, CRASH, "import time\ntime.sleep(8)\n"])
-def test_ac1_a_missing_crashing_or_slow_guard_denies_with_the_fixed_line(tmp_path, body):
-    """REQ-078 AC1: no guard message (or path) is passed on, and the hook stays in its budget."""
+@pytest.mark.parametrize(
+    "body, cause",
+    [
+        (None, "data_guard.py missing"),
+        (CRASH, "data_guard.py crash"),
+        ("import time\ntime.sleep(12)\n", "data_guard.py timeout"),
+    ],
+)
+def test_ac1_a_missing_crashing_or_slow_guard_denies_with_the_fixed_line(tmp_path, body, cause):
+    """REQ-078 AC1: no guard message (or path) is passed on, and the hook stays in its budget;
+    brief #2608 answer 1 (b): the line names the guard and the cause."""
     script = fake_plugin(tmp_path, "data_guard.py", body)
     root = project(tmp_path, "clean")
     proc = hook(script, root, pre(root, "Bash", command="ls"), "pre")
-    assert reason(proc).startswith("plugin hooks: cannot-judge")
+    assert reason(proc) == f"plugin hooks: cannot-judge ({cause}): ask the person to run it"
     assert "member-example-1" not in proc.stdout + proc.stderr
 
 
@@ -782,3 +791,230 @@ def test_req073_an_unreadable_agk_toml_of_the_found_project_fails_closed(tmp_pat
     (space / "kit" / "agk.toml").write_text("[kit\nlayout = ", encoding="utf-8")
     line = reason(plugin_pre(plugin, space, bash(space, "git status"), CLOUD))
     assert line and line.startswith("plugin hooks: cannot-judge")
+
+
+# --- one shared budget, a named cause, a kept line (brief #2608, ADR-1059) -----------------------
+
+SLEEP = "import time\ntime.sleep({})\n"
+CANNOT = "plugin hooks: cannot-judge ({}): ask the person to run it"
+
+
+def fake_guards(tmp_path: Path, guards: dict[str, str], scripts: bool = False) -> Path:
+    """A plugin folder of fake guards; `scripts`: with the kit's scripts, so a line is kept."""
+    script = fake_plugin(tmp_path, "unused.py", None)
+    for name, body in guards.items():
+        (script.parent / name).write_text(body, encoding="utf-8")
+    if scripts:
+        shutil.copytree(
+            ROOT / "scripts" / "agk",
+            script.parents[2] / "scripts" / "agk",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    return script
+
+
+def own_guards(root: Path) -> Path:
+    """An installed project's own data and relay guards, so the plugin runs only the role's."""
+    (root / ".claude" / "hooks").mkdir(parents=True)
+    for name in ("data_guard.py", "relay_guard.py"):
+        (root / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
+    return root
+
+
+def timed(script: Path, root: Path, payload: dict, env: dict | None = None):
+    import time
+
+    began = time.monotonic()
+    proc = hook(script, root, payload, "pre", env=env)
+    return proc, time.monotonic() - began
+
+
+@pytest.mark.parametrize(
+    "env",
+    [{"CLAUDE_CODE_REMOTE": "true"}, {"AGK_JOB_KIND": "build"}, {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}],
+)
+def test_req078_three_guards_share_the_budget_and_the_third_is_denied_as_its_timeout(
+    tmp_path, env
+):
+    """REQ-078: brief #2608 answers 1 (a) and 3, the cloud and a job: data, relay and role guards
+    of 4 s each share 9 s; the third is denied naming itself, and the hook ends under 10 s."""
+    four = SLEEP.format(4)
+    script = fake_guards(
+        tmp_path, {"data_guard.py": four, "relay_guard.py": four, "conductor_guard.py": four}
+    )
+    root = clone(tmp_path, "proj")
+    proc, took = timed(script, root, bash(root, "git status"), {**env, "AGK_AGENT": "conductor"})
+    assert reason(proc) == CANNOT.format("conductor_guard.py timeout")
+    assert took < 10
+
+
+def test_req078_a_persons_laptop_gives_the_one_role_guard_the_whole_budget(tmp_path):
+    """REQ-078: brief #2608 answer 3, neither the cloud nor a job: one role guard up to 9 s."""
+    script = fake_guards(tmp_path, {"conductor_guard.py": SLEEP.format(6)})
+    root = own_guards(clone(tmp_path, "proj"))
+    proc, took = timed(script, root, bash(root, "git status", "agk:conductor"))
+    assert allowed(proc), proc.stdout
+    assert 6 <= took < 10
+
+
+def test_req078_two_role_guards_share_the_budget(tmp_path):
+    """REQ-078: brief #2608 answer 2, two role guards (the input's agent type and `AGK_AGENT`
+    differ, in the cloud) share it: the second starts with under 1 s left and is denied as its
+    timeout."""
+    script = fake_guards(
+        tmp_path,
+        {
+            "data_guard.py": "",
+            "relay_guard.py": "",
+            "conductor_guard.py": SLEEP.format(8.5),
+            "steward_guard.py": "",
+        },
+    )
+    root = clone(tmp_path, "proj")
+    payload = bash(root, "git status", "agk:conductor")
+    env = {"CLAUDE_CODE_REMOTE": "true", "AGK_AGENT": "steward"}
+    proc, took = timed(script, root, payload, env)
+    assert reason(proc) == CANNOT.format("steward_guard.py timeout")
+    assert took < 10
+
+
+@pytest.mark.parametrize(
+    "cause",
+    ["missing", "crash", "timeout", "hook input", "setting agk.toml", "setting plugin settings"],
+)
+def test_req078_each_cause_is_named_with_no_path_and_kept_in_the_refusal_log(tmp_path, cause):
+    """REQ-078: brief #2608 answers 1 (b) and (c): the line names one class and no path, command
+    or guard message, and the denial is one line of the refusal log, hook `plugin hooks`."""
+    body = {"missing": None, "crash": CRASH, "timeout": SLEEP.format(12)}.get(cause, "")
+    guards = {} if body is None else {"data_guard.py": body}
+    script = fake_guards(tmp_path, {**guards, "relay_guard.py": ""}, scripts=True)
+    root = project(tmp_path, "clean")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)  # nosec B603 B607 - fixed list
+    payload: object = pre(root, "Bash", command="ls /home/member-example-1")
+    if cause == "setting agk.toml":
+        (root / "agk.toml").write_text("[kit\nlayout = ", encoding="utf-8")
+    if cause == "setting plugin settings":
+        (script.parents[1] / "settings.json").write_text("{not json", encoding="utf-8")
+    stdin = "not json" if cause == "hook input" else json.dumps(payload)
+    env = {k: v for k, v in os.environ.items() if k not in CLOUD_VARS}
+    proc = subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(script), "pre"],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        cwd=root,
+        env={**env, "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root)},
+    )
+    named = cause if cause in ("hook input",) or cause.startswith("setting") else (
+        f"data_guard.py {cause}"
+    )
+    line = reason(proc)
+    assert line == CANNOT.format(named)
+    assert "member-example-1" not in proc.stdout + proc.stderr and str(root) not in line
+    log = root / ".git" / "agk" / "refusals.log"
+    (kept,) = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert kept["hook"] == "plugin hooks" and kept["reason"] == named
+
+
+def test_req078_a_refusal_log_that_cannot_be_written_changes_nothing(tmp_path):
+    """REQ-078: brief #2608 answer 2, the log's folder read-only: no line, the same denial."""
+    script = fake_guards(tmp_path, {"data_guard.py": CRASH}, scripts=True)
+    root = project(tmp_path, "clean")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)  # nosec B603 B607 - fixed list
+    (root / ".git" / "agk").write_text("a file where the folder would be", encoding="utf-8")
+    proc = hook(script, root, pre(root, "Bash", command="ls"), "pre")
+    assert reason(proc) == CANNOT.format("data_guard.py crash")
+
+
+def test_req078_a_guard_that_ends_inside_the_budget_with_no_output_is_allowed(tmp_path):
+    """REQ-078: brief #2608 answer 2, exit 0 and no output after most of the budget: allowed."""
+    script = fake_guards(tmp_path, {"data_guard.py": SLEEP.format(7), "relay_guard.py": ""})
+    root = project(tmp_path, "clean")
+    assert allowed(hook(script, root, pre(root, "Bash", command="ls"), "pre"))
+
+
+def registered_timeout() -> float:
+    data = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    ((entry,),) = [e["hooks"] for e in data["hooks"]["PreToolUse"]]
+    return float(entry["timeout"])
+
+
+def test_req078_the_budget_is_at_least_one_second_below_the_registered_timeout(plugin):
+    """REQ-078: brief #2608 answer 3, a later change of either value fails here (Q-1214b-1)."""
+    hooks = load_hooks(plugin)
+    assert hooks.HOOK_SECONDS <= registered_timeout() - 1
+    assert not hasattr(hooks, "GUARD_SECONDS")
+
+
+def test_req078_every_deny_of_the_hook_names_a_cause():
+    """REQ-078: brief #2608 answer 6, the class stays closed: each `deny` call passes a cause."""
+    import ast
+
+    tree = ast.parse((ROOT / ".claude/hooks/plugin_hooks.py").read_text(encoding="utf-8"))
+    calls = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "deny"
+    ]
+    assert calls and all(len(c.args) == 3 for c in calls)
+    hooks = load_hooks(ROOT)
+    for cause in hooks.CAUSES:
+        assert hooks.CAUSE.fullmatch(cause)
+    for guard in ("conductor_guard.py", "data_guard.py"):
+        for kind in ("timeout", "crash", "missing"):
+            assert hooks.CAUSE.fullmatch(f"{guard} {kind}")
+    assert not hooks.CAUSE.fullmatch("/home/member-example-1/data_guard.py crash")
+
+
+class Clock:
+    """A fake `time.monotonic` that each fake run moves on by the whole time it was given."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.given: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def run(self, argv, *args, timeout=None, **kwargs):
+        assert timeout is not None and timeout > 0
+        self.given.append(timeout)
+        self.now += timeout
+        code = 128 if argv[0] == "git" else 0
+        return subprocess.CompletedProcess(argv, code, stdout=b"" if argv[0] != "git" else "",
+                                           stderr=b"" if argv[0] != "git" else "")  # fmt: skip
+
+
+@pytest.mark.parametrize("remote", [None, "true"])
+@pytest.mark.parametrize("job_kind", [None, "build"])
+@pytest.mark.parametrize("agent", [None, "agk:conductor", "agk:steward"])
+@pytest.mark.parametrize("own", [None, "conductor", "steward", "shadow"])
+def test_req078_one_call_is_never_given_more_than_the_registered_timeout(
+    tmp_path, plugin, monkeypatch, remote, job_kind, agent, own
+):
+    """REQ-078: brief #2608 answer 6, every combination of the cloud, a job and two roles: the
+    git call and the guards of one Bash call are given at most the registered timeout in all."""
+    import io
+
+    hooks = load_hooks(plugin)
+    root = clone(tmp_path, "proj")
+    for name, value in (
+        ("CLAUDE_CODE_REMOTE", remote),
+        ("AGK_JOB_KIND", job_kind),
+        ("AGK_AGENT", own),
+    ):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    for name in ("AGK_PROJECT", "CLAUDE_CODE_ENTRYPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(root))
+    clock = Clock()
+    monkeypatch.setattr(hooks, "monotonic", clock.monotonic)
+    monkeypatch.setattr(hooks.subprocess, "run", clock.run)
+    data = json.dumps(bash(root, "git status", agent)).encode("utf-8")
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO()))
+    assert hooks.main(["pre"]) == 0
+    assert sum(clock.given) <= registered_timeout()
