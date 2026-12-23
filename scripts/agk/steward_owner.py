@@ -137,6 +137,7 @@ from common import (  # noqa: E402
     OUTSIDE_PROJECT,
     CheckError,
     agent_apps,
+    paused,
     personal_table,
     repo_root,
     review_mode,
@@ -1794,10 +1795,14 @@ def recurrence(root: Path, body: str, newest: int | str, now: datetime) -> list[
 def file_brief(
     root: Path, draft_file: Path, title: str, said: Path | None, at: str | None,
     by: str | None, now: datetime, name: str | None = None,
+    guard: str | None = None, saved: Path | None = None,
 ) -> tuple[int, list[str]]:  # fmt: skip
     """Answer 2: open one `agk-brief` at or below `auto_file`, or on the person's explicit yes;
     brief #2002 answer 5: a brief that changes a rule only on the yes, which approves each
-    amendment it names (or, for a plain yes, that the session's recorded open ask named)."""
+    amendment it names (or, for a plain yes, that the session's recorded open ask named).
+    Brief #2585 answer 3 (ADR-1053): with GUARD, a row's guard brief, filed only when
+    `guard_refusal` passes it; fix list on 7a875865 item 1, way (a): SPEC-0059 rules 6 and 12 hold,
+    so above `auto_file` it still needs the person's yes and carries its `Owner said` line."""
     import check_brief
     import reviewers
     import steward_outbound as outbound
@@ -1822,6 +1827,8 @@ def file_brief(
     limit = steward_settings(root)["auto_file"]
     draft = [f"brief draft: {title}", *body.rstrip().splitlines()]
     changes, granted, quotes = check_brief.fit_changes(body), set(), []
+    if guard is not None and (refusal := guard_refusal(root, body, guard, now, saved)):
+        return 1, [*draft, f"not filed: {refusal}"]
     if said is None and changes:
         return 1, [*draft, "not filed: a spec change needs the person's yes"
                    " (setting: steward.auto_file)"]  # fmt: skip
@@ -1857,7 +1864,8 @@ def file_brief(
     approvals, approval_lines = filing_approvals(root, body, granted, quotes, by)
     warned: list[str] = []
     if refusal := brief_refusal(root, body, None, warned):
-        return 2, [refusal]
+        listed = [f"owner list: {guard} guard brief fails the brief check"] if guard else []
+        return 2, [refusal, *listed]  # answer 5: the row goes to the owner's list
     if personal_table(root) is not None:
         printed = [x for _, text in approvals for x in text.splitlines()]
         return 0, ["personal mode: nothing is posted; the developer files this brief:", *draft,
@@ -1878,6 +1886,8 @@ def file_brief(
     if not made.get("number"):
         raise CheckError("the brief could not be filed")
     why = "the person's yes" if said else "at or below steward.auto_file"
+    if guard is not None:
+        why = f"the guard of {guard} (steward.ladder_auto_file), {why}"
     code, lines = steward.record(
         root, "Decision", f"#{made['number']} filed as a brief: {why}", steward.gh_api
     )
@@ -1893,6 +1903,68 @@ def file_brief(
     return code, [f"brief filed: #{made['number']} ({session.LABEL})", *lines, *approval_lines,
                   *counted, *warned]  # fmt: skip
 
+
+
+GUARD_ROW = re.compile(r"^Guard-row: (\S+)[ \t]*$", re.M)
+
+
+def guard_refusal(
+    root: Path, body: str, guard: str, now: datetime, saved: Path | None
+) -> str | None:
+    """Brief #2585 answers 3 to 5 (ADR-1053): why a guard brief for row GUARD is not filed, or
+    None. Filed only with `[steward] ladder_auto_file = true`, in a project not paused, for a row
+    `lessons.py plan` lists as due (a new repeat row from SAVED), with the body's one `Guard-row:`
+    line naming it and its `Priority:` the row's; never while an open brief holds the same row
+    (`pending #<n>`), and at most `DAILY_CAP` guard briefs made the same UTC day, whatever their
+    state (fix list on 7a875865 item 2)."""
+    import lessons
+
+    from config import ladder_settings
+
+    if paused(root):
+        return "the project is paused (setting: paused)"
+    if ladder_settings(root)[0]["ladder_auto_file"] is not True:
+        return "a guard brief waits for the owner (setting: steward.ladder_auto_file)"
+    try:
+        entries = lessons.guard_entries(root, now.date(), saved)
+    except lessons.Usage as exc:
+        return str(exc)
+    entry = next((e for e in entries if e[0] == guard), None)
+    if entry is None:
+        return f"{guard} is not due"
+    if entry[3]:
+        return f"{guard} is pending #{entry[3]}"
+    if GUARD_ROW.findall(body) != [guard]:
+        return f"the body has no Guard-row: {guard} line"
+    found = PRIORITY.search(body)
+    if found is None or int(found[1]) != entry[1]:
+        return f"its priority is {entry[1]}"
+    if personal_table(root) is not None:
+        return None  # personal mode prints the brief; no forge is read
+    issues = f"repos/{session.repo_name(root)}/issues?labels={session.LABEL}"
+    today = f"{now:%Y-%m-%d}"
+    briefs = session.pages(f"{issues}&state=open")
+    if briefs is None:
+        raise steward.Unreadable("the open briefs")
+    for issue in briefs:
+        if isinstance(issue, dict) and "pull_request" not in issue and guard in GUARD_ROW.findall(
+            str(issue.get("body") or "")
+        ):
+            return f"{guard} is pending #{issue.get('number')}"
+    # `since` reads by update time, so every brief made today is in it; `created_at` picks them
+    recent = session.pages(f"{issues}&state=all&since={today}T00:00:00Z")
+    if recent is None:
+        raise steward.Unreadable("the briefs of today")
+    made = sum(
+        1 for issue in recent
+        if isinstance(issue, dict) and "pull_request" not in issue
+        and GUARD_ROW.findall(str(issue.get("body") or ""))
+        and str(issue.get("created_at") or "").startswith(today)
+    )  # fmt: skip
+    if made >= lessons.DAILY_CAP:
+        return (f"{made} guard briefs today, the daily cap"
+                " (setting: steward.ladder_auto_file)")  # fmt: skip
+    return None
 
 
 def filing_refusal(root: Path, body: str) -> str | None:
@@ -2264,6 +2336,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--at")
     b.add_argument("--by")
     b.add_argument("--name")  # brief #1753: the short name the steward offered for this draft
+    b.add_argument("--guard")  # brief #2585 (ADR-1053): the catch-log row this brief guards
+    b.add_argument("--saved", type=Path)  # brief #2585: the saved comments of a repeat row
     o = sub.add_parser("promote")  # brief #2245 (ADR-0927)
     o.add_argument("--issue", type=int, required=True)
     o.add_argument("--said", type=Path)
@@ -2340,6 +2414,7 @@ def main(argv: list[str] | None = None) -> int:
                 opts.by,
                 datetime.now(UTC),
                 name=opts.name,
+                **({"guard": opts.guard, "saved": opts.saved} if opts.guard else {}),
             )
         elif opts.command == "promote":
             code, lines = promote(

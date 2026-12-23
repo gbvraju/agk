@@ -301,6 +301,13 @@ kind = "none"
 reason = "a GET tried again after a passing network error prints nothing of its own; the sign is fewer reviewer passes that end on a list that cannot be read"
 
 [[signal]]
+id = "guard-ladder-filed"
+feature = "ADR-1053"
+since = "2026-12-22"
+kind = "none"
+reason = "read from the lessons.py ladder count line (rows due, rows climbed per 30 days); a filed guard brief writes no signal line of its own yet"
+
+[[signal]]
 id = "autopilot-mode-on"
 feature = "ADR-1042"
 since = "2026-12-22"
