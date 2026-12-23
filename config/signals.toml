@@ -1355,3 +1355,10 @@ feature = "ADR-1061"
 since = "2026-12-23"
 kind = "none"
 reason = "a title read from a file leaves no line of its own; the sign is a builder's draft whose title holds the word merge opened by its own job, with no Question: about the open form"
+
+[[signal]]
+id = "rule-raise-recorded"
+feature = "ADR-1065"
+since = "2026-12-23"
+kind = "none"
+reason = "the due line is printed to the steward's session only and posts nothing; the sign is a raised row in config/rule-budget.txt removed by a later cut, and the grounding runs that ground-run counts"

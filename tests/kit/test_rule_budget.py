@@ -355,9 +355,10 @@ def test_req037_the_reserved_rows_are_kept_out_of_the_file_rows(tmp_path):
         ),
         (("grounded 2026-11-22 #7",), "ground: due (0 words raised; grounded 2026-11-22)"),
         ((), "ground: due (0 words raised; grounded never)"),
+        (("grounded 2026-12-24 #7",), "ground: due (0 words raised; grounded 2026-12-24)"),
         (("grounded 2026-11-23 #7",), None),
     ],
-    ids=["raised", "raised-rule-line", "31-days", "no-date", "30-days"],
+    ids=["raised", "raised-rule-line", "31-days", "no-date", "a-later-date", "30-days"],
 )
 def test_req037_the_ground_line_says_when_grounding_is_due(tmp_path, rows, line):
     """REQ-037: brief #2614 answer 1, due with a raise, or more than 30 days after `grounded`."""

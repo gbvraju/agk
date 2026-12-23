@@ -13,8 +13,10 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 
 Grounds the rules an agent reads by the tools that exist (brief #2094, ADR-0875). It builds no measure and no cutter:
 each step runs an existing command. The steward runs it monthly and before any pull request would raise a line of
-`config/rule-budget.txt`. A session that finds two rules that contradict runs steps 1 and 2 only, read-only, and posts
-the finding as a `Question:` (a builder) or a `Triage:` (the steward), never a cut. A project grounds its own rules only.
+`config/rule-budget.txt`; in the kit, `ground: due (...)` at the steward's start says that a raise is not paid back or
+that the last run is over 30 days old (ADR-1065). A session that finds two rules that contradict runs steps 1 and 2
+only, read-only, and posts the finding as a `Question:` (a builder) or a `Triage:` (the steward), never a cut. A
+project grounds its own rules only.
 
 The commands below are the plugin form (`[kit] layout = "plugin"`); in an installed project run the project's own copy,
 `python3 scripts/agk/<script>.py` with the same arguments. Every read is GET only. Dates come from `date -u`.
@@ -112,6 +114,10 @@ pull request with its ADR naming each path class:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rules.py" consolidate --plan
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/rules.py" consolidate --apply --hash HASH
 ```
+
+In the kit, the same pull request sets the reserved rows of `config/rule-budget.txt`: `ceiling` to the new totals, the
+newest `raised` row lowered or removed first, `low` when the totals go below it, and `grounded` to the date and brief of
+this run.
 
 When the default branch moved, `--apply` refuses the changed hash: run `--plan` again, and when a row no longer
 names its rule, post a `Question:` instead of applying. A dirty tree, or a `retire` whose check is missing, is refused.

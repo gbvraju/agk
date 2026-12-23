@@ -20,7 +20,10 @@ numbered or bulleted line outside the front matter and fenced code. With `--chec
 counts with `config/rule-budget.txt` and exits 1 on any difference, naming the file. `size_ruling`
 states the owner's standing size ruling (ADR-0583 ruling 1); `budget_ruling` accepts a file's rise
 only as a move, neither total rising, since ruling 2 ended (ADR-0874). `ceiling_problems` and
-`page_problems` hold the totals and the one-page roles that the kit's budget test names.
+`page_problems` hold the totals and the one-page roles that the kit's budget test names. The file's
+reserved rows (ADR-1065) are `ceiling`, `low` (the lowest totals), one `raised` per raise above it
+with its ADR, and `grounded`; `budget` ends with `ground: due (...)` while a raise stands or the
+last grounding is over 30 days old (`ground_line`), in a tree that has the file.
 `size --pr N` (GET only) prints the one size line of ruling 1 from `size_count` (changed lines, the
 records a brief requires left out, ADR-0749) and `size_guide`, and `records: <n> lines not counted`.
 `imports <script>` (a file read only, ADR-0824) reads every import of one `scripts/agk/` file and
@@ -52,6 +55,7 @@ import json
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -159,21 +163,83 @@ def budget_lines(root: Path) -> list[str]:
     return out
 
 
-def read_baseline(root: Path) -> tuple[dict[str, tuple[int, int]], list[str]]:
+# The reserved rows of `config/rule-budget.txt` (brief #2614, ADR-1065): each first word's form.
+RESERVED = {
+    "ceiling": (re.compile(r"(\d+) (\d+)"), "<words> <rule lines>"),
+    "low": (re.compile(r"(\d+) (\d+)"), "<words> <rule lines>"),
+    "raised": (re.compile(r"(\d+) (\d+) ADR-(\d{4})"), "<words> <rule lines> ADR-<nnnn>"),
+    "grounded": (re.compile(r"(\d{4}-\d{2}-\d{2}) #\d+"), "<YYYY-MM-DD> #<brief>"),
+}
+
+
+@dataclass
+class Ledger:
+    """The reserved rows: the totals' ceiling, their low mark, each raise as (words, rule lines,
+    ADR number, line number), oldest first, and the date of the last grounding."""
+
+    ceiling: tuple[int, int] | None = None
+    low: tuple[int, int] | None = None
+    raised: list[tuple[int, int, str, int]] = field(default_factory=list)
+    grounded: date | None = None
+
+    def owed(self) -> tuple[int, int]:
+        """(words, rule lines) that the raises spent and no later cut has paid back."""
+        return sum(r[0] for r in self.raised), sum(r[1] for r in self.raised)
+
+
+def reserve(ledger: Ledger, parts: list[str], number: int) -> str | None:
+    """Put the reserved row PARTS of line NUMBER in LEDGER, or return its problem."""
+    word = parts[0]
+    form, shown = RESERVED[word]
+    malformed = f"{BASELINE}: line {number} is not '{word} {shown}'"
+    match = form.fullmatch(" ".join(parts[1:]))
+    if match is None:
+        return malformed
+    if word == "raised":
+        words, rules = int(match[1]), int(match[2])
+        if not words and not rules:
+            return malformed  # a raise paid back is removed, never kept as nothing
+        ledger.raised.append((words, rules, match[3], number))
+        return None
+    if getattr(ledger, word) is not None:
+        return f"{BASELINE}: line {number}: a second row (setting: {word})"
+    if word == "grounded":
+        try:
+            ledger.grounded = date.fromisoformat(match[1])
+        except ValueError:
+            return malformed
+    else:
+        setattr(ledger, word, (int(match[1]), int(match[2])))
+    return None
+
+
+def read_budget(root: Path) -> tuple[dict[str, tuple[int, int]], Ledger, list[str]]:
+    """The file rows, the reserved rows and the problems of `config/rule-budget.txt`."""
+    found: dict[str, tuple[int, int]] = {}
+    ledger = Ledger()
     try:
         text = (root / BASELINE).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        return {}, [f"{BASELINE}: cannot be read"]
-    found: dict[str, tuple[int, int]] = {}
+        return found, ledger, [f"{BASELINE}: cannot be read"]
     problems = []
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split()
+        if parts[0] in RESERVED:
+            if problem := reserve(ledger, parts, number):
+                problems.append(problem)
+            continue
         if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
             problems.append(f"{BASELINE}: line {number} is not '<path> <words> <rule lines>'")
             continue
         found[parts[0]] = (int(parts[1]), int(parts[2]))
+    return found, ledger, problems
+
+
+def read_baseline(root: Path) -> tuple[dict[str, tuple[int, int]], list[str]]:
+    """The file rows alone; a malformed reserved row is still a problem."""
+    found, _, problems = read_budget(root)
     return found, problems
 
 
@@ -320,6 +386,8 @@ def size_line(pull: dict, files: list | None, brief: str | None, verdict: str | 
 
 
 DIET = "ADR-0874"  # ruling 2 of ADR-0583 ends; the budget only goes down (brief #2099)
+RAISED = "(setting: raised)"
+GROUND_DAYS = 30  # the "monthly" of skills/ground/SKILL.md, never a setting (ADR-1065)
 
 
 def budget_ruling(
@@ -349,10 +417,40 @@ def budget_totals(root: Path) -> tuple[int, int]:
     return words, rules
 
 
-def ceiling_problems(root: Path, ceiling: tuple[int, int]) -> list[str]:
-    """Each total over CEILING (the budget only goes down) or under it (lower it), ADR-0874."""
-    problems = []
-    for name, value, cap in zip(("words", "rule lines"), budget_totals(root), ceiling, strict=True):
+def ceiling_problems(root: Path) -> list[str]:
+    """Each total over the `ceiling` row (the budget only goes down) or under it (lower it),
+    ADR-0874; and each word or rule line above the `low` row that no `raised` row names with an
+    ADR that exists, a `low` row above the totals, a `raised` row a cut paid back (ADR-1065)."""
+    _, ledger, problems = read_budget(root)
+    if problems:
+        return problems
+    if ledger.ceiling is None or ledger.low is None:
+        rows = (("ceiling", ledger.ceiling), ("low", ledger.low))
+        return [f"{BASELINE}: no row (setting: {word})" for word, row in rows if row is None]
+    for _, _, adr, line in ledger.raised:
+        if not any((root / "docs" / "adr").glob(f"{adr}-*.md")):
+            problems.append(f"{BASELINE}: line {line}: the ADR is not in docs/adr/ {RAISED}")
+    for name, value, cap, low, owed in zip(
+        ("words", "rule lines"),
+        budget_totals(root),
+        ledger.ceiling,
+        ledger.low,
+        ledger.owed(),
+        strict=True,
+    ):
+        if value < low:
+            problems.append(
+                f"rule budget: {value} {name}, low mark {low}; "
+                "lower the low mark in the same pull request (setting: low)"
+            )
+        elif cap - low > owed:
+            problems.append(
+                f"rule budget: {name}: a raise above the low mark names its ADR {RAISED}"
+            )
+        elif cap - low < owed:
+            problems.append(
+                f"rule budget: {name}: a cut lowers or removes the newest raised row first {RAISED}"
+            )
         if value > cap:
             problems.append(
                 f"rule budget: {value} {name}, ceiling {cap}; the budget only goes down ({DIET})"
@@ -363,6 +461,21 @@ def ceiling_problems(root: Path, ceiling: tuple[int, int]) -> list[str]:
                 "lower the ceiling in the same pull request"
             )
     return problems
+
+
+def ground_line(root: Path, today: date) -> str | None:
+    """The line that says `/agk:ground` is due: a `raised` row stands, or the `grounded` row is
+    absent, later than TODAY or over GROUND_DAYS old. None when it is not due, and in a tree with
+    no budget file (every project: the file is kit-only)."""
+    if not (root / BASELINE).is_file():
+        return None
+    _, ledger, _ = read_budget(root)
+    last = ledger.grounded
+    if not ledger.raised and last and 0 <= (today - last).days <= GROUND_DAYS:
+        return None
+    words, rules = ledger.owed()
+    more = f", {rules} rule lines" if rules else ""
+    return f"ground: due ({words} words{more} raised; grounded {last or 'never'})"
 
 
 def page_problems(root: Path, roles: tuple[str, ...], limit: int) -> list[str]:
@@ -561,6 +674,8 @@ def budget(root: Path, check: bool) -> int:
     if not check:
         for line in budget_lines(root):
             print(line)
+        if due := ground_line(root, datetime.now(UTC).date()):
+            print(due)
         return 0
     problems = budget_problems(root)
     for problem in problems:
