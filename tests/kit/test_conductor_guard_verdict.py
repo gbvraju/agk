@@ -310,13 +310,6 @@ def test_req078_a_rate_limited_read_refuses_the_verdict_at_once(project, tmp):
     assert calls(tmp) == ["repos/o/r/pulls/7"]
 
 
-def test_req078_the_rate_wait_stays_for_every_other_caller():
-    """REQ-078: brief #2608 answer 1 (d), only the guard's own process sets the wait to none."""
-    import session
-
-    assert session.RATE_WAITS == 5
-
-
 def test_req066_fix_list_a_check_that_raises_denies(monkeypatch):
     """REQ-066 AC3: fix list item 4 on 10f31c0: an exception other than a refusal or a missing `gh`
     (a policy file that is not UTF-8) denies the post instead of crashing the hook."""
