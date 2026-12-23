@@ -32,8 +32,10 @@ fixed line, and none was kept in the refusal log (ADR-0593). The conductor guard
    `<guard> missing` (the guard's file name), `hook input`, `setting agk.toml` and `setting plugin settings`. No path,
    command, body or guard message is printed (principle 8).
 3. **Each one is kept.** Every such denial is one line of the refusal log (`guard_logs.record_refusal`, hook
-   `plugin hooks`, the cause as its reason), so `agk logs --refusals` and `agk status` count it; a log that cannot be
-   written, or no kit scripts beside the hook, changes nothing.
+   `plugin hooks`, the cause as its reason), so `agk logs --refusals` and `agk status` count it. Once the hook has
+   found the project (`AGK_PROJECT`, the git top level, or a cloud workspace's one clone), the line goes to that
+   project's log; a denial made before the project is known keeps today's folder. A log that cannot be written, or
+   no kit scripts beside the hook, changes nothing.
 4. **No rate-limit wait in the hook.** The conductor guard's process sets `session.RATE_WAITS = 0` before any check runs,
    so a rate-limited read fails at once; when `session.LAST_ERROR` matches `session.RATE_LIMIT` the refusal is
    `conductor guard rule 6: the pull request cannot be read (rate limit)`, which the conductor quotes and retries after

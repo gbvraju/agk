@@ -53,7 +53,8 @@ from the start of `main`, one under the registered timeout; a guard that would s
 `LEAST_SECONDS` left is denied as its timeout. `DENY` names one cause (`<guard> timeout`,
 `<guard> crash`, `<guard> missing`, `hook input`, `setting agk.toml`, `setting plugin settings`),
 never a path, and each denial is kept in the refusal log (`guard_logs.record_refusal`, hook
-`plugin hooks`). Standard library; no network.
+`plugin hooks`) of the project the hook found, or of today's folder before it is found.
+Standard library; no network.
 """
 
 from __future__ import annotations
@@ -257,6 +258,7 @@ def floor(payload: dict) -> str | None:
 
 
 DEADLINE: list[float] = []  # the end of this call's budget, set once by `main`
+FOUND: list[Path] = []  # the project `main` found; empty before it is known (today's folder)
 
 
 def left() -> float:
@@ -373,8 +375,12 @@ def refuse(reason: str) -> int:
 
 def keep(payload: object, cause: str) -> bool:
     """Brief #2608 answer 1 (c): the denial is one line of the refusal log (ADR-0593), its cause
-    the reason; a log that cannot be written, or no kit scripts beside the hook, changes nothing."""
+    the reason; a log that cannot be written, or no kit scripts beside the hook, changes nothing.
+    Once the project is found (`FOUND`), the line goes to that project's log: in a cloud workspace
+    the session's folder is no clone, and `AGK_PROJECT` may name another clone than `cwd`."""
     try:
+        if FOUND:
+            os.environ["CLAUDE_PROJECT_DIR"] = str(FOUND[0])  # the log writer reads it first
         sys.path.insert(0, str(SCRIPTS))
         import guard_logs  # noqa: PLC0415 - the kit's own folder, only when something is denied
 
@@ -413,6 +419,7 @@ def name_roles(out: bytes, both: str) -> bytes:
 
 def main(argv: list[str]) -> int:
     DEADLINE[:] = [monotonic() + HOOK_SECONDS]  # brief #2608 answer 1 (a): from the start
+    FOUND.clear()
     event = argv[0] if argv else ""
     raw = sys.stdin.buffer.read()
     if event == "permission":  # brief #2551: never an allow, and never a refusal, on an error
@@ -429,6 +436,7 @@ def main(argv: list[str]) -> int:
         try:
             held = roles(payload)
             root = find_project(start, bool(held))  # any role, the builder too
+            FOUND[:] = [root]  # a denial from here on is kept in this project's log
         except Setting as refused:
             return refuse(str(refused)) if event == "pre" else 0
         if event == "pre" and canary(payload):  # brief #2490 answer 4: the one-call proof

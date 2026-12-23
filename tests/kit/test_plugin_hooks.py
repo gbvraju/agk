@@ -920,6 +920,38 @@ def test_req078_each_cause_is_named_with_no_path_and_kept_in_the_refusal_log(tmp
     assert kept["hook"] == "plugin hooks" and kept["reason"] == named
 
 
+def kept_lines(root: Path) -> list[dict]:
+    log = root / ".git" / "agk" / "refusals.log"
+    if not log.is_file():
+        return []
+    return [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+
+
+def test_req078_a_cloud_denial_is_kept_in_the_log_of_the_clone_the_hook_found(tmp_path):
+    """REQ-078: brief #2608 answer 1 (c) in a cloud workspace: the session's folder is no git
+    repository, so the line goes to the one clone the hook found, not nowhere."""
+    script = fake_guards(tmp_path, {"data_guard.py": CRASH, "relay_guard.py": ""}, scripts=True)
+    space = workspace(tmp_path, "proj")
+    proc = hook(script, space, bash(space, "ls"), "pre", env={**CLOUD, "AGK_AGENT": "builder"})
+    assert reason(proc) == CANNOT.format("data_guard.py crash")
+    (kept,) = kept_lines(space / "proj")
+    assert kept["hook"] == "plugin hooks" and kept["reason"] == "data_guard.py crash"
+
+
+def test_req078_a_denial_is_kept_in_the_log_of_agk_project_not_of_the_session_folder(tmp_path):
+    """REQ-078: brief #2608 answer 1 (c) with `AGK_PROJECT` naming one clone while the session
+    works in another: the line goes to the named project's log only."""
+    script = fake_guards(tmp_path, {"data_guard.py": CRASH, "relay_guard.py": ""}, scripts=True)
+    space = workspace(tmp_path, "kit", "portal")
+    env = {**CLOUD, "AGK_AGENT": "builder", "AGK_PROJECT": str(space / "kit")}
+    portal = space / "portal"
+    proc = hook(script, portal, bash(portal, "ls"), "pre", env=env)
+    assert reason(proc) == CANNOT.format("data_guard.py crash")
+    (kept,) = kept_lines(space / "kit")
+    assert kept["reason"] == "data_guard.py crash"
+    assert kept_lines(portal) == []
+
+
 def test_req078_a_refusal_log_that_cannot_be_written_changes_nothing(tmp_path):
     """REQ-078: brief #2608 answer 2, the log's folder read-only: no line, the same denial."""
     script = fake_guards(tmp_path, {"data_guard.py": CRASH}, scripts=True)
