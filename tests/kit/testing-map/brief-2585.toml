@@ -1,0 +1,8 @@
+# The testing map entries of brief #2585 (ADR-1053): read after the inline map of agk.toml.
+[[map]]
+code = "scripts/agk/steward_owner.py"
+tests = ["tests/kit/test_lessons.py"]
+
+[[map]]
+code = "scripts/agk/config.py"
+tests = ["tests/kit/test_lessons.py"]

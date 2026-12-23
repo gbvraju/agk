@@ -1005,8 +1005,11 @@ STEWARD_DEFAULTS = {
     "run_setup": None,  # brief #2250 (ADR-0930): unset follows `review_mode`
     "hands": None,  # brief #2276 (ADR-0942): who sends and merges planning changes
     "setup_first": False,  # brief #2277 (ADR-0943): true keeps setup right after the idea
+    "ladder_auto_file": False,  # brief #2585 (ADR-1053): the steward files due guard briefs
+    "repeat_after": 3,  # brief #2585 (ADR-1053): pull requests before a review finding repeats
 }
 APPROVAL_CHANNELS = ("chat", "github")
+LADDER_KEYS = ("ladder_auto_file", "repeat_after")  # a refused value works as `false`
 HANDS = ("steward", "person")
 STEWARD_SWITCHES = ("fix_briefs", "settle_amendments", "run_setup", "setup_first")  # ADR-0943
 
@@ -1038,6 +1041,8 @@ def steward_settings(root: Path) -> dict:
     if not isinstance(table, dict):
         raise StewardSettingError("the [steward] table is refused (setting: steward)")
     for key, value in table.items():
+        if key in LADDER_KEYS:
+            continue  # read by `ladder_settings`, refused alone
         number = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 3
         ok = isinstance(value, bool) if key in STEWARD_SWITCHES else number or value is False
         if key == "approvals":
@@ -1047,12 +1052,42 @@ def steward_settings(root: Path) -> dict:
         if key not in STEWARD_DEFAULTS or not ok:
             raise StewardSettingError(f"the [steward] table is refused (setting: steward.{key})")
     found = {**STEWARD_DEFAULTS, **table}
+    found.update(ladder_values(table)[0])
     if found["run_setup"] is None:
         found["run_setup"] = source.get("review_mode", "solo") == "solo"
     found["hands"] = hands_of(source, found["hands"])
     if found["settle_amendments"] is True and not principle_six_applied(root):
         found["settle_amendments"] = False  # refused alone (`settle_refusal`); the rest still read
     return found
+
+
+def ladder_values(table: dict) -> tuple[dict, list[str]]:
+    """Brief #2585 answer 4 (ADR-1053): `ladder_auto_file`, `true` or `false` (unset); and
+    `repeat_after`, a whole number from 2 to 10 (3 unset) or `false`. Any other value is refused,
+    naming the setting and never the value, and works as `false`: (values, refusal lines)."""
+    values, refused = {}, []
+    for key in LADDER_KEYS:
+        value = table.get(key, STEWARD_DEFAULTS[key])
+        if key == "ladder_auto_file":
+            ok = isinstance(value, bool)
+        else:
+            number = isinstance(value, int) and not isinstance(value, bool) and 2 <= value <= 10
+            ok = number or value is False
+        if not ok:
+            refused.append(f"refused: (setting: steward.{key})")
+            value = False
+        values[key] = value
+    return values, refused
+
+
+def ladder_settings(root: Path) -> tuple[dict, list[str]]:
+    """The two ladder settings of ROOT's `[steward]` table and their refusal lines; a table that
+    cannot be read works as unset (`steward_settings` refuses it by name)."""
+    try:
+        table = config_source(root).get("steward", {})
+    except (CheckError, OSError, ValueError):
+        table = {}
+    return ladder_values(table if isinstance(table, dict) else {})
 
 
 def hands_of(source: dict, value: object = None) -> str:

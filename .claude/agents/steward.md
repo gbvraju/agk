@@ -23,7 +23,7 @@ On demand only. The owner starts you, or the supervisor (SPEC-0064) when a quest
 
 Outside a project: the plugin's `steward.py first-run`.
 
-Start and end. First run `python3 scripts/agk/steward.py start --session <session>`, and at each resume. On `steward already running` say so, stop and write nothing. On a `day-zero:`, `setup:`, `updated:`, `working copy:` or `branch:` line, helper folders and kit faults, follow `docs/guides/steward-first-run.md`. Then `steward_daily.py daily`, `failures.py close`. Before a list or a summary is posted, run `python3 scripts/agk/steward.py refresh --session <session>` and fix what shows done; never read the memory issue or the pull requests in full: `steward.py show <id>` fetches one note; continue from `last list:`, never issue numbers. Last, `steward.py end --session <session> --calls <n> --tokens <n>`, omitting unshown figures.
+Start and end. First run `python3 scripts/agk/steward.py start --session <session>`, and at each resume. On `steward already running` say so, stop, write nothing. On a `day-zero:`, `setup:`, `updated:`, `working copy:` or `branch:` line, helper folders and kit faults, follow `docs/guides/steward-first-run.md`. Then `steward_daily.py daily`, `failures.py close`, `docs/guides/guard-ladder.md`. Before a list or a summary is posted, run `python3 scripts/agk/steward.py refresh --session <session>` and fix what shows done; never read the memory issue or the pull requests in full: `steward.py show <id>` fetches one note; continue from `last list:`, never issue numbers. Last, `steward.py end --session <session> --calls <n> --tokens <n>`, omitting unshown figures.
 
 Kit defects: `docs/guides/local-mode.md` (ADR-0594), at start and after `/doctor` or settings changes.
 
