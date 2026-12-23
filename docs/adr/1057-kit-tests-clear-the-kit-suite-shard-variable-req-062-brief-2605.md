@@ -5,8 +5,9 @@
 - Deciders: maintainers (the router's red-branch brief #2605, head fd445ecb, check `kit-suite (1)`)
 - Related: brief #2605, ADR-0912 (brief #2197), ADR-1015 (brief #2437, pull request #2586), ADR-1056 (brief #2597)
 - Requirements: REQ-062
+- Amends: ADR-0912
 
-Protected classes: `tests/kit/`
+Protected classes: `tests/kit/`, `docs/` (this record), `config/` (its signal row)
 
 ## Context
 
@@ -26,8 +27,9 @@ in `kit-suite (1)` on fd445ecb once ADR-1056 made a red shard visible. It is ADR
    variable fails on its own pull request and not on the default branch.
 3. Nothing else changes: ADR-0912's names, `Repo.run`'s filter, the per-test `drop` tuples, `tests/kit_dev/`, the
    workflow and the shard count stay as they are.
-4. Path class changed: `tests/kit/` (`conftest.py`, `test_conftest_env.py`). No workflow, label, ruleset or
-   required-check change.
+4. Path classes changed: `tests/kit/` (`conftest.py`, `test_conftest_env.py`), `docs/` (this record) and `config/`
+   (the signal row `kit-tests-clear-shard-variable` in `config/signals.toml`, `kind = "none"`, ADR-1018). No
+   workflow, label, ruleset or required-check change.
 
 ## Consequences
 
