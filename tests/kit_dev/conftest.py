@@ -28,6 +28,9 @@ os.environ["GIT_CONFIG_COUNT"] = str(_GIT_COUNT + 2)
 # The machine's WSL side, process table and git line ends (brief #2554, ADR-1040), here and in
 # every Python child; a test that needs one sets it itself.
 sys.path.append(str(KIT_ROOT / "tests" / "kit"))
+# The kit's scripts, as tests/kit/conftest.py puts them: a shard's call for this folder alone
+# loads no tests/kit conftest (brief #2623).
+sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
 import machine_pin  # noqa: E402
 
 machine_pin.pin_process()
