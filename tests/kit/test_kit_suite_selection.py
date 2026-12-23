@@ -160,7 +160,8 @@ def ran(outside: Path) -> list[str]:
 
 
 def is_full(lines: list[str]) -> bool:
-    return lines == ["suite -m pytest -c tests/kit/pytest.ini tests/kit -q"]
+    full = "suite -m pytest -c tests/kit/pytest.ini tests/kit -q --durations=0 --durations-min=0.5"
+    return lines == [full]  # the kit's durations of brief #2437 (ADR-1015)
 
 
 def test_a_pull_request_runs_only_the_selected_files(tmp_path, outside):

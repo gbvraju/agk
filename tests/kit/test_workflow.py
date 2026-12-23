@@ -62,6 +62,13 @@ def test_ac2_workflow_has_no_branch_name_and_gates_on_the_default_branch():
     assert re.search(r"^\s*if:\s*\$\{\{", text, flags=re.M)
 
 
+def governance_job() -> str:
+    """The job `governance` alone, up to the next job: the job `kit-suite` runs on a push only and
+    has its own tests (brief #2437 Q-2437-5, ADR-1015 decision 7)."""
+    text = WORKFLOW.read_text(encoding="utf-8").split("\njobs:\n  governance:\n", 1)[1]
+    return re.split(r"\n  (?=\S)", text, maxsplit=1)[0]
+
+
 def step_blocks(text: str) -> dict[str, str]:
     """Step name -> its block of lines."""
     parts = re.split(r"^      - ", text, flags=re.M)[1:]
@@ -397,7 +404,7 @@ def test_the_secret_scan_needs_no_licence_key_no_secret_and_no_new_permission():
 
 def test_the_secret_scan_keeps_its_name_its_place_and_its_condition():
     """Brief #258 answer 2: the step `Secret scan` is still last, after the project tests."""
-    blocks = step_blocks(WORKFLOW.read_text(encoding="utf-8"))
+    blocks = step_blocks(governance_job())
     names = list(blocks)
     assert names[-1] == "Secret scan" and names[-2] == "Project tests"
     # brief #261: `!cancelled()`, so that a failed body step no longer hides the scan
@@ -447,7 +454,7 @@ def test_every_step_after_the_first_body_step_runs_unless_cancelled():
     """Brief #261 answer 3 (REQ-039): a failed body step no longer skips Lint, the tests or the
     secret scan, so a full run reports every check in one pass and an edit can cure only a run
     whose other steps ran. The steps keep their order: the secret scan stays last."""
-    blocks = step_blocks(WORKFLOW.read_text(encoding="utf-8"))
+    blocks = step_blocks(governance_job())
     names = list(blocks)
     after = names[names.index("PR body file") + 1 :]
     assert {"Lint", "Tests of the checks", "Project tests", "Secret scan", "Open briefs"} <= set(

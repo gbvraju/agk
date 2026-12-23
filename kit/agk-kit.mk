@@ -11,7 +11,11 @@
 # and a full plan run the full suite (brief #749, ADR-0348). One line says which mode ran and the selected count.
 # The selected runs take the same workers, and a selection of `[testing] full_when_share` runs the full suite (#980).
 # A bad setting fails the target with one line naming it. The command run is printed last.
-AGK_KIT_SUITE = AGK_KIT_TESTS=1 $(PY) -m pytest -c tests/kit/pytest.ini $(strip tests/kit $(wildcard tests/kit_dev)) -q
+# The durations of every test of half a second or more are printed, so the weekly `full suite:` line names the slowest
+# files (brief #2437, ADR-1015). `AGK_SHARD=<i>/<n>` (1 <= i <= n <= 16) runs only shard i's test files of a full run,
+# one pytest call per folder (project_tests.shard_command), after one line `tests: shard <i> of <n>, <k> test files`.
+AGK_KIT_FOLDERS = $(strip tests/kit $(wildcard tests/kit_dev))
+AGK_KIT_SUITE = AGK_KIT_TESTS=1 $(PY) -m pytest -c tests/kit/pytest.ini $(AGK_KIT_FOLDERS) -q --durations=0 --durations-min=0.5
 define AGK_KIT_CHOOSE
 import os, re, sys
 sys.path.insert(0, "scripts/agk")
@@ -23,6 +27,7 @@ import project_tests
 here = Path.cwd()
 event = os.environ.get("EVENT", "").strip()
 try:
+    shard = project_tests.shard_setting(os.environ.get("AGK_SHARD"))
     command, single = full_command(here, sys.argv[1], here)
     if pr_tests(here) != "selected":
         runs, lines = [("full", "", ".", "pr_tests full")], []
@@ -39,6 +44,12 @@ except CheckError as exc:
 full = next((r for r in runs if r[0] == "full"), None)
 if full:
     lines.append(f"tests: mode full ({full[3]})")
+    if shard:
+        try:
+            command, k = project_tests.shard_command(here, command, sys.argv[2], *shard)
+        except CheckError as exc:
+            sys.exit(f"tests: {exc}")
+        lines.append(f"tests: shard {shard[0]} of {shard[1]}, {k} test file{'' if k == 1 else 's'}")
     picked = [single, command] if single else [command]
 else:
     counted = [re.match(r"regression: (\d+) test files? selected", x) for x in lines]
@@ -51,5 +62,5 @@ endef
 export AGK_KIT_CHOOSE
 
 agk-test:
-	@lines="$$($(PY) -c "$$AGK_KIT_CHOOSE" '$(AGK_KIT_SUITE)')" || exit 1; \
+	@lines="$$($(PY) -c "$$AGK_KIT_CHOOSE" '$(AGK_KIT_SUITE)' '$(AGK_KIT_FOLDERS)')" || exit 1; \
 	printf '%s\n' "$$lines"; sh -c "$$(printf '%s\n' "$$lines" | tail -n 1)"

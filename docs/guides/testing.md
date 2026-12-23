@@ -77,7 +77,9 @@ budget_seconds = 300
 - `map`: a list of entries. Each names a `code` glob and the `tests` globs of the tests that guard that code.
 - `budget_seconds`: the target time of the full project suite, 300 seconds if unset. It is reported, never enforced: the weekly report
   gives the full suite's median on the default branch against it, the slowest ten test files and the workers' balance, and over
-  budget it says that one brief splits or speeds up the slowest files, never removing a test.
+  budget it says that one brief splits or speeds up the slowest files, never removing a test. The kit itself sets 600 for its
+  own suite, which runs on a push in four `kit-suite` shards (`AGK_SHARD=<i>/<n>`, kit repository only), prints the durations of
+  every test of half a second or more and is read at its longest shard (brief #2437, ADR-1015); a project keeps 300 and its command.
 - `excluded`: a list of `"<tag>: <reason>"` texts, the tests that the project's own command leaves out (brief #425, ADR-0230).
   Nothing in the selection interprets them; proof lists them in its manifest.
 - `proof_regression`: a boolean, false by default; with true and a `[proof]` table, proof also runs the selection on the head

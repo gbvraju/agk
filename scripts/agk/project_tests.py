@@ -68,6 +68,7 @@ rebuild the test map when it is missing or of another tree (SPEC-0055 rule 5, br
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess  # nosec B404 - the project's own test command, run as the caller
 import sys
@@ -122,6 +123,72 @@ OUTSIDE = "tests: not run (in no [proof] area): "
 WHOLE_OUTSIDE = "a whole test is in no [proof] area (setting: testing.whole_tests)"
 KEPT_OPTIONS = ("-c", "-p", "-o", "--rootdir", "--confcutdir")
 NO_SETTING = "project tests: --rerun-alone needs rerun_alone = true (setting: testing.rerun_alone)"
+SHARD_MAX = 16
+SHARD_FORM = re.compile(r"([1-9]\d*)/([1-9]\d*)")
+SHARD_REFUSAL = f"AGK_SHARD is <i>/<n> with 1 <= i <= n <= {SHARD_MAX} (setting: AGK_SHARD)"
+
+
+def shard_setting(value: str | None) -> tuple[int, int] | None:
+    """Brief #2437 answer 3: (i, n) of `AGK_SHARD=<i>/<n>`, None when it is unset or empty; any
+    other form is refused naming the setting, never the value."""
+    if value is None or not value.strip():
+        return None
+    found = SHARD_FORM.fullmatch(value.strip())
+    if found is None or not int(found[1]) <= int(found[2]) <= SHARD_MAX:
+        raise CheckError(SHARD_REFUSAL)
+    return int(found[1]), int(found[2])
+
+
+def shard_files(
+    files: list[str], index: int, count: int, size: Callable[[str], int]
+) -> list[str]:
+    """The files of shard INDEX of COUNT (brief #2437 answer 3): sorted by path, then given
+    longest-first by SIZE to the shard with the least total, ties by index, so the same files and
+    count give the same shards on every machine. The shard's files come back sorted by path."""
+    totals = [0] * count
+    mine: list[str] = []
+    for name in sorted(sorted(set(files)), key=lambda f: -size(f)):  # stable: ties by path
+        k = min(range(count), key=lambda j: (totals[j], j))
+        totals[k] += size(name)
+        if k == index - 1:
+            mine.append(name)
+    return sorted(mine)
+
+
+def folder_test_files(root: Path, folder: str) -> list[str]:
+    """The test files pytest collects by default under FOLDER (`test_*.py`, `*_test.py`), relative
+    to ROOT, leaving out caches and hidden folders."""
+    base = root / folder
+    if not base.is_dir():
+        return []
+    return sorted(
+        p.relative_to(root).as_posix()
+        for p in base.rglob("*.py")
+        if (p.name.startswith("test_") or p.name.endswith("_test.py"))
+        and not any(x == "__pycache__" or x.startswith(".") for x in p.relative_to(base).parts)
+    )
+
+
+def shard_command(
+    root: Path, command: str, folders: str, index: int, count: int
+) -> tuple[str, int]:
+    """The full COMMAND for shard INDEX of COUNT and its number of test files: one call per folder
+    of FOLDERS (each folder has its own conftest), each naming only that folder's files of the
+    shard; a failed call still runs the next, and the shard fails when any call did."""
+    if f" {folders} " not in f"{command} ":
+        raise CheckError("the suite command names no test folders (setting: AGK_SHARD)")
+    owner = {f: folder for folder in folders.split() for f in folder_test_files(root, folder)}
+    mine = shard_files(list(owner), index, count, lambda f: (root / f).stat().st_size)
+    calls = []
+    for folder in folders.split():
+        part = " ".join(shlex.quote(f) for f in mine if owner[f] == folder)
+        if part:
+            calls.append(f"{command} ".replace(f" {folders} ", f" {part} ", 1).rstrip())
+    if not calls:
+        return "true", 0
+    if len(calls) == 1:
+        return calls[0], len(mine)
+    return "s=0; " + "".join(f"({c}) || s=1; " for c in calls) + "exit $s", len(mine)
 
 
 def shell(command: str, cwd: Path) -> int:

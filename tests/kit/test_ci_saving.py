@@ -146,16 +146,23 @@ BODY_STEPS = {
 }
 
 
+def governance_job(text: str) -> str:
+    """The job `governance` alone, up to the next job: the job `kit-suite` runs on a push only and
+    has its own tests (brief #2437 Q-2437-5, ADR-1015 decision 7)."""
+    return re.split(r"\n  (?=\S)", text.split("\njobs:\n  governance:\n", 1)[1], maxsplit=1)[0]
+
+
 def test_governance_runs_only_the_steps_that_read_the_body_when_the_description_is_edited():
     """Brief #216 answer 2: the others carry `github.event.action != 'edited'`."""
-    for name, block in steps(workflow("governance.yml")).items():
+    found = steps(governance_job(workflow("governance.yml")))
+    for name, block in found.items():
         head = block.split("\n        run:", 1)[0].split("\n        uses:", 1)[0]
         skipped = "github.event.action != 'edited'" in head
         if name in BODY_STEPS or name.startswith("uses: actions/") or name == "Paused":
             assert not skipped, name
         elif name not in ("Secret scan",):
             assert skipped, name
-    assert "github.event.action != 'edited'" in steps(workflow("governance.yml"))["Secret scan"]
+    assert "github.event.action != 'edited'" in found["Secret scan"]
 
 
 def governance_or_proposal() -> str:

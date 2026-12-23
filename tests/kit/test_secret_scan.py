@@ -21,6 +21,7 @@ import hashlib
 import io
 import os
 import random
+import re
 import shutil
 import string
 import subprocess  # nosec B404 - fixed argument lists only, no shell
@@ -37,7 +38,8 @@ ZERO = "0" * 40
 def scan_block() -> str:
     text = WORKFLOW.read_text(encoding="utf-8")
     block = text.split("      - name: Secret scan\n", 1)[1].split("\n      - ", 1)[0]
-    return block
+    # the step ends with its job: the job `kit-suite` follows it (brief #2437 Q-2437-5, ADR-1015)
+    return re.split(r"\n(?=  \S)", block, maxsplit=1)[0]
 
 
 def run_script() -> str:
