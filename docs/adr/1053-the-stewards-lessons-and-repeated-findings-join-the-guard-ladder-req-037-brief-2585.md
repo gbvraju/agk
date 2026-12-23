@@ -55,8 +55,10 @@ request is counted nowhere (root cause `quiet-ladder`).
 
 ## Consequences
 
-A due row turns into a filed guard brief within a day of the steward's start, at most 3 a day, each built, reviewed and
-merged like any other brief. The steward's lessons and the review's repeated findings are on the same ladder as the
+A due row turns into a drafted guard brief within a day of the steward's start, at most 3 a day, each built, reviewed
+and merged like any other brief once filed. At or below `[steward] auto_file` the steward files it alone; above it, only
+on the owner's word, and `lessons.py plan` prints that row as `owner's word:`, counted apart from `file`. With
+`auto_file` at 0, as in this repository, every guard brief (priority 1 or 2) waits for that word. The steward's lessons and the review's repeated findings are on the same ladder as the
 conductor's. A row's `pending #<n>` reaches the default branch only when its guard's pull request merges, so `quiet` is
 not run by the kit's suite on this repository's own logs (Q-2585-2).
 

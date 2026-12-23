@@ -47,9 +47,12 @@ same shape, so the ladder reads it with the others. Three more commands, files o
   row of the steward log, or `known <name>: <row>` when the log already holds it.
 - `plan [--saved FILE]`: the guard briefs to file today. With `[steward] ladder_auto_file = true`
   each row due to climb, and each new repeat row, prints `file <row> priority <p> guard <level>`
-  (priority 1 when its cost is one hour or more, else 2), at most 3 (`later` for the rest); with
-  `false` it prints `owner list: <row> recommend <level>`. A row whose guard cell holds `pending
-  #<n>` prints `pending`; a paused project prints one line and nothing else.
+  (priority 1 when its cost is one hour or more, else 2) when `p` is at or below `[steward]
+  auto_file`, else `owner's word: <row> priority <p> guard <level>`, as `file-brief --guard`
+  files it (SPEC-0059 rules 6 and 12); the two together at most 3 (`later` for the rest), each
+  counted apart in the count line; with `false` it prints `owner list: <row> recommend <level>`.
+  A row whose guard cell holds `pending #<n>` prints `pending`; a paused project prints one line
+  and nothing else.
 - `quiet`: with `ladder_auto_file = true`, each row due for more than 7 days (counted from
   `QUIET_FROM` at the earliest, the first day of the filing step) whose guard cell holds no
   `pending #<n>` prints `quiet <row>: ...` and the pass exits 1.
@@ -470,7 +473,8 @@ def plan(root: Path, today: date, saved: Path | None) -> tuple[list[str], int]:
         return [f"refused: {exc}"], 2
     values, out = ladder_switches(root)
     auto = values["ladder_auto_file"] is True
-    filed = later = owner = held = 0
+    limit = auto_file_limit(root, out) if auto else False
+    filed = word = later = owner = held = 0
     for ident, level, guard, pending in guard_entries(root, today, saved):
         if pending:
             out.append(f"pending {ident} #{pending}")
@@ -478,14 +482,32 @@ def plan(root: Path, today: date, saved: Path | None) -> tuple[list[str], int]:
         elif not auto:
             out.append(f"owner list: {ident} recommend {guard}")
             owner += 1
-        elif filed < DAILY_CAP:
+        elif filed + word >= DAILY_CAP:
+            out.append(f"later {ident}: the daily cap of {DAILY_CAP}")
+            later += 1
+        elif limit is not False and level <= limit:
             out.append(f"file {ident} priority {level} guard {guard}")
             filed += 1
         else:
-            out.append(f"later {ident}: the daily cap of {DAILY_CAP}")
-            later += 1
-    out.append(f"lessons plan: file {filed}; later {later}; owner {owner}; pending {held}")
+            out.append(f"owner's word: {ident} priority {level} guard {guard}")
+            word += 1
+    out.append(
+        f"lessons plan: file {filed}; owner's word {word}; later {later}; owner {owner};"
+        f" pending {held}"
+    )
     return out, 0
+
+
+def auto_file_limit(root: Path, out: list[str]) -> int | bool:
+    """`[steward] auto_file` as `file-brief` reads it (SPEC-0059 rule 12); a refused table is
+    named in OUT and files nothing without the owner's word."""
+    from config import steward_settings
+
+    try:
+        return steward_settings(root)["auto_file"]
+    except CheckError as exc:
+        out.append(f"refused: {exc}")
+        return False
 
 
 def quiet(root: Path, today: date) -> tuple[list[str], int]:

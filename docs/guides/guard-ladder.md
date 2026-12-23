@@ -59,7 +59,11 @@ At each start the steward runs `metrics.py --save-checklist`, then `lessons.py r
 `lessons.py plan --saved FILE` on the file it saved, and puts each `owner list:` line and each guard brief not filed on
 its owner list. With `[steward] ladder_auto_file = true`
 each row due to climb and each new repeat row prints `file <row> priority <p> guard <level>`: priority 1 when the row's
-cost is one hour or more, else 2; at most 3 a day (`later` for the rest). The steward writes each guard brief by the
+cost is one hour or more, else 2. A row whose priority is above `[steward] auto_file` prints `owner's word: <row>
+priority <p> guard <level>` in its place: the steward drafts that brief and files it only on the owner's word. The two
+kinds together are at most 3 a day (`later` for the rest), and the count line counts each apart (`file <n>; owner's
+word <n>; later <n>; owner <n>; pending <n>`). With `auto_file` at 0, the default, every guard brief waits for the
+owner's word, since every guard brief is priority 1 or 2. The steward writes each guard brief by the
 brief practice, with the row inside it and one line `Guard-row: <row>` (`review-repeat:<name>` for a repeat), and files
 it with `steward_owner.py file-brief --guard <row> [--saved FILE]`: at or below `[steward] auto_file` alone, above it
 only on the owner's word (`--said FILE --at TIME`, which adds its `Owner said` line), as SPEC-0059 rules 6 and 12 say.
