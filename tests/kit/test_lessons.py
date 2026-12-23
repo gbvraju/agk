@@ -512,12 +512,13 @@ DUE_COSTLY = row(2, "2026-11-01", "watch", "2 h", "a name match", "lesson")
 
 @pytest.mark.parametrize(
     ("text", "filed"),
-    [("[steward]\nladder_auto_file = true\n", True),
-     ("[steward]\nladder_auto_file = false\n", False), ("", False)],
+    [("[steward]\nladder_auto_file = true\nauto_file = 2\n", True),
+     ("[steward]\nladder_auto_file = false\nauto_file = 2\n", False), ("", False)],
 )  # fmt: skip
 def test_plan_files_each_due_row_only_with_ladder_auto_file(tmp_path, capsys, text, filed):
     """REQ-037: answers 3 and 4, `true` files each due row (priority 1 when its cost is one hour
-    or more, else 2); `false`, the default, lists it for the owner with the guard recommended."""
+    or more, else 2) at or below `auto_file`; `false`, the default, lists it for the owner with
+    the guard recommended."""
     root = project(tmp_path, [DUE_RULE, DUE_COSTLY])
     settings(root, text)
     code, out = run(root, capsys, "plan", "--today", "2026-12-22")
@@ -560,11 +561,35 @@ def test_plan_files_at_most_three_guard_briefs_a_day(tmp_path, capsys):
     """REQ-037: answer 3, the daily cap of 3; the rest wait for the next day."""
     rows = [row(n, "2026-11-01", "watch", "2 h", f"cause {n}", "lesson") for n in range(1, 6)]
     root = project(tmp_path, rows)
-    settings(root, "[steward]\nladder_auto_file = true\n")
+    settings(root, "[steward]\nladder_auto_file = true\nauto_file = 2\n")
     code, out = run(root, capsys, "plan", "--today", "2026-12-22")
     assert code == 0
     assert len([ln for ln in out if ln.startswith("file ")]) == 3
     assert len([ln for ln in out if ln.startswith("later ")]) == 2
+
+
+def test_plan_says_a_guard_brief_above_auto_file_waits_for_the_owners_word(tmp_path, capsys):
+    """REQ-037: answer 3 with SPEC-0059 rules 6 and 12 (fix list of 88ecce84), with `auto_file`
+    at 0 a priority-1 row is not printed as `file`: it waits for the owner's word, counted apart."""
+    root = project(tmp_path, [DUE_COSTLY])
+    settings(root, "[steward]\nladder_auto_file = true\nauto_file = 0\n")
+    code, out = run(root, capsys, "plan", "--today", "2026-12-22")
+    assert code == 0, out
+    assert "owner's word: x-catches-1#2 priority 1 guard rule" in out
+    assert not [ln for ln in out if ln.startswith("file ")]
+    assert out[-1] == "lessons plan: file 0; owner's word 1; later 0; owner 0; pending 0"
+
+
+def test_plan_files_a_priority_one_row_with_auto_file_at_two(tmp_path, capsys):
+    """REQ-037: answer 3 with SPEC-0059 rule 12, at or below `auto_file` the row still prints
+    `file`, and nothing waits for the owner's word."""
+    root = project(tmp_path, [DUE_COSTLY])
+    settings(root, "[steward]\nladder_auto_file = true\nauto_file = 2\n")
+    code, out = run(root, capsys, "plan", "--today", "2026-12-22")
+    assert code == 0, out
+    assert "file x-catches-1#2 priority 1 guard rule" in out
+    assert not [ln for ln in out if ln.startswith("owner's word:")]
+    assert out[-1] == "lessons plan: file 1; owner's word 0; later 0; owner 0; pending 0"
 
 
 def test_plan_files_nothing_in_a_paused_project(tmp_path, capsys):
