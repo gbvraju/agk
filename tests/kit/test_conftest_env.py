@@ -1,4 +1,4 @@
-"""REQ-062: the kit test process forgets the runner's base and make variables (brief #2197).
+"""REQ-062: the kit test process forgets the runner's base, make and shard variables (briefs #2197, #2605).
 
 `tests/kit/conftest.py` pops them at collection, so a test never reads the runner's base ref or
 jobserver flags. Each harness runs in a child python with the variables set before the conftest is
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess  # nosec B404 - fixed argument lists, no shell
 import sys
 from pathlib import Path
@@ -26,7 +27,9 @@ RUNNER = {
     "MAKELEVEL": "1",
     "MFLAGS": "-w",
     "GITHUB_ACTIONS": "true",
+    "AGK_SHARD": "1/4",  # the kit-suite shard's own variable (brief #2605, ADR-1057)
 }
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "governance.yml"
 HARNESS = """
 import importlib.util, json, os, subprocess, sys
 sys.path.insert(0, {scripts!r})
@@ -89,3 +92,23 @@ def test_a_test_of_the_ci_reading_sets_the_variable_itself(tmp_repo, monkeypatch
 
 def test_github_actions_is_still_popped():
     assert "GITHUB_ACTIONS" not in os.environ
+
+
+def popped_names() -> set[str]:
+    """The names of the conftest's one loop that pops the runner's variables (ADR-0912)."""
+    text = CONFTEST.read_text(encoding="utf-8")
+    found = re.search(r"for _name in \(([^)]*)\):\n\s+os\.environ\.pop\(_name, None\)", text)
+    assert found, "the conftest's pop loop of the runner's variables is gone"
+    return set(re.findall(r'"([A-Z_]+)"', found[1]))
+
+
+def test_every_agk_variable_the_kit_suite_job_sets_is_popped():
+    """REQ-062: brief #2605 (ADR-1057). Each `AGK_*` variable that the job `kit-suite` sets for its run
+    (an `env:` key or an assignment on its `run:` line) is popped at collection, so a shard's own
+    variable never reaches a test's `make agk-test`."""
+    job = WORKFLOW.read_text(encoding="utf-8").split("\n  kit-suite:\n", 1)[1]
+    job = re.split(r"\n  [A-Za-z0-9_-]+:\n", job, maxsplit=1)[0]
+    names = set(re.findall(r"\b(AGK_[A-Z_]+)=", job))
+    names |= set(re.findall(r"(?m)^\s+(AGK_[A-Z_]+):", job))
+    assert "AGK_SHARD" in names, "the kit-suite job no longer sets AGK_SHARD; read the job again"
+    assert names <= popped_names()
