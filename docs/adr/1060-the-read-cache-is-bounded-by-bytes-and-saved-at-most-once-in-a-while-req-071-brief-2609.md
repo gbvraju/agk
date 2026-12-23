@@ -7,7 +7,7 @@
 - Amends: ADR-0548 (decision 1)
 - Requirements: REQ-071
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`, `config/` (its signal row)
 
 ## Context
 
@@ -55,4 +55,6 @@ unchanged; `github_reads`, `github_transport` and personal mode keep their behav
 - 2026-12-23: Q-1211b-2: whether `os.replace` on Windows fails while another process holds the file open (verify);
   a failed replace is skipped as before, with no retry and no line.
 - 2026-12-23: the brief names `docs/` among this ADR's classes; `docs/` is not a protected class
-  (`config/protected-paths.txt` names `docs/requirements.md` alone).
+  (`config/protected-paths.txt` names `docs/requirements.md` alone). `config/` is added for the signal row that
+  ADR-1018 asks of every ADR, in the shared-mechanical `config/signals.toml` (ADR-1054); the brief's `Touches:` does
+  not name it.
