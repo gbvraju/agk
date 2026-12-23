@@ -921,6 +921,371 @@ kind = "none"
 reason = "acts only in a new machine's Windows or WSL setup; the kit never runs it"
 
 [[signal]]
+id = "first-run-start-line"
+feature = "ADR-0940"
+since = "2026-12-02"
+kind = "none"
+reason = "steward, day_zero and guard lines print on the person's machine; nothing posted or printed in governance"
+
+[[signal]]
+id = "grill-facts-asked-open"
+feature = "ADR-0941"
+since = "2026-12-01"
+kind = "none"
+reason = "grill.py lines print on the machine and vision-check fails only on a defect; no runtime line"
+
+[[signal]]
+id = "steward-planning-merge"
+feature = "ADR-0942"
+since = "2026-12-02"
+kind = "comment"
+pattern = "^Merged: #\\d+ \\S+ as \\S+ on the person's recorded yes \\(planning\\)"
+
+[[signal]]
+id = "vision-before-setup"
+feature = "ADR-0943"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit is already a repository, so the vision-first offer and its machine line show only in new projects"
+
+[[signal]]
+id = "mobile-prototype-first-screen"
+feature = "ADR-0944"
+since = "2026-12-01"
+kind = "none"
+reason = "the kit declares no work type, so the phone frame and its check show only in projects"
+
+[[signal]]
+id = "prototype-icons-palette-preset"
+feature = "ADR-0945"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so the icons, palettes and presets show only in projects"
+
+[[signal]]
+id = "prototype-screens-composed"
+feature = "ADR-0946"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so composed screens and their checks show only in projects"
+
+[[signal]]
+id = "prototype-phone-review"
+feature = "ADR-0947"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type; its look checks fail only on a defect and the review prints on the machine"
+
+[[signal]]
+id = "not-blocking-question-unlabelled"
+feature = "ADR-0948"
+since = "2026-12-02"
+kind = "none"
+reason = "the router drops a label; no comment or step line is added"
+
+[[signal]]
+id = "merge-ask-owner-form"
+feature = "ADR-0949"
+since = "2026-12-02"
+kind = "none"
+reason = "a post check that refuses only a wrong merge ask; the refusal prints before any post"
+
+[[signal]]
+id = "role-path-forms-quoted"
+feature = "ADR-0950"
+since = "2026-12-02"
+kind = "none"
+reason = "quoted forms in role files and a kit test; no runtime line"
+
+[[signal]]
+id = "brand-kit-framed-prototype"
+feature = "ADR-0951"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so the brand kit and framed prototype show only in projects"
+
+[[signal]]
+id = "steward-plain-business-chat"
+feature = "ADR-0952"
+since = "2026-12-02"
+kind = "none"
+reason = "steward lines print in the person's chat on the machine; nothing posted or printed in governance"
+
+[[signal]]
+id = "kit-records-stay-true"
+feature = "ADR-0953"
+since = "2026-12-02"
+kind = "none"
+reason = "setup tools, router labels and local refusals of record and file-brief; posts no line of its own"
+
+[[signal]]
+id = "owner-ask-open-ids"
+feature = "ADR-0954"
+since = "2026-12-02"
+kind = "none"
+reason = "how session.asked_ids reads an ask's Q ids; no runtime line of its own"
+
+[[signal]]
+id = "finished-brief-holds-nothing"
+feature = "ADR-0955"
+since = "2026-12-02"
+kind = "none"
+reason = "a take rule and a label DELETE; the survey's 'finished by' is a local print"
+
+[[signal]]
+id = "licence-list-postgresql"
+feature = "ADR-0956"
+since = "2026-12-02"
+kind = "none"
+reason = "one id added to the default licence list; held by a test, no runtime line"
+
+[[signal]]
+id = "session-forms-guide"
+feature = "ADR-0957"
+since = "2026-12-03"
+kind = "none"
+reason = "text moved into a guide; no runtime line"
+
+[[signal]]
+id = "closed-brief-loses-taken"
+feature = "ADR-0958"
+since = "2026-12-03"
+kind = "none"
+reason = "a label DELETE on a closed brief; posts no comment, prints only local note or dry-run lines"
+
+[[signal]]
+id = "eval-scope-grill-line"
+feature = "ADR-0960"
+since = "2026-12-04"
+kind = "none"
+reason = "a rubric line and a test; no runtime line"
+
+[[signal]]
+id = "builder-reads-line"
+feature = "ADR-0962"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Reads: \d+ large of \d+; carried \d+ tokens \('
+
+[[signal]]
+id = "evidence-record-comment"
+feature = "ADR-0963"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Evidence record: [0-9a-f]{40} [0-9a-f]{64}'
+
+[[signal]]
+id = "record-only-take"
+feature = "ADR-0964"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^taken: \S+ \d{4}-\d{2}-\d{2} record-only #\d+ at [0-9a-f]{12}'
+
+[[signal]]
+id = "builder-posts-record-comment"
+feature = "ADR-0965"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Local evidence: .*\brecord comment \d+'
+
+[[signal]]
+id = "old-record-saved"
+feature = "ADR-0966"
+since = "2026-12-08"
+kind = "comment"
+pattern = '^Local evidence: .* \(old record saved from '
+
+[[signal]]
+id = "squash-covered-by-line"
+feature = "ADR-0967"
+since = "2026-12-07"
+kind = "commit"
+pattern = '^Covered-by: ADR-\d{4}\nMerged-by: merge_cleared\.py'
+
+[[signal]]
+id = "blocked-take-no-overlap"
+feature = "ADR-0968"
+since = "2026-12-08"
+kind = "none"
+reason = "a survey rule in session.py; a freed overlap posts no line of its own"
+
+[[signal]]
+id = "steward-owner-wait-line"
+feature = "ADR-0969"
+since = "2026-12-07"
+kind = "none"
+reason = "the waiting line is printed by steward.py refresh on the machine only; nothing is posted to count"
+
+[[signal]]
+id = "eval-record-gate"
+feature = "ADR-0970"
+since = "2026-12-07"
+kind = "none"
+reason = "eval_run.py prints its Gate line locally and makes no GitHub call; the gate sits in the record file"
+
+[[signal]]
+id = "eval-record-accept-comment"
+feature = "ADR-0971"
+since = "2026-12-08"
+kind = "comment"
+pattern = '^Accept: eval-record \d{4}-\d{2}-\d{2} [0-9a-f]{40}'
+
+[[signal]]
+id = "relayed-form-guard"
+feature = "ADR-0972"
+since = "2026-12-08"
+kind = "none"
+reason = "a PreToolUse hook's refusal in the session; a denied post leaves no line or comment to count"
+
+[[signal]]
+id = "reprove-brief-comments"
+feature = "ADR-0973"
+since = "2026-12-08"
+kind = "none"
+reason = "a passing re-prove posts the older Local evidence line; only the failure line is new"
+
+[[signal]]
+id = "ai-feature-module"
+feature = "ADR-0974"
+since = "2026-12-08"
+kind = "none"
+reason = "the kit declares no work type or modules, so the ai-feature steps run only in projects' gates"
+
+[[signal]]
+id = "delivery-modules-setting"
+feature = "ADR-0975"
+since = "2026-12-08"
+kind = "none"
+reason = "a project setting read by the playbook checks; the kit declares none, and doctor's line is local"
+
+[[signal]]
+id = "mobile-playbook-depth"
+feature = "ADR-0976"
+since = "2026-12-08"
+kind = "none"
+reason = "playbook text and a mobile gate; the kit declares no work type, so nothing runs in its weekly read"
+
+[[signal]]
+id = "layers-node-imports"
+feature = "ADR-0977"
+since = "2026-12-08"
+kind = "none"
+reason = "the layers step reads Node imports only in a project with a node stack record; the kit has none"
+
+[[signal]]
+id = "rag-voice-ai-feature-step"
+feature = "ADR-0978"
+since = "2026-12-08"
+kind = "none"
+reason = "playbook gates of rag-app and voice-agent; the kit declares no work type, so no step runs here"
+
+[[signal]]
+id = "voice-notes-eval-product"
+feature = "ADR-0979"
+since = "2026-12-08"
+kind = "none"
+reason = "an evaluation product and record line; evals run on a maintainer's machine, not in CI or a comment"
+
+[[signal]]
+id = "playbook-depth-floor"
+feature = "ADR-0980"
+since = "2026-12-08"
+kind = "none"
+reason = "a check that fails only on a rise above the playbook-floor baseline"
+
+[[signal]]
+id = "solution-record-before-foundation"
+feature = "ADR-0981"
+since = "2026-12-08"
+kind = "none"
+reason = "the kit declares no work type, so the solution record and its check show only in projects"
+
+[[signal]]
+id = "large-read-reader-agent"
+feature = "ADR-0982"
+since = "2026-12-09"
+kind = "none"
+reason = "a local hook's context line, off by default; nothing is posted or logged in CI"
+
+[[signal]]
+id = "quick-selection-left-to-ci"
+feature = "ADR-0983"
+since = "2026-12-09"
+kind = "none"
+reason = "a prepush --quick line printed on the builder's machine only; nothing is posted or logged in CI"
+
+[[signal]]
+id = "depth-floor-three-playbooks"
+feature = "ADR-0984"
+since = "2026-12-09"
+kind = "none"
+reason = "playbook data only; the kit declares no work type, so the new phases and layers show only in projects"
+
+[[signal]]
+id = "data-pipeline-contract-check"
+feature = "ADR-0985"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the data-contract step runs only in data-pipeline projects"
+
+[[signal]]
+id = "mcp-tool-contracts-check"
+feature = "ADR-0986"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the tool-contracts step runs only in mcp-server projects"
+
+[[signal]]
+id = "multi-agent-contracts-budgets"
+feature = "ADR-0987"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the agent-contracts step runs only in multi-agent projects"
+
+[[signal]]
+id = "test-writing-rules"
+feature = "ADR-0988"
+since = "2026-12-09"
+kind = "none"
+reason = "text in a guide, a prompt and a checklist question; no runtime line"
+
+[[signal]]
+id = "refactor-commit-test-refused"
+feature = "ADR-0989"
+since = "2026-12-10"
+kind = "none"
+reason = "a check that fails only on a defect, in prepush and the proof job; no governance step line"
+
+[[signal]]
+id = "stack-designs-per-layer"
+feature = "ADR-0990"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type and has no stack record, so the designs step shows only in projects"
+
+[[signal]]
+id = "review-two-axes"
+feature = "ADR-0991"
+since = "2026-12-10"
+kind = "none"
+reason = "the review skill shows its report on the machine and posts nothing; no runtime line to count"
+setting = "experimental_reviewer"
+
+[[signal]]
+id = "scorecard-shallow-files"
+feature = "ADR-0992"
+since = "2026-12-10"
+kind = "none"
+reason = "a row of the scorecard, kept in an issue body and not in a log or comment line"
+
+[[signal]]
+id = "brief-evidence-three-answers"
+feature = "ADR-0993"
+since = "2026-12-10"
+kind = "none"
+reason = "a brief check that warns or fails only on a defect in a brief; no runtime line"
+
+[[signal]]
 id = "gh-api-dot-segment"
 feature = "ADR-1050"
 since = "2026-12-22"
