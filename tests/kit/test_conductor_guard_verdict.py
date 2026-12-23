@@ -273,6 +273,43 @@ def test_req066_an_owner_ask_with_its_packet_is_allowed_on_a_pull_request_and_an
     assert found is not None and "setting: Affects:" in found["permissionDecisionReason"]
 
 
+# --- no rate-limit wait inside the hook (brief #2608 answer 1 (d)) -------------------------------
+
+LIMITED_STUB = """#!/bin/sh
+echo "$4" >> "$TMPDIR/gh-calls"
+printf 'HTTP/2.0 403 Forbidden\\nx-ratelimit-remaining: 0\\nx-ratelimit-reset: 9999999999\\n\\n{}'
+echo 'gh: API rate limit exceeded (HTTP 403)' >&2
+exit 1
+"""
+
+
+def test_req078_a_rate_limited_read_refuses_the_verdict_at_once(project, tmp):
+    """REQ-078: brief #2608 answer 1 (d), a fake `gh` reports a rate limit with a reset far ahead:
+    the guard waits for nothing and refuses naming the rate limit, so the conductor can retry."""
+    bin_dir = tmp / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    gh = bin_dir / "gh"
+    gh.write_text(LIMITED_STUB, encoding="utf-8")
+    gh.chmod(0o755)
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "CLAUDE_PROJECT_DIR": str(project),
+        "TMPDIR": str(tmp),
+    }
+    payload = {"tool_name": "Bash", "tool_input": {"command": by_file(body_file(tmp, CLEARED))}}
+    out = subprocess.run(  # nosec B603 - fixed argument list, no shell
+        [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True,
+        env=env, timeout=30,
+    )  # fmt: skip
+    found = denial(out)
+    assert found is not None and found["permissionDecision"] == "deny"
+    assert found["permissionDecisionReason"] == (
+        f"{MARK}: the pull request cannot be read (rate limit)"
+    )
+    assert "github: limited, waiting" not in out.stderr
+    assert calls(tmp) == ["repos/o/r/pulls/7"]
+
+
 def test_req066_fix_list_a_check_that_raises_denies(monkeypatch):
     """REQ-066 AC3: fix list item 4 on 10f31c0: an exception other than a refusal or a missing `gh`
     (a policy file that is not UTF-8) denies the post instead of crashing the hook."""
