@@ -36,7 +36,7 @@ def collect_alone(path: Path) -> tuple[str, int, str]:
 
 
 def test_every_kit_dev_test_file_collects_alone():
-    """Brief #2623: a lone collection of any `tests/kit_dev` test file finds every module it
+    """REQ-051 (ADR-1062), brief #2623: a lone collection of any `tests/kit_dev` test file finds every module it
     imports, as a `kit-suite` shard that collects no `tests/kit` file needs."""
     files = sorted(HERE.glob("test_*.py"))
     assert files
