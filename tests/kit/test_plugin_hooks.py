@@ -831,7 +831,11 @@ def timed(script: Path, root: Path, payload: dict, env: dict | None = None):
 
 @pytest.mark.parametrize(
     "env",
-    [{"CLAUDE_CODE_REMOTE": "true"}, {"AGK_JOB_KIND": "build"}, {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}],
+    [
+        {"CLAUDE_CODE_REMOTE": "true"},
+        {"AGK_JOB_KIND": "build"},
+        {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"},
+    ],
 )
 def test_req078_three_guards_share_the_budget_and_the_third_is_denied_as_its_timeout(
     tmp_path, env

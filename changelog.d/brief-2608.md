@@ -1,0 +1,1 @@
+- The plugin's hook gives its guards one shared 9-second budget, names the guard and cause of a cannot-judge refusal and keeps it in the refusal log, and the conductor's guard refuses a rate-limited verdict check at once instead of waiting (brief #2608, ADR-1059)

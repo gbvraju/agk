@@ -291,7 +291,11 @@ def test_req078_a_rate_limited_read_refuses_the_verdict_at_once(project, tmp):
     gh = bin_dir / "gh"
     gh.write_text(LIMITED_STUB, encoding="utf-8")
     gh.chmod(0o755)
-    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(project), "TMPDIR": str(tmp)}
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "CLAUDE_PROJECT_DIR": str(project),
+        "TMPDIR": str(tmp),
+    }
     payload = {"tool_name": "Bash", "tool_input": {"command": by_file(body_file(tmp, CLEARED))}}
     out = subprocess.run(  # nosec B603 - fixed argument list, no shell
         [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True,

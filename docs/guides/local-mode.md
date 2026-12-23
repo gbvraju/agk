@@ -444,6 +444,13 @@ reason and the refused command or path with every secret and personal value repl
 file rolls over at 1 MB and keeps one older file. When a guard fails inside itself, its line also names the kind of error
 and the place in the hook, never a value, and the refusal says `see agk logs --refusals`.
 
+The plugin's own hook keeps its refusals too, as hook `plugin hooks` (brief #2608, ADR-1059). Its guards of one call
+share 9 seconds, one under the hook's registered 10, and a guard that is missing, crashes or runs out of that time is
+refused by name, for example `plugin hooks: cannot-judge (conductor_guard.py timeout): ask the person to run it`; the
+other causes are `hook input`, `setting agk.toml` and `setting plugin settings`. The conductor's guard never waits out a
+GitHub rate limit inside the hook: it refuses at once with `the pull request cannot be read (rate limit)`, and the
+conductor posts again after the reset.
+
 - Read them with `agk logs --refusals` (`python3 scripts/agk/guard_logs.py --refusals`), from the project folder.
 - `agk status` shows today's count by reason, for example `refusals today: 2 (cannot-judge (hook error) 2)`.
 - A guard that refuses a command it should judge, such as a seed run against a throwaway database, is a defect of the kit.
