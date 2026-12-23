@@ -21,6 +21,7 @@
     ".claude/hooks/relay_guard.py",
     ".claude/hooks/steward_guard.py",
     ".claude/hooks/stop_check.py",
+    ".claude/hooks/write_check.py",
     ".claude/settings.json",
     ".github/ISSUE_TEMPLATE/problem.md",
     ".github/ISSUE_TEMPLATE/proposal.md",

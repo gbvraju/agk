@@ -4,7 +4,7 @@
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
 """Every kit file names its owner and licence (brief #1419, ADR-0596, REQ-014).
 
-    python3 scripts/agk/check_licence_notice.py [--write]
+    python3 scripts/agk/check_licence_notice.py [--write | --file PATH]
 
 In the kit's repository (it has `kit/manifest.json`) the kit files are the files of the manifest
 (`verbatim`, `experimental`, `rendered`) and every tracked file under `scripts/agk/`, `.claude/`,
@@ -17,6 +17,11 @@ header in each tracked file under `scripts/agk/` that can hold one.
 
 `--write` adds the header to each kit file that can hold one and lacks it, then checks. A failure
 names the file and its path class, never a value. No network.
+
+`--file PATH` (brief #2584, ADR-1052) checks that one file by the same rules, tracked or not, for
+the write hook (`.claude/hooks/write_check.py`); a file the tree run does not read (outside the
+checkout, missing, a template, a licence file, a project file outside `scripts/agk/`) passes with
+no output. The project's `LICENSE-AGK` is a property of the tree and stays with the tree run.
 
 The header is three parts: the `SPDX-FileCopyrightText` line, the `SPDX-License-Identifier` line
 and the notice. In the `#` form the notice is wrapped at word boundaries so that no line passes
@@ -38,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 from common import CheckError, git, read_list, repo_root, run, utf8_output
 
 NAME = "licence-notice"
-USAGE = "usage: check_licence_notice.py [--write]"
+USAGE = "usage: check_licence_notice.py [--write | --file PATH]"
 OWNER = "Balavardhi Raju Gangula"
 IDENTIFIER = "LicenseRef-AGK-Proprietary"
 COPYRIGHT_LINE = f"SPDX-FileCopyrightText: 2026 {OWNER}"
@@ -194,6 +199,31 @@ def kit_files(root: Path, tracked: list[str]) -> list[str]:
     return sorted(rel for rel in wanted if (root / rel).is_file())
 
 
+def file_problem(root: Path, rel: str, globs: list[re.Pattern[str]], write: bool) -> str | None:
+    """The finding of one file the check reads, or None (brief #2584: shared with `--file`)."""
+    if any(g.match(rel) for g in globs):
+        return None
+    style = style_of(rel)
+    if style is None:
+        if globs or (root / MANIFEST).is_file():
+            return (
+                f"{rel} cannot hold a header and no {REUSE} annotation covers it "
+                f"(path class {path_class(root, rel)})"
+            )
+        return None
+    path = root / rel
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return f"{rel} cannot be read (path class {path_class(root, rel)})"
+    if has_header(text, style):
+        return None
+    if write:
+        path.write_bytes(add_header(text, style).encode("utf-8"))
+        return None
+    return f"{rel} has no owner and licence header (path class {path_class(root, rel)})"
+
+
 def problems_of(root: Path, write: bool) -> list[str]:
     tracked = [p for p in git(root, "ls-files", "-z").split("\0") if p]
     problems: list[str] = []
@@ -206,36 +236,45 @@ def problems_of(root: Path, write: bool) -> list[str]:
         if not (root / LICENCE_COPY).is_file():
             problems.append(f"{LICENCE_COPY} is missing (path class {LICENCE_COPY}: run upgrade)")
     for rel in files:
-        if any(g.match(rel) for g in globs):
-            continue
-        style = style_of(rel)
-        if style is None:
-            if globs or (root / MANIFEST).is_file():
-                problems.append(
-                    f"{rel} cannot hold a header and no {REUSE} annotation covers it "
-                    f"(path class {path_class(root, rel)})"
-                )
-            continue
-        path = root / rel
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            problems.append(f"{rel} cannot be read (path class {path_class(root, rel)})")
-            continue
-        if has_header(text, style):
-            continue
-        if write:
-            path.write_bytes(add_header(text, style).encode("utf-8"))
-            continue
-        problems.append(
-            f"{rel} has no owner and licence header (path class {path_class(root, rel)})"
-        )
+        if (problem := file_problem(root, rel, globs, write)) is not None:
+            problems.append(problem)
     return problems
+
+
+def relative_in(root: Path, given: str) -> str | None:
+    """GIVEN (absolute, or relative to the working folder) relative to ROOT; None outside it."""
+    try:
+        return (Path.cwd() / given).resolve().relative_to(root.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+
+
+def one_file_problem(root: Path, given: str) -> str | None:
+    """The finding of the file GIVEN names, by the tree run's rules (brief #2584, ADR-1052): None
+    for a path outside the checkout, a missing file and a file the tree run does not read."""
+    rel = relative_in(root, given)
+    if rel is None or not (root / rel).is_file():
+        return None
+    if (root / MANIFEST).is_file():
+        if rel not in kit_files(root, [rel]):
+            return None
+        globs = annotated(root)
+    else:
+        if not rel.startswith(PROJECT_FOLDER):
+            return None
+        globs = []
+    return file_problem(root, rel, globs, write=False)
 
 
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) == 2 and args[0] == "--file":
+        problem = one_file_problem(repo_root(), args[1])
+        if problem is None:
+            return 0
+        print(f"FAIL {NAME}: {problem}")
+        return 1
     if args not in ([], ["--write"]):
         print(USAGE, file=sys.stderr)
         return 2

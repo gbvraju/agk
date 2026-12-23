@@ -1,0 +1,1 @@
+- A file a session writes is checked at once for a listed word and a missing licence header, so a builder fixes it before stop, push or CI; `[flow] write_check` turns it off (brief #2584, ADR-1052)

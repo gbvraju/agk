@@ -645,3 +645,11 @@ feature = "ADR-1042"
 since = "2026-12-22"
 kind = "none"
 reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"
+
+[[signal]]
+id = "write-checked"
+feature = "ADR-1052"
+since = "2026-12-23"
+kind = "none"
+setting = "flow.write_check"
+reason = "the write hook's feedback goes to the session only and writes no line; the sign is fewer governance reds for neutrality or licence-notice on pull requests"
