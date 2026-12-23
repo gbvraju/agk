@@ -67,6 +67,38 @@ def no_use() -> str:
     return f"no runtime use {sum(r['kind'] == 'none' for r in tomllib.loads(shipped())['signal'])}"
 
 
+# The shipped rows the mixed fixture answers by name; every other real row is one it never saw.
+FIXTURE = {
+    "tests-selected",
+    "light-reprove",
+    "short-jobs",
+    "usage-figure",
+    "merge-queue",
+    "unused-on-owner-list",
+    "ground-run",
+    "lesson-prevent",
+    "rule-diet-cut",
+    "decision-lines",
+}
+
+
+def beyond(kind: str) -> list[dict]:
+    """The shipped rows of KIND, past their 14 new days, that the mixed fixture does not answer by
+    name: its saved comments hold none of their lines and its job log none of their steps, so a
+    comment row reads unused, a log row as its log read did and a commit row unknown, the fixture
+    having no local log (brief #2432)."""
+    start = (END - timedelta(days=14)).isoformat()
+    rows = tomllib.loads(shipped())["signal"]
+    return [
+        r for r in rows if r["kind"] == kind and r["id"] not in FIXTURE and str(r["since"]) < start
+    ]
+
+
+def beyond_lines(kind: str, ending: str) -> list[str]:
+    """The line of each row of `beyond(KIND)`, in registry order, ending ENDING."""
+    return [f"{r['id']} ({r['feature']}): {ending} ({kind})" for r in beyond(kind)]
+
+
 class Recorder:
     """Saved answers (`metrics.ApiDir`) that record every read by name."""
 
@@ -131,11 +163,14 @@ def comment(cid: int, issue: int, when: str, body: str) -> dict:
 def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_path):
     src = Recorder(MIXED)
     out = lines(project(tmp_path), src)
+    # brief #2432: the shipped rows the fixture never saw add to the counts, each by its kind
+    unused = 6 + len(beyond("comment"))
+    unknown = 2 + len(beyond("log")) + len(beyond("commit"))
     assert (
-        out[0] == f"signals: {declared()}; used 2; unused 6; {new()}; unknown 2; {no_use()} "
-        "(14 days to 2026-12-28)"
+        out[0] == f"signals: {declared()}; used 2; unused {unused}; {new()}; unknown {unknown}; "
+        f"{no_use()} (14 days to 2026-12-28)"
     )
-    assert out[1:7] == [
+    fixture_unused = [
         "unused: short-jobs (ADR-0586): 0 in 14 days (comment)",
         "unused: merge-queue (ADR-0417): 0 in 14 days (run); off by flow.merge_queue",
         "unused: unused-on-owner-list (ADR-0852): 0 in 14 days (comment)",
@@ -143,10 +178,27 @@ def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_p
         "unused: lesson-prevent (ADR-0873): 0 in 14 days (comment)",  # brief #2098
         "unused: decision-lines (ADR-0871): 0 in 14 days (comment)",  # brief #2096
     ]
-    assert out[7] == "unknown: tests-selected (ADR-0348): unknown (refused) (log)"
-    # brief #2099: a commit row reads the local log, which the fixture has none of
-    assert out[8] == "unknown: rule-diet-cut (ADR-0874): unknown (failed) (commit)"
-    assert out[9] == "signals: decisions since 2026-11-27 with no row: none"
+    fixture_unknown = [
+        "unknown: tests-selected (ADR-0348): unknown (refused) (log)",
+        # brief #2099: a commit row reads the local log, which the fixture has none of
+        "unknown: rule-diet-cut (ADR-0874): unknown (failed) (commit)",
+    ]
+    rest_unused = ["unused: " + x for x in beyond_lines("comment", "0 in 14 days")]
+    rest_unknown = ["unknown: " + x for x in beyond_lines("log", "unknown (refused)")]
+    rest_unknown += ["unknown: " + x for x in beyond_lines("commit", "unknown (failed)")]
+    # found by content: each fixture line once, in its order, and every unused line before unknown
+    body = out[1:-1]
+    assert [x for x in body if x in fixture_unused] == fixture_unused
+    assert [x for x in body if x in fixture_unknown] == fixture_unknown
+    assert sorted(x for x in body if x.startswith("unused: ")) == sorted(fixture_unused + rest_unused)
+    assert sorted(x for x in body if x.startswith("unknown: ")) == sorted(
+        fixture_unknown + rest_unknown
+    )
+    assert len(body) == unused + unknown
+    assert body == [x for x in body if x.startswith("unused: ")] + [
+        x for x in body if x.startswith("unknown: ")
+    ]
+    assert out[-1] == "signals: decisions since 2026-11-27 with no row: none"
     counted = [c for c in src.calls if c != "rate_limit"]
     assert len(counted) <= metrics.SIGNAL_CALLS
     assert counted == [
@@ -168,8 +220,15 @@ def test_req_012_a_matching_log_and_a_counted_run_are_used(tmp_path):
         },
     )
     out = lines(project(tmp_path, toml="[flow]\nmerge_queue = true\n"), Recorder(path))
-    assert out[0].startswith(f"signals: {declared()}; used 4; unused 5; {new()}; unknown 1; ")
+    # brief #2432: the job log ran, so a shipped log row the fixture never saw reads unused, not unknown
+    unused = 5 + len(beyond("comment")) + len(beyond("log"))
+    assert out[0].startswith(
+        f"signals: {declared()}; used 4; unused {unused}; {new()}; "
+        f"unknown {1 + len(beyond('commit'))}; "
+    )
     assert not any("merge-queue" in x or "tests-selected" in x for x in out)
+    for x in beyond_lines("log", "0 in 14 days"):
+        assert "unused: " + x in out
 
 
 def test_req_012_a_log_whose_step_did_not_run_is_unknown(tmp_path):
@@ -429,7 +488,11 @@ def test_req_012_signals_runs_from_the_plugin_on_the_projects_registry(tmp_path)
     git(root, "init", "-q", "-b", "main")
     proc = cli(root, "--signals", "--today", "2026-12-28", "--api-dir", str(MIXED))
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.startswith(f"signals: {declared()}; used 2; unused 6; {new()}; unknown 2;")
+    unused = 6 + len(beyond("comment"))  # brief #2432: the rows the fixture never saw
+    unknown = 2 + len(beyond("log")) + len(beyond("commit"))
+    assert proc.stdout.startswith(
+        f"signals: {declared()}; used 2; unused {unused}; {new()}; unknown {unknown};"
+    )
     assert not list(root.rglob("*.json"))
 
 
