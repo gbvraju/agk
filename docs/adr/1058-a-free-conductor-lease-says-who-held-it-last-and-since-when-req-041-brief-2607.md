@@ -33,16 +33,20 @@ said since when it had been free. The steward's role file had a rule only for `r
 3. **The class stays closed.** A test runs `lease --show` through a `gh` stub for every free state and asserts a
    `last:` line with a UTC stamp or `none`; a test reads the `restart:` forms from `restart_line`'s source and fails
    when the steward's paragraph names one of them nowhere.
-4. **Unchanged.** `setup.py` reads only the first line; a cloud launcher acts on the unchanged second line;
+4. **The room, a move (ADR-0874 decision 1).** The new rules leave the steward's role file 13 words over its budget
+   line; the owner chose (Q-2607-1, answer A) to move 13 words out of `.claude/agents/conductor.md`. Its sentences
+   are shortened with every rule kept, its `config/rule-budget.txt` line falls from 4604 to 4591 words, the
+   steward's rises from 1067 to 1080, and neither total nor `CEILING` changes.
+5. **Unchanged.** `setup.py` reads only the first line; a cloud launcher acts on the unchanged second line;
    `job_running`, `plan_issue`, `verdict_authors` and `paused` are read as before.
 
 ## Consequences
 
 A conductor that nothing restarts shows on the first `lease --show`, with the last holder and since when, and the
-steward names a restarter only from a printed line. The rule budget of the steward's role file must hold the new
-sentence (ADR-0874).
+steward names a restarter only from a printed line. The rule budget's totals stay as they were: the steward's new
+sentence takes room the conductor's role file gave up (ADR-0874).
 
 ## Residual
 
-- Q-2607-1 (2026-12-23): the steward's role file is at its budget of 1067 words; the new rules leave it 13 words over
-  after the cuts that change no other rule. Which words go is the maintainers' choice.
+- Q-2607-1 (2026-12-23): answered A by the owner (2026-12-23T18:06:41Z, "1A, 2A"): the 13 words move out of the
+  conductor's role file (decision 4).
