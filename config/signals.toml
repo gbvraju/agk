@@ -1355,3 +1355,10 @@ feature = "ADR-1061"
 since = "2026-12-23"
 kind = "none"
 reason = "a title read from a file leaves no line of its own; the sign is a builder's draft whose title holds the word merge opened by its own job, with no Question: about the open form"
+
+[[signal]]
+id = "kit-dev-scripts-path"
+feature = "ADR-1062"
+since = "2026-12-23"
+kind = "none"
+reason = "a test folder's import path leaves no line of its own; the sign is the push run's four kit-suite shards green"
