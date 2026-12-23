@@ -50,12 +50,12 @@ plan or a dirty tree, and never commits.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import json
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
-from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -172,14 +172,14 @@ RESERVED = {
 }
 
 
-@dataclass
+@dataclasses.dataclass
 class Ledger:
     """The reserved rows: the totals' ceiling, their low mark, each raise as (words, rule lines,
     ADR number, line number), oldest first, and the date of the last grounding."""
 
     ceiling: tuple[int, int] | None = None
     low: tuple[int, int] | None = None
-    raised: list[tuple[int, int, str, int]] = field(default_factory=list)
+    raised: list[tuple[int, int, str, int]] = dataclasses.field(default_factory=list)
     grounded: date | None = None
 
     def owed(self) -> tuple[int, int]:
