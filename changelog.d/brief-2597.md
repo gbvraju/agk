@@ -1,0 +1,1 @@
+- The router judges each matrix run `X (<anything>)` of a check `X` listed in `required_checks`, so a failing shard of a listed matrix job turns the default branch red and opens the red-branch brief (brief #2597, ADR-1056)
