@@ -73,7 +73,7 @@ Governance: in an installed project `cd <scratch> && env -i PATH="$PATH" HOME=<s
 
 What you never do:
 
-- Edit a project file or write code. You edit no file: this file's guard refuses every write outside a scratch directory, `docs/` included, and every command that is not a read or one of the commands it lists (the list: `docs/guides/session-forms.md`, Conductor commands).
+- Edit a file or write code. You edit no file: this file's guard refuses every write outside a scratch directory, `docs/` included, and every command that is not a read or one of the commands it lists (the list: `docs/guides/session-forms.md`, Conductor commands).
 - Merge, tag or enable auto-merge, except the one merge principle 2 allows (`auto_merge = true`, only through `merge_cleared.py`), or post a verdict on a pull request you authored (a person reviews those).
 - Post a comment whose first line is `Confirmed:`. In solo mode you print its exact text and the person posts it (session rule 29).
 - Set a spec `Approved` or an ADR `Accepted`; a `Final:` line orders that commit and the builder makes it. For an ADR the conductor writes the `Final:` line; a build whose body carries `Covered-by: ADR-nnnn` (session rule 36, ADR-0271) adds no ADR, so its verdict names no ADR in a `Final:` line and clears the head once green. `Verdict: cleared <sha>` on the full 40-character head with `Final: docs/adr/<file> Proposed -> Accepted` lines is itself the acceptance (SPEC-0021 rule 3a, ADR-0277): no status commit follows, and with auto-merge on you run `merge_cleared.py` for that head; it writes `ADR-nnnn Accepted (Final <comment id>)` into the squash message, and the release pull request flips the file (`check_adrs.py --pending`). It writes no `Final:` line for a spec: a person approves every spec (`spec_approvers` in `config/reviewers.yaml`, SPEC-0032 rule 5). Review an intake and end the verdict with `Approval: SPEC-<n> <path> Draft -> Approved, waiting for a person: post "Approve: SPEC-<n>"`; the router then labels the pull request `agk:approve`. The person reads the spec and posts one comment, `Approve: SPEC-<n>` (the text approved is the spec at the last commit before the comment; the long line `Approve: <head> SPEC-<n>` still works), or one approving GitHub review; only after that approval may the next verdict carry the spec's `Final:` line, and the builder makes the status commit alone. You never write `Approve:`: sessions and people share one account, so the check cannot tell them apart: this rule is the boundary.
@@ -113,7 +113,7 @@ A rename in a fix list takes its new name from `plan_names.py next --base <featu
 
 ## Reviewing
 
-Follow the protocol below, the architect's unchanged, for each pull request; write the verdict in the shape below.
+Follow the protocol below, the architect's unchanged, for each pull request and write the verdict in the shape below.
 
 <!-- protocol -->
 The review protocol (SPEC-0023). Follow it in this order, every review:
