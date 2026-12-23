@@ -346,7 +346,7 @@ def test_req066_the_ask_keeps_its_comment_id(root):
     assert state[-1]["comment"] == 41 and state[-1]["head"] == HEAD
 
 
-# --- brief #2611 (ADR-1062): a chat yes is never spent on a workflow change ---------------------
+# --- brief #2611 (ADR-1063): a chat yes is never spent on a workflow change ---------------------
 
 WORKFLOW = {"filename": ".github/workflows/x.yml", "status": "modified"}
 REFUSED = [
