@@ -556,6 +556,22 @@ def test_ac8_preflight_is_ready_with_every_tool_and_warns_of_an_unpinned_tier(st
     assert calls(stub) == 0
 
 
+def test_ac8_preflight_warns_of_each_product_no_accepted_record_scores(stub, capsys):
+    """REQ-084 AC8: brief #2612 answer 6 (a product added after the last record is seen)."""
+
+    def warned() -> list[str]:
+        assert preflight(stub) == 0
+        lines = capsys.readouterr().out.splitlines()
+        return [x for x in lines if "no accepted eval record scores" in x]
+
+    accepted_record(stub, "2026-11-30", 3, status="proposed")
+    assert len(warned()) == 3  # a proposed record scores nothing
+    accepted_record(stub, "2026-11-29", 3)  # the booking web app and the payments API
+    assert warned() == [
+        "warning: no accepted eval record scores voice-notes-mobile (path class: docs/runs/evals/)"
+    ]
+
+
 @pytest.mark.parametrize(
     ("change", "named"),
     [

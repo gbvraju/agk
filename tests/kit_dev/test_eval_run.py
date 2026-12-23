@@ -472,7 +472,11 @@ def test_ac8_run_writes_three_records_with_no_github_call(stub):
         40,
     )
     assert cost["usd"] == "not priced (setting: cost.prices)"  # the kit prices no `model-a`
-    assert records[0]["objective"]["accessibility"] == "not-run"
+    # brief #2612: the stub build leaves no prototype, and no gitleaks is on this test's PATH
+    objective = records[0]["objective"]
+    assert objective["accessibility"] == "not-run (path class: docs/design/prototype/)"
+    assert objective["scan"] == "not-run (tool: gitleaks)"
+    assert objective["lint"] == "not-run (setting: standards)"
     assert records[0]["objective"]["tests"] == "not-run (setting: personal.test_command)"
     calls = stub_calls(stub)
     assert len(calls) == 6
@@ -969,3 +973,335 @@ def test_ac7_no_criterion_scores_a_grill_checkpoint_as_a_cap():
             for n in figures:
                 cap = re.compile(rf"\bat most {n} grill questions\b", re.IGNORECASE)
                 assert not cap.search(criterion["text"]), (name, n)
+
+
+# Brief #2612: the lint, secret-scan and accessibility results of a run's head (ADR-1063).
+
+STACK = """# ADR-0002: stack options
+
+- Status: Accepted
+- Date: 2026-12-01
+
+## Decision
+
+1. **Options**
+   - Option A — one service at example.com. Parts: {part}.
+3. **Chosen**: Option A
+"""
+PYTHON = "python 3.12.7 PSF-2.0"
+NODE = "node 22.11.0 MIT"
+GOOD_PAGE = (
+    '<!doctype html><html lang="en"><head><title>Book</title>'
+    '<meta name="viewport" content="width=device-width"><style>:focus-visible { top: 0 }</style>'
+    '</head><body><h1>Book</h1><label for="day">Day</label><input id="day"></body></html>'
+)
+BAD_PAGE = GOOD_PAGE.replace('<label for="day">Day</label>', "")
+PAGE = "docs/design/prototype/v1/book--default.html"
+NEXT_PAGE = "docs/design/prototype/v2/book--default.html"
+LEAKS = 'echo "WRN leaks found: 2"\nexit 1\n'
+NOT_RUN = re.compile(r"not-run \((setting|path class|tool): [^()]+\)")
+
+
+def put(root: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, "utf-8")
+
+
+def commit(product: Path, files: dict[str, str]) -> None:
+    put(product, files)
+    who = ("-c", "user.name=e", "-c", "user.email=e@example.invalid", "-c", "commit.gpgsign=false")
+    for args in (("add", "-A"), (*who, "commit", "-qm", "invented", "--no-verify")):
+        assert eval_module().git(product, *args).returncode == 0
+
+
+@pytest.fixture
+def built(tmp_path: Path, monkeypatch):
+    """`built(files, work_type, part, records)`: a saved product and its sidecar, the stack record
+    in the sidecar as personal mode keeps it, and a gitleaks on PATH that finds nothing."""
+    eval_run = eval_module()
+    import personal_state
+
+    gitleaks(tmp_path, monkeypatch, "exit 0\n")
+
+    def make(files=None, work_type="web-app", part=None, records=None) -> tuple[Path, Path]:
+        product, sidecar = tmp_path / "product", tmp_path / "sidecar"
+        product.mkdir()
+        eval_run.git(product, "init", "-q", "-b", "main")
+        commit(product, {"README.md": "invented\n", **(files or {})})
+        personal_state.make_sidecar(sidecar, "eval-person")
+        eval_run.declare_delivery(sidecar, {"work_type": work_type})
+        put(sidecar, records or {})
+        if part:
+            put(sidecar, {"docs/adr/0002-stack-options.md": STACK.format(part=part)})
+        return product, sidecar
+
+    return make
+
+
+def gitleaks(tmp_path: Path, monkeypatch, body: str) -> Path:
+    """A fake gitleaks first on PATH that keeps its arguments."""
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    log = tmp_path / "gitleaks.log"
+    (tools / "gitleaks").write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n{body}', "utf-8")
+    (tools / "gitleaks").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}:/usr/bin:/bin")
+    return log
+
+
+def python_tools(monkeypatch, codes: tuple[str, ...] = (), gone: str = "", broken: bool = False):
+    """The python pack's subprocess boundary: ruff's lint findings are CODES, format and type pass;
+    GONE is not installed; BROKEN is a ruff that does not run."""
+    eval_module()
+    from gates import python_pack
+
+    def tool(root: Path, argv: list[str]) -> subprocess.CompletedProcess:
+        if argv[:2] != ["ruff", "check"]:
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if broken:
+            return subprocess.CompletedProcess(argv, 2, "", "")
+        found = [{"code": c, "filename": str(root / "api" / "app.py")} for c in codes]
+        return subprocess.CompletedProcess(argv, 1 if found else 0, json.dumps(found), "")
+
+    monkeypatch.setattr(python_pack, "_tool", tool)
+    monkeypatch.setattr(python_pack, "installed", lambda name: name != gone)
+
+
+APP = {"api/app.py": '"""Invented."""\n', "pyproject.toml": '[project]\nname = "sample"\n'}
+
+
+def measured(pair: tuple[Path, Path]) -> dict:
+    return eval_module().objective(*pair)
+
+
+def test_ac8_a_clean_product_records_lint_passed(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 1 (the stack record is the sidecar's)."""
+    python_tools(monkeypatch)
+    found = measured(built(APP, "api-service", PYTHON))
+    assert (found["lint"], found["lint_findings"]) == ("passed", 0)
+
+
+def test_ac8_a_product_with_lint_faults_records_failed_and_their_count(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 1 (two rules broken in one path class)."""
+    python_tools(monkeypatch, ("F401", "E711"))
+    found = measured(built(APP, "api-service", PYTHON))
+    assert (found["lint"], found["lint_findings"]) == ("failed", 2)
+
+
+def test_ac8_a_stack_record_in_the_product_tree_is_read_too(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 1 (the product's own record comes first)."""
+    python_tools(monkeypatch, ("F401",))
+    files = {**APP, "docs/adr/0002-stack-options.md": STACK.format(part=PYTHON)}
+    assert measured(built(files, "api-service"))["lint"] == "failed"
+
+
+def test_ac8_lint_findings_held_on_the_baseline_pass_with_their_count(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 2 (the held count is kept)."""
+    python_tools(monkeypatch, ("F401", "E711"))
+    held = {
+        f"config/agk-baseline/standards-{stack}-lint.txt": "api/app.py 2\n"
+        for stack in ("python-pyproject", "python-pip")
+    }
+    found = measured(built(APP, "api-service", PYTHON, held))
+    assert (found["lint"], found["lint_findings"]) == ("passed", 2)
+
+
+def test_ac8_touched_files_meet_reads_the_lint_as_hold(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 3 (`touched_files`: the tree has no base, never a fault)."""
+    python_tools(monkeypatch)
+    product, sidecar = built(APP, "api-service", PYTHON)
+    settings = sidecar / "agk.toml"
+    settings.write_text('touched_files = "meet"\n' + settings.read_text("utf-8"), "utf-8")
+    assert measured((product, sidecar))["lint"] == "passed"
+
+
+@pytest.mark.parametrize(
+    ("tools", "tool"),
+    [({"gone": "ruff"}, "ruff"), ({"gone": "mypy"}, "mypy"), ({"broken": True}, "ruff")],
+)
+def test_ac8_a_lint_tool_that_did_not_run_is_named(built, monkeypatch, tools, tool):
+    """REQ-084 AC8: brief #2612 answer 2 (a missing or broken tool of the pack, never `passed`)."""
+    python_tools(monkeypatch, **tools)
+    found = measured(built(APP, "api-service", PYTHON))
+    assert found["lint"] == f"not-run (tool: {tool})" and "lint_findings" not in found
+
+
+@pytest.mark.parametrize(
+    ("files", "part", "why"),
+    [
+        (APP, None, "setting: standards"),  # no stack chosen
+        ({"go.mod": "module sample\n"}, "go 1.23.4 BSD-3-Clause", "setting: standards"),  # no pack
+        ({"README.md": "no code\n"}, PYTHON, "setting: project_lint_paths"),  # no file in scope
+    ],
+)
+def test_ac8_lint_with_no_pack_or_no_file_names_the_setting(built, monkeypatch, files, part, why):
+    """REQ-084 AC8: brief #2612 answers 2 and 3 (`standards`)."""
+    python_tools(monkeypatch)
+    assert measured(built(files, "api-service", part))["lint"] == f"not-run ({why})"
+
+
+NODE_APP = {
+    "package.json": '{"name": "sample"}\n',
+    "frontend/greet.js": "export const a = 1;\n",
+    ".gitignore": "node_modules/\n",
+}
+
+
+def test_ac8_a_node_product_without_eslint_names_the_tool(built):
+    """REQ-084 AC8: brief #2612 answer 2 (tool: eslint)."""
+    assert measured(built(NODE_APP, "web-app", NODE))["lint"] == "not-run (tool: eslint)"
+
+
+def test_ac8_a_node_product_is_linted_by_the_eslint_it_installed(built):
+    """REQ-084 AC8: brief #2612 answer 1 (the product's own, untracked `node_modules`)."""
+    product, sidecar = built(NODE_APP, "web-app", NODE)
+    messages = [{"filePath": "frontend/greet.js", "messages": [{"ruleId": "no-undef"}]}]
+    put(
+        product,
+        {
+            "node_modules/.bin/eslint": "#!/bin/sh\ncase \"$*\" in *print-config*) echo '{}'; exit;;"
+            f" esac\necho '{json.dumps(messages)}'\nexit 1\n",
+            "node_modules/.bin/prettier": "#!/bin/sh\nexit 0\n",
+        },
+    )
+    for name in ("eslint", "prettier"):
+        (product / "node_modules" / ".bin" / name).chmod(0o755)
+    found = measured((product, sidecar))
+    assert (found["lint"], found["lint_findings"]) == ("failed", 1)
+
+
+def test_ac8_the_scan_passes_over_the_products_whole_history(built, tmp_path):
+    """REQ-084 AC8: brief #2612 answer 1 and Q-1223b-2 (every commit of the head, the first too)."""
+    product, sidecar = built()
+    commit(product, {"second.md": "invented\n"})
+    found = measured((product, sidecar))
+    assert (found["scan"], found["scan_findings"]) == ("passed", 0)
+    given = (tmp_path / "gitleaks.log").read_text("utf-8").split()
+    scope = next(a for a in given if a.startswith("--log-opts=")).removeprefix("--log-opts=")
+    listed = eval_module().git(product, "log", "--format=%s", scope)
+    assert listed.stdout.decode().split() == ["invented"] * 2
+
+
+def test_ac8_a_scan_finding_records_failed_and_the_count(built, tmp_path, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 1."""
+    pair = built()
+    gitleaks(tmp_path, monkeypatch, LEAKS)
+    found = measured(pair)
+    assert (found["scan"], found["scan_findings"]) == ("failed", 2)
+
+
+def test_ac8_a_scan_that_stops_without_a_result_is_unknown(built, tmp_path, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 1 (a broken scan is no finding and no pass)."""
+    pair = built()
+    gitleaks(tmp_path, monkeypatch, "exit 1\n")
+    found = measured(pair)
+    assert found["scan"] == "unknown" and "scan_findings" not in found
+
+
+def test_ac8_a_missing_gitleaks_is_named(built, tmp_path):
+    """REQ-084 AC8: brief #2612 answer 3 (`run` has no preflight, so the run names the tool)."""
+    pair = built()
+    (tmp_path / "tools" / "gitleaks").unlink()
+    if shutil.which("gitleaks"):
+        pytest.skip("a gitleaks in /usr/bin or /bin")
+    assert measured(pair)["scan"] == "not-run (tool: gitleaks)"
+
+
+@pytest.mark.parametrize("work_type", ["web-app", "mobile"])
+@pytest.mark.parametrize(
+    ("page", "word", "count"), [(GOOD_PAGE, "passed", 0), (BAD_PAGE, "failed", 1)]
+)
+def test_ac8_the_prototype_pages_give_the_accessibility_result(built, work_type, page, word, count):
+    """REQ-084 AC8: brief #2612 answers 1 and 3 (a control with no label)."""
+    found = measured(built({PAGE: page}, work_type))
+    assert (found["accessibility"], found["accessibility_findings"]) == (word, count)
+
+
+def test_ac8_only_the_newest_prototype_version_is_read(built):
+    """REQ-084 AC8: brief #2612 answer 1 (v2 over v1)."""
+    found = measured(built({PAGE: BAD_PAGE, NEXT_PAGE: GOOD_PAGE}))
+    assert found["accessibility"] == "passed"
+
+
+def test_ac8_the_products_pages_come_before_the_sidecars(built):
+    """REQ-084 AC8: brief #2612 Q-1223b-1 (the product tree first)."""
+    found = measured(built({PAGE: GOOD_PAGE}, records={PAGE: BAD_PAGE}))
+    assert found["accessibility"] == "passed"
+
+
+def test_ac8_a_prototype_in_the_sidecar_is_read_when_the_product_has_none(built):
+    """REQ-084 AC8: brief #2612 Q-1223b-1 (else the sidecar)."""
+    assert measured(built(records={PAGE: BAD_PAGE}))["accessibility"] == "failed"
+
+
+def test_ac8_a_product_with_no_screens_names_the_work_type(built):
+    """REQ-084 AC8: brief #2612 answers 2 and 3 (`work_type`)."""
+    found = measured(built({PAGE: BAD_PAGE}, "api-service"))
+    assert found["accessibility"] == "not-run (setting: work_type)"
+
+
+def test_ac8_screens_with_no_prototype_name_the_path_class(built):
+    """REQ-084 AC8: brief #2612 answer 2."""
+    found = measured(built())
+    assert found["accessibility"] == "not-run (path class: docs/design/prototype/)"
+
+
+def test_ac8_a_page_that_cannot_be_read_is_unknown(built):
+    """REQ-084 AC8: brief #2612 answer 1 (a runner that fails to read)."""
+    product, sidecar = built()
+    page = sidecar / PAGE
+    page.parent.mkdir(parents=True)
+    page.write_bytes(b"\xff\xfe\xff")
+    assert measured((product, sidecar))["accessibility"] == "unknown"
+
+
+def test_ac8_a_product_with_no_commit_has_unknown_results(built, tmp_path):
+    """REQ-084 AC8: brief #2612 answer 1 (no head to read is `unknown`, never `passed`)."""
+    _, sidecar = built()
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    eval_module().git(empty, "init", "-q", "-b", "main")
+    found = measured((empty, sidecar))
+    assert [found[k] for k in ("lint", "scan", "accessibility")] == ["unknown"] * 3
+
+
+def test_ac8_the_new_results_are_a_valid_record_and_never_a_median_compared(tmp_path):
+    """REQ-084 AC8: brief #2612 answer 2 (words and counts, no layer of the review)."""
+    eval_run = eval_module()
+    import eval_record
+
+    objective = {"lint": "failed", "lint_findings": 3, "scan": "passed", "scan_findings": 0}
+    recs = [record(n, objective=objective) for n in (1, 2, 3)]
+    assert eval_run.record_problems(recs[0], "booking-web", 1) == []
+    rows, medians, _, _ = eval_record._product("booking-web", recs)
+    assert "| booking-web | objective.lint | failed | failed | failed | - |" in rows
+    assert set(medians) == set(LAYERS)
+
+
+# The objective words the rubric's `code` and `usability` criteria name, each with the key of its
+# runner; the gates hold the type, layer, pins, licences and bill steps.
+RUNNERS = {
+    "lint": "lint",
+    "type": "gates",
+    "layer-import": "gates",
+    "tests": "tests",
+    "pins": "gates",
+    "licences": "gates",
+    "bill": "gates",
+    "accessibility": "accessibility",
+}
+
+
+def test_ac8_every_objective_word_of_the_rubric_is_measured_or_says_why(built, monkeypatch):
+    """REQ-084 AC8: brief #2612 answer 6 (the class stays closed)."""
+    python_tools(monkeypatch)
+    text = " ".join(c["text"] for x in ("code", "usability") for c in rubric_layers()[x]).lower()
+    named = {word for word in RUNNERS if re.search(rf"\b{word}\b", text)}
+    assert named == set(RUNNERS)
+    found = measured(built())
+    for key in {*(RUNNERS[w] for w in named), "scan"}:
+        assert any(k == key or k.startswith(f"{key}_") for k in found), key
+    for key, value in found.items():
+        if str(value).startswith("not-run"):
+            assert NOT_RUN.fullmatch(value), (key, value)
