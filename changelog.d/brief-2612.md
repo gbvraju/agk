@@ -1,0 +1,1 @@
+- Evals: each run records the real `lint`, `scan` and `accessibility` results of the product it built, `passed` or `failed` with a count, or `not-run` naming the setting, path class or tool; `eval_run.py preflight` warns of each reference product that no accepted record scores (brief #2612, ADR-1063)

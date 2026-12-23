@@ -1160,8 +1160,9 @@ def test_ac8_a_node_product_is_linted_by_the_eslint_it_installed(built):
     put(
         product,
         {
-            "node_modules/.bin/eslint": "#!/bin/sh\ncase \"$*\" in *print-config*) echo '{}'; exit;;"
-            f" esac\necho '{json.dumps(messages)}'\nexit 1\n",
+            "node_modules/.bin/eslint": "#!/bin/sh\n"
+            "case \"$*\" in *print-config*) echo '{}'; exit;; esac\n"
+            f"echo '{json.dumps(messages)}'\nexit 1\n",
             "node_modules/.bin/prettier": "#!/bin/sh\nexit 0\n",
         },
     )
@@ -1189,6 +1190,30 @@ def test_ac8_a_scan_finding_records_failed_and_the_count(built, tmp_path, monkey
     gitleaks(tmp_path, monkeypatch, LEAKS)
     found = measured(pair)
     assert (found["scan"], found["scan_findings"]) == ("failed", 2)
+
+
+REAL_GITLEAKS = shutil.which("gitleaks")
+
+
+@pytest.mark.skipif(REAL_GITLEAKS is None, reason="gitleaks is not installed")
+def test_ac8_the_real_gitleaks_finds_a_secret_only_the_first_commit_holds(
+    tmp_path: Path, monkeypatch
+):
+    """REQ-084 AC8: brief #2612 Q-1223b-2 (the whole history, not the head tree)."""
+    eval_run = eval_module()
+    monkeypatch.setenv("PATH", f"{Path(str(REAL_GITLEAKS)).parent}:/usr/bin:/bin")
+    product = tmp_path / "product"
+    product.mkdir()
+    eval_run.git(product, "init", "-q", "-b", "main")
+    token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    commit(product, {"notes.txt": f"token = {token}\n"})
+    commit(product, {"notes.txt": "removed\n"})
+    assert eval_run.scan_of(product) == {"scan": "failed", "scan_findings": 1}
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    eval_run.git(clean, "init", "-q", "-b", "main")
+    commit(clean, {"notes.txt": "invented\n"})
+    assert eval_run.scan_of(clean) == {"scan": "passed", "scan_findings": 0}
 
 
 def test_ac8_a_scan_that_stops_without_a_result_is_unknown(built, tmp_path, monkeypatch):
