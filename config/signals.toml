@@ -287,6 +287,13 @@ kind = "none"
 reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
 
 [[signal]]
+id = "reviewer-forms-allowed"
+feature = "ADR-1051"
+since = "2026-12-22"
+kind = "none"
+reason = "an allowed read leaves no line of its own; the sign is a reviewer pass on a red head whose Not proven: names no refused read"
+
+[[signal]]
 id = "test-day-fixed-once"
 feature = "ADR-1048"
 since = "2026-12-22"
