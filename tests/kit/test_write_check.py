@@ -24,7 +24,7 @@ import governance_map  # noqa: E402
 
 import config  # noqa: E402
 
-TOKEN = "Zorblaxcorp"  # an invented neutrality token
+LISTED = "Zorblaxcorp"  # an invented word of the neutrality list
 HEADER = (
     "# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula\n"
     "# SPDX-License-Identifier: LicenseRef-AGK-Proprietary\n"
@@ -48,7 +48,7 @@ def make_project(tmp_path: Path, toml: str = "") -> Path:
     """A project (no kit manifest) with a neutrality list of one invented token."""
     proj = tmp_path / "proj"
     (proj / "config").mkdir(parents=True)
-    (proj / "config" / "neutrality.txt").write_text(f"# tokens\n{TOKEN}\n")
+    (proj / "config" / "neutrality.txt").write_text(f"# tokens\n{LISTED}\n")
     (proj / "agk.toml").write_text(f'default_branch = "main"\n{toml}')
     (proj / "LICENSE-AGK").write_text("the licence\n")
     git(proj, "init", "-q", "-b", "main")
@@ -101,14 +101,14 @@ def feedback(proc) -> str:
 def test_a_write_with_a_neutrality_token_gets_the_feedback_without_the_token(tmp_path):
     """REQ-007: a token written into a file is named at the write, by check and path class."""
     proj = make_project(tmp_path)
-    path = write(proj, "docs/note.md", f"we like {TOKEN.lower()}\n")
+    path = write(proj, "docs/note.md", f"we like {LISTED.lower()}\n")
     proc = run_hook(proj, str(path))
     assert proc.returncode == 0
     text = feedback(proc)
     assert "neutrality" in text
     assert "docs/note.md" in text
     assert "path class docs/" in text
-    assert TOKEN.lower() not in text.lower()
+    assert LISTED.lower() not in text.lower()
 
 
 def test_a_write_of_a_kit_script_without_the_header_gets_the_feedback(tmp_path):
@@ -135,7 +135,7 @@ def test_a_clean_write_gets_no_feedback(tmp_path):
 def test_a_notebook_write_is_read_from_its_own_field(tmp_path):
     """REQ-007: NotebookEdit names its file in `notebook_path`."""
     proj = make_project(tmp_path)
-    path = write(proj, "nb/a.ipynb", f'{{"cells": ["{TOKEN}"]}}\n')
+    path = write(proj, "nb/a.ipynb", f'{{"cells": ["{LISTED}"]}}\n')
     proc = run_hook(proj, str(path), tool="NotebookEdit", key="notebook_path")
     assert "neutrality" in feedback(proc)
 
@@ -143,7 +143,7 @@ def test_a_notebook_write_is_read_from_its_own_field(tmp_path):
 def test_two_writes_to_one_file_run_twice(tmp_path):
     """REQ-007: no cache: a second write of a now clean file gives no feedback."""
     proj = make_project(tmp_path)
-    path = write(proj, "docs/note.md", f"{TOKEN}\n")
+    path = write(proj, "docs/note.md", f"{LISTED}\n")
     assert "neutrality" in feedback(run_hook(proj, str(path)))
     write(proj, "docs/note.md", "clean now\n")
     assert run_hook(proj, str(path)).stdout == ""
@@ -188,7 +188,7 @@ def test_a_refused_write_check_names_the_setting_never_the_value(tmp_path, toml)
 def test_off_runs_nothing(tmp_path):
     """REQ-007: with `off` a dirty write gives no feedback."""
     proj = make_project(tmp_path, '[flow]\nwrite_check = "off"\n')
-    path = write(proj, "docs/note.md", f"{TOKEN}\n")
+    path = write(proj, "docs/note.md", f"{LISTED}\n")
     proc = run_hook(proj, str(path))
     assert proc.returncode == 0
     assert proc.stdout == ""
@@ -197,7 +197,7 @@ def test_off_runs_nothing(tmp_path):
 def test_a_refused_value_works_as_on(tmp_path):
     """REQ-007: a refused setting is named on standard error and the checks still run."""
     proj = make_project(tmp_path, '[flow]\nwrite_check = "sometimes-qq"\n')
-    path = write(proj, "docs/note.md", f"{TOKEN}\n")
+    path = write(proj, "docs/note.md", f"{LISTED}\n")
     proc = run_hook(proj, str(path))
     assert "neutrality" in feedback(proc)
     assert "setting: flow.write_check" in proc.stderr
@@ -207,7 +207,7 @@ def test_a_refused_value_works_as_on(tmp_path):
 def test_off_in_solo_mode_works_as_on(tmp_path):
     """REQ-007: `off` is refused in solo review mode, as `stop_check = "off"` is."""
     proj = make_project(tmp_path, 'review_mode = "solo"\n[flow]\nwrite_check = "off"\n')
-    path = write(proj, "docs/note.md", f"{TOKEN}\n")
+    path = write(proj, "docs/note.md", f"{LISTED}\n")
     assert "neutrality" in feedback(run_hook(proj, str(path)))
 
 
@@ -217,7 +217,7 @@ def test_off_in_solo_mode_works_as_on(tmp_path):
 def test_a_path_outside_the_checkout_is_skipped(tmp_path):
     """REQ-007: a file outside the checkout gives no output."""
     proj = make_project(tmp_path)
-    outside = write(tmp_path, "elsewhere/note.md", f"{TOKEN}\n")
+    outside = write(tmp_path, "elsewhere/note.md", f"{LISTED}\n")
     proc = run_hook(proj, str(outside))
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
 
@@ -232,7 +232,7 @@ def test_a_deleted_file_is_skipped(tmp_path):
 def test_a_binary_file_is_skipped(tmp_path):
     """REQ-007: a file that is not text gives no output."""
     proj = make_project(tmp_path)
-    path = write(proj, "scripts/agk/blob.py", b"\xff\xfe" + TOKEN.encode() + b"\x00")
+    path = write(proj, "scripts/agk/blob.py", b"\xff\xfe" + LISTED.encode() + b"\x00")
     proc = run_hook(proj, str(path))
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
 
@@ -240,7 +240,7 @@ def test_a_binary_file_is_skipped(tmp_path):
 def test_a_file_under_the_exempt_prefix_is_skipped(tmp_path):
     """REQ-007: a decision record may name a token; no output."""
     proj = make_project(tmp_path)
-    path = write(proj, "docs/adr/0001-x.md", f"{TOKEN}\n")
+    path = write(proj, "docs/adr/0001-x.md", f"{LISTED}\n")
     proc = run_hook(proj, str(path))
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
 
@@ -248,7 +248,7 @@ def test_a_file_under_the_exempt_prefix_is_skipped(tmp_path):
 def test_the_neutrality_list_itself_is_skipped(tmp_path):
     """REQ-007: writing the list of tokens gives no output."""
     proj = make_project(tmp_path)
-    path = write(proj, "config/neutrality.txt", f"{TOKEN}\nOther\n")
+    path = write(proj, "config/neutrality.txt", f"{LISTED}\nOther\n")
     proc = run_hook(proj, str(path))
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
 
