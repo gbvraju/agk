@@ -664,6 +664,8 @@ def lint_of(product: Path, sidecar: Path) -> dict:
     has none; the gates' tree and counts stay as they were."""
     import tarfile
 
+    import check_playbooks
+    import kit_root
     import playbook_format
     import run_gates
     from common import CheckError
@@ -673,10 +675,12 @@ def lint_of(product: Path, sidecar: Path) -> dict:
         return {"lint": "unknown"}
     try:
         tree = head_tree(product, sidecar, "eval-lint")
-        if not (tree / "config" / "playbooks").is_dir():
-            shutil.copytree(KIT / "config" / "playbooks", tree / "config" / "playbooks")
-        if not (tree / "config" / "standards.toml").is_file():
-            shutil.copy(KIT / "config" / "standards.toml", tree / "config" / "standards.toml")
+        playbooks = kit_root.kit_file(tree, playbook_format.FOLDER)
+        if not playbooks.is_dir():
+            shutil.copytree(KIT / playbook_format.FOLDER, playbooks)
+        standards = kit_root.kit_file(tree, check_playbooks.STANDARDS)
+        if not standards.is_file():
+            shutil.copy(KIT / check_playbooks.STANDARDS, standards)
         if not pins.records(tree) and (sidecar / "docs" / "adr").is_dir():
             shutil.copytree(sidecar / "docs" / "adr", tree / "docs" / "adr", dirs_exist_ok=True)
         modules = product / "node_modules"
@@ -739,8 +743,9 @@ def scan_of(product: Path) -> dict:
 
     if shutil.which("gitleaks") is None:
         return {"scan": "not-run (tool: gitleaks)"}
-    who = ("-c", "user.name=eval", "-c", "user.email=eval@personal.invalid")
-    base = git(product, *who, "commit-tree", EMPTY_TREE, "-m", "eval: the scan's empty base")
+    who = "eval-person"  # as `declare_delivery` names it
+    author = ("-c", f"user.name={who}", "-c", f"user.email={who}@personal.invalid")
+    base = git(product, *author, "commit-tree", EMPTY_TREE, "-m", "eval: the scan's empty base")
     if base.returncode != 0 or not has_head(product):
         return {"scan": "unknown"}
     try:
