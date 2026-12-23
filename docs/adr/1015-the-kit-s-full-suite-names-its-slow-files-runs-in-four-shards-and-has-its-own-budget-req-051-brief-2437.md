@@ -74,6 +74,7 @@ push run gains four `kit-suite` jobs that only check out (Q-2437-2).
 - Q-B30-3: four shards.
 - Q-2437-2: the four short `kit-suite` jobs of a project's push run (no kit file: checkout only); a job-level condition
   cannot read a file (verify).
-- Q-2437-6 (open, for the maintainers): the router judges the default branch by the check runs named in
-  `required_checks` (`proof`, `governance`) alone, so a red `kit-suite` shard on a push to main does not make the
-  default branch red; this ADR picks no option.
+- Q-2437-6 (answered A, Maintainer answer comment 7974538926): the router judges the default branch by the check runs
+  named in `required_checks` (`proof`, `governance`) alone, so a red `kit-suite` shard on a push to main does not make
+  the default branch red. This change is taken as is; the alarm fix is its own item, brief #2597, and until it merges
+  the steward checks the `kit-suite` results by hand after each merge.
