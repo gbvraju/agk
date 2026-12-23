@@ -5,7 +5,7 @@
 - Deciders: maintainers (brief #2600, filed on the owner's word of 2026-12-23T06:17Z: "yes")
 - Related: SPEC-0044, REQ-051, brief #2600, brief #2437, brief #1032, ADR-1015, ADR-0505, ADR-1043, plan #661
 - Requirements: REQ-051
-- Amends: ADR-1015 (the job `kit-suite`'s checkout)
+- Amends: ADR-1015 (decision 4)
 
 Protected classes: `tests/kit/`, `.github/workflows/`, `.agk/workflow-proposals/`, `docs/`, `config/`
 
