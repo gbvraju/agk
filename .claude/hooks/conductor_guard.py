@@ -705,6 +705,24 @@ def confirmed_denial(command: object) -> str | None:
     return CONFIRMED_RULE if found else None
 
 
+def no_rate_wait() -> None:
+    """Brief #2608 answer 1 (d): inside the hook a rate-limited read fails at once, since any wait
+    passes the hook's budget; set for the guard's own process only, before the check is imported.
+    Every other caller of `session.gh` keeps its wait."""
+    try:
+        import session  # noqa: PLC0415 - the kit's own folder (SCRIPTS)
+    except ImportError:  # a checkout without the scripts: no read to wait in
+        return
+    session.RATE_WAITS = 0
+
+
+def rate_limited() -> bool:
+    """True when the last failed read of the check was a rate limit."""
+    session = sys.modules.get("session")
+    error = getattr(session, "LAST_ERROR", "") if session else ""
+    return bool(session and isinstance(error, str) and session.RATE_LIMIT.search(error))
+
+
 def verdict_denial(command: object) -> str | None:
     """The reason to deny a comment that `conductor.py check-verdict` would not accept, else None
     (brief #854 answer 1). A body on no issue's comment endpoint is read from its text alone."""
@@ -731,6 +749,8 @@ def verdict_denial(command: object) -> str | None:
         )
     except common.CheckError as exc:
         problem = str(exc)
+        if rate_limited():  # brief #2608 answer 1 (d): the conductor retries after the reset
+            problem = "the pull request cannot be read (rate limit)"
     except OSError:  # no `gh` to read the pull request with: the check did not accept the line
         problem = "the pull request cannot be read"
     except Exception:  # noqa: BLE001 - fix list item 4: a check that cannot run denies
@@ -1376,6 +1396,7 @@ def decide(payload: dict, shadow: bool = False) -> str | None:
 
 
 def main() -> int:
+    no_rate_wait()  # brief #2608: this process is the hook's
     try:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
