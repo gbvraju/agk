@@ -1091,7 +1091,7 @@ PLACE = {  # answer 8: every form of POSTED and PRINTED names where the kit read
     "amendment": "`amendment_place`: the target carries the file or its `Owner needed:` asks it",
     "spec": "`fix_list_place`: no fix list open on the pinned head",
     "signoff": "the head pin of `line_form`",
-    "lift": "`lift_names`: the line names the asked pull request; `lift_place`: a lift can merge it",
+    "lift": "`lift_names`: the line names the asked pull request; `lift_place`: a lift merges it",
     "eval": "the head pin of `line_form`, in the kit only (`kit_evals`)",
 }
 
@@ -1229,7 +1229,7 @@ def lift_place(root: Path, number: int, branch: str) -> tuple[list[str], list[st
             f"route: /agk:workflow-apply {number}",
         ], []
     if any(str(f.get("filename") or "").startswith(PROPOSALS) for f in files):
-        return [], [f"note: a workflow proposal is applied first, with /agk:workflow-apply {number}"]
+        return [], [f"note: a workflow proposal is applied first with /agk:workflow-apply {number}"]
     return [], []
 
 
