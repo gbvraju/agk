@@ -273,11 +273,6 @@ def test_the_hook_runs_each_check_within_its_timeout():
 # --- the wiring (answer 4) -------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Q-2584-1: sessions may not edit .claude/settings.json (ADR-1037 decision 4); "
-    "the owner adds the PostToolUse entry on this branch",
-)
 def test_the_settings_file_runs_the_hook_after_each_write():
     """REQ-007: the installed settings file runs the write hook on PostToolUse for every write
     tool, within 10 seconds."""
