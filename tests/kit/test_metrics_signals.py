@@ -190,7 +190,9 @@ def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_p
     body = out[1:-1]
     assert [x for x in body if x in fixture_unused] == fixture_unused
     assert [x for x in body if x in fixture_unknown] == fixture_unknown
-    assert sorted(x for x in body if x.startswith("unused: ")) == sorted(fixture_unused + rest_unused)
+    assert sorted(x for x in body if x.startswith("unused: ")) == sorted(
+        fixture_unused + rest_unused
+    )
     assert sorted(x for x in body if x.startswith("unknown: ")) == sorted(
         fixture_unknown + rest_unknown
     )
@@ -220,7 +222,7 @@ def test_req_012_a_matching_log_and_a_counted_run_are_used(tmp_path):
         },
     )
     out = lines(project(tmp_path, toml="[flow]\nmerge_queue = true\n"), Recorder(path))
-    # brief #2432: the job log ran, so a shipped log row the fixture never saw reads unused, not unknown
+    # brief #2432: the job log ran, so a log row the fixture never saw reads unused, not unknown
     unused = 5 + len(beyond("comment")) + len(beyond("log"))
     assert out[0].startswith(
         f"signals: {declared()}; used 4; unused {unused}; {new()}; "
