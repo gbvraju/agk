@@ -57,8 +57,9 @@ def answers(tmp_path: Path, **over) -> doctor.Reads:
 
 
 def test_the_kits_own_repository_sets_its_execution_by_adr():
-    """REQ-039: brief #1471 answer 1 (required_checks still names both, and `kit-suite` since brief #2597,
-    ADR-1056); execution hosted again by brief #2508 (ADR-1028), its comment naming both ADRs."""
+    """REQ-039: brief #1471 answer 1 (required_checks still names both, and `kit-suite` since
+    brief #2597, ADR-1056); execution hosted again by brief #2508 (ADR-1028), its comment naming
+    both ADRs."""
     text = (KIT_ROOT / "agk.toml").read_text(encoding="utf-8")
     data = tomllib.loads(text)
     assert data["execution"] == "hosted"

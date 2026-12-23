@@ -214,8 +214,10 @@ def test_the_playbook_check_runs_the_gates_and_nothing_else_changes(
     for flow in (KIT_ROOT / ".github" / "workflows").glob("*.yml"):
         assert "run_gates" not in flow.read_text(encoding="utf-8"), flow.name
     config = tomllib.loads((KIT_ROOT / "agk.toml").read_text(encoding="utf-8"))
-    # The runner adds no required check: the list is the kit's own, `kit-suite` since brief #2597 (ADR-1056).
-    assert config.get("required_checks", ["proof", "governance"]) == ["proof", "governance", "kit-suite"]
+    # The runner adds no required check: the list is the kit's own, `kit-suite` since brief #2597
+    # (ADR-1056).
+    kits_own = ["proof", "governance", "kit-suite"]
+    assert config.get("required_checks", ["proof", "governance"]) == kits_own
 
 
 # brief #1685 (ADR-0702): a chosen runtime that no standards pack serves is told so, never silent.
