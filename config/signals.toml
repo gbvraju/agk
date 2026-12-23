@@ -280,6 +280,323 @@ kind = "none"
 reason = "the plan's waits read only live briefs; the sign is a session.py plan with no line that waits for config/signals.toml"
 
 [[signal]]
+id = "pack-manifest"
+feature = "ADR-0838"
+since = "2026-11-27"
+kind = "none"
+reason = "a manifest form and a check that fails only on a defect; it prints no line of its own"
+
+[[signal]]
+id = "knowledge-read-order"
+feature = "ADR-0839"
+since = "2026-11-27"
+kind = "none"
+reason = "a resolver that reads the layers in order and refuses a weaker gate; it fails only on a defect"
+
+[[signal]]
+id = "packs-lock-verified"
+feature = "ADR-0840"
+since = "2026-11-27"
+kind = "none"
+reason = "the lock check fails only on a defect, and packs.py add runs on the person's machine and posts nothing"
+
+[[signal]]
+id = "pack-scan"
+feature = "ADR-0841"
+since = "2026-11-27"
+kind = "none"
+reason = "the pack scan refuses only a bad pack, inside packs add or verify; nothing is posted to count"
+
+[[signal]]
+id = "engine-pack-skill"
+feature = "ADR-0842"
+since = "2026-11-27"
+kind = "none"
+reason = "a doctor row on the person's machine; nothing is posted or printed in CI to count"
+
+[[signal]]
+id = "uninstall-hand-over"
+feature = "ADR-0843"
+since = "2026-11-28"
+kind = "none"
+reason = "uninstall prints its report and hand-over on the person's machine; nothing is posted to count"
+
+[[signal]]
+id = "pack-playbook-source"
+feature = "ADR-0844"
+since = "2026-11-27"
+kind = "none"
+reason = "a form rule for a pack playbook's source and basis keys, checked only on a defect"
+
+[[signal]]
+id = "docs-server-research-only"
+feature = "ADR-0845"
+since = "2026-11-27"
+kind = "none"
+reason = "the research and doctor lines print on the person's machine only; nothing is posted or logged in CI"
+
+[[signal]]
+id = "evals-outside-checks"
+feature = "ADR-0846"
+since = "2026-11-27"
+kind = "none"
+reason = "a kit-only eval script that no check, workflow or governance step runs; nothing is posted to count"
+
+[[signal]]
+id = "eval-record-promotes"
+feature = "ADR-0847"
+since = "2026-11-28"
+kind = "none"
+reason = "the release and pack checks fail only on a defect, and the scorecard note sits in an issue body"
+
+[[signal]]
+id = "stale-pack-shown"
+feature = "ADR-0848"
+since = "2026-11-27"
+kind = "none"
+reason = "stale lines show in doctor and in the metrics report body, never in a governance step or a comment"
+
+[[signal]]
+id = "kit-brief-existing"
+feature = "ADR-0850"
+since = "2026-11-27"
+kind = "none"
+reason = "brief study warnings and failures show only on a defect in a brief; no posted line to count"
+
+[[signal]]
+id = "role-words-match-guard"
+feature = "ADR-0851"
+since = "2026-11-27"
+kind = "none"
+reason = "a kit test that matches role words to guards and start prompts; no runtime line"
+
+[[signal]]
+id = "hub-importers-not-expanded"
+feature = "ADR-0853"
+since = "2026-11-27"
+kind = "log"
+step = "Tests of the checks"
+pattern = '^selected: \S+ -> \d+ tests \(hub: \d+ importers, importers not expanded'
+
+[[signal]]
+id = "conductor-evidence-record"
+feature = "ADR-0854"
+since = "2026-11-28"
+kind = "comment"
+pattern = "^Report: \\S+ evidence record \\(the conductor's evidence record\\)"
+
+[[signal]]
+id = "one-short-job-words"
+feature = "ADR-0855"
+since = "2026-11-27"
+kind = "none"
+reason = "start-prompt words and a printed Job: line; the Started: comment it carries is ADR-0586's row"
+
+[[signal]]
+id = "merge-full-checkout"
+feature = "ADR-0856"
+since = "2026-11-27"
+kind = "none"
+reason = "the shallow hold shows only when a fetch fails; the retry reason is printed by the pass on the machine only"
+
+[[signal]]
+id = "project-brief-existing"
+feature = "ADR-0857"
+since = "2026-11-28"
+kind = "none"
+reason = "project-only: the kit reads as ADR-0850 says, so these warnings show only in projects"
+
+[[signal]]
+id = "parts-table-needs-catalogue"
+feature = "ADR-0858"
+since = "2026-11-28"
+kind = "none"
+reason = "the catalogue check adds a playbooks failure only on a defect; the doctor line is printed on the machine"
+
+[[signal]]
+id = "node-parts-catalogue"
+feature = "ADR-0859"
+since = "2026-11-28"
+kind = "none"
+reason = "catalogue data only; a shipped TOML file has no runtime line"
+
+[[signal]]
+id = "steward-parts-draft"
+feature = "ADR-0860"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the parts draft and its setup line show only in projects"
+
+[[signal]]
+id = "catalogue-dates-literal"
+feature = "ADR-0861"
+since = "2026-11-28"
+kind = "none"
+reason = "a test exemption for the dates of a catalogue; no runtime line"
+
+[[signal]]
+id = "build-files-from-parts"
+feature = "ADR-0862"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type or stack, so build files written from the record show only in projects"
+
+[[signal]]
+id = "reviewer-sees-new-library"
+feature = "ADR-0863"
+since = "2026-11-28"
+kind = "none"
+reason = "a review bundle section and a bill field; nothing is posted as a comment or step line to count"
+
+[[signal]]
+id = "parts-harvest-baseline"
+feature = "ADR-0864"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the harvest and baseline lines show only in adopted projects"
+
+[[signal]]
+id = "uv-pnpm-lock-readers"
+feature = "ADR-0865"
+since = "2026-11-28"
+kind = "none"
+reason = "lock readers for uv and pnpm projects; the pins and parts lines are the same, so it adds no line of its own"
+
+[[signal]]
+id = "parts-step"
+feature = "ADR-0867"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the parts step lines show only in projects"
+
+[[signal]]
+id = "plan-publish-no-command"
+feature = "ADR-0868"
+since = "2026-11-28"
+kind = "none"
+reason = "a check that runs no command; its not-run line is printed by publish on the machine only"
+
+[[signal]]
+id = "python-parts-catalogue"
+feature = "ADR-0869"
+since = "2026-11-28"
+kind = "none"
+reason = "catalogue data only; a shipped TOML file has no runtime line"
+
+[[signal]]
+id = "fix-recurred-count"
+feature = "ADR-0870"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^Recurred: \d+ times; newest #\d+ \(\d{4}-\d{2}-\d{2}\)'
+
+[[signal]]
+id = "owner-ask-decision-packet"
+feature = "ADR-0872"
+since = "2026-11-28"
+kind = "none"
+reason = "an ask's first line is unchanged; the packet lines follow it, and the daily packet lines print every day"
+
+[[signal]]
+id = "parts-path-one-writer"
+feature = "ADR-0876"
+since = "2026-11-28"
+kind = "none"
+reason = "the reader takes the record path from the one writer; what it reads, writes and prints is unchanged"
+
+[[signal]]
+id = "transport-test-one-world"
+feature = "ADR-0877"
+since = "2026-11-28"
+kind = "none"
+reason = "a fix to a kit test; a test that passes prints no line of its own"
+
+[[signal]]
+id = "over-cap-printed-hand-over"
+feature = "ADR-0878"
+since = "2026-11-28"
+kind = "none"
+reason = "a check of the kit that fails only on a defect; no runtime line"
+
+[[signal]]
+id = "folder-sweep-selected"
+feature = "ADR-0879"
+since = "2026-11-29"
+kind = "log"
+step = "Tests of the checks"
+pattern = '^\s*file: \S+ \(sweeps the folder of \S+\)'
+
+[[signal]]
+id = "red-branch-root-cause"
+feature = "ADR-0880"
+since = "2026-11-29"
+kind = "none"
+reason = "the body warnings show only on a defect, and the recurred lines sit inside the daily list, not first"
+
+[[signal]]
+id = "record-forms-config"
+feature = "ADR-0881"
+since = "2026-11-29"
+kind = "none"
+reason = "the record forms move to config/forms/ and are read through kit_root; no runtime line"
+
+[[signal]]
+id = "skill-commands-parsed"
+feature = "ADR-0882"
+since = "2026-11-29"
+kind = "none"
+reason = "a wording fix to a skill and a test of it; no runtime line"
+
+[[signal]]
+id = "knowledge-tables-defaults"
+feature = "ADR-0883"
+since = "2026-11-29"
+kind = "none"
+reason = "template text; doctor's note prints on a machine only when a table is missing"
+
+[[signal]]
+id = "failure-record-on"
+feature = "ADR-0884"
+since = "2026-11-29"
+kind = "none"
+reason = "the seen lines print on the machine that runs failures.py seen; nothing posted or printed in governance"
+
+[[signal]]
+id = "owner-ask-withdrawn"
+feature = "ADR-0885"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Owner ask withdrawn: \d+: \S'
+
+[[signal]]
+id = "kit-files-one-resolver"
+feature = "ADR-0886"
+since = "2026-11-29"
+kind = "none"
+reason = "a whole test and reads moved to kit_root; no runtime line"
+
+[[signal]]
+id = "brief-names-spec-rules"
+feature = "ADR-0887"
+since = "2026-11-29"
+kind = "none"
+reason = "a brief check that warns or fails only when a governed spec rule is left out; no runtime line"
+
+[[signal]]
+id = "lesson-repeat-comment-id"
+feature = "ADR-0888"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Lesson repeat: comment \d+ seen \d+ times'
+
+[[signal]]
+id = "configure-helper-top-keys"
+feature = "ADR-0889"
+since = "2026-11-29"
+kind = "none"
+reason = "a fix to a test helper; no kit setting, template or check changes"
+
+[[signal]]
 id = "gh-api-dot-segment"
 feature = "ADR-1050"
 since = "2026-12-22"
