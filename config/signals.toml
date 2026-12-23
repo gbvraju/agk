@@ -306,3 +306,10 @@ feature = "ADR-1053"
 since = "2026-12-22"
 kind = "none"
 reason = "read from the lessons.py ladder count line (rows due, rows climbed per 30 days); a filed guard brief writes no signal line of its own yet"
+
+[[signal]]
+id = "autopilot-mode-on"
+feature = "ADR-1042"
+since = "2026-12-22"
+kind = "none"
+reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"
