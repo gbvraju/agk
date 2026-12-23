@@ -19,7 +19,7 @@
       "Bash(gh api repos/*/pulls/* --method GET)",
       "Bash(gh api repos/*/commits/*/check-runs --method GET)",
       "Bash(gh api repos/*/check-runs/*/annotations --method GET)",
-      "Bash(gh api repos/*/actions/jobs/*/logs --method GET)",
+      "Bash(gh api repos/*/actions/jobs/* --method GET)",
       "Bash(git worktree add */agk-conductor-* *)",
       "Bash(git worktree remove --force */agk-conductor-*)",
       "Edit(//tmp/agk-*/**)",
