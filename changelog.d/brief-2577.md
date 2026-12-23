@@ -1,0 +1,1 @@
+- A kit test that names today's date no longer fails when its run crosses midnight UTC: the eval script reads its day from one function that the tests fix, and a check refuses a new test that reads the clock at import (brief #2577, ADR-1048)
