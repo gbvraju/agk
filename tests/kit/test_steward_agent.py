@@ -161,20 +161,18 @@ def conductor_paragraph() -> str:
 
 def test_req041_with_no_live_start_the_steward_says_since_when_and_names_no_restarter():
     """REQ-041: brief #2607 answer 1: on `restart: due (no live start)` the steward says from the
-    `last:` line since when nothing has run the conductor, names no restarter and reads no
-    scheduled task, so a launcher that is off is never named from memory."""
+    `last:` line since when nothing has run the conductor and names no restarter; answer 5: the
+    paragraph names no scheduled task, so a launcher that is off is never named from memory."""
     line = conductor_paragraph()
     for words in (
         "`restart: due (no live start)`",
-        "`last:` line",
+        "say since when from its `last:` line",
         "name no restarter",
-        "read no scheduled task",
         "no `Tell:`",
         "fire nothing",
     ):
         assert words in line, words
-    assert line.count("scheduled task") == 1, "the paragraph names no scheduled task to read"
-    assert "launcher" not in line
+    assert "scheduled task" not in line and "launcher" not in line
 
 
 def test_req041_the_conductor_paragraph_has_a_rule_for_every_restart_form():

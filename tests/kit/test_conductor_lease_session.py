@@ -443,7 +443,7 @@ def last(comments: list, minutes: float) -> str:
 
 
 def test_a_released_marker_names_its_holder_and_its_stamp_in_whole_minutes():
-    """REQ-041: brief #2607 answers 1 and 2: a release two days ago reads 2880 min, still minutes."""
+    """REQ-041: brief #2607 answers 1 and 2: a release two days ago reads 2880 min, in minutes."""
     released = marker_at(5, 0, kind="released")
     assert last([released], 2880) == (
         "last: cloud-conductor released 2026-12-11T09:44:06Z (2880 min ago)"
@@ -496,13 +496,14 @@ def test_the_newest_marker_decides_and_the_old_forms_read_the_same():
     assert last([newer, older], 60) == "last: new-one lapsed 2026-12-11T10:14:06Z (30 min ago)"
     moment = stamp(at(0))
     bare = comment(5, "boss", f"Conductor: active {moment} c1", moment)
-    tokened = comment(5, "boss", f"Conductor: active {moment} c1 since {moment} token {MINE}", moment)
+    long = f"Conductor: active {moment} c1 since {moment} token {MINE}"
+    tokened = comment(5, "boss", long, moment)
     for marker in (bare, tokened):
         assert last([marker], 15) == "last: c1 lapsed 2026-12-11T09:54:06Z (5 min ago)"
 
 
 def test_show_adds_the_last_line_third_after_the_paused_restart_line(proj, stub):  # noqa: F811
-    """REQ-041: answer 2 and settings: `paused = true` prints three lines, the pause's start shown."""
+    """REQ-041: answer 2 and settings: `paused = true` prints three lines, the last holder shown."""
     out = show(proj, stub, [active_marker(30, "released")], top="paused = true")
     lines = out.stdout.splitlines()
     assert out.returncode == 0 and lines[:2] == ["lease: free", "restart: none (agk paused)"]
@@ -537,6 +538,10 @@ def active_marker(minutes: int, kind: str = "active", who: str = "c1") -> dict:
     return comment(5, "boss", f"Conductor: {kind} {ago(minutes)} {who}", ago(minutes))
 
 
+def launched(minutes: int) -> dict:
+    return comment(9, "boss", f"Started: conductor-long {ago(minutes)} x", ago(minutes))
+
+
 @pytest.mark.parametrize(
     ("state", "comments", "top"),
     [
@@ -545,16 +550,8 @@ def active_marker(minutes: int, kind: str = "active", who: str = "c1") -> dict:
         ("lapsed", lambda: [active_marker(30)], ""),
         ("paused", lambda: [active_marker(30)], "paused = true"),
         ("no start", lambda: [active_marker(40, "released")], ""),
-        (
-            "a dead start",
-            lambda: [active_marker(60), comment(9, "boss", f"Started: conductor-long {ago(20)} x", ago(20))],
-            "",
-        ),
-        (
-            "a waiting start",
-            lambda: [active_marker(60), comment(9, "boss", f"Started: conductor-long {ago(2)} x", ago(2))],
-            "",
-        ),
+        ("a dead start", lambda: [active_marker(60), launched(20)], ""),
+        ("a waiting start", lambda: [active_marker(60), launched(2)], ""),
     ],
 )
 def test_every_free_state_prints_a_last_line_with_a_utc_stamp_or_none(

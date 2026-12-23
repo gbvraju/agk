@@ -562,6 +562,14 @@ took no lease in <m> min)` after; and `restart: none (agk paused)` while paused.
 and no call is added. A cloud launcher restarts the conductor when the line says `restart: due`, never on a time window of
 its own; changing the launcher tasks to that rule is the owner's step.
 
+The last line (brief #2607). After the `restart:` line, paused or not, `lease --show` prints a third line from the same
+`Conductor:` marker: `last: <name> released <UTC> (<m> min ago)` for a released marker at its stamp, `last: <name> lapsed
+<UTC> (<m> min ago)` for an active marker whose 10 minutes ran out, at its stamp plus 10 minutes, and `last: none` when no
+listed verdict author wrote one. Minutes are whole, rounded down and never negative; a stamp that is no real time prints
+`last: <name> unreadable time`. The first two lines are unchanged, so `setup.py` and a launcher read them as before. On
+`restart: due (no live start)` the steward says from this line since when nothing has run the conductor and names no
+restarter.
+
 The plan's tracker (brief #2444, ADR-1019). `plan-body` prints the block between `<!-- agk-plan-tracker -->` and
 `<!-- /agk-plan-tracker -->` of the `[flow] plan_issue` body: each milestone's counts and due date, one `#<brief> merged
 #<pr>` line per merged pull request whose `Brief: #n` names an issue of it, `slipped:` with the owner's `why:` (else `not

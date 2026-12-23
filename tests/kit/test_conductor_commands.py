@@ -789,8 +789,9 @@ NONE = [*FREE, "last: none"]  # brief #2607: and a third, the last holder and si
 def free_since(out, kind: str, who: str = "c1") -> bool:
     """The free lines of brief #2607: FREE, then `last: <who> <kind> <UTC> (<m> min ago)`."""
     lines = out.stdout.splitlines()
+    utc = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
     return lines[:2] == FREE and len(lines) == 3 and bool(
-        re.fullmatch(rf"last: {who} {kind} \d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(\d+ min ago\)", lines[2])
+        re.fullmatch(rf"last: {who} {kind} {utc} \(\d+ min ago\)", lines[2])
     )
 
 
