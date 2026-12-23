@@ -213,6 +213,64 @@ def test_a_project_needs_licence_agk_and_headed_kit_scripts(repo):
     assert repo.run("check_licence_notice.py").returncode == 0
 
 
+# --- the one-file mode (brief #2584, ADR-1052) -------------------------------------------------
+
+
+def test_one_file_mode_names_a_kit_file_without_the_header(repo):
+    """REQ-014: `--file PATH` checks that file by the tree run's rules, untracked or not."""
+    kit_repo(repo, {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")})
+    repo.write("scripts/agk/new.py", "y = 2\n")
+    proc = repo.run("check_licence_notice.py", "--file", "scripts/agk/new.py")
+    assert proc.returncode == 1
+    assert "scripts/agk/new.py has no owner and licence header" in proc.stdout
+    assert "path class scripts/agk/" in proc.stdout
+
+
+def test_one_file_mode_reads_only_the_named_file(repo):
+    """REQ-014: a headed file passes while another kit file lacks the header."""
+    kit_repo(repo, {"scripts/agk/a.py": "x = 1\n"})
+    repo.write("scripts/agk/new.py", notice.add_header("y = 2\n", "hash"))
+    proc = repo.run("check_licence_notice.py", "--file", str(repo.root / "scripts/agk/new.py"))
+    assert proc.returncode == 0, proc.stdout
+
+
+def test_one_file_mode_names_a_json_kit_file_without_the_annotation(repo):
+    """REQ-014: a file that cannot hold a comment needs the annotation in one-file mode too."""
+    kit_repo(repo, {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")}, reuse="version = 1\n")
+    repo.write(".claude/new.json", "{}\n")
+    proc = repo.run("check_licence_notice.py", "--file", ".claude/new.json")
+    assert proc.returncode == 1
+    assert "REUSE.toml" in proc.stdout
+
+
+def test_one_file_mode_passes_files_that_are_not_kit_files(repo):
+    """REQ-014: a template, a licence file, a project file outside scripts/agk/, a missing file
+    and a path outside the checkout pass with no output."""
+    kit_repo(repo, {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")})
+    repo.write("kit/templates/x.py", "x = 1\n")
+    repo.write("docs/note.md", "x\n")
+    outside = repo.root.parent / "outside.py"
+    outside.write_text("x = 1\n")
+    for rel in ("kit/templates/x.py", "LICENSE", "docs/note.md", "scripts/agk/gone.py", str(outside)):
+        proc = repo.run("check_licence_notice.py", "--file", rel)
+        assert (proc.returncode, proc.stdout) == (0, ""), rel
+
+
+def test_one_file_mode_in_a_project_reads_scripts_agk_only(repo):
+    """REQ-014: in a project (no manifest) the one-file mode heads scripts/agk/ files only."""
+    repo.commit({"LICENSE-AGK": "the licence\n", "README.md": "# p\n"})
+    repo.write("scripts/agk/b.py", "y = 2\n")
+    repo.write("app/c.py", "z = 3\n")
+    assert repo.run("check_licence_notice.py", "--file", "scripts/agk/b.py").returncode == 1
+    assert repo.run("check_licence_notice.py", "--file", "app/c.py").returncode == 0
+
+
+def test_one_file_mode_needs_a_path(repo):
+    """REQ-014: `--file` alone is a usage error."""
+    kit_repo(repo, {"scripts/agk/a.py": notice.add_header("x = 1\n", "hash")})
+    assert repo.run("check_licence_notice.py", "--file").returncode == 2
+
+
 # --- the rule budget --------------------------------------------------------------------------
 
 
