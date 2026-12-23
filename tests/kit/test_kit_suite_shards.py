@@ -381,7 +381,7 @@ def test_the_kit_suite_pause_step_reads_the_pushed_commit(tmp_path):
     assert "setting: paused in agk.toml" in proc.stdout and "yes" not in proc.stdout
 
 
-# --- an inner run is never a shard, and the shards have the history (brief #2600, ADR-1057) ---------
+# --- an inner run is never a shard, and the shards have the history (brief #2600, ADR-1057) -------
 
 
 def test_the_selection_helpers_inner_run_is_whole_under_a_caller_shard(tmp_path, monkeypatch):
