@@ -1779,9 +1779,13 @@ record is refused (path class `docs/runs/evals/`). A second `all` on one `--out`
 Each run stands in for the architect with the product file's `stack_choice` and runs the gate and the merge per brief; the gates
 read the sidecar's settings, `not-run (setting: ...)` when no playbook or gate is read; each layer's `reasons` are kept in the run
 record, and `all` prints the three reasons, cut to 300 characters, of each layer whose median fell or is a product's lowest.
+A run's `objective` also holds `lint` (the standards pack of the chosen stack), `scan` (gitleaks over the product's whole history)
+and `accessibility` (the pages of the newest prototype version, for a web or mobile product): each is `passed` or `failed` with its
+count in `<key>_findings`, `not-run (<setting, path class or tool>)` naming what is absent, or `unknown` (brief #2612, ADR-1063).
 `preflight` (brief #2346, ADR-0970) reads files and `PATH` only, needs no yes and starts nothing: it prints one `missing:` line per
 missing need (setting `CI`, option `--adapter` when its first word is not on `PATH`, tool `gitleaks`, path class the kit's work
-tree), exit 1, else `warning:` lines (setting `models.names.strongest` unset, setting `cost.prices` with no row for that model) and
+tree), exit 1, else `warning:` lines (setting `models.names.strongest` unset, setting `cost.prices` with no row for that model,
+path class `docs/runs/evals/` for each product that no accepted record scores) and
 `ready: <n> products, adapter, gitleaks, strongest <model>, prices`; `all` runs the same checks first and stops before the yes and any
 session. `all --if-changed` prints `unchanged: the record of <date> holds kit <sha7>; no run` and exits 0 when a record already names
 this kit's version and sha; a proposed record of today on another kit is replaced and an accepted one refused (path class
