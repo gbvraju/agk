@@ -754,7 +754,7 @@ def test_a_title_holding_merge_opens_the_draft_unattended(scratch):
             assert not settings_rule(command), f"{where} `{command}`: held"
             assert settings_allow(command), f"{where} `{command}`: in no allow entry"
         on_line = f"gh api repos/example/repo/pulls -f draft=true -f title={title}"
-        if "merge" in title:  # the kit's model matches case-sensitively (verify, Q-2610-3)
+        if "merge" in title:  # the kit's model matches case-sensitively (verify, Q-1221cm-3)
             assert settings_rule(on_line), "a title on the line meets the deny entry"
 
 
