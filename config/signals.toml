@@ -1371,6 +1371,13 @@ kind = "none"
 reason = "a test folder's import path leaves no line of its own; the sign is the push run's four kit-suite shards green"
 
 [[signal]]
+id = "eval-objective-measured"
+feature = "ADR-1063"
+since = "2026-12-23"
+kind = "none"
+reason = "an evaluation tool the owner runs by hand; the sign is the lint, scan and accessibility rows of the next eval record"
+
+[[signal]]
 id = "read-cache-bounded"
 feature = "ADR-1060"
 since = "2026-12-23"
