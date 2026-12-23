@@ -1,0 +1,1 @@
+- The kit's full test run on the default branch passes in its four parts as it did in one: an inner test run no longer inherits the part's number, and the parts check out the whole history once the owner applies the proposed workflow (brief #2600, ADR-1057)

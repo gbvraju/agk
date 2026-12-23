@@ -4,10 +4,15 @@
 `kit/agk-kit.mk` runs one shard under `AGK_SHARD=<i>/<n>`, one pytest call per folder; the weekly
 `full suite:` line names the slowest files and the workers from the job log and reads the longest
 `kit-suite` shard of a push run. Invented trees and saved logs only; no network, no `gh`.
+
+Brief #2600 (ADR-1057): a test helper that starts an inner `agk-test` drops the caller's
+`AGK_SHARD`, so an inner run is never a shard of the outer job, and every workflow job that runs
+the kit's tests checks out the full history.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -374,3 +379,148 @@ def test_the_kit_suite_pause_step_reads_the_pushed_commit(tmp_path):
     proc, out = run_kit_paused(root, base + 'paused = "yes"\n', tmp_path)
     assert proc.returncode != 0 and "run=" not in out
     assert "setting: paused in agk.toml" in proc.stdout and "yes" not in proc.stdout
+
+
+# --- an inner run is never a shard, and the shards have the history (brief #2600, ADR-1057) -------
+
+
+def test_the_selection_helpers_inner_run_is_whole_under_a_caller_shard(tmp_path, monkeypatch):
+    """REQ-051: brief #2600 answers 1 and 5 (the helper drops the caller's `AGK_SHARD`)."""
+    import test_kit_suite_selection as selection
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    root = selection.kit_tree(tmp_path, selection.toml(outside), change={"src/core.py": "x\n"})
+    monkeypatch.setenv("AGK_SHARD", "1/4")
+    proc = selection.run(root, outside, "pull_request")
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0, out
+    assert "tests: shard" not in out, out
+    assert selection.is_full(selection.ran(outside)), out
+
+
+def test_the_worker_helpers_inner_run_is_whole_under_a_caller_shard(tmp_path, monkeypatch):
+    """REQ-051: brief #2600 answers 1 and 5 (the helper drops the caller's `AGK_SHARD`)."""
+    import test_kit_suite_workers as workers
+
+    monkeypatch.setenv("AGK_SHARD", "1/4")
+    proc = workers.run_suite(tmp_path, "workers = 1\n", xdist=True)
+    out = proc.stdout + proc.stderr
+    assert "tests: shard" not in out, out
+    assert workers.counts(proc.stdout) == {"failed": 1, "passed": 2, "skipped": 1}, out
+
+
+def checkout_of(job: str) -> str:
+    """The `actions/checkout` step of one job, up to the next step."""
+    block = job.split("uses: actions/checkout@", 1)[1]
+    return re.split(r"(?m)^      - ", block, maxsplit=1)[0]
+
+
+def test_the_kit_suite_checkout_has_the_full_history():
+    """REQ-051: brief #2600 answers 1 and 5 (`fetch-depth: 0`, as the job `governance` has)."""
+    job = proposal().split("\n  kit-suite:\n", 1)[1]
+    job = re.split(r"\n  (?=\S)", job, maxsplit=1)[0]
+    assert re.search(r"(?m)^          fetch-depth: 0$", checkout_of(job)), checkout_of(job)
+
+
+# The class stays closed (brief #2600 answer 6). A run of `agk-test` that is a project's, with no
+# `kit/agk-kit.mk` in its tree, reads no `AGK_SHARD` (agk.mk includes the kit's file only when it is
+# there); each such run is named here with its reason.
+NO_KIT_MAKEFILE = {
+    "tests/kit/test_agk_mk.py::test_ac1_agk_test_without_the_kit_tests_says_so_and_succeeds": (
+        "a project tree (with_tests=False): no kit/agk-kit.mk, so no shard is read"
+    ),
+    "tests/kit/test_agk_mk.py::"
+    "test_ac1_agk_test_with_only_a_kept_leftover_of_the_kit_tests_is_still_a_notice": (
+        "a project tree (with_tests=False): no kit/agk-kit.mk, so no shard is read"
+    ),
+    "tests/kit_dev/conftest.py::kit_suite": (
+        "a copy of the shared lean install: no kit/agk-kit.mk, so no shard is read"
+    ),
+    "tests/kit_dev/test_end_to_end.py::"
+    "test_ac1_the_lean_install_has_no_kit_tests_and_marks_the_scripts": (
+        "the lean install: no kit/agk-kit.mk, so no shard is read"
+    ),
+}
+
+
+def words(items: list[ast.expr]) -> list[str]:
+    return [e.value for e in items if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+
+
+def runs_agk_test(function: ast.AST) -> bool:
+    """A subprocess argument list (or call) that runs `agk.mk`'s `agk-test`, not as a dry run."""
+    for node in ast.walk(function):
+        items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else None
+        items = node.args if isinstance(node, ast.Call) else items
+        got = words(items or [])
+        if "agk.mk" in got and "agk-test" in got and "-n" not in got:
+            return True
+    return False
+
+
+def drops_shard(function: ast.AST) -> bool:
+    """`AGK_SHARD` in a list of names (the drop list) of the function itself."""
+    for node in ast.walk(function):
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)) and "AGK_SHARD" in words(node.elts):
+            return True
+    return False
+
+
+def kit_test_runs() -> dict[str, bool]:
+    """`<file>::<function>` of every kit test function that runs `agk-test`, and its drop."""
+    found = {}
+    for folder in ("tests/kit", "tests/kit_dev"):
+        for path in sorted((ROOT / folder).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if "agk-test" not in text:
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.FunctionDef) and runs_agk_test(node):
+                    found[f"{rel}::{node.name}"] = drops_shard(node)
+    return found
+
+
+def test_every_kit_test_run_of_agk_test_drops_the_callers_shard():
+    """REQ-051: brief #2600 answer 6 (every helper that starts `agk-test` drops `AGK_SHARD`)."""
+    found = kit_test_runs()
+    for known in (
+        "tests/kit/test_kit_suite_selection.py::run",
+        "tests/kit/test_kit_suite_workers.py::run_suite",
+        "tests/kit/test_kit_suite_shards.py::make_test",
+    ):
+        assert known in found, sorted(found)  # the reader still sees the helpers it guards
+    assert set(NO_KIT_MAKEFILE) <= set(found), sorted(set(NO_KIT_MAKEFILE) - set(found))
+    missing = [name for name, drops in found.items() if not drops and name not in NO_KIT_MAKEFILE]
+    assert missing == [], f"keeps the caller's AGK_SHARD (brief #2600): {missing}"
+
+
+def workflow_texts() -> dict[str, str]:
+    """Each workflow by file name; a proposal on the branch stands for its workflow (ADR-0505)."""
+    workflows = ROOT / ".github" / "workflows"
+    texts = {p.name: p.read_text(encoding="utf-8") for p in workflows.glob("*.yml")}
+    proposals = ROOT / ".agk" / "workflow-proposals"
+    if proposals.is_dir():
+        texts.update({p.name: p.read_text(encoding="utf-8") for p in proposals.glob("*.yml")})
+    return texts
+
+
+def jobs_of(text: str) -> dict[str, str]:
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"(?m)^  (?=[A-Za-z0-9_-]+:\s*$)", body)
+    return {p.split(":", 1)[0]: p for p in parts[1:]}
+
+
+def test_every_workflow_job_that_runs_the_kit_tests_has_the_full_history():
+    """REQ-051: brief #2600 answer 6 (a job running `agk-test` checks out with `fetch-depth: 0`)."""
+    seen, shallow = [], []
+    for name, text in sorted(workflow_texts().items()):
+        for job, block in jobs_of(text).items() if "\njobs:\n" in text else []:
+            if not re.search(r"make -f agk\.mk agk-test\b", block):
+                continue
+            seen.append(f"{name}:{job}")
+            if not re.search(r"(?m)^          fetch-depth: 0$", checkout_of(block)):
+                shallow.append(f"{name}:{job}")
+    assert {"governance.yml:governance", "governance.yml:kit-suite"} <= set(seen), seen
+    assert shallow == [], f"a shallow checkout runs the kit's tests (brief #2600): {shallow}"
