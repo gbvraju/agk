@@ -730,7 +730,7 @@ CACHE_KEPT = 4000  # entries kept per repository, the newest by the time they we
 # brief #2609 (ADR-1060): the bounds of the one bounded writer, constants as CACHE_KEPT (Q-1211b-1)
 CACHE_BYTES = 32 * 1024 * 1024  # serialized JSON per file; the oldest entries go first
 ENTRY_BYTES = 2 * 1024 * 1024  # a body over this is never kept, as one without an ETag
-CACHE_SAVE_GAP = 30.0  # seconds (monotonic) between two saves while a run reads; exit saves the rest
+CACHE_SAVE_GAP = 30.0  # monotonic seconds between two saves while a run reads; exit saves the rest
 CACHE_SAVE_SECONDS = 10.0  # a save that took longer turns the cache off for the rest of the run
 CACHE_DROPPED = (
     f"read cache: a file over its bound was dropped ({CACHE_ENV} names the folder, or off)"
@@ -808,7 +808,8 @@ def cache_write(cache: ReadCache, path: Path, data: dict, part: str, began: floa
     items: dict = found if isinstance(found, dict) else {}
     rest = {k: v for k, v in data.items() if k != part}
     head = json.dumps(rest)[:-1] + (", " if rest else "") + json.dumps(part) + ": {"
-    pieces, total = [], len(head) + 2
+    pieces: list[str] = []
+    total = len(head) + 2
     kept: dict = {}
     for key in sorted(items, key=lambda k: cache_age(items[k]), reverse=True):
         piece = f"{json.dumps(str(key))}: {json.dumps(items[key])}"
