@@ -1,0 +1,1 @@
+- A reviewer the watchdog starts is told, and allowed, the exact reads of a pull request's checks, their annotations and the failing job's steps and the bounded check its role names, so an unattended pass names the failing step itself (brief #2582, ADR-1051)
