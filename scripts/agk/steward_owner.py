@@ -78,7 +78,7 @@ Brief #1690 (SPEC-0062 rules 13, 14 and 16, ADR-0703): `ask --target pr:N --line
 pull request's full head and the exact line to write as the session's one open ask; `approve`
 takes the person's yes to that latest open ask, re-reads the head, and posts a `Maintainer answer:`
 form with `Owner said`, `Asked` and `Who: ProductOwner`, or prints an `Approve:` or `Confirmed:`
-body ready to paste; anything else posts nothing. Brief #2611 (ADR-1063): an `Owner lift:` is
+body ready to paste; anything else posts nothing. Brief #2611 (ADR-1069): an `Owner lift:` is
 never asked on a pull request that changes `.github/workflows/` (`common.CHAT_UNLIFTED`): the ask
 is refused with two `route:` lines, the owner's own merge command and `/agk:workflow-apply`.
 
@@ -1209,7 +1209,7 @@ def place_refusal(
 
 
 def lift_place(root: Path, number: int, branch: str) -> tuple[list[str], list[str]]:
-    """Brief #2611 (ADR-1063): (the refusal and its routes, the notes) of a lift asked on pull
+    """Brief #2611 (ADR-1069): (the refusal and its routes, the notes) of a lift asked on pull
     request NUMBER: one that changes a class a chat yes never lifts is the owner's own merge. The
     install pull request is skipped: `merge_cleared.py --setup` merges it as the person."""
     from check_protected_changes import PROPOSALS

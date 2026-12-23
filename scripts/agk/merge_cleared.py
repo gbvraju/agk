@@ -1755,7 +1755,7 @@ def owner_lifted(comments: list, number: int, sha: str, signers: Signers | None)
     person's recorded chat yes (`reviewers.chat_yes`: the `Owner said` quote and the `Asked` line
     naming this head, `Who: ProductOwner` last) lifts a release or a protected-class hold for this
     head alone, as `--owner` does, but never a class of `common.CHAT_UNLIFTED` (brief #2611,
-    ADR-1063); every other hold stands. A malformed `agent_apps` lifts nothing."""
+    ADR-1069); every other hold stands. A malformed `agent_apps` lifts nothing."""
     if signers is None or not signers.solo or not signers.person or signers.apps is None:
         return False
     for item in comments:

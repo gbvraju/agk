@@ -2298,7 +2298,7 @@ def base_arg(argv: Sequence[str] | None) -> str | None:
     return None
 
 
-# --- the protected classes a chat yes never lifts (brief #2611, ADR-1063) ----------------------
+# --- the protected classes a chat yes never lifts (brief #2611, ADR-1069) ----------------------
 # Read by the steward's ask (`steward_owner.lift_place`) and by the merge (`merge_cleared.py`'s
 # holds), so the two never judge one pull request apart. GitHub refuses the merger's token a merge
 # that changes a workflow without the workflow permission (verify): the owner merges it by hand.

@@ -272,7 +272,7 @@ def test_owner_takes_exactly_its_one_form(argv):
     assert merge_cleared.owner_args(["--pr", "7", "--owner"]) == 7
 
 
-# --- brief #2611 (ADR-1063): a chat lift never clears a workflow change --------------------------
+# --- brief #2611 (ADR-1069): a chat lift never clears a workflow change --------------------------
 
 WORKFLOW = {"filename": ".github/workflows/x.yml", "status": "modified", "patch": "+x"}
 CONSTITUTION = {"filename": "constitution/x.md", "status": "modified", "patch": "+x"}

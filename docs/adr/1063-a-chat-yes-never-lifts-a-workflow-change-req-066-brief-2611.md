@@ -1,4 +1,4 @@
-# ADR-1063: A chat yes never lifts a workflow change (REQ-066)
+# ADR-1069: A chat yes never lifts a workflow change (REQ-066)
 
 - Status: Proposed
 - Date: 2026-12-23

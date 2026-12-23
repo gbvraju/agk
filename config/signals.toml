@@ -1372,7 +1372,7 @@ reason = "a test folder's import path leaves no line of its own; the sign is the
 
 [[signal]]
 id = "no-chat-lift-on-workflows"
-feature = "ADR-1063"
+feature = "ADR-1069"
 since = "2026-12-23"
 kind = "none"
 reason = "a refusal printed in the steward's session only; the sign is no Owner lift line, counted by ADR-0908's own row, on a pull request that changes a workflow"
