@@ -949,7 +949,7 @@ kind = "none"
 reason = "the kit is already a repository, so the vision-first offer and its machine line show only in new projects"
 
 [[signal]]
-id = "mobile-prototype-phone-frame"
+id = "mobile-prototype-first-screen"
 feature = "ADR-0944"
 since = "2026-12-01"
 kind = "none"
