@@ -270,6 +270,38 @@ def test_the_hook_runs_each_check_within_its_timeout():
     assert hook.CHECK_TIMEOUT_SECONDS * len(hook.ONE_FILE) < 10
 
 
+# --- the wiring (answer 4) -------------------------------------------------------------------
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Q-2584-1: sessions may not edit .claude/settings.json (ADR-1037 decision 4); "
+    "the owner adds the PostToolUse entry on this branch",
+)
+def test_the_settings_file_runs_the_hook_after_each_write():
+    """REQ-007: the installed settings file runs the write hook on PostToolUse for every write
+    tool, within 10 seconds."""
+    data = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    entries = data["hooks"]["PostToolUse"]
+    runs = [
+        (entry["matcher"], hook)
+        for entry in entries
+        for hook in entry["hooks"]
+        if hook["command"].endswith("/.claude/hooks/write_check.py")
+    ]
+    assert len(runs) == 1
+    matcher, hook = runs[0]
+    assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+    assert hook["timeout"] == 10
+    assert "onFailure" not in hook
+
+
+def test_the_kit_installs_the_hook():
+    """REQ-007: a project's install carries the hook file."""
+    manifest = json.loads((ROOT / "kit" / "manifest.json").read_text(encoding="utf-8"))
+    assert ".claude/hooks/write_check.py" in manifest["verbatim"]
+
+
 # --- the class stays closed (answer 6) -------------------------------------------------------
 
 
