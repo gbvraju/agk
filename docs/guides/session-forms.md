@@ -48,7 +48,13 @@ only what `.claude/settings.json` allows; any other form waits for an approval n
 inline script, no redirect and no variable assignment in front.
 
 - Open the draft pull request (session rule 7), a POST to `pulls` only:
-  `gh api repos/{owner}/{repo}/pulls -f draft=true -f head=<branch> -f base=<default branch> -f title=<one line> -F body=@<body file>`.
+  `gh api repos/{owner}/{repo}/pulls -f draft=true -f head=<branch> -f base=<default branch> -F title=@<title file> -F body=@<body file>`.
+  The title is read from a file, as the body is (brief #2610, ADR-1061), so no free text is on the line and a title
+  that holds the word `merge` never meets the deny entry that keeps merges out of sessions. Write the title file with
+  the file tool beside the body file: one line, with no newline at its end (verify: how GitHub stores a title's
+  trailing newline, Q-1221cm-1). The line still holds the head, the base and the two file paths, so none of them may
+  hold the word: the kit's own names (`claude/brief-<n>`, `agk-<session>`) never do; a scratch folder, a
+  `[tidy] branch_prefix` or a `default_branch` that holds it leaves the form refused.
 - Merge the default branch with no option between `merge` and the branch: `git merge origin/<default branch>`.
 - Read a pull request by a field that does not hold the word `merge`:
   `gh api repos/{owner}/{repo}/pulls/<n> --jq .head.sha`, or `--jq .body`. A read that names such a field

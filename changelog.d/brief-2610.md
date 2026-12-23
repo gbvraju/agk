@@ -1,0 +1,1 @@
+- A builder opens its draft pull request with the title read from a file, so a title that holds the word "merge" no longer stops an unattended build at its last step (brief #2610, ADR-1061)

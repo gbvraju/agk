@@ -1355,3 +1355,10 @@ feature = "ADR-1059"
 since = "2026-12-23"
 kind = "none"
 reason = "a shared deadline and a named cause in the plugin hook; the sign is the refusal log's plugin hooks lines by cause, which agk logs --refusals and agk status already count"
+
+[[signal]]
+id = "draft-title-from-file"
+feature = "ADR-1061"
+since = "2026-12-23"
+kind = "none"
+reason = "a title read from a file leaves no line of its own; the sign is a builder's draft whose title holds the word merge opened by its own job, with no Question: about the open form"
