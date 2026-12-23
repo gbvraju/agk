@@ -293,3 +293,38 @@ feature = "ADR-1050"
 since = "2026-12-22"
 kind = "none"
 reason = "a guard refusal; a refused read leaves the guard's line in the refusals log and posts no line of its own"
+
+[[signal]]
+id = "reviewer-forms-allowed"
+feature = "ADR-1051"
+since = "2026-12-22"
+kind = "none"
+reason = "an allowed read leaves no line of its own; the sign is a reviewer pass on a red head whose Not proven: names no refused read"
+
+[[signal]]
+id = "test-day-fixed-once"
+feature = "ADR-1048"
+since = "2026-12-22"
+kind = "none"
+reason = "a fixed day in the tests writes no line of its own; the sign is no governance run that crosses midnight UTC red for a day read twice"
+
+[[signal]]
+id = "read-retried-after-timeout"
+feature = "ADR-1047"
+since = "2026-12-22"
+kind = "none"
+reason = "a GET tried again after a passing network error prints nothing of its own; the sign is fewer reviewer passes that end on a list that cannot be read"
+
+[[signal]]
+id = "guard-ladder-filed"
+feature = "ADR-1053"
+since = "2026-12-22"
+kind = "none"
+reason = "read from the lessons.py ladder count line (rows due, rows climbed per 30 days); a filed guard brief writes no signal line of its own yet"
+
+[[signal]]
+id = "autopilot-mode-on"
+feature = "ADR-1042"
+since = "2026-12-22"
+kind = "none"
+reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"

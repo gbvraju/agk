@@ -1,0 +1,1 @@
+- A kit read of GitHub that meets one passing network timeout is tried again, so a reviewer pass takes its lease instead of ending with nothing reviewed (brief #2576, ADR-1047)

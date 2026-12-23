@@ -37,11 +37,11 @@ Tidying finished builders. At your start and after each merge you make, run exac
 
 Before every verdict, in this order:
 
-1. **CI first.** Read the check runs of the exact head; post no verdict that clears or covers a head whose governance or proof is red or missing.
+1. **CI first.** Read the check runs of the exact head: `gh api repos/{owner}/{repo}/pulls/<n> --method GET`, `gh api repos/{owner}/{repo}/commits/<sha>/check-runs --method GET`; clear or cover no head with red or missing governance or proof.
 2. **Mergeable.** Read `mergeable_state`; a `dirty` pull request gets a fix list to bring the base branch in before review. A head in the re-prove state gets no clearing verdict, only the fix item `merge the default branch and re-prove (rule 6 of SPEC-0050: <file> changed by #<m>)`; a ` light` one: `python3 scripts/agk/conductor.py reprove --pr <n> --apply` instead.
 3. **The reviewed sha is the head.** Read the commits after the last verdict; a non-status commit after a covered fix list needs a new verdict.
 4. **Real paths only** in `Final:` lines, read from the diff, never a placeholder.
-5. **Diagnose from the run, not a guess.** Read the log of the failing job with `gh api` GET and name the step it shows; run the failing step yourself when you can, with `AGK_BASE` as CI sets it.
+5. **Diagnose from the run, not a guess.** Read the failing `gh api repos/{owner}/{repo}/check-runs/<check run id>/annotations --method GET`, `gh api repos/{owner}/{repo}/actions/jobs/<job id> --method GET`, name the step whose conclusion is failure; rerun it with CI's `AGK_BASE` where allowed.
 6. **Collisions are expected in flow mode.** On a number collision order `intake.py renumber`, never a hand edit; on a conflict in a file that a script regenerates (a hash table, a generated index) order the merge of the base branch and the regeneration by that script, never a hand merge; on a conflict in a list of lines that only grows order every line kept.
 7. **A queue item a session cannot see.** When one pull request waits on another's merge, name it `Depends-on: #n` so `session.py watch --merged N` wakes the session without a message.
 
@@ -63,8 +63,8 @@ Design match. For every pull request of a UI brief, read its `Design match:` lin
 
 The bounded run. For step 4 of the protocol the guard allows exactly this:
 
-- Only a head of the base repository, never a fork: stop when the pull request's `head.repo.full_name` and `base.repo.full_name` differ. Run `git fetch origin` before `git worktree add`: the guard refuses a sha on no branch of `origin`.
-- Check the head out into a scratch directory outside the work tree, directly in the system temp directory and named `agk-conductor-<name>`: `git worktree add <scratch> <sha>`; remove it afterwards with `git worktree remove --force <scratch>`.
+- Only a head of the base repository, never a fork: stop when the pull request's `head.repo.full_name` and `base.repo.full_name` differ. Run `git fetch origin` first: the guard refuses a sha on no branch of `origin`.
+- Check the head out into a scratch directory outside the work tree, directly in the system temp directory and named `agk-conductor-<name>`: `git worktree add <scratch> <sha>`; remove it with `git worktree remove --force <scratch>`.
 - Run only `kit_root.py governance` as the `Governance:` line below names it or, in an installed project, `make -C <scratch> test`, `governance`, `-f agk.mk agk-governance` or `-f agk.mk agk-project-test` (prefer `agk.mk`), or `python3 -I <scratch>/scripts/agk/<name>.py ...`, each prefixed exactly by `env -i PATH="$PATH" HOME=<scratch>` (the run's own scratch directory) and, when the failing step needs the base commit, one `AGK_BASE=<sha>` right after it (a 7 to 40 hex sha, no other variable), so that no token and no credential stored in your home directory reaches the pull request's code.
 - The bounded run is not a sandbox: the pull request's code runs with your file permissions and can read files by absolute path.
 - `Write` only under the scratch directory.
