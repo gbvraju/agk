@@ -229,9 +229,6 @@ def push_jobs(text: str) -> list[str]:
     ]  # fmt: skip
 
 
-@pytest.mark.xfail(
-    strict=True, reason="Q-2597-1: agk.toml lists kit-suite once the merger's skipped read is ruled"
-)
 def test_2597_every_job_that_runs_on_a_push_to_the_default_branch_is_a_required_check():
     """REQ-071: brief #2597 answer 6: a job that can fail on main without raising the alarm."""
     root = Path(__file__).resolve().parents[2]

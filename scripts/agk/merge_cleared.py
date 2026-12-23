@@ -1221,7 +1221,8 @@ def ci_evidence(repo: str, sha: str, required: list[str]) -> None:
     by_run = {str(r.get("name") or ""): r for r in latest_runs(runs)}
     by_status = {str(s.get("context") or ""): s for s in latest_statuses(statuses)}
     found = [[x for x in (by_run.get(n), by_status.get(n)) if x is not None] for n in required]
-    reports = [x for name in found for x in name]
+    judged = [name for name in found if not skipped_beside_green(name, found)]
+    reports = [x for name in judged for x in name]
     done = [r for r in reports if r.get("status") == "completed" or r.get("state") in ENDED]
     if any(r.get("state") in RED if "context" in r else r.get("conclusion") != "success"
            for r in done):  # fmt: skip
@@ -1230,6 +1231,22 @@ def ci_evidence(repo: str, sha: str, required: list[str]) -> None:
         raise Held("a required check is missing (rule 4)")
     if len(done) != len(reports):
         raise Held(PENDING)
+
+
+def skipped_beside_green(name: list[dict], found: list[list[dict]]) -> bool:
+    """Q-2597-1 answer A (brief #2597, ADR-1056): a required name whose reports on the head are all
+    check runs that ended `skipped` (a push-only job on a pull request head) is not red, as
+    `setup_checks` reads it, but only while another required name ended `success` on that head;
+    with Actions off every name is skipped and the hold stays."""
+
+    def ended(item: dict, word: str) -> bool:
+        if "context" in item:
+            return item.get("state") == word
+        return item.get("status") == "completed" and item.get("conclusion") == word
+
+    if not name or not all("context" not in x and ended(x, "skipped") for x in name):
+        return False
+    return any(other and all(ended(x, "success") for x in other) for other in found)
 
 
 # --- rule 5: the hold list ----------------------------------------------------------------------
