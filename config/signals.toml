@@ -645,3 +645,10 @@ feature = "ADR-1042"
 since = "2026-12-22"
 kind = "none"
 reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"
+
+[[signal]]
+id = "inner-runs-not-sharded"
+feature = "ADR-1057"
+since = "2026-12-23"
+kind = "none"
+reason = "a drop list in two test helpers and a checkout setting; the sign is the push run's four kit-suite shards green, read from ADR-1015's own shard line"

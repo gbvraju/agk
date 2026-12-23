@@ -138,6 +138,7 @@ def run(root: Path, outside: Path, event: str | None, **extra: str):
         "GITHUB_STEP_SUMMARY",
         "STUB_CODE",
         "AGK_TEST_WORKERS",  # the caller's one-machine number never reaches the run (brief #1032)
+        "AGK_SHARD",  # nor the outer job's shard: the inner run is whole (brief #2600)
     )
     env = {k: v for k, v in os.environ.items() if k not in drop}
     env["AGK_BASE"] = git(root, "rev-parse", "main").strip()
