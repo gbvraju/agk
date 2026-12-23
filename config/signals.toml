@@ -605,6 +605,322 @@ kind = "none"
 reason = "a fix to a test helper; no kit setting, template or check changes"
 
 [[signal]]
+id = "owner-list-filing-yes"
+feature = "ADR-0890"
+since = "2026-11-29"
+kind = "none"
+reason = "a guard and a voice check that print only when an owner list offers a filing line wrongly, a defect"
+
+[[signal]]
+id = "eval-median-prices-saved"
+feature = "ADR-0891"
+since = "2026-11-29"
+kind = "none"
+reason = "an evaluation tool the owner runs by hand; no workflow step or comment prints its line"
+
+[[signal]]
+id = "parts-form-placeholder-dates"
+feature = "ADR-0892"
+since = "2026-11-29"
+kind = "none"
+reason = "form text and a test moved to the whole tests; nothing new prints in normal operation"
+
+[[signal]]
+id = "brief-study-fails-30-nov"
+feature = "ADR-0893"
+since = "2026-11-29"
+kind = "none"
+reason = "moves the day a missing study line fails; its refusal prints only on a defect"
+
+[[signal]]
+id = "installed-change-selects-readers"
+feature = "ADR-0894"
+since = "2026-11-29"
+kind = "log"
+step = "Tests of the checks"
+pattern = '^installed: \S+ -> \d+ readers'
+
+[[signal]]
+id = "fixes-failure-open-found-bug"
+feature = "ADR-0895"
+since = "2026-11-29"
+kind = "none"
+reason = "the body refusal and the merge hold fire only on a wrong Fixes-failure line, a defect"
+
+[[signal]]
+id = "eval-resume-keeps-runs"
+feature = "ADR-0896"
+since = "2026-11-29"
+kind = "none"
+reason = "an evaluation tool the owner runs by hand; no workflow step or comment prints its line"
+
+[[signal]]
+id = "template-study-day-install"
+feature = "ADR-0897"
+since = "2026-11-29"
+kind = "none"
+reason = "changes project templates read at a project's install; the kit never installs itself"
+
+[[signal]]
+id = "eval-cost-by-model"
+feature = "ADR-0898"
+since = "2026-11-29"
+kind = "none"
+reason = "amends ADR-0891; an evaluation tool the owner runs by hand, with no workflow or comment line"
+
+[[signal]]
+id = "brief-correction-merge-hold"
+feature = "ADR-0899"
+since = "2026-11-29"
+kind = "none"
+reason = "the body check, merge hold and prepush line fire only on a correction left unapplied, a defect"
+
+[[signal]]
+id = "mobile-stack-default-row"
+feature = "ADR-0900"
+since = "2026-11-29"
+kind = "none"
+reason = "a stack row read only by a mobile project's stack step; the kit declares no stack"
+
+[[signal]]
+id = "multi-word-part-name"
+feature = "ADR-0901"
+since = "2026-11-29"
+kind = "none"
+reason = "how a part name is parsed; no runtime line, and a failure shows only on a defect"
+
+[[signal]]
+id = "mobile-offline-device-matrix"
+feature = "ADR-0902"
+since = "2026-11-29"
+kind = "none"
+reason = "gates of a mobile project only; the kit has no device matrix"
+
+[[signal]]
+id = "mobile-device-test-levels"
+feature = "ADR-0903"
+since = "2026-11-29"
+kind = "none"
+reason = "amends ADR-0902; device test levels of a mobile project, which the kit never runs"
+
+[[signal]]
+id = "inspiration-design-intent"
+feature = "ADR-0904"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a project's design work with an inspirations file, which the kit lacks"
+
+[[signal]]
+id = "mobile-prototype-phone-frame"
+feature = "ADR-0905"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a mobile project's prototype; the kit never runs it"
+
+[[signal]]
+id = "mobile-react-native-skeleton"
+feature = "ADR-0906"
+since = "2026-11-29"
+kind = "none"
+reason = "writes the skeleton only in a mobile project's foundation; the kit never runs it"
+
+[[signal]]
+id = "setup-mobile-machine"
+feature = "ADR-0907"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in the setup of a mobile project; the kit never runs setup"
+
+[[signal]]
+id = "solo-chat-yes-owner-lift"
+feature = "ADR-0908"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Owner lift: #\d+ [0-9a-f]{40}'
+
+[[signal]]
+id = "local-ready-head-needs-record"
+feature = "ADR-0909"
+since = "2026-11-29"
+kind = "none"
+reason = "a router change in local mode only; the kit runs hosted"
+
+[[signal]]
+id = "quick-prepush-runs-selection"
+feature = "ADR-0910"
+since = "2026-11-29"
+kind = "none"
+reason = "its lines go to the builder's local prepush output only, never a workflow step or a comment"
+
+[[signal]]
+id = "spec-fit-setting-keys"
+feature = "ADR-0911"
+since = "2026-11-29"
+kind = "none"
+reason = "a brief check that fails only when a brief adds an unlisted key, a defect"
+
+[[signal]]
+id = "kit-tests-clear-runner-env"
+feature = "ADR-0912"
+since = "2026-11-29"
+kind = "none"
+reason = "a test fixture change with no runtime line"
+
+[[signal]]
+id = "local-reprove-carried-scan"
+feature = "ADR-0913"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a local-mode re-prove; the kit runs hosted"
+
+[[signal]]
+id = "mobile-compare-phone-frame"
+feature = "ADR-0914"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a mobile project's design compare; the kit never runs it"
+
+[[signal]]
+id = "local-doctor-ruleset-reading"
+feature = "ADR-0915"
+since = "2026-11-29"
+kind = "none"
+reason = "a doctor reading only with execution local; the kit runs hosted"
+
+[[signal]]
+id = "setup-proposes-autopilot-adapter"
+feature = "ADR-0916"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a project's setup or WSL switch; the kit never runs them"
+
+[[signal]]
+id = "install-into-local-mode"
+feature = "ADR-0917"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only at an install or the local-mode switch; the kit never runs them"
+
+[[signal]]
+id = "local-merge-needs-tests-ran"
+feature = "ADR-0918"
+since = "2026-11-30"
+kind = "none"
+reason = "the merge hold and its evidence field act only in local mode; the kit runs hosted"
+
+[[signal]]
+id = "clean-project-safety-floor"
+feature = "ADR-0919"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in a clean plugin-layout project; the kit keeps its own settings"
+
+[[signal]]
+id = "solo-approvals-choice"
+feature = "ADR-0920"
+since = "2026-11-30"
+kind = "none"
+reason = "amends ADR-0908; a setting asked once at setup, which the kit never runs"
+
+[[signal]]
+id = "test-lock-isolation"
+feature = "ADR-0921"
+since = "2026-11-30"
+kind = "none"
+reason = "a test harness change and a guard test that fails only on a defect"
+
+[[signal]]
+id = "take-run-mark"
+feature = "ADR-0922"
+since = "2026-11-30"
+kind = "comment"
+pattern = '^taken: \S+ \d{4}-\d{2}-\d{2}(?: build \(\w+\))? run \S+'
+
+[[signal]]
+id = "open-pr-brief-touches"
+feature = "ADR-0924"
+since = "2026-11-30"
+kind = "none"
+reason = "changes how overlap is judged; it reuses an existing console line and posts nothing new"
+
+[[signal]]
+id = "found-bug-promote"
+feature = "ADR-0927"
+since = "2026-11-30"
+kind = "comment"
+pattern = '^Decision: #\d+ promoted: '
+
+[[signal]]
+id = "found-bug-tests-close"
+feature = "ADR-0928"
+since = "2026-11-30"
+kind = "none"
+reason = "no runtime line found in scripts/agk/failures.py: close edits and closes the issue, posting no comment"
+
+[[signal]]
+id = "setup-install-one-yes"
+feature = "ADR-0929"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in the setup or day zero of a new project; the kit never runs it"
+
+[[signal]]
+id = "steward-runs-setup"
+feature = "ADR-0930"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in day zero and the setup settings change; the kit never runs them"
+
+[[signal]]
+id = "review-protocol-pointers"
+feature = "ADR-0931"
+since = "2026-11-30"
+kind = "none"
+reason = "rule text and a test that fails only on a defect"
+
+[[signal]]
+id = "eval-run-all"
+feature = "ADR-0933"
+since = "2026-12-01"
+kind = "none"
+reason = "an evaluation command the owner runs by hand; it prints only to the console"
+
+[[signal]]
+id = "stack-domain-fit-reason"
+feature = "ADR-0934"
+since = "2026-12-01"
+kind = "none"
+reason = "acts only on a project's stack record; the kit declares no stack"
+
+[[signal]]
+id = "rehearsal-record-layout"
+feature = "ADR-0936"
+since = "2026-12-02"
+kind = "none"
+reason = "a record written by hand and a setup plan line; the kit never runs setup"
+
+[[signal]]
+id = "setup-pr-steward-merge"
+feature = "ADR-0937"
+since = "2026-12-01"
+kind = "none"
+reason = "acts only while the default branch has no agk.toml, so never in the kit"
+
+[[signal]]
+id = "first-run-state-kept"
+feature = "ADR-0938"
+since = "2026-12-02"
+kind = "none"
+reason = "day-zero and setup state printed only at the steward's start; no workflow step, comment or event"
+
+[[signal]]
+id = "windows-first-run-checks"
+feature = "ADR-0939"
+since = "2026-12-02"
+kind = "none"
+reason = "acts only in a new machine's Windows or WSL setup; the kit never runs it"
+
+[[signal]]
 id = "gh-api-dot-segment"
 feature = "ADR-1050"
 since = "2026-12-22"
@@ -645,6 +961,14 @@ feature = "ADR-1042"
 since = "2026-12-22"
 kind = "none"
 reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"
+
+[[signal]]
+id = "write-checked"
+feature = "ADR-1052"
+since = "2026-12-23"
+kind = "none"
+setting = "flow.write_check"
+reason = "the write hook's feedback goes to the session only and writes no line; the sign is fewer governance reds for neutrality or licence-notice on pull requests"
 
 [[signal]]
 id = "inner-runs-not-sharded"

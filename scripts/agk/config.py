@@ -52,6 +52,10 @@ more, is refused naming `setting: flow.brief_code_paths`, never the value.
 (the default), `full` or `off`, the mode of the stop hook. Another value, or `off` while
 `review_mode` is `solo`, is refused naming `setting: flow.stop_check`, never the value.
 
+`write_check_mode(root)` reads `write_check` of the `[flow]` table (brief #2584, ADR-1052): `on`
+(the default) or `off`, the mode of the write hook `.claude/hooks/write_check.py`. Another value, or
+`off` while `review_mode` is `solo`, is refused naming `setting: flow.write_check`, never the value.
+
 `owner_wait_settings(root)` reads three keys of the real `[flow]` table (brief #1282, ADR-0543):
 `owner_wait_minutes` (a whole number, 0 or more, 30 when unset; 0 parks at once),
 `owner_rest_hours` (empty when unset, else `"HH:MM-HH:MM"`, which may cross midnight) and
@@ -775,6 +779,31 @@ def stop_check_mode(root: Path) -> str:
     flow = source.get("flow", {})
     value = flow.get("stop_check", "changed") if isinstance(flow, dict) else None
     if value not in STOP_CHECK_MODES:
+        raise refused
+    if value == "off" and source.get("review_mode") == "solo":
+        raise refused
+    return value
+
+
+# --- the write hook's mode (brief #2584, ADR-1052) ------------------------------------------------
+
+WRITE_CHECK_MODES = ("on", "off")
+
+
+class WriteCheckSettingError(CheckError):
+    """`[flow] write_check` is refused, naming the setting and never the value."""
+
+
+def write_check_mode(root: Path) -> str:
+    """The write hook's mode: `on` when unset; `off` is refused in solo review mode."""
+    refused = WriteCheckSettingError("the setting is refused (setting: flow.write_check)")
+    try:
+        source = config_source(root)
+    except (OSError, ValueError):
+        raise refused from None
+    flow = source.get("flow", {})
+    value = flow.get("write_check", "on") if isinstance(flow, dict) else None
+    if value not in WRITE_CHECK_MODES:
         raise refused
     if value == "off" and source.get("review_mode") == "solo":
         raise refused
@@ -1505,6 +1534,7 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
             "stop_check",
             "summary_lines",
             "wake_minutes",
+            "write_check",
         }
     ),
     "testing": frozenset(
