@@ -272,6 +272,82 @@ def test_owner_takes_exactly_its_one_form(argv):
     assert merge_cleared.owner_args(["--pr", "7", "--owner"]) == 7
 
 
+# --- brief #2611 (ADR-1062): a chat lift never clears a workflow change --------------------------
+
+WORKFLOW = {"filename": ".github/workflows/x.yml", "status": "modified", "patch": "+x"}
+CONSTITUTION = {"filename": "constitution/x.md", "status": "modified", "patch": "+x"}
+SOLO = 'review_mode = "solo"\nagent_apps = ["claude"]\n'
+
+
+def chat_lift() -> dict:
+    """The steward's `Owner lift:` for the head, as `steward_owner.py approve` posts it."""
+    link = f"https://example.com/{REPO}/pull/7#issuecomment-41"
+    lines = [
+        f"Owner lift: #7 {HEAD}",
+        'Owner said (2026-11-04T10:06Z): "Yes"',
+        f'Asked (2026-11-04T10:05Z): "Shall it go in? I recommend yes." {link} {HEAD}',
+        "Who: ProductOwner",
+    ]
+    return {
+        "id": 42,
+        "user": {"login": OWNER},
+        "body": "\n".join(lines),
+        "created_at": "2026-11-04T10:07:00Z",
+        "performed_via_github_app": {"slug": "claude"},
+    }
+
+
+def lifted_checkout(tmp_path: Path, files: list[dict], extra: str = ""):
+    """`checkout` in a solo project, with the chat lift posted for the head."""
+    root, bin_dir, log = checkout(tmp_path, files=files)
+    saved = json.loads((tmp_path / "saved.json").read_text(encoding="utf-8"))
+    saved["comments"].append(chat_lift())
+    (tmp_path / "saved.json").write_text(json.dumps(saved), encoding="utf-8")
+    (root / "agk.toml").write_text(SOLO + toml(ON) + extra, encoding="utf-8")
+    git(root, "commit", "-q", "-am", "solo")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return root, bin_dir, log
+
+
+@pytest.mark.parametrize(
+    "files",
+    [[WORKFLOW], [CONSTITUTION, WORKFLOW], [*RELEASE, WORKFLOW]],
+    ids=["alone", "beside another class", "beside a release"],
+)
+def test_req066_a_chat_lift_leaves_a_workflow_change_to_the_owner(tmp_path, files):
+    """REQ-066: brief #2611 answer 1 (red on main: the job tried a merge GitHub refuses)."""
+    root, bin_dir, log = lifted_checkout(tmp_path, files)
+    proc = run(root, bin_dir, "--pr", "7", "--sha", HEAD)
+    line = one_line(proc)
+    assert line == f"{HELD}protected class .github/workflows/ (rule 5); would-be merge: pass"
+    assert merges(calls(log)) == []
+    command = "python3 scripts/agk/merge_cleared.py --pr 7 --owner"
+    assert merge_cleared.owner_note(7, line.split(": ", 1)[-1]).endswith(command)
+
+
+def test_req066_a_chat_lift_clears_another_protected_class_as_before(tmp_path):
+    """REQ-066: brief #2611 answer 5, `constitution/` with the same lift merges."""
+    root, bin_dir, log = lifted_checkout(tmp_path, [CONSTITUTION])
+    assert one_line(run(root, bin_dir, "--pr", "7", "--sha", HEAD)) == MERGED
+    assert merges(calls(log)) == [merge_call()]
+
+
+def test_req066_the_owner_still_merges_a_workflow_change(tmp_path):
+    """REQ-066: brief #2611 Q-2, `--owner` is the route and lifts the class as before."""
+    root, bin_dir, log = lifted_checkout(tmp_path, [WORKFLOW])
+    assert one_line(run(root, bin_dir, "--pr", "7", "--owner")) == MERGED
+    assert merges(calls(log)) == [merge_call()]
+
+
+def test_req066_under_github_approvals_a_workflow_change_is_held_too(tmp_path):
+    """REQ-066: brief #2611 answer 3, `[steward] approvals = "github"`: the owner types the lift."""
+    extra = '[steward]\napprovals = "github"\n'
+    root, bin_dir, log = lifted_checkout(tmp_path, [WORKFLOW], extra)
+    line = one_line(run(root, bin_dir, "--pr", "7", "--sha", HEAD))
+    assert line.startswith(f"{HELD}protected class .github/workflows/ (rule 5)")
+    assert merges(calls(log)) == []
+
+
 # --- answer 4: once per head ----------------------------------------------------------------------
 
 

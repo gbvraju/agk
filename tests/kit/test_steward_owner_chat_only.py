@@ -346,6 +346,146 @@ def test_req066_the_ask_keeps_its_comment_id(root):
     assert state[-1]["comment"] == 41 and state[-1]["head"] == HEAD
 
 
+# --- brief #2611 (ADR-1062): a chat yes is never spent on a workflow change ---------------------
+
+WORKFLOW = {"filename": ".github/workflows/x.yml", "status": "modified"}
+REFUSED = [
+    "refused: a chat lift never merges a workflow change (setting: --line, SPEC-0039 rule 5)",
+    "route: python3 scripts/agk/merge_cleared.py --pr 7 --owner",
+    "route: /agk:workflow-apply 7",
+]
+
+
+def serve(monkeypatch, gh: GitHub, files: list | None, **pull) -> None:
+    """Pull request #7 changes FILES (None: the listing cannot be read), with PULL's fields."""
+
+    def answer(endpoint: str, *extra: str, method: str = "GET"):
+        if method == "GET" and "/pulls/7/files?" in endpoint:
+            gh.calls.append((method, endpoint, extra))
+            return files
+        found = gh(endpoint, *extra, method=method)
+        return {**found, **pull} if endpoint.endswith("/pulls/7") else found
+
+    monkeypatch.setattr(steward_owner.session, "gh", answer)
+
+
+def file_reads(gh: GitHub) -> int:
+    return sum("/pulls/7/files?" in endpoint for _, endpoint, _ in gh.calls)
+
+
+@pytest.mark.parametrize("mode", ["solo", "team"])
+@pytest.mark.parametrize(
+    "files",
+    [
+        [WORKFLOW],
+        [{"filename": "constitution/x.md", "status": "modified"}, WORKFLOW],
+        [
+            {
+                "filename": "docs/x.yml",
+                "status": "renamed",
+                "previous_filename": ".github/workflows/x.yml",
+            }
+        ],
+    ],
+    ids=["a change", "beside another class", "a rename out of the folder"],
+)
+def test_req066_a_lift_of_a_workflow_change_is_refused_with_the_owners_route(
+    root, monkeypatch, files, mode
+):
+    """REQ-066: brief #2611 answers 1 to 3 (red on main: asked, recorded and posted)."""
+    base, records, gh = root
+    (base / "agk.toml").write_text(SOLO.replace("solo", mode), encoding="utf-8")
+    monkeypatch.delenv("AGK_SESSION")  # answer 3: no session is needed to be refused
+    serve(monkeypatch, gh, files)
+    assert ask(base, LIFT) == (2, REFUSED)
+    assert records == [] and gh.bodies == [] and not steward_owner.asks_file(base).exists()
+
+
+def test_req066_a_lift_beside_a_workflow_proposal_stands_with_one_note(root, monkeypatch):
+    """REQ-066: brief #2611 answer 2, governance already fails while a proposal is on the head."""
+    base, records, gh = root
+    serve(monkeypatch, gh, [{"filename": ".agk/workflow-proposals/x.yml", "status": "added"}])
+    code, lines = ask(base, LIFT)
+    assert code == 0 and len(records) == 1 and len(gh.bodies) == 1
+    notes = [x for x in lines if x.startswith("note:")]
+    assert len(notes) == 1 and "/agk:workflow-apply 7" in notes[0]
+
+
+def test_req066_the_install_pull_request_may_be_lifted(root, monkeypatch):
+    """REQ-066: brief #2611 answer 2, `merge_cleared.py --setup` merges it as the person."""
+    base, records, gh = root
+    serve(monkeypatch, gh, [WORKFLOW], head={"sha": HEAD, "ref": "agk/install"})
+    code, lines = ask(base, LIFT)
+    assert code == 0 and len(records) == 1, lines
+
+
+def test_req066_a_release_lift_is_asked_as_before(root, monkeypatch):
+    """REQ-066: brief #2611 answer 2, one file listing and no note."""
+    base, records, gh = root
+    serve(monkeypatch, gh, [{"filename": "agk.toml", "status": "modified"}])
+    code, lines = ask(base, LIFT)
+    assert code == 0 and len(records) == 1 and file_reads(gh) == 1
+    assert not any(x.startswith(("note:", "route:")) for x in lines)
+
+
+def test_req066_a_lift_whose_files_cannot_be_read_is_refused(root, monkeypatch):
+    """REQ-066: brief #2611 answer 2, never an ask on a guess."""
+    base, records, gh = root
+    serve(monkeypatch, gh, None)
+    assert ask(base, LIFT) == (2, ["refused: the target cannot be read (setting: --target)"])
+    assert records == [] and gh.bodies == []
+
+
+def test_req066_a_lift_of_a_closed_pull_request_reads_no_file(root, monkeypatch):
+    """REQ-066: brief #2611 answer 2, refused as before, before any file read."""
+    base, _, gh = root
+    serve(monkeypatch, gh, [WORKFLOW], state="closed")
+    code, lines = ask(base, LIFT)
+    assert code == 2 and "the target is closed" in lines[0] and file_reads(gh) == 0
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        CONFIRM,
+        f"Approve: {HEAD} SPEC-0062",
+        f"Approve: plan {HEAD}",
+        "Maintainer answer: Q-7-1 yes",
+        f"Maintainer answer: accept {HEAD}",
+    ],
+)
+def test_req066_the_other_forms_never_read_the_files_of_a_workflow_change(root, monkeypatch, line):
+    """REQ-066: brief #2611 answer 3, `--line`: only the lift form gains the read."""
+    base, _, gh = root
+    serve(monkeypatch, gh, [WORKFLOW])
+    code, lines = ask(base, line)
+    assert code == 0, lines
+    assert file_reads(gh) == 0
+
+
+def test_req066_personal_mode_refuses_a_lift_as_before(root, monkeypatch):
+    """REQ-066: brief #2611 answer 3, `[personal]`: no pull request, so no lift and no read."""
+    base, records, gh = root
+    monkeypatch.setattr(steward_owner, "personal_table", lambda r: {"forge": "files"})
+    code, lines = steward_owner.ask_target(
+        base, "Q-7-1", "SPEC-0062", ASK, write(base, "line.txt", LIFT + "\n"), NOW,
+        "\n".join([*PARTS, LIFT]),
+    )  # fmt: skip
+    assert code == 2 and "not a line this command writes" in lines[0]
+    assert records == [] and gh.calls == []
+
+
+def test_req066_the_ask_and_the_merge_read_one_list_of_unlifted_classes():
+    """REQ-066: brief #2611 answer 6, the class stays closed: one tuple, one reader, and every
+    entry a protected class of the merge."""
+    import common
+
+    assert merge_cleared.CHAT_UNLIFTED is common.CHAT_UNLIFTED
+    assert merge_cleared.chat_unlifted is steward_owner.chat_unlifted is common.chat_unlifted
+    assert ".github/workflows/" in common.CHAT_UNLIFTED
+    assert set(common.CHAT_UNLIFTED) <= set(merge_cleared.PROTECTED)
+
+
 # --- brief #2229 (ADR-0920): the person chooses at setup how they approve ---------------------
 
 GITHUB = SOLO + '[steward]\napprovals = "github"\n'
