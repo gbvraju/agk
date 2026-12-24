@@ -506,7 +506,7 @@ def test_req066_2144_every_note_the_lesson_tool_writes_passes_the_data_guard(roo
         assert not list(scan_text(body)), body
 
 
-# --- brief #2613: a refusal for an id-shaped number names the form that passes ---------------------
+# --- brief #2613: a refusal for an id-shaped number names the form that passes --------------------
 
 REFUSED = "refused: the text holds PHONE (setting: [guard]; data guard, SPEC-0042)"
 HINT = "hint: a GitHub id is written comment <id> (setting: [guard]; data guard, SPEC-0042 rule 10)"
