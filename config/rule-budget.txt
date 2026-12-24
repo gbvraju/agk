@@ -17,3 +17,11 @@ config/session-rules.md 3499 38
 .claude/agents/shadow.md 1094 15
 .claude/agents/steward.md 1080 0
 config/review-checklist.md 306 12
+# The reserved rows (brief #2614, ADR-1065). `ceiling` is the totals of the rows above; `low` is the lowest totals
+# reached. Each raise above `low` that the owner approved adds one `raised <words> <rule lines> ADR-<nnnn>` row, newest
+# last, in its own pull request; a cut lowers `ceiling` and lowers or removes the newest `raised` row first, then `low`.
+# `grounded` is the date and brief of the last /agk:ground run.
+ceiling 14878 194
+low 14795 194
+raised 83 0 ADR-0982
+grounded 2026-11-30 #2254

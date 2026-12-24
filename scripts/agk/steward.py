@@ -1058,6 +1058,20 @@ def machine_wait(root: Path) -> list[str]:
     return [MACHINE_WAITS]
 
 
+RULE_BUDGET = Path("config", "rule-budget.txt")  # rules.BASELINE, kit-only
+
+
+def ground_due(root: Path, now: datetime) -> list[str]:
+    """Brief #2614 answer 1 (ADR-1065): the kit's rules are due for `/agk:ground`; read from the
+    kit-only budget file, so none in a project, and no call in either mode."""
+    if not (root / RULE_BUDGET).is_file():
+        return []
+    import rules  # read only by the kit's own start
+
+    line = rules.ground_line(root, now.date())
+    return [line] if line else []
+
+
 def start(
     root: Path, session: str, gh: Gh, now: datetime, wsl: Path | None = None
 ) -> tuple[int, list[str]]:
@@ -1067,7 +1081,7 @@ def start(
         return 1, [*head, line]
     resume = resume_lines(root)
     code, lines = started(root, session, gh, now)
-    wait = [] if code else machine_wait(root)
+    wait = [] if code else [*machine_wait(root), *ground_due(root, now)]
     if code or not resume:
         return code, [*head, *lines, *wait]
     asked = [x for x in lines if x.startswith("ask: ") or x.startswith("first start with this")]
@@ -1481,10 +1495,16 @@ def record(
 
     from config import guard_patterns
 
-    findings = scan_text(f"{kind}: {text}", guard_patterns(root))
+    scanned = f"{kind}: {text}"
+    findings = scan_text(scanned, guard_patterns(root))
     if findings:
         classes = ", ".join(sorted({f.kind for f in findings}))
-        return 2, [f"refused: the text holds {classes} (setting: [guard]; data guard, SPEC-0042)"]
+        refused = [f"refused: the text holds {classes} (setting: [guard]; data guard, SPEC-0042)"]
+        if all(f.kind == "PHONE" and re.fullmatch(r"[1-9]\d{9}", scanned[f.start :][: f.length])
+               for f in findings):  # fmt: skip - brief #2613: an id's shape; the run is never kept
+            refused.append("hint: a GitHub id is written comment <id>"
+                           " (setting: [guard]; data guard, SPEC-0042 rule 10)")  # fmt: skip
+        return 2, refused
     who = OWNER_WHO if kind == "Person" else WHO
     code, lines = write(root, f"{kind}: {text.strip()}", gh, who)
     if code == 0 and after is not None:
