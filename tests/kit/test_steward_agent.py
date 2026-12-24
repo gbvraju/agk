@@ -107,7 +107,7 @@ def test_req066_2613_the_memory_sentence_names_how_a_comment_id_is_cited():
     data guard passes, so a note citing its evidence is written once."""
     text = AGENT.read_text(encoding="utf-8")
     memory = text.split("\nMemory. ", 1)[1].split("\n\n", 1)[0]
-    assert "a comment id as `comment <id>`" in memory
+    assert "with evidence (ids as `comment <id>`;" in memory
 
 
 def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_yes():

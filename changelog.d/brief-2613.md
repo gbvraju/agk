@@ -1,0 +1,1 @@
+- A steward note refused because a GitHub id looks like a phone number now says how to write the id so the note passes (`comment <id>`); the phone check itself is unchanged (brief #2613, ADR-1064)

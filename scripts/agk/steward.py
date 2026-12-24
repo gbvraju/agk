@@ -1495,10 +1495,16 @@ def record(
 
     from config import guard_patterns
 
-    findings = scan_text(f"{kind}: {text}", guard_patterns(root))
+    scanned = f"{kind}: {text}"
+    findings = scan_text(scanned, guard_patterns(root))
     if findings:
         classes = ", ".join(sorted({f.kind for f in findings}))
-        return 2, [f"refused: the text holds {classes} (setting: [guard]; data guard, SPEC-0042)"]
+        refused = [f"refused: the text holds {classes} (setting: [guard]; data guard, SPEC-0042)"]
+        if all(f.kind == "PHONE" and re.fullmatch(r"[1-9]\d{9}", scanned[f.start :][: f.length])
+               for f in findings):  # fmt: skip - brief #2613: an id's shape; the run is never kept
+            refused.append("hint: a GitHub id is written comment <id>"
+                           " (setting: [guard]; data guard, SPEC-0042 rule 10)")  # fmt: skip
+        return 2, refused
     who = OWNER_WHO if kind == "Person" else WHO
     code, lines = write(root, f"{kind}: {text.strip()}", gh, who)
     if code == 0 and after is not None:
