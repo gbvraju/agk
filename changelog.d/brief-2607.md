@@ -1,0 +1,1 @@
+- A free conductor lease now says who held it last and since when, so a launcher that stopped restarting the conductor shows at once, and the steward names a restarter only from that printed line (brief #2607, ADR-1058)

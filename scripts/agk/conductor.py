@@ -128,8 +128,9 @@ and prints the lease's current end (brief #1554 answer 1, ADR-0654: no edit even
 `--release NAME` edits it to `Conductor: released <time> <name>` for the holder; `--show` prints
 `held by <name> until <time>` or `free`, and after `free` one `restart:` line (brief #2482,
 ADR-1024): `due`, `wait <m> min` while a conductor's `Started:` is younger than `START_GRACE` with
-no marker since, or `none (agk paused)`. `merge-queue` refuses to run (`held`, exit 3) while a
-name other than this checkout's holds a valid lease.
+no marker since, or `none (agk paused)`, then one `last:` line (brief #2607): `<name> released
+<time>` or `<name> lapsed <time + 10 min>`, each `(<m> min ago)`, or `none`. `merge-queue`
+refuses to run (`held`, exit 3) while a name other than this checkout's holds a valid lease.
 
 Brief #776 build (c) (ADR-0402): `watch` ends within 5 minutes with no event with the line `tick`
 (`--once` keeps `nothing new`) and the stall lines, which `sweep` prints too: `STALL #<pr> <m>m:
@@ -3106,6 +3107,23 @@ def restart_line(comments: list, authors: list[str], now: datetime) -> str:
     return f"restart: due ({named} took no lease in {minutes} min)"
 
 
+def last_line(comments: list, authors: list[str], now: datetime) -> str:
+    """Brief #2607 answer 1: the `last:` line of a free lease, from the marker `lease_holder`
+    reads: `released` at its stamp, `lapsed` at its stamp plus LEASE_MINUTES, in whole minutes
+    rounded down and never negative; `last: none` with no marker by a listed author."""
+    marker = lease_comment(comments, authors)
+    if marker is None:
+        return "last: none"
+    kind, name = marker[1].group(1), marker[1].group(3)
+    moment = when(marker[1].group(2))
+    if moment is None:
+        return f"last: {name} unreadable time"
+    if kind == "active":
+        kind, moment = "lapsed", moment + timedelta(minutes=LEASE_MINUTES)
+    minutes = int(max(now - moment, timedelta(0)).total_seconds() // 60)
+    return f"last: {name} {kind} {stamp_of(moment)} ({minutes} min ago)"
+
+
 def lease_mark(root) -> Path | None:
     """The file of the git directory that holds this checkout's conductor name (never tracked)."""
     code, found = merge_cleared.git_out(root, "rev-parse", "--git-dir")
@@ -3213,6 +3231,7 @@ def lease(root, mode: str, name: str | None, takeover: bool = True) -> int:
             print("lease: free")
             paused = session.paused_default(root)
             print("restart: none (agk paused)" if paused else restart_line(comments, authors, now))
+            print(last_line(comments, authors, now))  # brief #2607: third, so lines 1-2 stay
         return 0
     found = lease_comment(comments, authors)
     if holder and not owns(found, name, root):
