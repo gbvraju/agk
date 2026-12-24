@@ -1397,3 +1397,10 @@ feature = "ADR-1064"
 since = "2026-12-24"
 kind = "none"
 reason = "the hint is printed to the steward's session only and posts nothing; the sign is a steward note citing a comment id recorded on its second try"
+
+[[signal]]
+id = "read-cache-bounded"
+feature = "ADR-1060"
+since = "2026-12-23"
+kind = "none"
+reason = "the bound writes no line while the cache stays within it; its read cache: lines go to a local run's standard error, and the sign is no merge that stops with no output on a cache file"
