@@ -996,3 +996,48 @@ def test_req066_brief_2377_the_agent_file_continues_from_the_last_list_line():
     start = text.split("Start and end.", 1)[1].split("\n\n", 1)[0]
     assert "`last list:`" in start and "`steward.py show <id>`" in start
     assert "continue from `last list:`, never issue numbers" in start
+
+
+# --- the grounding line at the start (brief #2614, ADR-1065) --------------------------------------
+
+DUE = "ground: due (5 words raised; grounded 2026-11-10)"
+
+
+def budget_file(root) -> None:
+    """The kit's rule budget file, invented: one raise of 5 words, grounded five days before NOW."""
+    path = root / "config" / "rule-budget.txt"
+    path.parent.mkdir()
+    path.write_text("raised 5 0 ADR-0007\ngrounded 2026-11-10 #7\n", encoding="utf-8")
+
+
+def test_req037_the_start_says_grounding_is_due_with_no_added_call(root):
+    """REQ-037: brief #2614 answers 1 and 3, in the kit the start prints the line, from the file."""
+    budget_file(root)
+    gh = GitHub()
+    code, lines = steward.start(root, "s1", gh, NOW)
+    assert code == 0 and lines.count(DUE) == 1
+    assert [m for m, _ in gh.calls] == ["GET", "POST", "POST"]  # as a first start without the file
+
+
+def test_req037_the_personal_start_says_grounding_is_due_and_posts_nothing(root):
+    """REQ-037: brief #2614 answer 4, personal mode prints the same line and makes no call."""
+    (root / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
+    budget_file(root)
+    gh = GitHub()
+    code, lines = steward.start(root, "s1", gh, NOW)
+    assert code == 0 and lines.count(DUE) == 1 and gh.calls == []
+
+
+def test_req037_a_projects_start_prints_no_grounding_line(root):
+    """REQ-037: brief #2614 answer 3, a project has no budget file, so its start is unchanged."""
+    _, lines = steward.start(root, "s1", GitHub(), NOW)
+    assert not any(line.startswith("ground:") for line in lines)
+
+
+def test_req037_a_refused_start_prints_no_grounding_line(root):
+    """REQ-037: brief #2614, a start refused for a live run prints its refusal alone."""
+    budget_file(root)
+    gh = GitHub()
+    gh.comment(gh.add_issue(), "Started: steward s1 " + stamp(20)[:-4] + "Z", minutes=20)
+    code, lines = steward.start(root, "s2", gh, NOW)
+    assert code == 1 and not any(line.startswith("ground:") for line in lines)

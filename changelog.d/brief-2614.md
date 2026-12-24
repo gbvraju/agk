@@ -1,0 +1,1 @@
+- Words cut from the kit's rules stay cut: each raise of the rule budget above its lowest total is recorded with the decision that allowed it until a later cut pays it back, and the steward's start says when the rules are due for grounding (brief #2614, ADR-1065)

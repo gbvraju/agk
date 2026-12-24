@@ -1383,3 +1383,10 @@ feature = "ADR-1063"
 since = "2026-12-23"
 kind = "none"
 reason = "an evaluation tool the owner runs by hand; the sign is the lint, scan and accessibility rows of the next eval record"
+
+[[signal]]
+id = "rule-raise-recorded"
+feature = "ADR-1065"
+since = "2026-12-23"
+kind = "none"
+reason = "the due line is printed to the steward's session only and posts nothing; the sign is a raised row in config/rule-budget.txt removed by a later cut, and the grounding runs that ground-run counts"
