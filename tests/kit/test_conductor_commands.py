@@ -9,6 +9,7 @@ no post after its take, older than `silent_minutes`, as `SILENT`."""
 
 from __future__ import annotations
 
+import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from datetime import datetime, timedelta
@@ -782,6 +783,16 @@ def test_check_verdict_fails_when_the_file_cannot_be_read(proj, stub):
 PLAN = f"repos/{REPO}/issues/61/comments"
 OFF = "lease: off (setting: plan_issue in the flow table of agk.toml)"
 FREE = ["lease: free", "restart: due (no live start)"]  # brief #2482: a free lease adds the line
+NONE = [*FREE, "last: none"]  # brief #2607: and a third, the last holder and since when
+
+
+def free_since(out, kind: str, who: str = "c1") -> bool:
+    """The free lines of brief #2607: FREE, then `last: <who> <kind> <UTC> (<m> min ago)`."""
+    lines = out.stdout.splitlines()
+    utc = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+    return lines[:2] == FREE and len(lines) == 3 and bool(
+        re.fullmatch(rf"last: {who} {kind} {utc} \(\d+ min ago\)", lines[2])
+    )
 
 
 def with_plan(proj, stub, comments: list) -> None:
@@ -811,7 +822,7 @@ def test_lease_is_off_without_the_setting(proj, stub):
 def test_lease_show_prints_free_without_a_marker(proj, stub):
     with_plan(proj, stub, [comment(1, "builder", "Request: b1 new")])
     out = run(proj, stub, "lease", "--show")
-    assert out.returncode == 0 and out.stdout.splitlines() == FREE
+    assert out.returncode == 0 and out.stdout.splitlines() == NONE
     assert all(c[0] == "GET" for c in stub.calls())
 
 
@@ -823,11 +834,14 @@ def test_lease_show_names_a_valid_holder_and_its_end(proj, stub):
     assert out.stdout.strip() == f"lease: held by c1 until {until(marker)}"
 
 
-@pytest.mark.parametrize("marker", [active(11), active(10, kind="released")])
-def test_lease_show_an_expired_or_released_marker_is_free(proj, stub, marker):
+@pytest.mark.parametrize(
+    ("marker", "kind"), [(active(11), "lapsed"), (active(10, kind="released"), "released")]
+)
+def test_lease_show_an_expired_or_released_marker_is_free(proj, stub, marker, kind):
     with_plan(proj, stub, [marker])
     out = run(proj, stub, "lease", "--show")
-    assert out.stdout.splitlines() == FREE
+    assert out.returncode == 0 and free_since(out, kind), out.stdout
+    assert all(c[0] == "GET" for c in stub.calls())
 
 
 def test_lease_take_posts_the_marker_when_there_is_none(proj, stub):
@@ -963,7 +977,7 @@ def stranger(minutes: int, who: str = "x9", cid: int = 7) -> dict:
 def test_lease_a_marker_by_an_unlisted_account_holds_nothing(proj, stub):
     with_plan(proj, stub, [stranger(10)])
     out = run(proj, stub, "lease", "--show")
-    assert out.returncode == 0 and out.stdout.splitlines() == FREE
+    assert out.returncode == 0 and out.stdout.splitlines() == NONE
 
 
 def test_lease_take_never_edits_a_marker_of_an_unlisted_account(proj, stub):
@@ -1044,7 +1058,7 @@ def test_a_lease_not_renewed_for_ten_minutes_reads_free(proj, stub):
     with_plan(proj, stub, [active(9)])
     assert run(proj, stub, "lease", "--show").stdout.startswith("lease: held by c1")
     with_plan(proj, stub, [active(11)])
-    assert run(proj, stub, "lease", "--show").stdout.splitlines() == FREE
+    assert free_since(run(proj, stub, "lease", "--show"), "lapsed")
 
 
 def test_a_watch_pass_renews_this_checkouts_lease(proj, stub):
