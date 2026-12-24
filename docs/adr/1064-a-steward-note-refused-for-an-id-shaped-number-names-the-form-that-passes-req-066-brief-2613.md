@@ -6,7 +6,7 @@
 - Related: ADR-0888, brief #2144, brief #561, brief #2053, plan #661
 - Requirements: REQ-066
 
-Protected classes: `scripts/agk/`, `.claude/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `.claude/`, `tests/kit/`, `config/`
 
 ## Context
 
@@ -37,7 +37,8 @@ with no way shown to pass. Brief #2144 (ADR-0888) fixed only the `--repeat` and 
 A steward note that cites a comment id in free words is rewritten once with its evidence instead of guessed at. Every
 path that writes a note through `record` (the steward's memory tool and the scripts that call it, in hosted, local and
 personal mode, solo or team, and in a plugin or clean project) prints the same hint; the sidecar of personal mode
-included. Nothing is posted and no setting is added. The installed role file and `scripts/agk/steward.py` change;
+included. Nothing is posted and no setting is added; `config/signals.toml` gains this decision's row (`steward-id-hint`, kind
+`none`), as ADR-1018 asks of every added ADR. The installed role file and `scripts/agk/steward.py` change;
 `kit/hashes.json` is a release file a build never edits (session rule 14).
 
 ## Residual
