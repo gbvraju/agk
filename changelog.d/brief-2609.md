@@ -1,0 +1,1 @@
+- Read cache: each cache file stays within 32 MiB (the oldest reads dropped first), a body over 2 MiB is never kept, a run saves at most every 30 seconds, a file over twice the bound is never parsed, and a save that takes too long turns the cache off for that run; each case prints one `read cache:` line naming `AGK_READ_CACHE` (brief #2609)

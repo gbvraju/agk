@@ -727,6 +727,17 @@ atexit.register(DIRECT.close)
 CACHE_ENV = "AGK_READ_CACHE"  # a folder for the cache, or `off`; else the temp folder's
 CACHE_DIR = "agk-read-cache"
 CACHE_KEPT = 4000  # entries kept per repository, the newest by the time they were read
+# brief #2609 (ADR-1060): the bounds of the one bounded writer, constants as CACHE_KEPT (Q-1211b-1)
+CACHE_BYTES = 32 * 1024 * 1024  # serialized JSON per file; the oldest entries go first
+ENTRY_BYTES = 2 * 1024 * 1024  # a body over this is never kept, as one without an ETag
+CACHE_SAVE_GAP = 30.0  # monotonic seconds between two saves while a run reads; exit saves the rest
+CACHE_SAVE_SECONDS = 10.0  # a save that took longer turns the cache off for the rest of the run
+CACHE_DROPPED = (
+    f"read cache: a file over its bound was dropped ({CACHE_ENV} names the folder, or off)"
+)
+CACHE_SLOW = f"read cache: off for this run, a save took too long ({CACHE_ENV})"
+CACHE_UNUSABLE = f"read cache: off ({CACHE_ENV}: the folder cannot be used)"
+CACHE_SAID: set[str] = set()  # each line once per process
 REPO_OF = re.compile(r"repos/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)(?:/|\?|$)")
 STATUS = re.compile(r"HTTP/[0-9.]+ (\d{3})")
 COMMENTS_OF = re.compile(r"repos/[^/]+/[^/]+/issues/(\d+)/comments\?")
@@ -750,6 +761,79 @@ def private_folder(path: Path) -> bool:
     return found.st_uid == getuid() and not found.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
 
 
+def cache_say(line: str) -> None:
+    """One `read cache:` line to standard error, once per process; it names the setting only."""
+    if line not in CACHE_SAID:
+        CACHE_SAID.add(line)
+        print(line, file=sys.stderr)
+
+
+def cache_size(value: Any) -> int:
+    """The serialized size of a body, as the bounded writer counts it."""
+    return len(json.dumps(value))
+
+
+def cache_read(path: Path) -> tuple[dict, bool]:
+    """The one reader of the read cache's and the comment store's files (brief #2609 answer 1
+    (d)): the file's data, `{}` when it is absent or unreadable; a file over twice CACHE_BYTES is
+    never parsed but read as empty, with one line, and the second value is then True."""
+    try:
+        if path.stat().st_size > 2 * CACHE_BYTES:
+            cache_say(CACHE_DROPPED)
+            return {}, True
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, False
+    return (data if isinstance(data, dict) else {}), False
+
+
+def cache_age(value: Any) -> float:
+    """How new an item of a cache file is: an entry's read time, an issue's newest comment id."""
+    if isinstance(value, dict):
+        found = value.get("at")
+        return float(found) if isinstance(found, (int, float)) else 0.0
+    if isinstance(value, list):
+        ids = [c.get("id") for c in value if isinstance(c, dict)]
+        return float(max((i for i in ids if isinstance(i, int)), default=0))
+    return 0.0
+
+
+def cache_write(cache: ReadCache, path: Path, data: dict, part: str, began: float) -> dict:
+    """The one bounded writer (brief #2609, ADR-1060): DATA with the newest items of DATA[PART]
+    that fit within CACHE_BYTES of serialized JSON and CACHE_KEPT items, written by a temp file and
+    an atomic rename and returned. A file that cannot be written is left (the cache only saves
+    calls). When the save, from BEGAN on, took longer than CACHE_SAVE_SECONDS, CACHE is off for
+    the rest of the process, with one line naming the setting."""
+    found = data.get(part)
+    items: dict = found if isinstance(found, dict) else {}
+    rest = {k: v for k, v in data.items() if k != part}
+    head = json.dumps(rest)[:-1] + (", " if rest else "") + json.dumps(part) + ": {"
+    pieces: list[str] = []
+    total = len(head) + 2
+    kept: dict = {}
+    for key in sorted(items, key=lambda k: cache_age(items[k]), reverse=True):
+        piece = f"{json.dumps(str(key))}: {json.dumps(items[key])}"
+        size = len(piece) + (2 if pieces else 0)
+        if len(pieces) >= CACHE_KEPT or total + size > CACHE_BYTES:
+            break
+        pieces.append(piece)
+        kept[key] = items[key]
+        total += size
+    text = head + ", ".join(pieces) + "}}"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(temp, path)
+    except OSError:
+        pass
+    if time.monotonic() - began > CACHE_SAVE_SECONDS:
+        cache.place = None
+        cache_say(CACHE_SLOW)
+    return {**rest, part: kept}
+
+
 class ReadCache:
     """Each GET's last body and ETag, in one file per repository in the user's temp folder (never
     in the checkout): a request sends `If-None-Match` and a `304` reuses the cached body, which
@@ -763,20 +847,27 @@ class ReadCache:
         self.dirty: set[tuple[str, str]] = set()
         self.unchanged: tuple[float, set[int]] | None = None  # (since stamp, changed issues)
         self.place: Any = UNSET  # the folder, once checked: a Path, or None for no cache
+        self.saved: float | None = None  # the monotonic time of the last save (brief #2609)
+        self.dropped: set[str] = set()  # files over twice the bound, replaced at the next save
 
     def folder(self) -> Path | None:
         """The cache folder, made with mode 0700, or None (no cache, every GET asked as before)
-        when it is `off`, cannot be made, or is not this user's own (finding 2 on 729b5a8)."""
+        when it is `off`, cannot be made, or is not this user's own (finding 2 on 729b5a8); the
+        last two say so once, naming the setting and never the folder (brief #2609 answer 3)."""
         if self.place is UNSET:
             named = os.environ.get(CACHE_ENV, "")
+            if named.lower() == "off":
+                self.place = None
+                return None
             path = Path(named) if named else Path(tempfile.gettempdir()) / CACHE_DIR
-            made = named.lower() != "off"
             try:
-                if made:
-                    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+                path.mkdir(mode=0o700, parents=True, exist_ok=True)
+                made = True
             except OSError:
                 made = False
             self.place = path if made and private_folder(path) else None
+            if self.place is None:
+                cache_say(CACHE_UNUSABLE)
         return self.place
 
     def path(self, endpoint: str) -> Path | None:
@@ -788,12 +879,12 @@ class ReadCache:
     def load(self, path: Path) -> dict:
         key = str(path)
         if key not in self.files:
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                data = {}
-            self.files[key] = data if isinstance(data, dict) else {}
-            self.files[key].setdefault("entries", {})
+            data, over = cache_read(path)
+            if over:
+                self.dropped.add(key)
+            found = data.get("entries")
+            data["entries"] = found if isinstance(found, dict) else {}
+            self.files[key] = data
         return self.files[key]
 
     def entry(self, endpoint: str) -> dict | None:
@@ -805,9 +896,16 @@ class ReadCache:
 
     def keep(self, endpoint: str, etag: str, body: Any) -> None:
         path = self.path(endpoint)
-        if path is not None:
+        if path is not None and cache_size(body) <= ENTRY_BYTES:  # brief #2609 answer 1 (b)
             self.load(path)["entries"][endpoint] = {"etag": etag, "body": body, "at": time.time()}
             self.dirty.add((str(path), endpoint))
+            self.soon()
+
+    def soon(self) -> None:
+        """Save at most once each CACHE_SAVE_GAP while a run reads (brief #2609 answer 1 (c)); the
+        exit save writes the rest. A clock that went back counts as a gap passed."""
+        now = time.monotonic()
+        if self.saved is None or not 0 <= now - self.saved < CACHE_SAVE_GAP:
             self.save()
 
     def confirm(self, endpoint: str) -> None:
@@ -827,7 +925,7 @@ class ReadCache:
         if path is not None and self.load(path)["entries"]:
             self.load(path)[key] = value
             self.dirty.add((str(path), f"\0{key}"))
-            self.save()
+            self.soon()
 
     def fresh(self, endpoint: str) -> Any:
         """The cached body of an issue's comment page that the pass's `since` read showed
@@ -843,18 +941,20 @@ class ReadCache:
 
     def save(self) -> None:
         """Write what changed, over what another run wrote meanwhile; a file that cannot be
-        written is left (the cache only saves calls, it never decides)."""
-        by_file: dict[str, list[str]] = {}
+        written is left (the cache only saves calls, it never decides). Each file goes through the
+        one bounded writer, within CACHE_BYTES and CACHE_KEPT (brief #2609, ADR-1060); a file read
+        as over its bound is replaced by the bounded set even when nothing of it changed."""
+        self.saved = time.monotonic()
+        by_file: dict[str, list[str]] = {path: [] for path in self.dropped}
         for path, key in self.dirty:
             by_file.setdefault(path, []).append(key)
-        self.dirty = set()
+        self.dirty, self.dropped = set(), set()
         for path, keys in by_file.items():
+            if self.place is None:  # a slow save turned the cache off for this run
+                return
+            began = time.monotonic()
             mine = self.files[path]
-            try:
-                theirs = json.loads(Path(path).read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                theirs = {}
-            theirs = theirs if isinstance(theirs, dict) else {}
+            theirs, _ = cache_read(Path(path))
             found = theirs.get("entries")
             entries: dict = found if isinstance(found, dict) else {}
             for key in keys:
@@ -862,19 +962,9 @@ class ReadCache:
                     theirs[key[1:]] = mine.get(key[1:])
                 elif key in mine["entries"]:
                     entries[key] = mine["entries"][key]
-            if len(entries) > CACHE_KEPT:
-                kept = sorted(entries, key=lambda k: entries[k].get("at", 0))[-CACHE_KEPT:]
-                entries = {k: entries[k] for k in kept}
             theirs["entries"] = entries
-            self.files[path] = theirs
-            try:
-                Path(path).parent.mkdir(parents=True, exist_ok=True)
-                handle, temp = tempfile.mkstemp(dir=Path(path).parent, suffix=".tmp")
-                with os.fdopen(handle, "w", encoding="utf-8") as out:
-                    json.dump(theirs, out)
-                os.replace(temp, path)
-            except OSError:
-                continue
+            self.files[path] = cache_write(self, Path(path), theirs, "entries", began)
+        self.saved = time.monotonic()
 
 
 CACHE = ReadCache()
@@ -913,11 +1003,7 @@ class CommentStore:
         if path is None:
             return
         began = time.time()
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
-        data = data if isinstance(data, dict) else {}
+        data, _ = cache_read(path)  # a file over twice the bound reads as empty (brief #2609)
         issues: dict[int, list] = {}
         kept, stamp = data.get("issues"), data.get("stamp")
         if (
@@ -969,16 +1055,15 @@ class CommentStore:
 
     def save(self, path: Path) -> None:
         """The store, whole, by write and rename; only the briefs the open listing showed are
-        kept once one was read. A file that cannot be written is left (it only saves calls)."""
+        kept once one was read. A file that cannot be written is left (it only saves calls). It
+        goes through the one bounded writer, the briefs with the newest comments kept first (brief
+        #2609, ADR-1060); with the read cache turned off for the run it is not written."""
+        if CACHE.place is None:
+            return
+        began = time.monotonic()
         keep = {n: c for n, c in self.issues.items() if not self.counts or n in self.counts}
         data = {"schema": STORE_SCHEMA, "stamp": self.stamp, "issues": keep}
-        try:
-            handle, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-            with os.fdopen(handle, "w", encoding="utf-8") as out:
-                json.dump(data, out)
-            os.replace(temp, path)
-        except OSError:
-            return
+        cache_write(CACHE, path, data, "issues", began)
 
 
 def _whole(value: Any) -> bool:

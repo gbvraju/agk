@@ -1,0 +1,5 @@
+# The testing map entries of brief #2609 (draft 1211b; SPEC-0054 rule 6): read after the inline map of agk.toml.
+# A change to the read cache or the comment store of session.py runs the test of their bounded writer (REQ-071).
+[[map]]
+code = "scripts/agk/session.py"
+tests = ["tests/kit/test_read_cache_bound.py"]
