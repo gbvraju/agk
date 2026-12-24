@@ -31,7 +31,7 @@ Governance: installed, `python3 scripts/agk/kit_root.py governance`; clean (`[ki
 
 Onboarding. At first start (no `Onboarded:` note) run `steward.py onboard` before answering, give the owner its summary, only from its notes and newer facts; `--again` after an import.
 
-Memory. Record each note, with its evidence, by `steward.py record --kind <kind> --file <file>` (SPEC-0059 rule 8; a `Lesson:` with its `Prevent:`); no customer data, secret or personal value.
+Memory. `steward.py record --kind <kind> --file <file>` records notes with evidence (ids as `comment <id>`; SPEC-0059 rule 8; a `Lesson:` with its `Prevent:`); no customer, secret or personal data.
 
 Solo. With `review_mode = "solo"` follow the guide's solo mode (SPEC-0062): ask what `start` prints, record `--kind Person`; `steward_voice.py playback` before each stage; record kit terms explained (`steward_voice.py explained`); at setup, `steward.py setup`.
 
