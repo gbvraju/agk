@@ -414,7 +414,7 @@ def test_show_keeps_its_first_line_and_adds_the_restart_line_only_when_free(proj
     out = show(proj, stub, [comment(1, "boss", f"Started: conductor-long {ago(20)} x", ago(20))])
     assert out.returncode == 0, out.stderr
     lines = out.stdout.splitlines()
-    assert lines[0] == "lease: free" and len(lines) == 2
+    assert lines[0] == "lease: free" and len(lines) == 3 and lines[2] == "last: none"
     assert re.fullmatch(
         r"restart: due \(start conductor-long \S+ took no lease in 20 min\)", lines[1]
     )
@@ -425,10 +425,146 @@ def test_show_says_none_while_paused_and_nothing_while_off(proj, stub):  # noqa:
     """REQ-041: answer 5: `paused = true` restarts nothing; an unset plan issue prints only the
     off line, as before."""
     out = show(proj, stub, [], top="paused = true")
-    assert out.stdout.splitlines() == ["lease: free", "restart: none (agk paused)"]
+    assert out.stdout.splitlines() == ["lease: free", "restart: none (agk paused)", "last: none"]
     proj.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n")
     out = run(proj, stub, "lease", "--show")
     assert out.returncode == 0 and out.stdout.splitlines() == [OFF]
+
+
+# --- brief #2607: a free lease says who held it last and since when ------------------------------
+
+LAST = re.compile(
+    r"last: (none|\S+ (released|lapsed) \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \(\d+ min ago\))"
+)
+
+
+def last(comments: list, minutes: float) -> str:
+    return conductor.last_line(comments, ["@boss"], at(minutes))
+
+
+def test_a_released_marker_names_its_holder_and_its_stamp_in_whole_minutes():
+    """REQ-041: brief #2607 answers 1 and 2: a release two days ago reads 2880 min, in minutes."""
+    released = marker_at(5, 0, kind="released")
+    assert last([released], 2880) == (
+        "last: cloud-conductor released 2026-12-11T09:44:06Z (2880 min ago)"
+    )
+    assert last([released], 2.9) == (
+        "last: cloud-conductor released 2026-12-11T09:44:06Z (2 min ago)"
+    )
+
+
+def test_a_lapsed_active_marker_reads_its_stamp_plus_the_lease_minutes():
+    """REQ-041: answers 1 and 2: the lapse is the stamp plus LEASE_MINUTES; at its end, 0 min."""
+    assert conductor.LEASE_MINUTES == 10
+    assert last([marker_at(5, 0)], 30) == (
+        "last: cloud-conductor lapsed 2026-12-11T09:54:06Z (20 min ago)"
+    )
+    assert last([marker_at(5, 0)], 10) == (
+        "last: cloud-conductor lapsed 2026-12-11T09:54:06Z (0 min ago)"
+    )
+
+
+def test_no_marker_or_only_an_unlisted_authors_marker_reads_none():
+    """REQ-041: answers 2 and 3: an unlisted author's marker is ignored, as `lease_comment` does;
+    an empty or placeholder `verdict_authors` lists nobody."""
+    assert last([], 1) == "last: none"
+    moment = stamp(at(0))
+    foreign = comment(7, "stranger", f"Conductor: released {moment} x9", moment)
+    assert last([foreign], 30) == "last: none"
+    assert conductor.last_line([marker_at(5, 0)], [], at(30)) == "last: none"
+    assert conductor.last_line([marker_at(5, 0)], ["@REPLACE-ME"], at(30)) == "last: none"
+
+
+def test_a_stamp_in_the_future_reads_zero_minutes_never_negative():
+    """REQ-041: answer 2: a clock ahead clamps the age to 0, as `restart_line` does."""
+    assert last([marker_at(5, 5, kind="released")], 0) == (
+        "last: cloud-conductor released 2026-12-11T09:49:06Z (0 min ago)"
+    )
+
+
+def test_an_unreal_stamp_names_the_holder_and_an_unreadable_time():
+    """REQ-041: answer 2: a stamp of the right shape that is no real time."""
+    bad = comment(5, "boss", "Conductor: released 2026-13-40T00:00:00Z c9", stamp(at(0)))
+    assert last([bad], 30) == "last: c9 unreadable time"
+
+
+def test_the_newest_marker_decides_and_the_old_forms_read_the_same():
+    """REQ-041: answer 2: two markers: the newest by creation time; a marker without `since` or a
+    token reads by its kind, stamp and name only."""
+    older = marker_at(4, 0, kind="released", who="old-one")
+    newer = marker_at(6, 20, who="new-one")
+    assert last([newer, older], 60) == "last: new-one lapsed 2026-12-11T10:14:06Z (30 min ago)"
+    moment = stamp(at(0))
+    bare = comment(5, "boss", f"Conductor: active {moment} c1", moment)
+    long = f"Conductor: active {moment} c1 since {moment} token {MINE}"
+    tokened = comment(5, "boss", long, moment)
+    for marker in (bare, tokened):
+        assert last([marker], 15) == "last: c1 lapsed 2026-12-11T09:54:06Z (5 min ago)"
+
+
+def test_show_adds_the_last_line_third_after_the_paused_restart_line(proj, stub):  # noqa: F811
+    """REQ-041: answer 2 and settings: `paused = true` prints three lines, the last holder shown."""
+    out = show(proj, stub, [active_marker(30, "released")], top="paused = true")
+    lines = out.stdout.splitlines()
+    assert out.returncode == 0 and lines[:2] == ["lease: free", "restart: none (agk paused)"]
+    assert len(lines) == 3 and re.fullmatch(r"last: c1 released \S+ \((30|31) min ago\)", lines[2])
+
+
+def test_show_of_a_held_lease_stays_one_line(proj, stub):  # noqa: F811
+    """REQ-041: answer 2: a held lease prints no `restart:` and no `last:` line."""
+    out = show(proj, stub, [held(3)])
+    assert out.returncode == 0 and len(out.stdout.splitlines()) == 1
+    assert out.stdout.startswith("lease: held by c1 until ")
+
+
+def test_show_with_a_placeholder_verdict_author_reads_last_none(proj, stub):  # noqa: F811
+    """REQ-041: settings: `verdict_authors` of `@REPLACE-ME` lists nobody, so `last: none`."""
+    proj.write(
+        "config/reviewers.yaml",
+        "version: 1\nverdict_authors: [\"@REPLACE-ME\"]\nspec_approvers: [owner]\n",
+    )
+    out = show(proj, stub, [active_marker(30, "released")])
+    assert out.returncode == 0 and out.stdout.splitlines()[2] == "last: none"
+
+
+def test_show_without_a_plan_issue_in_personal_mode_prints_only_the_off_line(proj, stub):  # noqa: F811
+    """REQ-041: settings: `[personal] forge = "files"` with no `plan_issue`: the off line only."""
+    proj.write("agk.toml", "[flow]\nconductor_poll_seconds = 1\n\n[personal]\nforge = \"files\"\n")
+    out = run(proj, stub, "lease", "--show")
+    assert out.returncode == 0 and out.stdout.splitlines() == [OFF]
+
+
+def active_marker(minutes: int, kind: str = "active", who: str = "c1") -> dict:
+    return comment(5, "boss", f"Conductor: {kind} {ago(minutes)} {who}", ago(minutes))
+
+
+def launched(minutes: int) -> dict:
+    return comment(9, "boss", f"Started: conductor-long {ago(minutes)} x", ago(minutes))
+
+
+@pytest.mark.parametrize(
+    ("state", "comments", "top"),
+    [
+        ("no marker", lambda: [], ""),
+        ("released", lambda: [active_marker(30, "released")], ""),
+        ("lapsed", lambda: [active_marker(30)], ""),
+        ("paused", lambda: [active_marker(30)], "paused = true"),
+        ("no start", lambda: [active_marker(40, "released")], ""),
+        ("a dead start", lambda: [active_marker(60), launched(20)], ""),
+        ("a waiting start", lambda: [active_marker(60), launched(2)], ""),
+    ],
+)
+def test_every_free_state_prints_a_last_line_with_a_utc_stamp_or_none(
+    proj, stub, state, comments, top  # noqa: F811
+):
+    """REQ-041: answer 6: the class stays closed: each free state prints `lease: free`, a
+    `restart:` line and a `last:` line, every call a GET."""
+    out = show(proj, stub, comments(), top=top)
+    lines = out.stdout.splitlines()
+    assert out.returncode == 0, (state, out.stderr)
+    assert len(lines) == 3 and lines[0] == "lease: free" and lines[1].startswith("restart: "), state
+    assert LAST.fullmatch(lines[2]), (state, lines[2])
+    assert all(c[0] == "GET" for c in stub.calls())
 
 
 def test_the_role_file_takes_the_lease_before_it_reads_the_rules_in_every_mode():

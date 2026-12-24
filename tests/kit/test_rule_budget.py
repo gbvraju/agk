@@ -252,8 +252,8 @@ def test_req066_the_steward_holds_the_brief_rule_within_its_budget():
     text = (ROOT / ".claude" / "agents" / "steward.md").read_text(encoding="utf-8")
     budget = (ROOT / "config" / "rule-budget.txt").read_text(encoding="utf-8")
     line = next(ln for ln in budget.splitlines() if ln.startswith(".claude/agents/steward.md "))
-    assert line.split()[1:] == ["1067", "0"]
-    assert counts(text) <= (1067, 0)
+    assert line.split()[1:] == ["1080", "0"]  # brief #2607 (Q-2607-1 A): 13 words moved in
+    assert counts(text) <= (1080, 0)
     filing = next(x for x in text.splitlines() if "Before filing" in x)
     assert "trace the code for every setting's impact (`check_brief.py`)" in filing
     assert "| acceptance of a product | `accept` |" in text.splitlines()  # brief #2420 answer 4
@@ -267,8 +267,8 @@ def test_req054_ac8_the_conductor_reads_scorecard_issues_within_its_budget():
     text = (ROOT / ".claude" / "agents" / "conductor.md").read_text(encoding="utf-8")
     budget = (ROOT / "config" / "rule-budget.txt").read_text(encoding="utf-8")
     line = next(ln for ln in budget.splitlines() if ln.startswith(".claude/agents/conductor.md "))
-    assert line.split()[1:] == ["4604", "37"]
-    assert counts(text) <= (4604, 37)
+    assert line.split()[1:] == ["4591", "37"]  # brief #2607 (Q-2607-1 A): 13 words moved out
+    assert counts(text) <= (4591, 37)
     read = next(x for x in text.splitlines() if "`agk-scorecard`" in x)
     assert "`found-bug`" in read and "`Scorecard: #<n>`" in read
     # REQ-058 AC4 (brief #2430 answer 3): the acceptance rule stands beside it, within the budget.
