@@ -1404,3 +1404,10 @@ feature = "ADR-1060"
 since = "2026-12-23"
 kind = "none"
 reason = "the bound writes no line while the cache stays within it; its read cache: lines go to a local run's standard error, and the sign is no merge that stops with no output on a cache file"
+
+[[signal]]
+id = "no-chat-lift-on-workflows"
+feature = "ADR-1069"
+since = "2026-12-23"
+kind = "none"
+reason = "a refusal printed in the steward's session only; the sign is no Owner lift line, counted by ADR-0908's own row, on a pull request that changes a workflow"
