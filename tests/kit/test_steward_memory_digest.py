@@ -506,6 +506,99 @@ def test_req066_2144_every_note_the_lesson_tool_writes_passes_the_data_guard(roo
         assert not list(scan_text(body)), body
 
 
+# --- brief #2613: a refusal for an id-shaped number names the form that passes --------------------
+
+REFUSED = "refused: the text holds PHONE (setting: [guard]; data guard, SPEC-0042)"
+HINT = "hint: a GitHub id is written comment <id> (setting: [guard]; data guard, SPEC-0042 rule 10)"
+DECISION = "Q-9-1 the export keeps its columns (evidence: {})"
+TKT = '[guard]\npatterns = [{name = "tkt", regex = "TKT-\\\\d+"}]\n'  # a `CUSTOM-` finding
+
+
+def test_req066_2613_an_id_after_another_word_is_refused_with_the_hint_and_posts_nothing(root):
+    """REQ-066 AC7: brief #2613 answers 1 and 5, `Owner list <id>` is refused as before plus one
+    hint line; two id-shaped numbers give one hint; nothing is written."""
+    gh = GitHub()
+    number = started_memory(root, gh)
+    count = len(gh.issues[number]["c"])
+    for cited in (f"Owner list {GITHUB_ID}", f"verdict {GITHUB_ID} and lesson {GITHUB_ID + 7}"):
+        code, lines = steward.record(root, "Decision", DECISION.format(cited), gh)
+        assert (code, lines) == (2, [REFUSED, HINT])
+    assert len(gh.issues[number]["c"]) == count
+
+
+def test_req066_2613_the_form_the_hint_names_is_recorded(root):
+    """REQ-066 AC7: brief #2613 answer 5, the same note with `comment <id>` is written."""
+    gh = GitHub()
+    number = started_memory(root, gh)
+    code, lines = steward.record(root, "Decision", DECISION.format(f"comment {GITHUB_ID}"), gh)
+    assert code == 0, lines
+    assert gh.issues[number]["c"][-1]["body"].startswith(f"Decision: {DECISION[:10]}")
+
+
+@pytest.mark.parametrize(
+    ("cited", "toml"),
+    [
+        (f"Owner list +91{GITHUB_ID}", ""),  # a country code: not an id's shape
+        (f"Owner list 0{GITHUB_ID}", ""),  # a leading 0: not an id's shape
+        (f"Owner list {GITHUB_ID} by someone@mail.example.test", ""),  # an EMAIL beside it
+        (f"Owner list {GITHUB_ID} TKT-12", TKT),
+    ],
+)
+def test_req066_2613_a_number_of_another_shape_or_a_mixed_set_gets_no_hint(root, cited, toml):
+    """REQ-066 AC7: brief #2613 answers 2 and 3, the refusal alone, as today."""
+    (root / "agk.toml").write_text(f'default_branch = "main"\n{toml}', encoding="utf-8")
+    gh = GitHub()
+    number = started_memory(root, gh)
+    count = len(gh.issues[number]["c"])
+    code, lines = steward.record(root, "Decision", DECISION.format(cited), gh)
+    assert code == 2 and len(lines) == 1 and lines[0].startswith("refused: the text holds ")
+    assert HINT not in lines and str(GITHUB_ID) not in lines[0]
+    assert len(gh.issues[number]["c"]) == count
+
+
+def test_req066_2613_personal_mode_prints_the_same_hint(root):
+    """REQ-066 AC7: brief #2613 answers 3 and 4, the sidecar's note gets the same hint."""
+    (root / "agk.toml").write_text('[personal]\nforge = "files"\n', encoding="utf-8")
+    gh = GitHub()
+    assert start(root, gh)[0] == 0
+    code, lines = steward.record(root, "Decision", DECISION.format(f"lesson {GITHUB_ID}"), gh)
+    assert (code, lines) == (2, [REFUSED, HINT]) and gh.calls == []
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        'review_mode = "solo"\n',
+        'review_mode = "team"\n',
+        '[guard]\nallow_paths = [{path = "docs/notes.md", reason = "a sample"}]\n',
+    ],
+)
+def test_req066_2613_each_note_kind_through_record_gets_the_hint(root, toml):
+    """REQ-066 AC7: brief #2613 answers 3 and 6, the class stays closed: a Decision, a Lesson and a
+    Draft brief each pass `record`, and each names the form; solo, team and `[guard] allow_paths`
+    (read for files, never for a note) alike."""
+    (root / "agk.toml").write_text(f'default_branch = "main"\n{toml}', encoding="utf-8")
+    gh = GitHub()
+    brief = gh.add_issue("A brief.", labels=("agk-brief",))
+    started_memory(root, gh)
+    notes = [
+        ("Decision", DECISION.format(f"Owner list {GITHUB_ID}")),
+        ("Lesson", f"seen on verdict {GITHUB_ID}\nPrevent: brief #{brief}"),
+        ("Draft brief", f"F-s-2 a draft citing lesson {GITHUB_ID}\nSentence: x."),
+    ]
+    for kind, text in notes:
+        assert steward.record(root, kind, text, gh) == (2, [REFUSED, HINT]), kind
+
+
+def test_req066_2613_the_detector_is_not_weakened():
+    """REQ-066 AC7: brief #2613 answer 1 and Q-2613-1 reading, `guard.py` is unchanged: an id after
+    `verdict` is still a PHONE finding, and `comment <id>` still gives none."""
+    from guard import scan_text
+
+    assert [(f.kind, f.length) for f in scan_text(f"verdict {GITHUB_ID}")] == [("PHONE", 10)]
+    assert scan_text(f"comment {GITHUB_ID}") == []
+
+
 # --- answer 4: show and find ---------------------------------------------------------------------
 
 

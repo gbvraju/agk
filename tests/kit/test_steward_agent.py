@@ -102,6 +102,14 @@ def test_req066_the_agent_refreshes_before_a_list_instead_of_reading_in_full():
     assert "never read the memory issue or the pull requests in full" in start
 
 
+def test_req066_2613_the_memory_sentence_names_how_a_comment_id_is_cited():
+    """REQ-066 AC1: brief #2613 answer 1, the Memory paragraph names `comment <id>`, the form the
+    data guard passes, so a note citing its evidence is written once."""
+    text = AGENT.read_text(encoding="utf-8")
+    memory = text.split("\nMemory. ", 1)[1].split("\n\n", 1)[0]
+    assert "with evidence (ids as `comment <id>`;" in memory
+
+
 def test_req073_the_steward_checks_the_cloud_loop_and_changes_a_task_only_on_a_yes():
     """REQ-073: brief #2491 answer 3, the role file sends the cloud loop to its guide and changes
     a task only on the owner's yes in that chat, quoted, never from a scheduled run; the guide's
