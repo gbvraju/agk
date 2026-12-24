@@ -154,6 +154,52 @@ def test_req041_the_steward_names_a_dead_conductor_start_and_fires_nothing():
         assert words in guide, words
 
 
+def conductor_paragraph() -> str:
+    text = " ".join(AGENT.read_text(encoding="utf-8").split())
+    return text.split("The conductor.", 1)[1].split("Asked in plain words", 1)[0]
+
+
+def test_req041_with_no_live_start_the_steward_says_since_when_and_names_no_restarter():
+    """REQ-041: brief #2607 answer 1: on `restart: due (no live start)` the steward says from the
+    `last:` line since when nothing has run the conductor and names no restarter; answer 5: the
+    paragraph names no scheduled task, so a launcher that is off is never named from memory."""
+    line = conductor_paragraph()
+    for words in (
+        "`restart: due (no live start)`",
+        "say since when from its `last:` line",
+        "name no restarter",
+        "no `Tell:`",
+        "fire nothing",
+    ):
+        assert words in line, words
+    assert "scheduled task" not in line and "launcher" not in line
+
+
+def test_req041_the_conductor_paragraph_has_a_rule_for_every_restart_form():
+    """REQ-041: brief #2607 answer 6: the class stays closed: every `restart:` form that
+    `conductor.restart_line` can return, read from its source up to the first placeholder, is
+    named in backticks in the steward's conductor paragraph, so a new form without a rule fails."""
+    import ast
+
+    source = (ROOT / "scripts" / "agk" / "conductor.py").read_text(encoding="utf-8")
+    function = next(
+        n for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.FunctionDef) and n.name == "restart_line"
+    )  # fmt: skip
+    forms = set()
+    for node in ast.walk(function):
+        if isinstance(node, ast.Return) and node.value is not None:
+            value = node.value
+            first = value.values[0] if isinstance(value, ast.JoinedStr) else value
+            if isinstance(first, ast.Constant) and str(first.value).startswith("restart: "):
+                forms.add(str(first.value).rstrip(" ("))
+    assert forms == {"restart: due (no live start)", "restart: wait", "restart: due"}, forms
+    line = conductor_paragraph()
+    for form in forms:
+        assert f"`{form}" in line, form
+    assert "`restart: wait`" in line
+
+
 def test_req066_every_step_of_rule_19_resolves_to_its_skill_through_the_role_file():
     """REQ-066 AC1: brief #2482 fix list item 2: each step name of SPEC-0059 rule 19's table, a
     trailing note in brackets left out, resolves through `steward_evidence.skill_line` against the

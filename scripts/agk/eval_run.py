@@ -31,6 +31,9 @@ Brief #2346 (ADR-0970): `all` ends with `Gate: SHIP|REVIEW|HOLD <date> <reasons>
 `PATH` only) names each missing need, and `all` runs the same checks before any session.
 Brief #2364 (ADR-0979): a product may name `modules`, the kit's playbook stems, checked as
 `work_type` is; a run writes both into its sidecar's `[delivery]` table.
+Brief #2612 (ADR-1063): a run's `objective` holds `lint`, `scan` and `accessibility` of the
+product's head, each `passed` or `failed` with `<key>_findings`, `not-run (<setting, path class or
+tool>)` or `unknown`; `preflight` warns of each product that no accepted record scores.
 """
 
 from __future__ import annotations
@@ -592,12 +595,17 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def objective(product: Path, sidecar: Path) -> dict:
-    """Files only: the sidecar's test command on the product's tree, the gates' rows, `not-run`
-    for a check not built (the accessibility check of SPEC-0073 build (i))."""
+    """Files and local tools only: the accessibility, secret-scan and lint results of the head
+    (brief #2612, ADR-1063), the sidecar's test command on the product's tree and the gates' rows;
+    a check that cannot run says why."""
     import personal
     from common import CheckError
 
-    out: dict[str, Any] = {"accessibility": "not-run", "scan": "not-run", "lint": "not-run"}
+    out: dict[str, Any] = {
+        **accessibility_of(product, sidecar),
+        **scan_of(product),
+        **lint_of(product, sidecar),
+    }
     try:
         command = personal.test_command(sidecar)
     except CheckError:
@@ -615,6 +623,187 @@ def objective(product: Path, sidecar: Path) -> dict:
     return out
 
 
+def result(key: str, count: int, passed: bool) -> dict:
+    """A measured check: the word, and beside it the count (a held baseline passes with one)."""
+    return {key: "passed" if passed else "failed", f"{key}_findings": count}
+
+
+def head_tree(product: Path, sidecar: Path, name: str) -> Path:
+    """The product's head tree under the sidecar's cache with the sidecar's `agk.toml` and
+    `config/` laid over it, as personal mode keeps them; empty of product files with no head."""
+    import tarfile
+    from io import BytesIO
+
+    tree = sidecar / "cache" / name
+    shutil.rmtree(tree, ignore_errors=True)
+    tree.mkdir(parents=True)
+    done = git(product, "archive", "--format=tar", "HEAD")
+    if done.returncode == 0:
+        with tarfile.TarFile(fileobj=BytesIO(done.stdout)) as archive:
+            archive.extractall(tree, filter="data")
+    if (sidecar / "agk.toml").is_file():
+        shutil.copy(sidecar / "agk.toml", tree / "agk.toml")
+    if (sidecar / "config").is_dir():
+        shutil.copytree(sidecar / "config", tree / "config", dirs_exist_ok=True)
+    return tree
+
+
+def has_head(product: Path) -> bool:
+    return git(product, "rev-parse", "--verify", "HEAD^{commit}").returncode == 0
+
+
+LINT_FINDING = re.compile(r"^standards \S+ lint: .*\blint rule ")
+TOOL_GONE = re.compile(r"^standards \S+ tools: .*the pack's tool (\S+) is not installed")
+PACK_ROW = re.compile(r"^standards (?!touched:)([^\s:]+)")
+
+
+def lint_of(product: Path, sidecar: Path) -> dict:
+    """Brief #2612 (ADR-1063): the lint step of the standards pack that is on, on the head tree.
+    Personal mode keeps the stack record in the sidecar's `docs/adr/`, git keeps no `node_modules`
+    and a sidecar need not copy the kit's playbooks and standards, so this tree gets each where it
+    has none; the gates' tree and counts stay as they were."""
+    import tarfile
+
+    import check_playbooks
+    import kit_root
+    import playbook_format
+    import run_gates
+    from common import CheckError
+    from gates import baseline, pins
+
+    if not has_head(product):
+        return {"lint": "unknown"}
+    try:
+        tree = head_tree(product, sidecar, "eval-lint")
+        playbooks = kit_root.kit_file(tree, playbook_format.FOLDER)
+        if not playbooks.is_dir():
+            shutil.copytree(KIT / playbook_format.FOLDER, playbooks)
+        standards = kit_root.kit_file(tree, check_playbooks.STANDARDS)
+        if not standards.is_file():
+            shutil.copy(KIT / check_playbooks.STANDARDS, standards)
+        if not pins.records(tree) and (sidecar / "docs" / "adr").is_dir():
+            shutil.copytree(sidecar / "docs" / "adr", tree / "docs" / "adr", dirs_exist_ok=True)
+        modules = product / "node_modules"
+        if modules.is_dir() and not (tree / "node_modules").exists():
+            (tree / "node_modules").symlink_to(modules.resolve(), target_is_directory=True)
+        path = run_gates.playbook(tree)
+        if path is None or not path.is_file():
+            return {"lint": f"not-run (setting: {playbook_format.WORK_TYPE})"}
+        rows = run_gates.pack_results(path, tree) + run_gates.no_pack_rows(tree, path)
+        found = [(ok, line, m[1]) for ok, line in rows if (m := PACK_ROW.match(line))]
+        held = sum(
+            sum((baseline.read(tree, f"standards {stack} lint") or {}).values())
+            for stack in {stack for _, _, stack in found}
+        )
+    except playbook_format.Refused:
+        return {"lint": f"not-run (setting: {playbook_format.WORK_TYPE})"}
+    except (CheckError, OSError, ValueError, tarfile.TarError):
+        return {"lint": "unknown"}
+    return lint_result(found, held)
+
+
+def lint_result(found: list[tuple], held: int) -> dict:
+    """The lint word of a pack's (passed, line, stack) rows; HELD is its baseline's count. A pack
+    prints no row of its own for a step that passed, so rows with no lint line are a pass."""
+    import run_gates
+
+    from config import PROJECT_LINT
+
+    faults = [line for ok, line, _ in found if ok is False and LINT_FINDING.match(line)]
+    if faults:
+        return result("lint", len(faults), False)
+    for ok, line, stack in found:
+        why = None
+        if gone := TOOL_GONE.match(line):
+            why = f"tool: {gone[1]}"
+        elif line.startswith(f"standards {stack} lint: ") and run_gates.UNCOUNTED in line:
+            why = f"tool: {'eslint' if stack == 'node' else 'ruff'}"
+        elif line.startswith(f"standards {stack} lint: ") and ok is None:
+            why = "setting: standards.config"
+        elif run_gates.NO_FILE in line or line.startswith(f"standards {stack} paths: "):
+            why = f"setting: {PROJECT_LINT}"
+        elif run_gates.NO_PACK_STEP in line or run_gates.NONE_COMPOSED in line:
+            why = "setting: standards"
+        if why:
+            return {"lint": f"not-run ({why})"}
+    return result("lint", held, True) if found else {"lint": "not-run (setting: standards)"}
+
+
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's own empty tree
+LEAKS = re.compile(r"leaks found: (\d+)")  # no `\b`: a coloured log puts a letter before it
+
+
+def scan_of(product: Path) -> dict:
+    """Brief #2612 (ADR-1063): the floor's gitleaks call (`prepush.secret_scan`, which
+    `personal.scan_step` wraps without the count) over every commit of the head. The call takes a
+    base and leaves it out, so the base is an empty commit outside the history. A scan that gives
+    neither a pass nor a count is `unknown`."""
+    import prepush
+    from common import CheckError
+
+    if shutil.which("gitleaks") is None:
+        return {"scan": "not-run (tool: gitleaks)"}
+    who = "eval-person"  # as `declare_delivery` names it
+    author = ("-c", f"user.name={who}", "-c", f"user.email={who}@personal.invalid")
+    base = git(product, *author, "commit-tree", EMPTY_TREE, "-m", "eval: the scan's empty base")
+    if base.returncode != 0 or not has_head(product):
+        return {"scan": "unknown"}
+    try:
+        done = prepush.secret_scan(product, base.stdout.decode("ascii").strip())
+    except (CheckError, OSError, ValueError):
+        return {"scan": "unknown"}
+    if done.outcome == "ok":
+        return result("scan", 0, True)
+    count = LEAKS.search(done.text)
+    return result("scan", int(count[1]), False) if count else {"scan": "unknown"}
+
+
+def accessibility_of(product: Path, sidecar: Path) -> dict:
+    """Brief #2612 (ADR-1063): the kit's file-only accessibility check on each page of the newest
+    prototype version, the product's head tree first, then the sidecar (Q-1223b-1)."""
+    import tarfile
+
+    import design_prototype_check as check
+    import design_usability
+    import playbook_format
+    from common import CheckError
+
+    declared = (read_toml(sidecar / "agk.toml") or {}).get(playbook_format.DELIVERY)
+    work = declared.get(playbook_format.WORK_TYPE) if isinstance(declared, dict) else None
+    if work not in design_usability.SCREEN_WORK_TYPES:
+        return {"accessibility": f"not-run (setting: {playbook_format.WORK_TYPE})"}
+    if not has_head(product):
+        return {"accessibility": "unknown"}
+    try:
+        for root in (head_tree(product, sidecar, "eval-pages"), sidecar):
+            newest = check.versions(root)[-1:]
+            pages = [p for v in newest for p in sorted((root / check.PROTOTYPE / v).glob("*.html"))]
+            if pages:
+                return result("accessibility", *access_count(pages))
+    except (CheckError, OSError, ValueError, tarfile.TarError):
+        return {"accessibility": "unknown"}
+    return {"accessibility": f"not-run (path class: {check.PROTOTYPE}/)"}
+
+
+def access_count(pages: list[Path]) -> tuple[int, bool]:
+    """(the problems of the pages of one version, whether there is none)."""
+    import design_prototype_check as check
+
+    folder = pages[0].parent
+    sheets = {
+        name: (folder / name).read_text(encoding="utf-8", errors="replace")
+        for name in check.STYLESHEETS
+        if (folder / name).is_file()
+    }
+    count = 0
+    for path in pages:
+        page = check.parse(path.read_text(encoding="utf-8"))
+        linked = [a.get("href") for tag, a in page.tags if tag == "link"]
+        css = [*page.styles, *(text for name, text in sheets.items() if name in linked)]
+        count += len(check.access_problems(path.stem, page, "\n".join(css)))
+    return count, count == 0
+
+
 WHERE = re.compile(r"\(((?:setting|path class): [^()]+)\)$")
 
 
@@ -623,24 +812,13 @@ def gates_of(product: Path, sidecar: Path) -> dict:
     and `config/` laid over it, as personal mode keeps them; no playbook or no gate is
     `not-run (<the setting>)`, never three zeros."""
     import tarfile
-    from io import BytesIO
 
     import playbook_format
     import run_gates
     from common import CheckError
 
-    tree = sidecar / "cache" / "eval-gates"
-    shutil.rmtree(tree, ignore_errors=True)
-    tree.mkdir(parents=True)
-    done = git(product, "archive", "--format=tar", "HEAD")
     try:
-        if done.returncode == 0:
-            with tarfile.TarFile(fileobj=BytesIO(done.stdout)) as archive:
-                archive.extractall(tree, filter="data")
-        if (sidecar / "agk.toml").is_file():
-            shutil.copy(sidecar / "agk.toml", tree / "agk.toml")
-        if (sidecar / "config").is_dir():
-            shutil.copytree(sidecar / "config", tree / "config", dirs_exist_ok=True)
+        tree = head_tree(product, sidecar, "eval-gates")
         why = run_gates.missing(tree)
         rows = [] if why else run_gates.results(tree)
     except (CheckError, OSError, ValueError, tarfile.TarError):
@@ -972,9 +1150,21 @@ def all_options(args: list[str]) -> tuple[dict, list[str]]:
     return opts, names
 
 
+def scored() -> set[str]:
+    """Brief #2612 answer 6: each product that some accepted eval record scores."""
+    import eval_record
+
+    out: set[str] = set()
+    for path in (RECORDS / eval_record.FOLDER).glob("*.md"):
+        found = eval_record.accepted(RECORDS, path=f"{eval_record.FOLDER}/{path.name}")
+        out |= set(found[1]["medians"]) if found else set()
+    return out
+
+
 def needs(adapter: str, out: str) -> tuple[list[str], list[str], str]:
     """Brief #2346 answer 5: (missing needs, warnings, the ready line), from files and `PATH`
     only: no model, no network, no yes."""
+    import eval_record
     import metrics
     from common import CheckError
 
@@ -1013,6 +1203,11 @@ def needs(adapter: str, out: str) -> tuple[list[str], list[str], str]:
             "warning: no price row for the tier model; the cost is unknown and the gate REVIEW"
             " (setting: cost.prices)"
         )
+    warns += [
+        f"warning: no accepted eval record scores {pid} (path class: {eval_record.FOLDER}/)"
+        for pid in products()
+        if pid not in scored()
+    ]
     tier = f"{TIER} {model}" if model else f"{TIER} unset"
     money = "prices" if model and model in prices else "prices unknown"
     return fails, warns, f"ready: {len(products())} products, adapter, gitleaks, {tier}, {money}"
