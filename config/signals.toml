@@ -1439,3 +1439,10 @@ feature = "ADR-1067"
 since = "2026-12-25"
 kind = "none"
 reason = "the change is to start texts, a session rule and a test, and posts nothing of its own; the sign is that each builder job the launcher or an adapter starts ends at one Report: per job, and the role-commands proof shows no start-line expected failure"
+
+[[signal]]
+id = "closed-brief-left"
+feature = "ADR-1072"
+since = "2026-12-25"
+kind = "none"
+reason = "the brief closed line is printed by the laptop's watchdog pass only, and its release reads as any released: comment; the sign is the next merge while a builder is ended, with no start on the closed brief and no ready brief held by a take no builder works on"

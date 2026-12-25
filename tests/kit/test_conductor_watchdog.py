@@ -1291,8 +1291,22 @@ def test_2634_a_session_at_work_in_the_folder_keeps_its_take(leftovers, capsys):
     assert released(leftovers) == [] and starts(leftovers) == []
 
 
+def test_2634_a_builder_on_the_other_side_of_the_laptop_keeps_its_take(
+    leftovers, capsys, monkeypatch
+):
+    """REQ-057: brief #2634 answers 2 and 4 (WSL 2 and Windows: a job of that name runs there)."""
+    import launch
+
+    job = {"session": leftovers["name"], "kind": "build"}
+    monkeypatch.setattr(launch, "other_side_jobs", lambda *a, **_: [("windows", job)])
+    closed_brief(leftovers)
+    other_take(leftovers)
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [] and starts(leftovers) == []
+
+
 @pytest.mark.parametrize(
-    "case", ["another account", "another name", "a question", "blocked", "an open pull request"]
+    "case", ["another account","another name", "a question", "blocked", "an open pull request"]
 )
 def test_2634_a_take_that_is_not_dead_is_kept(leftovers, capsys, case):
     """REQ-057: brief #2634 answers 1 and 2 (a release counts only from the take's own account; a
