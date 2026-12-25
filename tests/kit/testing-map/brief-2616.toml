@@ -1,0 +1,12 @@
+# The testing map entries of brief #2616 (ADR-1067): read after the inline map of agk.toml.
+[[map]]
+code = "kit/templates/runtime/launcher.txt"
+tests = ["tests/kit/test_role_commands.py"]
+
+[[map]]
+code = "config/session-rules.md"
+tests = ["tests/kit/test_role_commands.py"]
+
+[[map]]
+code = "config/rule-budget.txt"
+tests = ["tests/kit/test_role_commands.py"]

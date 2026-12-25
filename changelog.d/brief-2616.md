@@ -1,0 +1,1 @@
+- A builder the launcher or an adapter starts is told it is one short job by its text as well as its kind, session rule 10 names the adapter start, and one test table judges every builder start by what it sends; a saved cloud launcher task keeps its old step 4 text until `python3 scripts/agk/cloud.py plan` is run and the task saved again (brief #2616, ADR-1067)

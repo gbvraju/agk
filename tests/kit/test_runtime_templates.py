@@ -188,6 +188,17 @@ def test_1202_d_the_launcher_is_the_backup_at_45_minutes():
         assert words in launcher, words
 
 
+def test_2616_the_launcher_s_build_and_fix_steps_say_one_short_job():
+    """REQ-071: brief #2616 answer 1 (b), step 4's fired build ends with the short-job words, as
+    step 5 says them for a fix (ADR-1067)."""
+    lines = text("launcher.txt").splitlines()
+    steps = {x.split(".", 1)[0]: x for x in lines if x[:2] in ("4.", "5.")}
+    assert steps["4"].startswith("4. `job: build") and steps["5"].startswith("5. `job: fix")
+    words = "One short job: build it to tests green and ready for review, push, post Report and end"
+    assert words + "." in steps["4"]
+    assert "one short job" in steps["5"]
+
+
 def test_1202_e_the_builder_text_carries_the_running_rules():
     """REQ-039: brief #1202 answer 4 (e) and answer 2: hand-over, CI red, Finishes, testing map."""
     body = text("builder.txt")
