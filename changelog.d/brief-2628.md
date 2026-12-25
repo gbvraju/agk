@@ -1,0 +1,1 @@
+- A builder put back on its own pull request now restarts even when its folder holds its own draft files, which are kept aside; a restart that stays held is told to the owner once (brief #2628, ADR-1070)

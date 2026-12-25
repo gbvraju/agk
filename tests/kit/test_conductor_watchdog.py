@@ -1043,7 +1043,7 @@ def test_2628_a_running_builder_is_never_touched(leftovers, capsys, monkeypatch)
 
 
 def test_2628_two_restarts_in_the_same_minute_keep_both_copies(tmp_path, repo):
-    """REQ-057: brief #2628 answer 2 (each move gets its own kept folder; nothing is overwritten)."""
+    """REQ-057: brief #2628 answer 2 (each move gets its own kept folder; none overwritten)."""
     import conductor
 
     tree = tmp_path / "agk-b1"
@@ -1061,6 +1061,34 @@ def test_2628_two_restarts_in_the_same_minute_keep_both_copies(tmp_path, repo):
     third = conductor.keep_leftovers(repo.root, tree, "b1", now + timedelta(seconds=20))
     assert third not in (first, second)  # the same second still keeps its own copy
     assert conductor.keep_leftovers(repo.root, tree, "b1", now) is None  # nothing left to move
+
+
+@pytest.mark.parametrize(
+    "before, due",
+    [
+        ({}, True),  # no hold: the start goes ahead as before
+        ({"reason": "no room: max_builders or builder_memory_gb"}, True),
+        ({"reason": "the adapter failed", "at": 30, "dirty": True}, True),  # cleaned since
+        ({"reason": "the adapter failed", "at": 30, "dirty": False}, False),  # within the hour
+        ({"reason": "the adapter failed", "at": 61, "dirty": False}, True),
+    ],
+)
+def test_2628_a_failed_start_with_a_clean_folder_is_retried_once_an_hour(tmp_path, before, due):
+    """REQ-057: brief #2628 answer 1 (at most once per hour as today, unless the folder was
+    cleaned since the failure; a dirty folder is never retried)."""
+    import conductor
+
+    tree = tmp_path / "agk-b1"
+    tree.mkdir()
+    git_in(tree, "init", "-q")
+    now = conductor.datetime(2026, 12, 25, 9, 30, tzinfo=conductor.UTC)
+    given = dict(before)
+    if "at" in given:
+        given["at"] = conductor.stamp_of(now - timedelta(minutes=given["at"]))
+    assert conductor.retry_due(given, tree, now) is due
+    (tree / "notes.txt").write_text("x\n", encoding="utf-8")
+    dirty = conductor.retry_due(given, tree, now)
+    assert dirty is (given.get("reason") != "the adapter failed")
 
 
 @pytest.mark.parametrize(
@@ -1084,7 +1112,9 @@ def test_2628_the_leftover_names(name, leftover):
     assert conductor.is_leftover(name) is leftover
 
 
-DRAFT_NAME = re.compile(r"(?<![\w./-])\.[a-z][a-z0-9]*(?:-(?:[A-Za-z0-9*]+|<[^<>\s]+>))*\.(?:md|txt)")
+DRAFT_NAME = re.compile(
+    r"(?<![\w./-])\.[a-z][a-z0-9]*(?:-(?:[A-Za-z0-9*]+|<[^<>\s]+>))*\.(?:md|txt)"
+)
 
 
 def builder_texts() -> dict[str, str]:

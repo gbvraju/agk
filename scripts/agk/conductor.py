@@ -251,6 +251,15 @@ clean and pushed; a parked or handed-over one is never restarted; one restart pe
 session per hour, kept in `<git dir>/agk/builders.json`, and `sweep` prints `NEEDS-YOU: builder
 <name> #<brief> held (<reason>)` for each held one.
 
+Brief #2628 (ADR-1070): before it restarts an ended builder for its pull request, the pass moves
+that builder's own draft files (`LEFTOVERS`: `.pr-body-*.md`, `.pr-title-*.txt`, `.report-*.md`,
+`.question-*.md`, `.summary-*.md` at the worktree's top level) to a new folder of
+`<git dir>/agk/leftovers/<session>/`, only when they are the folder's only changes, and names that
+folder in the start prompt; the adapter's clean-folder check is unchanged. A hold for `the adapter
+failed` starts again at the next pass that finds the folder clean (after a failure with a clean
+folder, at most once per hour), and a hold that stays prints one `watchdog: owner: ...` sentence,
+once per hold.
+
 Brief #1391 (SPEC-0064 build (f), ADR-0589): `claim_job` posts the supervisor's claim on a job's
 item, `Started: <session> <UTC> by the supervisor (<kind>)`, for `autopilot.py jobs --claim`.
 
@@ -318,6 +327,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import fnmatch
 import hashlib
 import io
 import json
@@ -5092,6 +5102,80 @@ def builder_file(root) -> Path | None:
     return None if mark is None else mark.parent / BUILDER_STATE
 
 
+# --- a builder's own leftovers before its restart (brief #2628, ADR-1070) ----------------------
+
+LEFTOVERS = (".pr-body-*.md", ".pr-title-*.txt", ".report-*.md", ".question-*.md", ".summary-*.md")
+ADAPTER_FAILED = "the adapter failed"
+OWNER_HOLD = (
+    "watchdog: owner: builder {name} could not restart for {item} because its folder "
+    "holds changes the kit did not make; once that folder is clean the next pass restarts it."
+)
+LEFTOVERS_KEPT = (
+    "\nThe draft files your last job left in its folder were moved to {folder} before this start; "
+    "read them there when you need them.\n"
+)
+
+
+def is_leftover(name: str) -> bool:
+    """Whether NAME, a path below a builder's worktree, is a draft file the kit's builder writes
+    at the folder's top level (`LEFTOVERS`)."""
+    return "/" not in name and any(fnmatch.fnmatchcase(name, p) for p in LEFTOVERS)
+
+
+def folder_changes(worktree: Path) -> list[str] | None:
+    """The changes of WORKTREE as the adapters' clean-folder check reads them (`git status
+    --porcelain --untracked-files=all`), one line each; None when git cannot read them."""
+    try:
+        done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(worktree), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )  # fmt: skip
+    except OSError:
+        return None
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
+def leftover_folder(root, name: str) -> Path | None:
+    """The kept folder of session NAME's leftovers, in the git directory beside `builders.json`:
+    outside every worktree and never tracked."""
+    found = builder_file(root)
+    return None if found is None else found.parent / "leftovers" / name
+
+
+def keep_leftovers(root, worktree: Path, name: str, now) -> Path | None:
+    """Move the builder's own draft files out of WORKTREE when they are its only changes, into a
+    new folder of `leftover_folder` named by the UTC second (a second move in the same second gets
+    `-2`, `-3`, ...); the folder it made, or None when nothing moved. Any other change moves
+    nothing: the adapter's check then refuses as before (brief #2628 answers 1 and 2)."""
+    lines = folder_changes(worktree)
+    base = leftover_folder(root, name)
+    if not lines or base is None:
+        return None
+    names = [x[3:] for x in lines if x.startswith("?? ")]
+    if len(names) != len(lines) or not all(is_leftover(x) for x in names):
+        return None
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    target, count = base / stamp, 1
+    while target.exists():
+        count += 1
+        target = base / f"{stamp}-{count}"
+    target.mkdir(parents=True)
+    for found in names:
+        shutil.move(str(Path(worktree) / found), str(target / found))
+    return target
+
+
+def retry_due(before: dict, worktree: Path, now) -> bool:
+    """After a hold for a failed start, the next start waits for a clean folder, and after a
+    failure with a clean folder for the hour (brief #2628 answer 1)."""
+    if before.get("reason") != ADAPTER_FAILED:
+        return True
+    if folder_changes(worktree) != []:
+        return False
+    last = when(str(before.get("at") or ""))  # the hour is gap_holds' (brief #2057)
+    return bool(before.get("dirty")) or not gap_holds(last, now, False, None)
+
+
 def builder_memo(root) -> dict:
     found = builder_file(root)
     try:
@@ -5291,6 +5375,13 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         )
         if short and (action == "restart" or why == "restarted within the hour"):
             action, why = job_gate(jobs.get(name), facts, now) or (action, why)
+        found = held.get(name)
+        before = found if isinstance(found, dict) else {}
+        kept, failure, stays = None, None, False
+        if action == "restart" and state == "ended" and facts["pr"] is not None:
+            kept = keep_leftovers(root, worktree, name, now)  # brief #2628: never a running one
+        if action == "restart" and not retry_due(before, worktree, now):
+            action, why, stays = "held", ADAPTER_FAILED, True
         if action == "restart" and not memory_floor(root):  # brief #1409 answer 5
             action, why = "held", f"setting: {launch.MEMORY_SETTING}"
         if action == "restart" and state == "idle" and not stopped(record["pid"]):
@@ -5298,12 +5389,16 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         if action == "restart":
             prompt = launch.resume_for(name, number, None, facts["pr"], facts.get("author"))
             prompt += launch.FIX_JOB if short else ""
+            prompt += LEFTOVERS_KEPT.format(folder=kept) if kept else ""
             kinds = [("fix", facts["pr"])] if short else None
             code, _ = session.quietly(
                 launch.start_with, adapter, [(name, number, None)], [prompt], None, Path(root),
                 kinds,
             )  # fmt: skip
-            action, why = ("restarted", None) if code == 0 else ("held", "the adapter failed")
+            action, why = ("restarted", None) if code == 0 else ("held", ADAPTER_FAILED)
+            if code != 0:  # brief #2628: kept for the retry, which waits for a clean folder
+                failure = {"at": stamp_of(now), "dirty": folder_changes(worktree) != []}
+                stays = before.get("reason") == ADAPTER_FAILED
             if code == 0:
                 restarts[name] = stamp_of(now)
                 running += state == "ended"
@@ -5312,7 +5407,16 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         if action == "restarted":
             checks.pop(name, None)
         if action == "held" and why != WORKING:  # a working builder needs no one
-            held[name] = {"brief": number, "reason": why}
+            entry = {"brief": number, "reason": why}
+            if why == ADAPTER_FAILED:  # brief #2628: when it failed, and the owner told once
+                if before.get("reason") == ADAPTER_FAILED:
+                    entry.update({k: before[k] for k in ("at", "dirty", "told") if k in before})
+                entry.update(failure or {})
+                if stays and not entry.get("told"):
+                    item = f"pull request #{facts['pr']}" if facts["pr"] else f"brief #{number}"
+                    lines.append(OWNER_HOLD.format(name=name, item=item))
+                    entry["told"] = True
+            held[name] = entry
         else:
             held.pop(name, None)
         lines.append(
