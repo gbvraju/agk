@@ -1054,7 +1054,8 @@ def top_keys_in_tables(data: dict) -> list[tuple[str, str]]:
     own reader's."""
     import config
 
-    return [(k, w) for k, w, homes in config.misplaced_settings(data) if homes == (config.TOP_LEVEL,)]
+    found = config.misplaced_settings(data)
+    return [(k, w) for k, w, homes in found if homes == (config.TOP_LEVEL,)]
 
 
 def test_make_project_refuses_a_top_level_setting_inside_a_table(tmp_path):
