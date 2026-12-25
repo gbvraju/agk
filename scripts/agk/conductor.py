@@ -251,6 +251,16 @@ clean and pushed; a parked or handed-over one is never restarted; one restart pe
 session per hour, kept in `<git dir>/agk/builders.json`, and `sweep` prints `NEEDS-YOU: builder
 <name> #<brief> held (<reason>)` for each held one.
 
+Brief #2628 (ADR-1070): before it restarts an ended builder for its pull request, the pass moves
+that builder's own draft files (`LEFTOVERS`, the launcher's list: `.pr-body-*.md`,
+`.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`, `.report-*.md`, `.question-*.md`,
+`.summary-*.md` at the worktree's top level) to a new folder of
+`<git dir>/agk/leftovers/<session>/`, only when they are the folder's only changes, and names that
+folder in the start prompt; the adapter's clean-folder check is unchanged. A new brief's start does
+the same in `launch.start_with`. A hold for `the adapter failed` starts again at the next pass that
+finds the folder clean (after a failure with a clean folder, at most once per hour), and a hold that
+stays prints one `watchdog: owner: ...` sentence, once per hold.
+
 Brief #1391 (SPEC-0064 build (f), ADR-0589): `claim_job` posts the supervisor's claim on a job's
 item, `Started: <session> <UTC> by the supervisor (<kind>)`, for `autopilot.py jobs --claim`.
 
@@ -1524,6 +1534,7 @@ def sweep(root) -> int:
     lines += stall_report(root, repo)
     lines += unacted_lines(root, repo, now, issues, pulls)
     lines += problem_lines(root, repo, issues, now)  # brief #2418 answer 2
+    lines += person_wait_lines(root, repo, issues, pulls)  # brief #2630 answer 1
     lines += status_lines(root, pulls, now)  # brief #2428 answer 3 (SPEC-0010 rule 28)
     try:  # a bad value is refused in one line naming the setting; every other line still prints
         waits = session.owner_wait_settings(Path(root))
@@ -1579,6 +1590,86 @@ def problem_lines(root, repo: str, issues: list, now: datetime) -> list[str]:
             or wait == "the go"
         ):
             lines.append(f"NEEDS-YOU: problem #{n} {wait}")
+    return lines
+
+
+# --- a builder waiting on a person after a refused command (brief #2630, ADR-1071) -------------
+
+REFUSED_COMMAND = re.compile(r"refused command[^`\n]*`([^`\n]+)`", re.IGNORECASE)
+NEEDS_PERSON = "needs a person"
+ANSWER_HEADS = ("Answer:", "Maintainer answer:")
+WAIT_WIDTH = 120  # brief #2630 answer 2: a longer command is cut at a word with `...`
+
+
+def cut_command(command: str) -> str:
+    """The command whole, or cut at a word so that it and its `...` fit in `WAIT_WIDTH`."""
+    command = " ".join(command.split())
+    if len(command) <= WAIT_WIDTH:
+        return command
+    head = command[: WAIT_WIDTH - 3]
+    if command[WAIT_WIDTH - 3] != " " and " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "..."
+
+
+def person_wait(comments: list, pushed: list[str]) -> str | None:
+    """The refused command of the newest `Question:` when it names one, its newest answer says it
+    needs a person and no `Report:` or push (`pushed`, ISO times) came after it; else None."""
+    ordered = sorted(comments, key=lambda c: (str(c.get("created_at") or ""), c.get("id") or 0))
+    asks = [i for i, c in enumerate(ordered) if session.first_line(c).startswith("Question:")]
+    if not asks:
+        return None
+    ask = ordered[asks[-1]]
+    found = REFUSED_COMMAND.search(str(ask.get("body") or ""))
+    if not found:
+        return None
+    after = ordered[asks[-1] + 1 :]
+    answers = [c for c in after if session.first_line(c).startswith(ANSWER_HEADS)]
+    if not answers or NEEDS_PERSON not in str(answers[-1].get("body") or "").lower():
+        return None
+    since = str(ask.get("created_at") or "")
+    if any(session.first_line(c).startswith("Report:") for c in after):
+        return None
+    if any(when > since for when in pushed):
+        return None
+    return cut_command(found.group(1))
+
+
+def person_wait_lines(root, repo: str, issues: list, pulls: list) -> list[str]:
+    """`NEEDS-YOU: brief #<n> <the refused command>` for each open brief, or open pull request,
+    whose newest `Question:` names a refused command and whose newest answer says a person is
+    needed, until a later push or `Report:` (brief #2630 answers 1 and 2). The brief's comments and
+    those of its open pull requests count together; a push is a pull request opened, or a commit
+    made, after the question. None in personal mode, as `problem_lines`."""
+    briefs = sorted(session.labelled(issues, session.LABEL), key=lambda i: i["number"])
+    if not briefs and not pulls:
+        return []
+    try:
+        if common.personal_table(Path(root)) is not None:
+            return []
+    except CheckError:
+        return []
+    units: dict[str, list] = {f"brief #{i['number']}": [i["number"]] for i in briefs}
+    for p in sorted(pulls, key=lambda p: p["number"]):
+        n = session.brief_number(p)
+        key = f"brief #{n}" if n else f"pull request #{p['number']}"
+        units.setdefault(key, []).append(p)
+    lines = []
+    for key, parts in units.items():
+        comments: list = []
+        for part in parts:
+            number = part if isinstance(part, int) else part["number"]
+            comments += read(f"repos/{repo}/issues/{number}/comments", f"the comments of #{number}")
+        if not comments or person_wait(comments, []) is None:
+            continue  # the pushes are read only for a brief that still waits on a person
+        pushed = []
+        for p in (x for x in parts if isinstance(x, dict)):
+            pushed.append(str(p.get("created_at") or ""))
+            for c in session.pages(f"repos/{repo}/pulls/{p['number']}/commits") or []:
+                made = ((c.get("commit") or {}).get("committer") or {}).get("date")
+                pushed.append(str(made or ""))
+        if command := person_wait(comments, pushed):
+            lines.append(f"NEEDS-YOU: {key} {command}")
     return lines
 
 
@@ -5092,6 +5183,34 @@ def builder_file(root) -> Path | None:
     return None if mark is None else mark.parent / BUILDER_STATE
 
 
+# --- a builder's own leftovers before its restart (brief #2628, ADR-1070) ----------------------
+
+# The leftover names and the move are the launcher's, so a new brief's start and this restart
+# read one list (brief #2628 answer 1); the restart moves first, then reads the folder for the hold.
+LEFTOVERS = launch.LEFTOVERS
+LEFTOVERS_KEPT = launch.LEFTOVERS_KEPT
+is_leftover = launch.is_leftover
+folder_changes = launch.folder_changes
+leftover_folder = launch.leftover_folder
+keep_leftovers = launch.keep_leftovers
+ADAPTER_FAILED = "the adapter failed"
+OWNER_HOLD = (
+    "watchdog: owner: builder {name} could not restart for {item} because its folder "
+    "holds changes the kit did not make; once that folder is clean the next pass restarts it."
+)
+
+
+def retry_due(before: dict, worktree: Path, now) -> bool:
+    """After a hold for a failed start, the next start waits for a clean folder, and after a
+    failure with a clean folder for the hour (brief #2628 answer 1)."""
+    if before.get("reason") != ADAPTER_FAILED:
+        return True
+    if folder_changes(worktree) != []:
+        return False
+    last = when(str(before.get("at") or ""))  # the hour is gap_holds' (brief #2057)
+    return bool(before.get("dirty")) or not gap_holds(last, now, False, None)
+
+
 def builder_memo(root) -> dict:
     found = builder_file(root)
     try:
@@ -5291,6 +5410,13 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         )
         if short and (action == "restart" or why == "restarted within the hour"):
             action, why = job_gate(jobs.get(name), facts, now) or (action, why)
+        found = held.get(name)
+        before = found if isinstance(found, dict) else {}
+        kept, failure, stays = None, None, False
+        if action == "restart" and state == "ended" and facts["pr"] is not None:
+            kept = keep_leftovers(root, worktree, name, now)  # brief #2628: never a running one
+        if action == "restart" and not retry_due(before, worktree, now):
+            action, why, stays = "held", ADAPTER_FAILED, True
         if action == "restart" and not memory_floor(root):  # brief #1409 answer 5
             action, why = "held", f"setting: {launch.MEMORY_SETTING}"
         if action == "restart" and state == "idle" and not stopped(record["pid"]):
@@ -5298,12 +5424,16 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         if action == "restart":
             prompt = launch.resume_for(name, number, None, facts["pr"], facts.get("author"))
             prompt += launch.FIX_JOB if short else ""
+            prompt += LEFTOVERS_KEPT.format(folder=kept) if kept else ""
             kinds = [("fix", facts["pr"])] if short else None
             code, _ = session.quietly(
                 launch.start_with, adapter, [(name, number, None)], [prompt], None, Path(root),
                 kinds,
             )  # fmt: skip
-            action, why = ("restarted", None) if code == 0 else ("held", "the adapter failed")
+            action, why = ("restarted", None) if code == 0 else ("held", ADAPTER_FAILED)
+            if code != 0:  # brief #2628: kept for the retry, which waits for a clean folder
+                failure = {"at": stamp_of(now), "dirty": folder_changes(worktree) != []}
+                stays = before.get("reason") == ADAPTER_FAILED
             if code == 0:
                 restarts[name] = stamp_of(now)
                 running += state == "ended"
@@ -5312,7 +5442,16 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         if action == "restarted":
             checks.pop(name, None)
         if action == "held" and why != WORKING:  # a working builder needs no one
-            held[name] = {"brief": number, "reason": why}
+            entry = {"brief": number, "reason": why}
+            if why == ADAPTER_FAILED:  # brief #2628: when it failed, and the owner told once
+                if before.get("reason") == ADAPTER_FAILED:
+                    entry.update({k: before[k] for k in ("at", "dirty", "told") if k in before})
+                entry.update(failure or {})
+                if stays and not entry.get("told"):
+                    item = f"pull request #{facts['pr']}" if facts["pr"] else f"brief #{number}"
+                    lines.append(OWNER_HOLD.format(name=name, item=item))
+                    entry["told"] = True
+            held[name] = entry
         else:
             held.pop(name, None)
         lines.append(

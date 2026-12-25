@@ -104,14 +104,24 @@ application folder, `agk`), mirrors this side's live job records to
 primary` passed within three intervals. `other_side_jobs` reads the other side's mirror, so
 `conductor_gate` and `start_with` refuse a second conductor or a second session of a name across
 both sides.
+
+Brief #2628 (ADR-1070): before each adapter call, `start_with` moves the ended builder's own draft
+files (`LEFTOVERS`: `.pr-body-*.md`, `.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`,
+`.report-*.md`, `.question-*.md`, `.summary-*.md` at the top level of its reused folder
+`agk-<session>`) to a new folder `<git dir>/agk/leftovers/<session>/<UTC second>`, only when they
+are that folder's only changes, and names the kept folder in the prompt, so a new brief's start in
+a reused folder passes the adapters' clean-folder check, which is unchanged. Any other change moves
+nothing and the adapter refuses as before; a session with a live process is never touched.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess  # nosec B404 - fixed argument lists, no shell
 import sys
@@ -1135,6 +1145,79 @@ def not_started(rest: list[tuple[str, int, str | None]]) -> None:
         print(f"not started: {work_text(session, brief, build)}", file=sys.stderr)
 
 
+# --- a builder's own leftovers before a start in its reused folder (brief #2628, ADR-1070) ------
+
+LEFTOVERS = (
+    ".pr-body-*.md", ".pr-title-*.txt", ".pr-report-*.md", ".pr-summary-*.md", ".report-*.md",
+    ".question-*.md", ".summary-*.md",
+)  # fmt: skip
+LEFTOVERS_KEPT = (
+    "\nThe draft files your last job left in its folder were moved to {folder} before this start; "
+    "read them there when you need them.\n"
+)
+
+
+def is_leftover(name: str) -> bool:
+    """Whether NAME, a path below a builder's worktree, is a draft file the kit's builder writes
+    at the folder's top level (`LEFTOVERS`)."""
+    return "/" not in name and any(fnmatch.fnmatchcase(name, p) for p in LEFTOVERS)
+
+
+def folder_changes(worktree: Path) -> list[str] | None:
+    """The changes of WORKTREE as the adapters' clean-folder check reads them (`git status
+    --porcelain --untracked-files=all`), one line each; None when git cannot read them."""
+    try:
+        done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(worktree), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )  # fmt: skip
+    except OSError:
+        return None
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
+def leftover_folder(root: Path, name: str) -> Path | None:
+    """The kept folder of session NAME's leftovers, `<git dir>/agk/leftovers/<name>` of the
+    checkout ROOT: outside every worktree and never tracked; None outside a git checkout."""
+    try:
+        done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )  # fmt: skip
+    except OSError:
+        return None
+    found = done.stdout.strip()
+    if done.returncode != 0 or not found:
+        return None
+    base = Path(found) if Path(found).is_absolute() else Path(root) / found
+    return base / "agk" / "leftovers" / name
+
+
+def keep_leftovers(root: Path, worktree: Path, name: str, now: datetime) -> Path | None:
+    """Move the builder's own draft files out of its git WORKTREE when they are its only changes,
+    into a new folder of `leftover_folder` named by the UTC second (a second move in the same
+    second gets `-2`, `-3`, ...); the folder it made, or None when nothing moved. Any other change
+    moves nothing: the adapter's check then refuses as before (brief #2628 answers 1 and 2)."""
+    if not (Path(worktree) / ".git").exists():
+        return None
+    lines = folder_changes(worktree)
+    base = leftover_folder(root, name) if lines else None
+    if not lines or base is None:
+        return None
+    names = [x[3:] for x in lines if x.startswith("?? ")]
+    if len(names) != len(lines) or not all(is_leftover(x) for x in names):
+        return None
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    target, count = base / stamp, 1
+    while target.exists():
+        count += 1
+        target = base / f"{stamp}-{count}"
+    target.mkdir(parents=True)
+    for found in names:
+        shutil.move(str(Path(worktree) / found), str(target / found))
+    return target
+
+
 def start_with(
     adapter: str,
     found: list[tuple[str, int, str | None]],
@@ -1167,7 +1250,9 @@ def start_with(
             print(STILL_RUNNING_THERE.format(name=session, side=there), file=sys.stderr)
             refused = 1
             continue
-        env = {**os.environ, **QUIET, "AGK_SESSION": session, "AGK_BRIEF": str(brief)}
+        here = root or Path.cwd()  # brief #2628: the ended builder's own drafts move aside first
+        kept = keep_leftovers(here, worktree_of(here, session), session, datetime.now(UTC))
+        env ={**os.environ, **QUIET, "AGK_SESSION": session, "AGK_BRIEF": str(brief)}
         env["AGK_AGENT"] = BUILDER_AGENT  # SPEC-0066 rule 5 (ADR-0662): every start names its agent
         if build:
             env["AGK_BUILD"] = build
@@ -1185,12 +1270,14 @@ def start_with(
         env.pop("AGK_MODEL_FAST", None)
         if fast:
             env["AGK_MODEL_FAST"] = fast
+        text = with_job(
+            prompts[index] if prompts else prompt_for(session, brief, build, run), job_kind
+        )
+        text += LEFTOVERS_KEPT.format(folder=kept) if kept else ""
         try:
             done = subprocess.run(  # nosec B603 - the person's own command, split, no shell
                 words,
-                input=with_job(
-                    prompts[index] if prompts else prompt_for(session, brief, build, run), job_kind
-                ),
+                input=text,
                 text=True,
                 encoding="utf-8",
                 env=env,
