@@ -5574,7 +5574,7 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         )
     freed, waits = release_dead_takes(root, repo, list(ended.values()), pulls, now)
     for worktree, name in finished:  # the record names the builder until its last take is freed
-        if name not in waits:
+        if name not in waits and not launch.has_process(worktree):  # never a new start's record
             drop_record(worktree, memo, name)
     keep_builder_memo(root, memo)
     return lines + freed

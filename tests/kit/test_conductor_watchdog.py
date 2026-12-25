@@ -1291,6 +1291,23 @@ def test_2634_a_session_at_work_in_the_folder_keeps_its_take(leftovers, capsys):
     assert released(leftovers) == [] and starts(leftovers) == []
 
 
+def test_2634_the_record_of_a_start_made_during_the_pass_is_kept(leftovers, capsys, monkeypatch):
+    """REQ-057: brief #2634 answer 2 (the folder's new session is live: its record stays)."""
+    import conductor
+    import launch
+
+    closed_brief(leftovers)
+
+    def started_meanwhile(*_):
+        monkeypatch.setattr(launch, "process_alive", lambda pid: True)
+        return [], set()
+
+    monkeypatch.setattr(conductor, "release_dead_takes", started_meanwhile)
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {leftovers['name']} #7 ended -> left (brief closed)" in lines
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+
+
 def test_2634_a_builder_on_the_other_side_of_the_laptop_keeps_its_take(
     leftovers, capsys, monkeypatch
 ):
