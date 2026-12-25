@@ -863,3 +863,294 @@ def test_2526_personal_mode_reads_the_files_forge(tmp_path, monkeypatch):
     monkeypatch.setattr(autopilot, "forge_records", lambda root: (pulls, [], comments, None))
     monkeypatch.setattr(conductor.session, "pages", lambda endpoint: pytest.fail(endpoint))
     assert conductor.review_due(*conductor.review_records(tmp_path)) == [2512, 2507]
+
+
+# --- brief #2628 (ADR-1070): a builder's own leftovers never hold its restart -----------------
+
+REFUSING = """import json, os, subprocess, sys
+from pathlib import Path
+name = os.environ["AGK_SESSION"]
+tree = Path.cwd().parent / f"agk-{name}"
+done = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=all"],
+                      capture_output=True, text=True)
+with open(sys.argv[1], "a", encoding="utf-8") as log:
+    log.write(json.dumps({"AGK_SESSION": name, "prompt": sys.stdin.read(),
+                          "clean": done.returncode == 0 and done.stdout == ""}) + "\\n")
+sys.exit(0 if done.returncode == 0 and done.stdout == "" else 2)
+"""  # the POSIX adapter's clean-folder check (start-session-local.sh), unchanged: exit 2
+
+
+@pytest.fixture
+def leftovers(world, tmp_path, monkeypatch):
+    """One ended builder `name` whose worktree beside the checkout is a git folder, a live take of
+    brief #7 and its open pull request #70 labelled `agk:conflict`; the adapter refuses a folder
+    with any change, as the POSIX adapter does."""
+    import conductor
+    import launch
+
+    name = "b-" + conductor.hashlib.sha256(str(tmp_path).encode()).hexdigest()[:8]
+    worktree = world["repo"].root.parent / f"agk-{name}"
+    worktree.mkdir()
+    git_in(worktree, "init", "-q")
+    (worktree / ".git" / "info").mkdir(parents=True, exist_ok=True)
+    (worktree / ".git" / "info" / "exclude").write_text(
+        ".agk-session-pid\n.agk-session-exit\n.agk-session.log\n", encoding="utf-8"
+    )
+    started = iso(timedelta(hours=-3))
+    (worktree / ".agk-session-pid").write_text(
+        f"session={name}\npid=4242\nstarted_utc={started}\nbrief=7\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(launch, "process_alive", lambda pid: False)  # the job ended
+    monkeypatch.setattr(launch, "process_table", lambda **_: {})
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setattr(conductor, "lock_base", lambda root: tmp_path / "locks")
+    refusing = tmp_path / "refusing.py"
+    refusing.write_text(REFUSING, encoding="utf-8")
+    toml = world["toml"].replace(
+        json.dumps(f"{sys.executable} {tmp_path / 'adapter.py'} {world['log']}"),
+        json.dumps(f"{sys.executable} {refusing} {world['log']}"),
+    )
+    world["repo"].commit({"agk.toml": toml})
+    world["repo"].git("update-ref", "refs/remotes/origin/main", "HEAD")
+    double = world["stub"]
+    double.serve(PLAN, [marker(3)])  # a live conductor holds the lease: only the builders run
+    double.serve(
+        f"repos/{REPO}/issues/7/comments",
+        [comment(1, "builder", f"taken: {name} 2026-11-15", started)],
+    )
+    head = {"sha": "a" * 40, "ref": "claude/brief-7"}
+    double.serve(
+        f"repos/{REPO}/pulls",
+        [{"number": 70, "state": "open", "body": "Brief: #7", "head": head,
+          "labels": [{"name": "agk:conflict"}], "user": {"login": "builder"},
+          "created_at": iso(timedelta(hours=-2))}],
+    )  # fmt: skip
+    double.serve(
+        f"repos/{REPO}/commits/{'a' * 40}",
+        {"commit": {"committer": {"date": iso(timedelta(hours=-2))}}},
+    )
+    double.serve(
+        f"repos/{REPO}/issues/70/comments",
+        [comment(2, "builder", "Report: aaaaaaa ready for review", iso(timedelta(hours=-2)))],
+    )
+    yield {**world, "name": name, "worktree": worktree}
+    shutil.rmtree(worktree, ignore_errors=True)
+
+
+def builder_pass(leftovers, capsys) -> list[str]:
+    import conductor
+
+    conductor.main(["watchdog"], root=leftovers["repo"].root)
+    return [x for x in capsys.readouterr().out.splitlines() if x.startswith("watchdog: ")]
+
+
+def kept_files(leftovers) -> dict[str, str]:
+    """Every file below the kept folder of the session, by its name, with its text."""
+    import conductor
+
+    base = conductor.leftover_folder(leftovers["repo"].root, leftovers["name"])
+    if base is None or not base.is_dir():
+        return {}
+    return {p.name: p.read_text(encoding="utf-8") for p in base.rglob("*") if p.is_file()}
+
+
+def test_2628_a_folder_with_only_its_own_leftovers_is_restarted_and_they_are_kept(
+    leftovers, capsys
+):
+    """REQ-057: brief #2628 answers 1 and 5 (the draft body and a report move to a kept folder
+    outside the worktree, then the unchanged clean-folder check passes and the job starts)."""
+    tree, name = leftovers["worktree"], leftovers["name"]
+    (tree / ".pr-body-live.md").write_text("Brief: #7\n", encoding="utf-8")
+    (tree / ".report-2620.md").write_text("Report: aaaaaaa ready\n", encoding="utf-8")
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 ended -> restarted" in lines
+    got = starts(leftovers)
+    assert len(got) == 1 and got[0]["clean"] is True and "resume --pr 70" in got[0]["prompt"]
+    assert not (tree / ".pr-body-live.md").exists() and not (tree / ".report-2620.md").exists()
+    assert kept_files(leftovers) == {
+        ".pr-body-live.md": "Brief: #7\n",
+        ".report-2620.md": "Report: aaaaaaa ready\n",
+    }
+    import conductor
+
+    kept = conductor.leftover_folder(leftovers["repo"].root, name)
+    assert str(tree.resolve()) not in str(kept.resolve())  # outside the worktree
+    assert str(kept) in got[0]["prompt"]  # answer 2: the next job can read its kept draft
+    assert not any(str(kept) in x for x in lines)  # the pass names no path
+
+
+def test_2628_a_folder_holding_another_untracked_file_is_held_as_today(leftovers, capsys):
+    """REQ-057: brief #2628 answer 2 (any other change still refuses and holds; nothing moves)."""
+    tree, name = leftovers["worktree"], leftovers["name"]
+    (tree / ".pr-body-live.md").write_text("Brief: #7\n", encoding="utf-8")
+    (tree / "notes.txt").write_text("a person's work\n", encoding="utf-8")
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 ended -> held (the adapter failed)" in lines
+    assert (tree / ".pr-body-live.md").exists() and (tree / "notes.txt").exists()
+    assert kept_files(leftovers) == {}
+    import conductor
+
+    assert conductor.held_builder_lines(leftovers["repo"].root) == [
+        f"NEEDS-YOU: builder {name} #7 held (the adapter failed)"
+    ]
+
+
+def test_2628_a_held_restart_is_retried_once_the_folder_is_clean_and_a_hold_that_stays_is_told_once(
+    leftovers, capsys
+):
+    """REQ-057: brief #2628 answers 1 and 5 (no adapter call while the folder stays dirty; one
+    plain owner line for a hold that stays, never twice; the next pass after the clean-up starts
+    the job)."""
+    tree, name = leftovers["worktree"], leftovers["name"]
+    (tree / ".report-70.md").write_text("Report: x\n", encoding="utf-8")
+    (tree / "notes.txt").write_text("a person's work\n", encoding="utf-8")
+    first = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 ended -> held (the adapter failed)" in first
+    assert len(starts(leftovers)) == 1  # the adapter was asked once and refused
+    assert not any(x.startswith("watchdog: owner: ") for x in first)
+    second = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 ended -> held (the adapter failed)" in second
+    assert len(starts(leftovers)) == 1  # not asked again while the folder is dirty
+    told = [x for x in second if x.startswith("watchdog: owner: ")]
+    assert told == [
+        f"watchdog: owner: builder {name} could not restart for pull request #70 because its "
+        "folder holds changes the kit did not make; once that folder is clean the next pass "
+        "restarts it."
+    ]
+    third = builder_pass(leftovers, capsys)
+    assert not any(x.startswith("watchdog: owner: ") for x in third)  # told once
+    (tree / "notes.txt").unlink()  # the person cleans the folder
+    fourth = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 ended -> restarted" in fourth
+    assert [x["clean"] for x in starts(leftovers)] == [False, True]
+    assert kept_files(leftovers) == {".report-70.md": "Report: x\n"}
+    import conductor
+
+    assert conductor.held_builder_lines(leftovers["repo"].root) == []
+
+
+def test_2628_a_running_builder_is_never_touched(leftovers, capsys, monkeypatch):
+    """REQ-057: brief #2628 answer 2 (a live builder keeps its files where they are)."""
+    import launch
+
+    monkeypatch.setattr(launch, "process_alive", lambda pid: True)
+    tree, name = leftovers["worktree"], leftovers["name"]
+    (tree / ".pr-body-live.md").write_text("Brief: #7\n", encoding="utf-8")
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {name} #7 live -> left" in lines
+    assert (tree / ".pr-body-live.md").exists() and kept_files(leftovers) == {}
+    assert starts(leftovers) == []
+
+
+def test_2628_two_restarts_in_the_same_minute_keep_both_copies(tmp_path, repo):
+    """REQ-057: brief #2628 answer 2 (each move gets its own kept folder; none overwritten)."""
+    import conductor
+
+    tree = tmp_path / "agk-b1"
+    tree.mkdir()
+    git_in(tree, "init", "-q")
+    now = conductor.datetime(2026, 12, 25, 9, 30, 15, tzinfo=conductor.UTC)
+    (tree / ".pr-body-live.md").write_text("one\n", encoding="utf-8")
+    first = conductor.keep_leftovers(repo.root, tree, "b1", now)
+    (tree / ".pr-body-live.md").write_text("two\n", encoding="utf-8")
+    second = conductor.keep_leftovers(repo.root, tree, "b1", now + timedelta(seconds=20))
+    assert first is not None and second is not None and first != second
+    assert (first / ".pr-body-live.md").read_text(encoding="utf-8") == "one\n"
+    assert (second / ".pr-body-live.md").read_text(encoding="utf-8") == "two\n"
+    (tree / ".summary-7.md").write_text("three\n", encoding="utf-8")
+    third = conductor.keep_leftovers(repo.root, tree, "b1", now + timedelta(seconds=20))
+    assert third not in (first, second)  # the same second still keeps its own copy
+    assert conductor.keep_leftovers(repo.root, tree, "b1", now) is None  # nothing left to move
+
+
+@pytest.mark.parametrize(
+    "before, due",
+    [
+        ({}, True),  # no hold: the start goes ahead as before
+        ({"reason": "no room: max_builders or builder_memory_gb"}, True),
+        ({"reason": "the adapter failed", "at": 30, "dirty": True}, True),  # cleaned since
+        ({"reason": "the adapter failed", "at": 30, "dirty": False}, False),  # within the hour
+        ({"reason": "the adapter failed", "at": 61, "dirty": False}, True),
+    ],
+)
+def test_2628_a_failed_start_with_a_clean_folder_is_retried_once_an_hour(tmp_path, before, due):
+    """REQ-057: brief #2628 answer 1 (at most once per hour as today, unless the folder was
+    cleaned since the failure; a dirty folder is never retried)."""
+    import conductor
+
+    tree = tmp_path / "agk-b1"
+    tree.mkdir()
+    git_in(tree, "init", "-q")
+    now = conductor.datetime(2026, 12, 25, 9, 30, tzinfo=conductor.UTC)
+    given = dict(before)
+    if "at" in given:
+        given["at"] = conductor.stamp_of(now - timedelta(minutes=given["at"]))
+    assert conductor.retry_due(given, tree, now) is due
+    (tree / "notes.txt").write_text("x\n", encoding="utf-8")
+    dirty = conductor.retry_due(given, tree, now)
+    assert dirty is (given.get("reason") != "the adapter failed")
+
+
+@pytest.mark.parametrize(
+    "name, leftover",
+    [
+        (".pr-body-live.md", True),
+        (".pr-body-2628.md", True),
+        (".report-2620.md", True),
+        (".question-Q-2628-1.md", True),
+        (".summary-70.md", True),
+        (".pr-title-2615.txt", True),
+        (".pr-report-2620.md", True),
+        (".pr-summary-2620.md", True),
+        ("notes.txt", False),
+        (".agk-session-pid", False),
+        ("docs/.report-1.md", False),  # only the folder's own top level
+        (".report-1.txt", False),
+    ],
+)
+def test_2628_the_leftover_names(name, leftover):
+    """REQ-057: brief #2628 answer 1 (the names the kit's builder writes, and nothing else)."""
+    import conductor
+
+    assert conductor.is_leftover(name) is leftover
+
+
+DRAFT_NAME = re.compile(
+    r"(?<![\w./-])\.[a-z][a-z0-9]*(?:-(?:[A-Za-z0-9*]+|<[^<>\s]+>))*\.(?:md|txt)"
+)
+
+
+def builder_texts() -> dict[str, str]:
+    """The builder's agent, its runtime prompt, the start texts `launch.py` writes and the
+    builder command forms: every text that tells a builder which file to write in its folder."""
+    forms = (ROOT / "docs" / "guides" / "session-forms.md").read_text(encoding="utf-8")
+    start = forms.index("## Builder command forms")
+    end = forms.find("\n## ", start + 1)
+    return {
+        ".claude/agents/builder.md": (ROOT / ".claude" / "agents" / "builder.md").read_text(
+            encoding="utf-8"
+        ),
+        "kit/templates/runtime/builder.txt": (
+            ROOT / "kit" / "templates" / "runtime" / "builder.txt"
+        ).read_text(encoding="utf-8"),
+        "scripts/agk/launch.py": (SCRIPTS / "launch.py").read_text(encoding="utf-8"),
+        "docs/guides/session-forms.md": forms[start : end if end > 0 else None],
+    }
+
+
+def test_2628_every_file_the_builder_is_told_to_write_is_a_leftover():
+    """REQ-057: brief #2628 answer 6 (the class stays closed: a draft name that a builder's agent
+    or prompt names and the restart's list does not would bring the hold back)."""
+    import conductor
+
+    missing = []
+    for where, text in builder_texts().items():
+        for found in DRAFT_NAME.findall(text):
+            name = re.sub(r"<[^<>]+>", "1", found).replace("*", "1")
+            if not conductor.is_leftover(name):
+                missing.append(f"{where}: {found}")
+    assert missing == []
+    assert DRAFT_NAME.findall("write `.pr-body-<brief>.md` and .report-<n>.md") == [
+        ".pr-body-<brief>.md",
+        ".report-<n>.md",
+    ]  # the reader finds a name the way a prompt writes it
