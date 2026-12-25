@@ -39,7 +39,7 @@ def launch(tmp_path: Path, doc: object, *args: str, stdin: bool = False, env: di
     argv = [sys.executable, str(SCRIPT), "prompts", "--plan", "-" if stdin else str(path), *args]
     return subprocess.run(  # nosec B603 - fixed argument list, no shell
         argv, input=text if stdin else None, capture_output=True, text=True, env=full, timeout=60,
-        cwd=tmp_path,  # brief #2628: never the real checkout, whose sibling builder folders it reads
+        cwd=tmp_path,  # brief #2628: never the real checkout and its sibling builder folders
     )  # fmt: skip
 
 

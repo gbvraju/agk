@@ -254,12 +254,12 @@ session per hour, kept in `<git dir>/agk/builders.json`, and `sweep` prints `NEE
 Brief #2628 (ADR-1070): before it restarts an ended builder for its pull request, the pass moves
 that builder's own draft files (`LEFTOVERS`, the launcher's list: `.pr-body-*.md`,
 `.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`, `.report-*.md`, `.question-*.md`,
-`.summary-*.md` at the worktree's top level) to a new folder of `<git dir>/agk/leftovers/<session>/`,
-only when they are the folder's only changes, and names that folder in the start prompt; the
-adapter's clean-folder check is unchanged. A new brief's start does the same in `launch.start_with`. A hold for `the adapter
-failed` starts again at the next pass that finds the folder clean (after a failure with a clean
-folder, at most once per hour), and a hold that stays prints one `watchdog: owner: ...` sentence,
-once per hold.
+`.summary-*.md` at the worktree's top level) to a new folder of
+`<git dir>/agk/leftovers/<session>/`, only when they are the folder's only changes, and names that
+folder in the start prompt; the adapter's clean-folder check is unchanged. A new brief's start does
+the same in `launch.start_with`. A hold for `the adapter failed` starts again at the next pass that
+finds the folder clean (after a failure with a clean folder, at most once per hour), and a hold that
+stays prints one `watchdog: owner: ...` sentence, once per hold.
 
 Brief #1391 (SPEC-0064 build (f), ADR-0589): `claim_job` posts the supervisor's claim on a job's
 item, `Started: <session> <UTC> by the supervisor (<kind>)`, for `autopilot.py jobs --claim`.
