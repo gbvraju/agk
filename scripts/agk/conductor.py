@@ -4965,6 +4965,7 @@ IDLE = ("idle_minutes", 60)
 QUIET = timedelta(minutes=5)  # a fresh lock heartbeat, and the least gap of the two reads
 READ_LATE = timedelta(minutes=30)  # an earlier read older than this starts the two reads again
 WORKING = "working"
+BRIEF_CLOSED = "brief closed"  # brief #2634 (ADR-1072)
 
 
 def idle_minutes(root) -> int:
@@ -4998,12 +4999,15 @@ def gap_holds(last, now, short: bool, job: dict | None) -> bool:
 
 
 def builder_action(
-    state: str, *, final, parked, recent, room, safe, checked=True
+    state: str, *, final, parked, recent, room, safe, checked=True, closed=False
 ) -> tuple[str, str | None]:
     """(`restart`, `left` or `held`, the reason) for one session (ADR-0568 decisions 2 and 3);
-    CHECKED is whether two reads 5 minutes apart found the same quiet process tree."""
+    CHECKED is whether two reads 5 minutes apart found the same quiet process tree, CLOSED whether
+    its brief is closed: finished work is never restarted (brief #2634, ADR-1072)."""
     if state == "live":
         return "left", None
+    if closed:
+        return "left", BRIEF_CLOSED
     if parked or final:
         return "left", "parked" if parked else "final report"
     if recent:
@@ -5349,6 +5353,106 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
     }
 
 
+# --- a closed brief and a take no live builder works on (brief #2634, ADR-1072) -----------------
+
+TAKE_RELEASED = "watchdog: take of #{number} by {name} released: no builder works on it"
+RELEASE_WHY = "The watchdog released this take: no live builder of this name works on the brief."
+
+
+def brief_closed(repo: str, number: int) -> bool:
+    """Whether brief NUMBER is closed, for any reason: one read per restart candidate. A read that
+    fails is not closed, so the restart goes on as before (answer 2)."""
+    found = session.gh(f"repos/{repo}/issues/{number}")
+    return isinstance(found, dict) and found.get("state") == "closed"
+
+
+def drop_record(worktree: Path, memo: dict, name: str) -> None:
+    """Forget an ended builder: its process record, its exit file and what the memo kept of it."""
+    with contextlib.suppress(OSError):
+        for file in (launch.RECORD_FILE, launch.EXIT_FILE):
+            (Path(worktree) / file).unlink(missing_ok=True)
+    for kept in ("restarts", "held", "checks", "jobs"):
+        memo.get(kept, {}).pop(name, None)
+
+
+def dead_takes(comments: list, live: list, name: str, login: str) -> list[tuple]:
+    """The takes of LIVE by builder NAME that a release of LOGIN frees (a release counts only from
+    the take's own account), none while the builder waits for an answer: its blocked hand-over
+    (brief #2337) or a `Question:` newer than the take."""
+    blocked, asked = session.stopped_takes(comments), newest(comments, ("Question:",))
+    return [
+        t
+        for t in live
+        if t[2] == name
+        and str(t[3]).lower() == login
+        and t[1] not in blocked
+        and (asked is None or asked <= t[0])
+    ]
+
+
+def release_dead_takes(root, repo: str, ended: list, pulls: list, now) -> tuple[list[str], set]:
+    """(one line per released take, the names whose take waits for a later pass) for the ENDED
+    builders (worktree, record), which no process works for: a take of such a name on another
+    open brief with no open pull request is released, so the brief is ready again (answer 1).
+    A take younger than one pass and a folder with a sign of work within one pass are kept
+    (answer 2), and a read or post that fails releases nothing and waits."""
+    if not ended:
+        return [], set()
+    everyone = {record["session"] for _, record in ended}
+    try:
+        minutes = max(config.autopilot_settings(root)["interval_minutes"], JOB_MINUTES)
+        hours = session.flow_int(root, "claim_hours", session.CLAIM_HOURS, 5)
+        label = session.TAKEN_LABEL
+        listing = f"repos/{repo}/issues?state=open&labels={session.LABEL},{label}"
+        briefs = [
+            i["number"]
+            for i in read(listing, "the taken briefs")
+            if "pull_request" not in i and not any(named(p, i["number"]) for p in pulls)
+        ]
+        said = {n: read(f"repos/{repo}/issues/{n}/comments", f"#{n}") for n in briefs}
+    except CheckError:
+        return [], everyone
+    live = {n: session.live_takes(said[n], n, pulls, hours) for n in briefs}
+    if not any(t[2] in everyone for takes in live.values() for t in takes):
+        return [], set()
+    login = common.signed_in_login(Path(root))
+    if login is None:
+        return [], everyone
+    there = {job.get("session") for _, job in launch.other_side_jobs(Path(root), repo, now)}
+    table, lines, waits = launch.process_table(), [], set()
+    for worktree, record in ended:
+        name = record["session"]
+        found = {
+            n: takes
+            for n in briefs
+            if n != record["brief"] and (takes := dead_takes(said[n], live[n], name, login))
+        }
+        if not found:
+            continue
+        if name in there or busy_signs(root, worktree, record, table, now, minutes):
+            waits.add(name)
+            continue
+        for number, takes in found.items():
+            young = any(now - t[0] < timedelta(minutes=minutes) for t in takes)
+            if young or launch.has_process(worktree):  # read again: a start since the pass began
+                waits.add(name)
+                continue
+            for build in sorted({t[5] or "" for t in takes}):
+                line = f"released: {name}" + (f" build ({build})" if build else "")
+                try:
+                    post(f"repos/{repo}/issues/{number}/comments", "the release",
+                         "-f", f"body={line}\n\n{RELEASE_WHY}")  # fmt: skip
+                except CheckError:
+                    waits.add(name)
+                    break
+            else:
+                if all(t in takes for t in live[number]):  # the label is a hint (ADR-0529)
+                    place = f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}"
+                    session.gh(place, method="DELETE")
+                lines.append(TAKE_RELEASED.format(number=number, name=name))
+    return lines, waits
+
+
 def stopped(pid: int) -> bool:
     launch.stop_tree(pid)
     for _ in range(50):
@@ -5375,6 +5479,12 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         1 for w, r in records if not launch.exited(w, r) and launch.process_alive(r["pid"])
     )
     lines = []
+    ended = {  # brief #2634: the builders no process works for, by name
+        r["session"]: (w, r)
+        for w, r in records
+        if r["brief"] is not None and not launch.has_process(w)
+    }
+    finished = []  # the ended builders whose brief is closed
     for worktree, record in records:
         name, number = record["session"], record["brief"]
         facts = builder_facts(root, repo, record, pulls, now)
@@ -5393,6 +5503,9 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
             checked = two_reads(checks, name, shown, now)
         else:
             checks.pop(name, None)
+        closed = state != "live" and brief_closed(repo, number)  # brief #2634: read before a start
+        if closed and state == "ended":
+            finished.append((worktree, name))
         last = when(str(restarts.get(name) or ""))
         room = (running - (state == "idle") < limit) and memory_line(root)[1]
         short = state == "ended" and facts["pr"] is not None  # brief #1389: one job per event
@@ -5407,6 +5520,7 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
             room=room,
             safe=state != "idle" or worktree_safe(worktree),
             checked=checked,
+            closed=closed,
         )
         if short and (action == "restart" or why == "restarted within the hour"):
             action, why = job_gate(jobs.get(name), facts, now) or (action, why)
@@ -5440,6 +5554,7 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
                 if short:
                     jobs[name] = job_started(facts, jobs.get(name))
         if action == "restarted":
+            ended.pop(name, None)
             checks.pop(name, None)
         if action == "held" and why != WORKING:  # a working builder needs no one
             entry = {"brief": number, "reason": why}
@@ -5457,8 +5572,12 @@ def watch_builders(root, repo: str, adapter: str, now=None) -> list[str]:
         lines.append(
             f"watchdog: builder {name} #{number} {state} -> {action}" + (f" ({why})" if why else "")
         )
+    freed, waits = release_dead_takes(root, repo, list(ended.values()), pulls, now)
+    for worktree, name in finished:  # the record names the builder until its last take is freed
+        if name not in waits:
+            drop_record(worktree, memo, name)
     keep_builder_memo(root, memo)
-    return lines
+    return lines + freed
 
 
 def builder_pass(root, repo: str, adapter: str) -> None:
