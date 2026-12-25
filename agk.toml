@@ -1652,7 +1652,7 @@ code = "kit/templates/runtime/conductor.txt"
 tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/launcher.txt"
-tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py", "tests/kit/test_launcher_guard.py", "tests/kit/test_role_commands.py"]
+tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py", "tests/kit/test_launcher_guard.py"]
 [[testing.map]]
 code = "kit/templates/runtime/README.md"
 tests = ["tests/kit/test_runtime_templates.py", "tests/kit/test_cloud_plan.py"]
@@ -1820,8 +1820,8 @@ tests = [
   "tests/kit/test_conductor_guard_issue.py", "tests/kit/test_core_audit.py", "tests/kit/test_core_rules_page.py",
   "tests/kit/test_fix_list_tags.py", "tests/kit/test_launch.py", "tests/kit/test_launch_kinds.py",
   "tests/kit/test_merge_cleared_run.py", "tests/kit/test_personal_state.py", "tests/kit/test_pr_summary.py",
-  "tests/kit/test_role_commands.py", "tests/kit/test_rule18_claim.py", "tests/kit/test_rule_budget.py",
-  "tests/kit/test_rules_dropped.py", "tests/kit/test_session_flow.py",
+  "tests/kit/test_rule18_claim.py", "tests/kit/test_rule_budget.py", "tests/kit/test_rules_dropped.py",
+  "tests/kit/test_session_flow.py",
   "tests/kit/test_session_plan.py", "tests/kit/test_session_prompt.py", "tests/kit/test_session_rules.py",
   "tests/kit/test_solo_mode.py", "tests/kit_dev/test_conductor_role.py", "tests/kit_dev/test_guide_loop.py",
   "tests/kit_dev/test_kit_manifest.py", "tests/kit_dev/test_local_mode_guide.py",
@@ -1867,8 +1867,7 @@ tests = [
 [[testing.map]]
 code = "config/rule-budget.txt"
 tests = [
-  "tests/kit/test_role_commands.py", "tests/kit/test_rule_budget.py", "tests/kit/test_scorecard.py",
-  "tests/kit/test_session_claim_overlap.py",
+  "tests/kit/test_rule_budget.py", "tests/kit/test_scorecard.py", "tests/kit/test_session_claim_overlap.py",
 ]
 [[testing.map]]
 code = "scripts/agk/wsl.py"

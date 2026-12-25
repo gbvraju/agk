@@ -37,8 +37,9 @@ prompt and its `AGK_JOB_KIND` (root cause `start-line-by-name`).
 4. **The class stays closed.** A test fails on a call of `prompt_for`, `resume_for` or `start_with` in `scripts/agk/`,
    or a `job:` step of the launcher, that `STARTS` does not name; another asserts that each supervised row is named by
    rule 10 or by builder.txt's SHORT JOBS, and each person row by neither.
-5. The three expected failures are removed; the `[[testing.map]]` entries of the launcher text, the session rules and
-   the rule budget name `tests/kit/test_role_commands.py`.
+5. The three expected failures are removed; the testing map names `tests/kit/test_role_commands.py` for the launcher
+   text, the session rules and the rule budget, in a file of `[testing] map_dir`
+   (`tests/kit/testing-map/brief-2616.toml`), since the inline map of `agk.toml` may not grow.
 
 No setting is added or changed and no script changes.
 
@@ -53,3 +54,10 @@ text, rule 10 and the template disagree fails a test. A cloud launcher task save
 - Keep the name-based measure and teach it `with_job` and `BUILD_JOB`: rejected, a renamed helper would hide the same
   class again.
 - Add a sentence to rule 10 without cutting words: rejected, the rule budget may only go down.
+
+## Residual
+
+- 2026-12-25: measured by the v1 run (expected: the autopilot's and the launcher's builders post one `Report:` per job,
+  and `tests/kit/test_role_commands.py` keeps no start-line expected failure).
+- A cloud builder a conductor starts by a runtime tool keeps LIFETIME (Q-2057-5); making it a short job stays the
+  later brief ADR-0855's Residual names.
