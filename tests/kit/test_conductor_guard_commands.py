@@ -589,6 +589,7 @@ def test_req071_every_gate_is_a_setting_the_kit_reads_or_another_actor():
     """REQ-071: brief #2617 answer 6, a gate names a known setting or who runs the form instead, so
     an order its guard refuses can not wait in GATED as an open gap."""
     from common import DEFAULT_CONFIG
+
     from config import TABLE_KEYS, TOP_KEYS
 
     known = set(DEFAULT_CONFIG) | TOP_KEYS
