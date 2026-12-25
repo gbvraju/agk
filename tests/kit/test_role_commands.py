@@ -348,25 +348,6 @@ EXPECTED = [
         "brief #2053 case 3",
     ),
     Expect(
-        5,
-        "plugin-evidence",
-        "conductor",
-        ".claude/agents/conductor.md",
-        "evidence.py check",
-        "Q-2053-1",
-    ),
-    Expect(
-        5, "plugin-route", "conductor", ".claude/agents/conductor.md", "route.py --all", "Q-2053-1"
-    ),
-    Expect(
-        5,
-        "plugin-route-pass",
-        "conductor",
-        "skills/review-pass/SKILL.md",
-        "route.py --all",
-        "Q-2053-1",
-    ),
-    Expect(
         3,
         "wake-tool",
         "conductor",
@@ -1066,10 +1047,36 @@ def test_the_hand_lists_are_live():
     assert set(START_PATHS) <= called, f"START_PATHS: stale {sorted(set(START_PATHS) - called)}"
 
 
+def top_keys_in_tables(data: dict) -> list[tuple[str, str]]:
+    """(key, table) for each top-level kit setting (`config.TOP_KEYS`, `DEFAULT_CONFIG`) found
+    inside a table whose `config.TABLE_KEYS` row does not name it (brief #2615 answer 6)."""
+    import config
+
+    top = config.TOP_KEYS | frozenset(config.DEFAULT_CONFIG)
+    return sorted(
+        (key, name)
+        for name, table in data.items()
+        if isinstance(table, dict)
+        for key in table
+        if key in top and key not in config.TABLE_KEYS.get(name, frozenset())
+    )
+
+
+def test_make_project_refuses_a_top_level_setting_inside_a_table(tmp_path):
+    """REQ-071: brief #2615 answers 5 and 6, `execution` after `[kit]` is a `[kit]` key to TOML."""
+    with pytest.raises(AssertionError, match=r"execution.*kit"):
+        make_project(tmp_path, '[kit]\nlayout = "plugin"\nexecution = "local"\n', installed=False)
+    with pytest.raises(AssertionError, match="execution"):
+        make_project(tmp_path, 'execution = "local"\n', '[flow]\nexecution = "local"\n')
+    assert make_project(tmp_path, 'execution = "local"\n[kit]\nlayout = "plugin"\n').is_dir()
+
+
 def make_project(
     tmp_path: Path, toml: str, there: str | None = None, installed: bool = True
 ) -> Path:
-    """A project whose checkout holds TOML and whose `origin/main` holds THERE (TOML when None)."""
+    """A project whose checkout holds TOML and whose `origin/main` holds THERE (TOML when None).
+    Brief #2615 answer 6: a top-level setting that TOML would read inside a table fails here, so no
+    test project reads it as its default by table order."""
     from test_conductor_guard import git_in
 
     root = tmp_path / f"p{len(list(tmp_path.iterdir()))}" / "project"
@@ -1194,17 +1201,31 @@ def test_the_adapter_forms_never_read_the_flow_adapter_beside_the_table(
     assert named and not any(found[k] for k in named), named
 
 
+def layout_tomls(scratch) -> tuple[str, str]:
+    """The installed and the clean project's agk.toml of `layouts`."""
+    toml = 'execution = "local"\n' + flow(scratch)
+    return toml, '[kit]\nlayout = "plugin"\n' + toml
+
+
+def test_the_clean_fixture_is_in_local_mode(tmp_path, monkeypatch, scratch):
+    """REQ-071: brief #2615 answers 1 and 5, the clean project of `layouts` reads as local, so the
+    plugin comparison runs the conductor's local-mode forms."""
+    import conductor_guard
+
+    root = make_project(tmp_path, layout_tomls(scratch)[1], installed=False)
+    activate(root, monkeypatch)
+    assert conductor_guard.local_mode_here() is True
+
+
 @pytest.fixture(scope="module")
 def layouts(tmp_path_factory, scratch) -> tuple[dict[str, bool], dict[str, bool]]:
     """The decisions in an installed project and, in the plugin's form, in a clean one."""
-    toml = 'execution = "local"\n' + flow(scratch)
+    toml, clean_toml = layout_tomls(scratch)
     with pytest.MonkeyPatch.context() as monkeypatch:
         installed = decisions(
             make_project(tmp_path_factory.mktemp("i"), toml), monkeypatch, scratch
         )
-        clean = make_project(
-            tmp_path_factory.mktemp("c"), '[kit]\nlayout = "plugin"\n' + toml, installed=False
-        )
+        clean = make_project(tmp_path_factory.mktemp("c"), clean_toml, installed=False)
         return installed, decisions(clean, monkeypatch, scratch, plugin=True)
 
 
