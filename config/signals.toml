@@ -1411,3 +1411,10 @@ feature = "ADR-1069"
 since = "2026-12-23"
 kind = "none"
 reason = "a refusal printed in the steward's session only; the sign is no Owner lift line, counted by ADR-0908's own row, on a pull request that changes a workflow"
+
+[[signal]]
+id = "top-key-in-table"
+feature = "ADR-1066"
+since = "2026-12-25"
+kind = "none"
+reason = "the doctor's misplaced-settings line names the key in the person's own run and posts nothing; the sign is a doctor run with no top-level key named inside a table"

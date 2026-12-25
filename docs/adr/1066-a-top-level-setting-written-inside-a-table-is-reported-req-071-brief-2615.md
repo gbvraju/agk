@@ -7,7 +7,7 @@
 - Requirements: REQ-071, REQ-039
 - Amends: ADR-0527
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`, `config/`
 
 ## Context
 
