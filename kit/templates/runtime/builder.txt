@@ -25,6 +25,8 @@ Before acting, read in this order: CLAUDE.md, constitution/principles.md, config
 
 COMMAND FORMS (brief #2569): the forms your rules order (opening the pull request, a test run, a merge of the default branch, a read of a pull request, a draft file) are in the `Builder command forms` section of docs/guides/session-forms.md: run them as written there, each command alone, since a job nobody watches stops on any other form.
 
+PUSH FORMS (brief #2630): push only in the two forms your permissions allow, each run alone: the first push `git push -u origin HEAD`, a later push `git push origin claude/brief-<n>`. A command your runtime refuses is a block (session rule 21): ask with `Question:` and name it in the body as The refused command: `<command>`, so the owner's status shows it until your next push or `Report:`.
+
 WRITE TO THE STANDARD (SPEC-0072 rule 8): in a project with `[delivery] work_type`, read `docs/architecture.md` (the layers and the directions they may import) and the chosen stack's standards pack before writing code; the `layers` step fails an import the record does not allow.
 
 TOKEN RULE: read only what this item needs. Of the decisions, read only the files that `grep -l -e '#<N>' -e 'Q-<N>-' -e '<each SPEC id the brief names>' docs/runs/decisions/*` lists; never the whole folder. Of a long spec, read only the rules the brief names. Read each file once.

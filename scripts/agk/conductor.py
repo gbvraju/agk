@@ -1534,6 +1534,7 @@ def sweep(root) -> int:
     lines += stall_report(root, repo)
     lines += unacted_lines(root, repo, now, issues, pulls)
     lines += problem_lines(root, repo, issues, now)  # brief #2418 answer 2
+    lines += person_wait_lines(root, repo, issues, pulls)  # brief #2630 answer 1
     lines += status_lines(root, pulls, now)  # brief #2428 answer 3 (SPEC-0010 rule 28)
     try:  # a bad value is refused in one line naming the setting; every other line still prints
         waits = session.owner_wait_settings(Path(root))
@@ -1589,6 +1590,86 @@ def problem_lines(root, repo: str, issues: list, now: datetime) -> list[str]:
             or wait == "the go"
         ):
             lines.append(f"NEEDS-YOU: problem #{n} {wait}")
+    return lines
+
+
+# --- a builder waiting on a person after a refused command (brief #2630, ADR-1071) -------------
+
+REFUSED_COMMAND = re.compile(r"refused command[^`\n]*`([^`\n]+)`", re.IGNORECASE)
+NEEDS_PERSON = "needs a person"
+ANSWER_HEADS = ("Answer:", "Maintainer answer:")
+WAIT_WIDTH = 120  # brief #2630 answer 2: a longer command is cut at a word with `...`
+
+
+def cut_command(command: str) -> str:
+    """The command whole, or cut at a word so that it and its `...` fit in `WAIT_WIDTH`."""
+    command = " ".join(command.split())
+    if len(command) <= WAIT_WIDTH:
+        return command
+    head = command[: WAIT_WIDTH - 3]
+    if command[WAIT_WIDTH - 3] != " " and " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "..."
+
+
+def person_wait(comments: list, pushed: list[str]) -> str | None:
+    """The refused command of the newest `Question:` when it names one, its newest answer says it
+    needs a person and no `Report:` or push (`pushed`, ISO times) came after it; else None."""
+    ordered = sorted(comments, key=lambda c: (str(c.get("created_at") or ""), c.get("id") or 0))
+    asks = [i for i, c in enumerate(ordered) if session.first_line(c).startswith("Question:")]
+    if not asks:
+        return None
+    ask = ordered[asks[-1]]
+    found = REFUSED_COMMAND.search(str(ask.get("body") or ""))
+    if not found:
+        return None
+    after = ordered[asks[-1] + 1 :]
+    answers = [c for c in after if session.first_line(c).startswith(ANSWER_HEADS)]
+    if not answers or NEEDS_PERSON not in str(answers[-1].get("body") or "").lower():
+        return None
+    since = str(ask.get("created_at") or "")
+    if any(session.first_line(c).startswith("Report:") for c in after):
+        return None
+    if any(when > since for when in pushed):
+        return None
+    return cut_command(found.group(1))
+
+
+def person_wait_lines(root, repo: str, issues: list, pulls: list) -> list[str]:
+    """`NEEDS-YOU: brief #<n> <the refused command>` for each open brief, or open pull request,
+    whose newest `Question:` names a refused command and whose newest answer says a person is
+    needed, until a later push or `Report:` (brief #2630 answers 1 and 2). The brief's comments and
+    those of its open pull requests count together; a push is a pull request opened, or a commit
+    made, after the question. None in personal mode, as `problem_lines`."""
+    briefs = sorted(session.labelled(issues, session.LABEL), key=lambda i: i["number"])
+    if not briefs and not pulls:
+        return []
+    try:
+        if common.personal_table(Path(root)) is not None:
+            return []
+    except CheckError:
+        return []
+    units: dict[str, list] = {f"brief #{i['number']}": [i["number"]] for i in briefs}
+    for p in sorted(pulls, key=lambda p: p["number"]):
+        n = session.brief_number(p)
+        key = f"brief #{n}" if n else f"pull request #{p['number']}"
+        units.setdefault(key, []).append(p)
+    lines = []
+    for key, parts in units.items():
+        comments: list = []
+        for part in parts:
+            number = part if isinstance(part, int) else part["number"]
+            comments += read(f"repos/{repo}/issues/{number}/comments", f"the comments of #{number}")
+        if not comments or person_wait(comments, []) is None:
+            continue  # the pushes are read only for a brief that still waits on a person
+        pushed = []
+        for p in (x for x in parts if isinstance(x, dict)):
+            pushed.append(str(p.get("created_at") or ""))
+            for c in session.pages(f"repos/{repo}/pulls/{p['number']}/commits") or []:
+                made = ((c.get("commit") or {}).get("committer") or {}).get("date")
+                pushed.append(str(made or ""))
+        if command := person_wait(comments, pushed):
+            lines.append(f"NEEDS-YOU: {key} {command}")
     return lines
 
 
