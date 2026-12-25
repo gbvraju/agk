@@ -1,1 +1,1 @@
-- A builder put back on its own pull request now restarts even when its folder holds its own draft files, which are kept aside; a restart that stays held is told to the owner once (brief #2628, ADR-1070)
+- A builder put back on its own pull request, or started on a new brief in a reused folder, now starts even when that folder holds the last job's draft files, which are kept aside; a restart that stays held is told to the owner once (brief #2628, ADR-1070)

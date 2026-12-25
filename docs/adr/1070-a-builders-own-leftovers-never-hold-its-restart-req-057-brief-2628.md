@@ -11,7 +11,9 @@ Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`, `config/` (its signal 
 
 ## Context
 
-On 2026-12-24 a merge put #2620 and #2622 in re-prove (`agk:conflict`). ADR-0725 sends such a head back to its builder,
+On 2026-12-24 a merge put #2620 and #2622 in re-prove (`agk:conflict`). The same check refused new briefs' starts in
+reused folders: on 2026-12-25 every builder folder but one held leftovers, and briefs #2615 to #2617, ready since
+2026-12-23, were never started. ADR-0725 sends such a head back to its builder,
 and `conductor.py watchdog` restarts it through the adapter. The POSIX adapter (`scripts/start-session-local.sh`)
 reuses a builder's folder only when `git status --porcelain --untracked-files=all` is empty. A builder that ended had left
 its own draft files there (`.pr-body-live.md`, `.report-<n>.md`), so every restart failed. `watch_builders` turned the
@@ -20,11 +22,15 @@ the re-prove waited about 14 hours, until a person looked (root cause `restart-d
 
 ## Decision
 
-1. **The builder's own drafts move aside.** `LEFTOVERS` in `scripts/agk/conductor.py` names the draft files the kit's
-   builder writes at its folder's top level: `.pr-body-*.md`, `.pr-title-*.txt`, `.report-*.md`, `.question-*.md`,
-   `.summary-*.md`. Before the watchdog restarts an ended builder for its pull request, and only when those files are
-   the folder's only changes, it moves them to a new folder `<git dir>/agk/leftovers/<session>/<UTC second>` (a second
-   move in the same second gets `-2`, `-3`, ...). The start prompt names that folder, so the next job can read its draft.
+1. **The builder's own drafts move aside.** `LEFTOVERS` in `scripts/agk/launch.py`, which `scripts/agk/conductor.py`
+   reads as its own `LEFTOVERS`, names the draft files the kit's builder writes at its folder's top level:
+   `.pr-body-*.md`, `.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`, `.report-*.md`, `.question-*.md`,
+   `.summary-*.md`. Before any start in a reused builder folder, and only when those files are the folder's only
+   changes, they move to a new folder `<git dir>/agk/leftovers/<session>/<UTC second>` (a second move in the same
+   second gets `-2`, `-3`, ...): the watchdog moves them before it restarts an ended builder for its pull request, and
+   `launch.start_with` before every adapter call, so a new brief's start in a reused folder (from the watchdog, the
+   autopilot or `launch.py prompts --adapter`) gets the same move. The start prompt names that folder, so the next job
+   can read its draft.
 2. **The check is unchanged.** Any other change, tracked or untracked, moves nothing; the adapter refuses as before and
    the builder is held. A running builder is never touched. Both adapters (WSL 2 and Windows) get the same clean folder,
    since the move is in the watchdog.
@@ -41,7 +47,8 @@ No setting is added or changed: `[flow] auto_start`, `[flow] launch_adapter` and
 
 ## Consequences
 
-A re-prove on the laptop restarts its builder within one pass. A builder's drafts are kept, never deleted, in the git
+A re-prove on the laptop restarts its builder within one pass, and a new brief starts in a reused folder that holds only
+the last job's drafts. A builder's drafts are kept, never deleted, in the git
 directory, where they are not tracked and grow by one small folder per restart. A person's own file in a builder's
 folder still stops the restart, and the owner hears of it once.
 
