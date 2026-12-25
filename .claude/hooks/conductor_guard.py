@@ -189,6 +189,13 @@ Brief #2430 (ADR-1044): without `--shadow` the conductor may also run exactly `p
 scripts/agk/check_acceptance.py due|goals`, alone or with `--issues <file>`, a regular file of a
 scratch directory, the project's own script or the plugin's form; both only read files. `--root`,
 the check itself, `status` and `draft` stay refused, and the shadow and the launcher gain neither.
+Brief #2617 (ADR-1068): without `--shadow` the conductor may also run, each alone, exactly
+`python3|python scripts/agk/check_brief.py <file> --root <dir>`, <file> a regular file of a scratch
+directory and <dir> the project folder itself, so that it reads a brief's findings before the
+filing `POST` refuses it; `... checklist.py` with no option; and `... metrics.py --save-checklist`
+with no other option, which reads GitHub with GET and writes one file, `agk-checklist.json` in the
+git common directory; the project's own regular file or the plugin's form. Every other option of
+the three stays refused, and the shadow and the launcher gain none.
 The message names the rule, never the command or the path. Standard library only; no network but
 the reads of `check-verdict` and of local mode (the router and the evidence check) named above.
 """
@@ -298,6 +305,11 @@ RULES_SCRIPT = os.path.join("scripts", "agk", "rules.py")  # brief #2530 (ADR-10
 IMPORTS_TARGET = re.compile(r"scripts/agk/[a-z0-9_]+\.py")  # `rules.py imports <script>`
 ORIGIN_URL = ["remote", "get-url", "origin"]  # brief #2530 answer 2: the one `git remote` read
 ACCEPTANCE_SCRIPT = os.path.join("scripts", "agk", "check_acceptance.py")  # #2430 (ADR-1044)
+BRIEF_SCRIPT = os.path.join("scripts", "agk", "check_brief.py")  # brief #2617 (ADR-1068)
+REPORT_SCRIPTS = {  # brief #2617: the hourly report's two commands and their exact arguments
+    os.path.join("scripts", "agk", "checklist.py"): [],
+    os.path.join("scripts", "agk", "metrics.py"): ["--save-checklist"],
+}
 LOCK_SCRIPT = os.path.join("scripts", "agk", "lock.py")  # brief #1355 answer 4 (ADR-0568)
 EVIDENCE_SCRIPT = os.path.join("scripts", "agk", "evidence.py")  # brief #1281 (ADR-0542)
 EVIDENCE_FOLDER = "agk-evidence"  # the shared record folder in the git common dir (ADR-0536)
@@ -917,6 +929,36 @@ def acceptance_allowed(words: list[str], cwd: object) -> bool:
     return own_script(words[1], cwd, ACCEPTANCE_SCRIPT)
 
 
+def report_allowed(words: list[str], cwd: object) -> bool:
+    """The brief check and the hourly report's two commands (brief #2617, ADR-1068), each alone:
+    `python3|python scripts/agk/check_brief.py <scratch file> --root <project folder>`,
+    `... checklist.py` and `... metrics.py --save-checklist`, the project's own regular file (or
+    the plugin's form); no other option of the three."""
+    if len(words) < 2 or words[0] not in ("python3", "python"):
+        return False
+    rest = words[2:]
+    if len(rest) == 3 and rest[1] == "--root":
+        return (
+            brief_text(rest[0]) is not None
+            and is_project_root(rest[2], cwd)
+            and own_script(words[1], cwd, BRIEF_SCRIPT)
+        )
+    return any(
+        rest == args and own_script(words[1], cwd, script)
+        for script, args in REPORT_SCRIPTS.items()
+    )
+
+
+def is_project_root(path: str, cwd: object) -> bool:
+    """`path`, read from the session's working directory, is the project folder, never a link."""
+    if not path or "\0" in path:
+        return False
+    base = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
+    full = os.path.join(base, path)
+    same = os.path.realpath(full) == os.path.realpath(project_root())
+    return same and not os.path.islink(full.rstrip(os.sep))
+
+
 def tell_form(args: list[str]) -> bool:
     """Exactly `tell --session <id> --text <message>` with a message that `session.py tell` would
     send: one line of 1 to 300 characters (no line break that `str.splitlines` knows) that does not
@@ -1349,6 +1391,7 @@ def bash_allowed(command: object, shadow: bool = False, cwd: object = None) -> b
             or close_allowed(words, cwd)
             or lens_allowed(words, cwd)
             or acceptance_allowed(words, cwd)
+            or report_allowed(words, cwd)
         )
     return False
 

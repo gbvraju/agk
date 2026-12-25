@@ -1,0 +1,1 @@
+- Conductor guard: the conductor may run the brief check on a saved brief (`check_brief.py "<file>" --root .`), the nine-point checklist (`checklist.py`) and its save (`metrics.py --save-checklist`), each alone and with no other option; its role file no longer orders a verdict-status write, which the merger job and the sweep already make (brief #2617, ADR-1068)

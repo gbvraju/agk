@@ -1,0 +1,8 @@
+# The testing map entries of brief #2617 (ADR-1068): read after the inline map of agk.toml.
+[[map]]
+code = ".claude/hooks/conductor_guard.py"
+tests = ["tests/kit/test_conductor_guard_commands.py", "tests/kit/test_role_commands.py"]
+
+[[map]]
+code = ".claude/agents/conductor.md"
+tests = ["tests/kit/test_role_commands.py", "tests/kit/test_checklist.py", "tests/kit/test_rule_budget.py"]
