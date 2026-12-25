@@ -1983,13 +1983,20 @@ def reviewer_slots_result(root: Path) -> Result:
 
 def misplaced_settings_result(config: dict) -> Result:
     """Brief #1245 (ADR-0527): each key the kit reads from a table (`config.TABLE_KEYS`) that is
-    at the top level or in another table, with where it is and where it belongs; never a value."""
+    at the top level or in another table, with where it is and where it belongs; never a value.
+    Brief #2615: a top-level setting found inside a table belongs at the top level."""
     found = models.misplaced_settings(config)
     if not found:
         return Result("ok")
+
+    def home(homes: tuple[str, ...]) -> str:
+        if homes == (models.TOP_LEVEL,):
+            return "at the top level"
+        return f"in {' or '.join(f'[{t}]' for t in homes)}"
+
     parts = [
         f"{key} is {'at the top level' if where == models.TOP_LEVEL else f'in [{where}]'}, "
-        f"it belongs in {' or '.join(f'[{t}]' for t in homes)}"
+        f"it belongs {home(homes)}"
         for key, where, homes in found
     ]
     return Result("fail", message="; ".join(parts))

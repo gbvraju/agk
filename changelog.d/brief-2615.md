@@ -1,0 +1,1 @@
+- A kit setting that belongs at the top of agk.toml but was written inside a table, such as `execution` after `[kit]`, is now reported by the doctor instead of being read silently as its default (brief #2615, ADR-1066)

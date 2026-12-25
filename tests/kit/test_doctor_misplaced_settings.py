@@ -146,6 +146,61 @@ def test_a_top_level_setting_and_an_unknown_key_are_not_this_check():
     assert found("[flow]\nnot_a_kit_key = 1\n") == []
 
 
+def test_a_top_level_setting_after_the_kit_table_belongs_at_the_top_level():
+    """REQ-039: brief #2615 answers 1 and 5, `execution` appended after `[kit]` is a `[kit]` key to
+    TOML; it is named with its table and the top level, never its value."""
+    text = 'mode = "init"\n\n[kit]\nlayout = "plugin"\nexecution = "local"\n'
+    assert found(text) == [("execution", "kit", ("top level",))]
+    res = doctor.misplaced_settings_result(tomllib.loads(text))
+    assert res.status == "fail"
+    assert "execution is in [kit], it belongs at the top level" in res.message
+    assert "local" not in res.message and "plugin" not in res.message
+
+
+def test_every_top_level_setting_inside_a_listed_table_is_named():
+    """REQ-039: brief #2615 answer 1, a `DEFAULT_CONFIG` key and a `TOP_KEYS` key alike."""
+    text = '[flow]\nauto_start = true\npr_mode = "flow"\npaused = true\n'
+    assert found(text) == [("paused", "flow", ("top level",)), ("pr_mode", "flow", ("top level",))]
+
+
+def test_a_key_of_the_top_level_and_its_own_table_is_not_named():
+    """REQ-039: brief #2615 answer 2, a key in both homes stays unreported in its table, and a
+    table with no `TABLE_KEYS` row is judged by name only."""
+    top = config.TOP_KEYS | frozenset(config.DEFAULT_CONFIG)
+    for table, keys in config.TABLE_KEYS.items():
+        for key in sorted(keys & top):
+            assert found(f"[{table}]\n{key} = 1\n") == [], (table, key)
+    assert found('[engines]\nexecution = "local"\n') == []
+    assert found('[autopilot]\nmode = "init"\n') == []
+
+
+def test_an_inline_or_dotted_kit_table_reads_the_same():
+    """REQ-039: brief #2615 answer 2, `kit = { ... }` and `kit.execution` are the `[kit]` table."""
+    want = [("execution", "kit", ("top level",))]
+    assert found('kit = { layout = "plugin", execution = "local" }\n') == want
+    assert found('kit.layout = "plugin"\nkit.execution = "local"\n') == want
+
+
+def test_an_installed_project_without_a_kit_table_is_unchanged():
+    """REQ-039: brief #2615 answer 2."""
+    assert found('execution = "local"\nactions = "events"\n\n[flow]\nauto_start = true\n') == []
+
+
+def test_a_misplaced_execution_is_named_beside_the_actions_refusal(tmp_path):
+    """REQ-039: brief #2615 answer 3, `actions = "off"` needs local execution; the `execution`
+    written inside `[kit]` is refused by the actions setting and named by this check."""
+    text = 'actions = "off"\n\n[kit]\nplugin_version = "1.0.0"\nexecution = "local"\n'
+    (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
+    try:
+        config.actions_mode(tmp_path)
+    except config.ActionsSettingError as exc:
+        assert "setting: actions, execution" in str(exc)
+    else:
+        raise AssertionError("actions = off read as allowed without top-level execution")
+    res = doctor.misplaced_settings_result(tomllib.loads(text))
+    assert res.status == "fail" and "execution is in [kit]" in res.message
+
+
 def test_no_misplaced_key_is_ok():
     """REQ-039: brief #1245 answer 1."""
     res = doctor.misplaced_settings_result({})

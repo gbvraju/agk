@@ -1425,3 +1425,10 @@ feature = "ADR-1071"
 since = "2026-12-25"
 kind = "none"
 reason = "the line is printed by the sweep and the laptop's status only and posts nothing; the sign is an owner line naming a brief and its refused command at the next sweep after an answer that says a person is needed"
+
+[[signal]]
+id = "top-key-in-table"
+feature = "ADR-1066"
+since = "2026-12-25"
+kind = "none"
+reason = "the doctor's misplaced-settings line names the key in the person's own run and posts nothing; the sign is a doctor run with no top-level key named inside a table"
