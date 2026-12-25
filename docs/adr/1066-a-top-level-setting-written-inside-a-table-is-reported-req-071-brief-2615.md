@@ -5,7 +5,7 @@
 - Deciders: maintainers (brief #2615, filed on the owner's word in the steward chat, 2026-12-23T16:00Z)
 - Related: ADR-0527, ADR-0851, ADR-0631, ADR-0534, ADR-0786, brief #2053, brief #1245, brief #2615, plan #661
 - Requirements: REQ-071, REQ-039
-- Amends: ADR-0527 (the keys the `misplaced-settings` check names)
+- Amends: ADR-0527
 
 Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`
 
