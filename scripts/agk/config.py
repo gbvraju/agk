@@ -1642,15 +1642,21 @@ KIT_SETTINGS: frozenset[str] = (
 def misplaced_settings(source: dict) -> list[tuple[str, str, tuple[str, ...]]]:
     """(key, where it is, the tables it belongs to) for each key of TABLE_KEYS found at the top
     level of an agk.toml or in a table that does not read it, sorted; a top-level setting of the
-    kit (DEFAULT_CONFIG) is never one. Only names are returned, never a value."""
+    kit (DEFAULT_CONFIG) is never one. Brief #2615: a top-level setting (TOP_KEYS, DEFAULT_CONFIG)
+    found inside a table with a TABLE_KEYS row that does not name it is one too, with the home
+    (TOP_LEVEL,): TOML reads a key written after a table header as that table's. Only names are
+    returned, never a value."""
     homes: dict[str, tuple[str, ...]] = {}
     for table, keys in TABLE_KEYS.items():
         for key in keys:
             homes[key] = tuple(sorted({*homes.get(key, ()), table}))
+    top = TOP_KEYS | frozenset(DEFAULT_CONFIG)
     found = []
     for name, value in source.items():
         if isinstance(value, dict):
             found += [(k, name, homes[k]) for k in value if k in homes and name not in homes[k]]
+            if name in TABLE_KEYS:
+                found += [(k, name, (TOP_LEVEL,)) for k in value if k in top and k not in homes]
         elif name in homes and name not in DEFAULT_CONFIG:
             found.append((name, TOP_LEVEL, homes[name]))
     return sorted(found)

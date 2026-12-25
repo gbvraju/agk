@@ -1049,17 +1049,12 @@ def test_the_hand_lists_are_live():
 
 def top_keys_in_tables(data: dict) -> list[tuple[str, str]]:
     """(key, table) for each top-level kit setting (`config.TOP_KEYS`, `DEFAULT_CONFIG`) found
-    inside a table whose `config.TABLE_KEYS` row does not name it (brief #2615 answer 6)."""
+    inside a table whose `config.TABLE_KEYS` row does not name it (brief #2615 answer 6), as the
+    doctor's `misplaced-settings` check names it; a table with no row (`[autopilot] mode`) is its
+    own reader's."""
     import config
 
-    top = config.TOP_KEYS | frozenset(config.DEFAULT_CONFIG)
-    return sorted(
-        (key, name)
-        for name, table in data.items()
-        if isinstance(table, dict)
-        for key in table
-        if key in top and key not in config.TABLE_KEYS.get(name, frozenset())
-    )
+    return [(k, w) for k, w, homes in config.misplaced_settings(data) if homes == (config.TOP_LEVEL,)]
 
 
 def test_make_project_refuses_a_top_level_setting_inside_a_table(tmp_path):
@@ -1079,6 +1074,9 @@ def make_project(
     test project reads it as its default by table order."""
     from test_conductor_guard import git_in
 
+    for text in (toml, there or ""):
+        swallowed = top_keys_in_tables(tomllib.loads(text))
+        assert not swallowed, f"a top-level setting is inside a table: {swallowed}"
     root = tmp_path / f"p{len(list(tmp_path.iterdir()))}" / "project"
     root.mkdir(parents=True)
     git_in(root, "init", "-q")
@@ -1202,9 +1200,10 @@ def test_the_adapter_forms_never_read_the_flow_adapter_beside_the_table(
 
 
 def layout_tomls(scratch) -> tuple[str, str]:
-    """The installed and the clean project's agk.toml of `layouts`."""
+    """The installed and the clean project's agk.toml of `layouts`; the clean one with `[kit]`
+    last, as `init.py` and `upgrade.py` write it (brief #2615 answer 1)."""
     toml = 'execution = "local"\n' + flow(scratch)
-    return toml, '[kit]\nlayout = "plugin"\n' + toml
+    return toml, toml + '[kit]\nlayout = "plugin"\n'
 
 
 def test_the_clean_fixture_is_in_local_mode(tmp_path, monkeypatch, scratch):
@@ -1252,9 +1251,11 @@ def test_review_mode_and_forge_change_no_decision(tmp_path, monkeypatch, scratch
     """REQ-071: answer 5, no form reads `review_mode` or `[personal] forge`."""
     toml = 'execution = "local"\nreview_mode = "solo"\n' + flow(scratch)
     same = decisions(make_project(tmp_path, toml), monkeypatch, scratch)
+    rest = toml.replace('review_mode = "solo"\n', "")
+    other = rest + extra if extra.startswith("[") else extra + rest  # brief #2615: a top key first
     assert (
         decisions(
-            make_project(tmp_path, toml.replace('review_mode = "solo"\n', "") + extra),
+            make_project(tmp_path, other),
             monkeypatch,
             scratch,
         )
