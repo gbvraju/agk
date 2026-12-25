@@ -252,10 +252,11 @@ session per hour, kept in `<git dir>/agk/builders.json`, and `sweep` prints `NEE
 <name> #<brief> held (<reason>)` for each held one.
 
 Brief #2628 (ADR-1070): before it restarts an ended builder for its pull request, the pass moves
-that builder's own draft files (`LEFTOVERS`: `.pr-body-*.md`, `.pr-title-*.txt`, `.report-*.md`,
-`.question-*.md`, `.summary-*.md` at the worktree's top level) to a new folder of
-`<git dir>/agk/leftovers/<session>/`, only when they are the folder's only changes, and names that
-folder in the start prompt; the adapter's clean-folder check is unchanged. A hold for `the adapter
+that builder's own draft files (`LEFTOVERS`, the launcher's list: `.pr-body-*.md`,
+`.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`, `.report-*.md`, `.question-*.md`,
+`.summary-*.md` at the worktree's top level) to a new folder of `<git dir>/agk/leftovers/<session>/`,
+only when they are the folder's only changes, and names that folder in the start prompt; the
+adapter's clean-folder check is unchanged. A new brief's start does the same in `launch.start_with`. A hold for `the adapter
 failed` starts again at the next pass that finds the folder clean (after a failure with a clean
 folder, at most once per hour), and a hold that stays prints one `watchdog: owner: ...` sentence,
 once per hold.
@@ -327,7 +328,6 @@ from __future__ import annotations
 
 import base64
 import contextlib
-import fnmatch
 import hashlib
 import io
 import json
@@ -5104,65 +5104,19 @@ def builder_file(root) -> Path | None:
 
 # --- a builder's own leftovers before its restart (brief #2628, ADR-1070) ----------------------
 
-LEFTOVERS = (".pr-body-*.md", ".pr-title-*.txt", ".report-*.md", ".question-*.md", ".summary-*.md")
+# The leftover names and the move are the launcher's, so a new brief's start and this restart
+# read one list (brief #2628 answer 1); the restart moves first, then reads the folder for the hold.
+LEFTOVERS = launch.LEFTOVERS
+LEFTOVERS_KEPT = launch.LEFTOVERS_KEPT
+is_leftover = launch.is_leftover
+folder_changes = launch.folder_changes
+leftover_folder = launch.leftover_folder
+keep_leftovers = launch.keep_leftovers
 ADAPTER_FAILED = "the adapter failed"
 OWNER_HOLD = (
     "watchdog: owner: builder {name} could not restart for {item} because its folder "
     "holds changes the kit did not make; once that folder is clean the next pass restarts it."
 )
-LEFTOVERS_KEPT = (
-    "\nThe draft files your last job left in its folder were moved to {folder} before this start; "
-    "read them there when you need them.\n"
-)
-
-
-def is_leftover(name: str) -> bool:
-    """Whether NAME, a path below a builder's worktree, is a draft file the kit's builder writes
-    at the folder's top level (`LEFTOVERS`)."""
-    return "/" not in name and any(fnmatch.fnmatchcase(name, p) for p in LEFTOVERS)
-
-
-def folder_changes(worktree: Path) -> list[str] | None:
-    """The changes of WORKTREE as the adapters' clean-folder check reads them (`git status
-    --porcelain --untracked-files=all`), one line each; None when git cannot read them."""
-    try:
-        done = subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-            ["git", "-C", str(worktree), "status", "--porcelain", "--untracked-files=all"],
-            capture_output=True, text=True, encoding="utf-8", check=False,
-        )  # fmt: skip
-    except OSError:
-        return None
-    return done.stdout.splitlines() if done.returncode == 0 else None
-
-
-def leftover_folder(root, name: str) -> Path | None:
-    """The kept folder of session NAME's leftovers, in the git directory beside `builders.json`:
-    outside every worktree and never tracked."""
-    found = builder_file(root)
-    return None if found is None else found.parent / "leftovers" / name
-
-
-def keep_leftovers(root, worktree: Path, name: str, now) -> Path | None:
-    """Move the builder's own draft files out of WORKTREE when they are its only changes, into a
-    new folder of `leftover_folder` named by the UTC second (a second move in the same second gets
-    `-2`, `-3`, ...); the folder it made, or None when nothing moved. Any other change moves
-    nothing: the adapter's check then refuses as before (brief #2628 answers 1 and 2)."""
-    lines = folder_changes(worktree)
-    base = leftover_folder(root, name)
-    if not lines or base is None:
-        return None
-    names = [x[3:] for x in lines if x.startswith("?? ")]
-    if len(names) != len(lines) or not all(is_leftover(x) for x in names):
-        return None
-    stamp = now.strftime("%Y%m%dT%H%M%SZ")
-    target, count = base / stamp, 1
-    while target.exists():
-        count += 1
-        target = base / f"{stamp}-{count}"
-    target.mkdir(parents=True)
-    for found in names:
-        shutil.move(str(Path(worktree) / found), str(target / found))
-    return target
 
 
 def retry_due(before: dict, worktree: Path, now) -> bool:
