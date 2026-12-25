@@ -334,7 +334,11 @@ in this order. Each change to `agk.toml` is a protected change with an ADR in th
    same processes and the same CPU time; any one sign makes it live, so a heavy step of any length is never stopped,
    and until the two reads agree the line says `held (working)`. An idle one is
    stopped and restarted only when its worktree is clean and pushed, a parked or handed-over one is never restarted, and a
-   session is restarted at most once an hour; a held one is a `NEEDS-YOU:` line of the next sweep. `launch.py` never
+   session is restarted at most once an hour; a held one is a `NEEDS-YOU:` line of the next sweep. A builder whose brief is
+   closed is never restarted: the line says `left (brief closed)` and its record is removed. A take of an ended builder's
+   name on another open brief, with no pull request and no sign of work, is released in the same pass
+   (`watchdog: take of #<n> by <name> released: no builder works on it`), so that brief is ready again; a take younger
+   than one pass and one whose builder waits for an answer are kept (brief #2634, ADR-1072). `launch.py` never
    starts a second session of a name whose process is still there. Install the scheduled task on the machine that runs
    the sessions, `python3 scripts/agk/conductor.py watchdog --install --pass`, and run the line it prints.
 

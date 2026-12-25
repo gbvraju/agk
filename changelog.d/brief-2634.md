@@ -1,0 +1,1 @@
+- A builder is never started again on a brief that is already closed, and a brief that was reserved by a builder no longer at work is given back at the next check, so another builder can start it (brief #2634, ADR-1072)
