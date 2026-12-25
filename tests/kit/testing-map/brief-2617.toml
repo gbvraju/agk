@@ -6,3 +6,7 @@ tests = ["tests/kit/test_conductor_guard_commands.py", "tests/kit/test_role_comm
 [[map]]
 code = ".claude/agents/conductor.md"
 tests = ["tests/kit/test_role_commands.py", "tests/kit/test_checklist.py", "tests/kit/test_rule_budget.py"]
+
+[[map]]
+code = "scripts/agk/metrics.py"
+tests = ["tests/kit/test_conductor_guard_commands.py"]
