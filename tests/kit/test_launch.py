@@ -641,3 +641,91 @@ def test_another_platform_has_no_reading_and_so_never_blocks(monkeypatch, launch
 
     monkeypatch.setattr(common.sys, "platform", "plan9")
     assert launch_module.available_memory() is None
+
+
+# --- a new brief's start in a reused folder (brief #2628, ADR-1070) -----------------------------
+# The adapter below refuses a builder folder with any change, as the POSIX adapter's unchanged
+# clean-folder check does (`start-session-local.sh`); the start moves the builder's own leftovers
+# aside first, into `<git dir>/agk/leftovers/<session>/<UTC second>`.
+
+CLEAN_ADAPTER = """import json, os, subprocess, sys
+from pathlib import Path
+name = os.environ["AGK_SESSION"]
+tree = Path.cwd().resolve().parent / f"agk-{name}"
+done = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=all"],
+                      capture_output=True, text=True)
+clean = done.returncode == 0 and done.stdout == ""
+with open(os.environ["ADAPTER_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps({"session": name, "prompt": sys.stdin.read(), "clean": clean}) + "\\n")
+sys.exit(0 if clean else 2)
+"""
+
+
+def git_in(folder: Path, *args: str) -> None:
+    subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
+        ["git", "-C", str(folder), *args], check=True, capture_output=True, text=True
+    )
+
+
+@pytest.fixture
+def reused(tmp_path: Path, monkeypatch, launch_import) -> dict:
+    """A project checkout and, beside it, the reused folder `agk-builder-a` of an ended builder:
+    a git folder with no process record."""
+    root = tmp_path / "project"
+    root.mkdir()
+    git_in(root, "init", "-q")
+    (root / "agk.toml").write_text('default_branch = "main"\n', encoding="utf-8")
+    tree = tmp_path / "agk-builder-a"
+    tree.mkdir()
+    git_in(tree, "init", "-q")
+    script = tmp_path / "clean_adapter.py"
+    script.write_text(CLEAN_ADAPTER, encoding="utf-8")
+    monkeypatch.setenv("ADAPTER_LOG", str(tmp_path / "calls.log"))
+    return {"root": root, "tree": tree, "adapter": f"{sys.executable} {script}"}
+
+
+def kept_of(root: Path, name: str) -> dict[str, str]:
+    base = root / ".git" / "agk" / "leftovers" / name
+    if not base.is_dir():
+        return {}
+    return {p.name: p.read_text(encoding="utf-8") for p in base.rglob("*") if p.is_file()}
+
+
+def test_2628_a_new_brief_starts_in_a_reused_folder_holding_only_its_leftovers(
+    tmp_path, reused, capsys
+):
+    """REQ-057: brief #2628 answers 1 and 5 (a new brief's start moves the builder's own drafts
+    to a kept folder outside the worktree, then the unchanged clean-folder check passes)."""
+    import launch as launch_module
+
+    tree, root = reused["tree"], reused["root"]
+    (tree / ".pr-title-2615.txt").write_text("A title\n", encoding="utf-8")
+    (tree / ".pr-body-2615.md").write_text("Brief: #2615\n", encoding="utf-8")
+    code = launch_module.start_with(reused["adapter"], [("builder-a", 2617, None)], root=root)
+    assert code == 0, capsys.readouterr().err
+    got = calls(tmp_path)
+    assert len(got) == 1 and got[0]["clean"] is True
+    assert not (tree / ".pr-title-2615.txt").exists() and not (tree / ".pr-body-2615.md").exists()
+    assert kept_of(root, "builder-a") == {
+        ".pr-title-2615.txt": "A title\n",
+        ".pr-body-2615.md": "Brief: #2615\n",
+    }
+    kept = next((root / ".git" / "agk" / "leftovers" / "builder-a").iterdir())
+    assert str(kept) in got[0]["prompt"]  # the new job can read the kept drafts
+    assert str(kept) not in capsys.readouterr().out  # the launcher's own lines name no path
+
+
+def test_2628_a_reused_folder_holding_another_file_still_refuses_and_moves_nothing(
+    tmp_path, reused, capsys
+):
+    """REQ-057: brief #2628 answer 2 (any other change refuses as today; nothing is moved)."""
+    import launch as launch_module
+
+    tree, root = reused["tree"], reused["root"]
+    (tree / ".pr-body-2615.md").write_text("Brief: #2615\n", encoding="utf-8")
+    (tree / "notes.txt").write_text("a person's work\n", encoding="utf-8")
+    code = launch_module.start_with(reused["adapter"], [("builder-a", 2617, None)], root=root)
+    assert code == 1
+    assert "FAIL launch: the adapter failed for builder-a" in capsys.readouterr().err
+    assert [x["clean"] for x in calls(tmp_path)] == [False]
+    assert (tree / ".pr-body-2615.md").exists() and kept_of(root, "builder-a") == {}

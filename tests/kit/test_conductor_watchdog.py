@@ -1099,6 +1099,9 @@ def test_2628_a_failed_start_with_a_clean_folder_is_retried_once_an_hour(tmp_pat
         (".report-2620.md", True),
         (".question-Q-2628-1.md", True),
         (".summary-70.md", True),
+        (".pr-title-2615.txt", True),
+        (".pr-report-2620.md", True),
+        (".pr-summary-2620.md", True),
         ("notes.txt", False),
         (".agk-session-pid", False),
         ("docs/.report-1.md", False),  # only the folder's own top level
