@@ -1,0 +1,1 @@
+- A builder is told the two push forms its permissions allow, and a builder waiting on a person after a refused command now shows in the owner's status with that command (brief #2630, ADR-1071)
