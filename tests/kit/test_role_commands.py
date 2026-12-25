@@ -2,8 +2,9 @@
 
 Answer 1: every command a role's files tell it to run is judged by that role's own guard
 (`decide` of the hook its agent file's front matter names), or, for a role with no hook, by the
-`deny` and `ask` entries of `.claude/settings.json`. Answer 2: every start of a builder that a
-supervisor makes carries the short-job line of `launch.FIX_JOB`. Answer 3: no role's files both
+`deny` and `ask` entries of `.claude/settings.json`. Answer 2: every start of a builder is a row of
+`STARTS`, judged by what it sends through a stub adapter (brief #2616, ADR-1067): a supervised
+start sends its kind's job line once, a person's none. Answer 3: no role's files both
 ban and order one form. Answer 4: the known mismatches are strict expected failures by name, so the
 pull request that fixes one removes its entry. Files only (and the fixture `git`); no network, no
 model, no subprocess per form.
@@ -36,6 +37,11 @@ sys.path.insert(0, str(HOOKS))
 sys.path.insert(0, str(SCRIPTS))
 if not (KIT / "kit" / "manifest.json").is_file():  # an install, or a copy of the kit's tests
     pytest.skip("reads the kit's own files (kit/ is kit-only)", allow_module_level=True)
+
+# The watchdog's world for the resume row of STARTS (brief #2616): a gh stub, a builder record.
+from test_autopilot_build_jobs import fix_list  # noqa: E402
+from test_conductor_watchdog import stub, world  # noqa: E402, F401
+from test_watchdog_builders import builders, watchdog  # noqa: E402, F401
 
 # The one guide paragraph addressed to a role, by its opening words (answer 1).
 ROLE_PARAGRAPHS = {"conductor": [("docs/guides/getting-started.md", "3. **Start the conductor.**")]}
@@ -308,30 +314,6 @@ EXPECTED = [
         1, "verdict-status", "conductor", ".claude/agents/conductor.md", "--status --pr", "Q-853-1"
     ),
     Expect(
-        2,
-        "build-job-line",
-        "builder",
-        "scripts/agk/autopilot.py",
-        "launch.prompt_for(name, number)",
-        "brief #2053 case 2",
-    ),
-    Expect(
-        2,
-        "launcher-build-line",
-        "builder",
-        "kit/templates/runtime/launcher.txt",
-        "`job: build",
-        "brief #2053 case 2",
-    ),
-    Expect(
-        2,
-        "adapter-start-line",
-        "builder",
-        "scripts/agk/launch.py",
-        'start_with(opts["--adapter"], found, runs=runs)',
-        "Q-P0B-2",
-    ),
-    Expect(
         3,
         "conductor-watch",
         "conductor",
@@ -364,18 +346,53 @@ OTHERS_RUN = {
 }
 # Labels of one file that are two modes: a ban under one binds only its own lines.
 MODE_SPLITS = {"kit/templates/runtime/builder.txt": [("SHORT JOBS", "INTERACTIVE")]}
-# Answer 2: every start of a builder, (file, function, call) -> who starts it.
-START_PATHS = {
-    ("scripts/agk/autopilot.py", "next_command", "prompt_for"): "supervised",
-    ("scripts/agk/autopilot.py", "next_command", "resume_for"): "supervised",
-    ("scripts/agk/autopilot.py", "next_command", "start_with"): "supervised",
-    ("scripts/agk/conductor.py", "watch_builders", "resume_for"): "supervised",
-    ("scripts/agk/launch.py", "main", "start_with"): "supervised",  # prompts --adapter (Q-P0B-2)
-    ("scripts/agk/launch.py", "main", "prompt_for"): "person",
-    ("scripts/agk/launch.py", "resume_main", "resume_for"): "person",
-    ("scripts/agk/launch.py", "resume_main", "start_with"): "person",
-    ("scripts/agk/launch.py", "start_with", "prompt_for"): "default",  # judged at each caller
-}
+
+
+@dataclass(frozen=True)
+class Start:
+    """Answer 2 (brief #2616, ADR-1067): one start of a builder, judged by what it sends."""
+
+    id: str
+    sites: tuple[tuple[str, str, str], ...]  # the (file, function, call) or (file, "step", n) it is
+    who: str  # "supervised" (one short job) or "person" (a pasted prompt that keeps `watch`)
+    line: str | None  # the job kind whose line it sends once (`launch.JOB_TEXTS`), or None
+    rule: tuple[str, str] | None  # (file, words) that name it a short job, or None for a person
+
+
+AUTOPILOT, LAUNCH = "scripts/agk/autopilot.py", "scripts/agk/launch.py"
+LAUNCHER, RULES_FILE = "kit/templates/runtime/launcher.txt", "config/session-rules.md"
+RULE_10 = (RULES_FILE, "`autopilot.py next`")
+ADAPTER_RULE = (RULES_FILE, "`launch.py prompts --adapter`")
+SHORT_JOBS = "kit/templates/runtime/builder.txt"
+BY_MESSAGE = (SHORT_JOBS, "the message says `one short job`")
+CLOUD_TASK = (SHORT_JOBS, "in a cloud scheduled task")
+# Answer 2: every start of a builder the kit makes, code or launcher step, in one table. A cloud
+# builder a conductor starts by a runtime tool is no row: it keeps LIFETIME (Q-2057-5, rule 10).
+STARTS = [
+    Start("autopilot-build", ((AUTOPILOT, "next_command", "prompt_for"),
+          (AUTOPILOT, "next_command", "start_with")), "supervised", "build", RULE_10),
+    Start("autopilot-fix", ((AUTOPILOT, "next_command", "resume_for"),), "supervised", "fix",
+          RULE_10),
+    Start("watchdog-resume", (("scripts/agk/conductor.py", "watch_builders", "resume_for"),),
+          "supervised", "fix", (RULES_FILE, "`conductor.py watchdog --pass`")),
+    Start("adapter-build", ((LAUNCH, "main", "start_with"), (LAUNCH, "start_with", "prompt_for")),
+          "supervised", "build", ADAPTER_RULE),
+    Start("adapter-resume-fix", ((LAUNCH, "resume_main", "start_with"),), "supervised", "fix",
+          ADAPTER_RULE),
+    Start("adapter-resume-build", ((LAUNCH, "resume_main", "start_with"),), "supervised", "build",
+          ADAPTER_RULE),
+    Start("person-build", ((LAUNCH, "main", "prompt_for"),), "person", None, None),
+    Start("person-resume", ((LAUNCH, "resume_main", "resume_for"),), "person", None, None),
+    Start("job-build", ((LAUNCH, "main", "prompt_for"),), "supervised", "build", BY_MESSAGE),
+    Start("job-resume-fix", ((LAUNCH, "resume_main", "resume_for"),), "supervised", "fix",
+          BY_MESSAGE),
+    Start("job-resume-build", ((LAUNCH, "resume_main", "resume_for"),), "supervised", "build",
+          BY_MESSAGE),
+    Start("launcher-build", ((LAUNCHER, "step", "4"),), "supervised", "build", CLOUD_TASK),
+    Start("launcher-fix", ((LAUNCHER, "step", "5"),), "supervised", "fix", CLOUD_TASK),
+    Start("launcher-net", ((LAUNCHER, "step", "6"),), "supervised", "fix", CLOUD_TASK),
+]  # fmt: skip
+LAUNCHER_STEP = re.compile(r"^(\d+)\. (.*)$", re.M)
 BUILDER_STEPS = re.compile(r"^\d+\. (`job: (?:build|fix) [^`]*`.*)$", re.M)
 BAN = re.compile(r"\b(?:never run|run no|start no|schedule no)\s+(`[^`]+`|\w+)", re.I)
 REFUSED = re.compile(r"((?:`[^`]+`[^`.;]*?)+)\bstays? refused", re.I)
@@ -510,28 +527,17 @@ def calls() -> list[tuple[str, str, str, ast.Call, ast.FunctionDef, str]]:
     return out
 
 
-def carries(call: ast.Call, function: ast.FunctionDef) -> bool:
-    """The prompt the call builds has `FIX_JOB` added: in the same sum, or by `+=` on its name."""
-
-    def fix(node: ast.AST) -> bool:
-        return any(getattr(n, "attr", getattr(n, "id", None)) == "FIX_JOB" for n in ast.walk(node))
-
-    for node in ast.walk(function):
-        if isinstance(node, ast.BinOp) and call in list(ast.walk(node)) and fix(node):
-            return True
-        if isinstance(node, ast.Assign) and node.value is call:
-            names = {getattr(t, "id", None) for t in node.targets}
-            for aug in ast.walk(function):
-                if isinstance(aug, ast.AugAssign) and getattr(aug.target, "id", 0) in names:
-                    if fix(aug.value):
-                        return True
-    return False
+def launcher_steps() -> dict[str, str]:
+    """The numbered steps of the launcher text, by number."""
+    text = (RUNTIME / "launcher.txt").read_text(encoding="utf-8")
+    return dict(LAUNCHER_STEP.findall(text))
 
 
 ROLES = roles()
 COMMANDING = [r for r in ROLES.values() if runs_commands(r)]
 JOB_LINE = __import__("launch").FIX_JOB.split(":")[0]  # "This is one short job (SPEC-0064 rule 4)"
 JOB_WORDS = JOB_LINE.removeprefix("This is ").split(" (")[0]
+assert __import__("launch").BUILD_JOB.startswith(JOB_LINE), "BUILD_JOB and FIX_JOB share JOB_LINE"
 
 
 def case(values: tuple, id_: str, entry: Expect | None):
@@ -545,14 +551,8 @@ FORM_CASES = [
     for f in judged(r)
 ]
 START_CASES = [
-    case((c,), f"{c[0]}:{c[1]}:{c[2]}:{c[3].lineno}", expected(2, "builder", c[0], c[5]))
-    for c in calls()
-]
-STEPS = BUILDER_STEPS.findall((RUNTIME / "launcher.txt").read_text(encoding="utf-8"))
-STEP_CASES = [
-    case((s,), s.split("`")[1], expected(2, "builder", "kit/templates/runtime/launcher.txt", s))
-    for s in STEPS
-]
+    case((s,), s.id, expected(2, "builder", s.sites[0][0], s.id)) for s in STARTS
+]  # fmt: skip
 CONFLICT_CASES = [
     case((r.name, key, file, pairs), f"{r.name}-{key}-{file}", expected(3, r.name, file, key))
     for r in COMMANDING
@@ -971,33 +971,312 @@ def test_the_builder_start_texts_point_at_the_forms_section(where):
     assert "docs/guides/session-forms.md" in text and "Builder command forms" in text, where
 
 
-@pytest.mark.parametrize("site", START_CASES)
-def test_every_supervised_start_says_it_is_one_short_job(site):
-    """REQ-071: answer 2, a supervised start carries the short-job line, a person's start none."""
-    file, function, callee, call, body, _ = site
-    kind = START_PATHS.get((file, function, callee))
-    assert kind, f"{file} {function}: a start of a builder that START_PATHS does not name"
-    if kind == "default" or (
-        callee == "start_with"
-        and (len(call.args) > 2 or any(k.arg == "prompts" for k in call.keywords))
-    ):
-        return  # the prompt is judged where it is built
-    said = (
-        JOB_LINE in __import__("launch").prompt_for("s1", 7)
-        if callee == "start_with"
-        else carries(call, body)
-    )
-    assert said == (kind == "supervised"), (
-        f"{file} {function}: a {kind} start, short-job line {said}"
-    )
+# --- answer 2 (brief #2616, ADR-1067): each start is judged by what it sends ------------------
+
+RECORDER = (
+    "import json, os, sys\n"
+    "with open(os.environ['AGK_SENT_LOG'], 'a', encoding='utf-8') as f:\n"
+    "    f.write(json.dumps({k: os.environ.get('AGK_' + k.upper()) for k in\n"
+    "        ('job_kind', 'item', 'build', 'fallback', 'model_fast')}\n"
+    "        | {'prompt': sys.stdin.read()}) + '\\n')\n"
+)
+PLAN_START = {"start": [{"session": "cb7", "brief": 7}], "waits": [], "skipped": [],
+              "capacity": {"slots": 3}}  # fmt: skip
+PLAN_RUNNING = {
+    "start": [],
+    "running": [{"session": "cb5", "brief": 5, "pull_request": 41}, {"session": "cb6", "brief": 6}],
+    "waits": [],
+    "skipped": [],
+}
+JOB_HEAD = re.compile(r"^Job: (\w+) #(\d+) \(AGK_JOB_KIND \1, AGK_ITEM #\2\)$", re.M)
+NOW = __import__("datetime").datetime(2026, 12, 25, 12, tzinfo=__import__("datetime").UTC)
 
 
-@pytest.mark.parametrize("step", STEP_CASES)
-def test_every_launcher_builder_step_says_it_is_one_short_job(step):
-    """REQ-071: answer 2, each `job: build` and `job: fix` step of the launcher says its kind."""
-    assert JOB_WORDS in step, (
-        f"kit/templates/runtime/launcher.txt {step.split('`')[1]}: no short-job line"
+@pytest.fixture
+def sent(tmp_path, monkeypatch):
+    """A stub adapter that records the stdin and the environment of each start; every call of
+    `launch.start_with` runs the real code with it in place of the configured adapter."""
+    import shlex
+
+    launch = importlib.import_module("launch")
+    script = tmp_path / "sent_adapter.py"
+    script.write_text(RECORDER, encoding="utf-8")
+    log = tmp_path / "sent.log"
+    monkeypatch.setenv("AGK_SENT_LOG", str(log))
+    command = f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
+    real = launch.start_with
+    monkeypatch.setattr(launch, "start_with", lambda _adapter, *a, **k: real(command, *a, **k))
+    for name in ("GITHUB_BASE_REF", "AGK_BASE", "CI", "AGK_JOB_KIND", "AGK_FALLBACK"):
+        monkeypatch.delenv(name, raising=False)
+
+    def read() -> list[dict]:
+        text = log.read_text(encoding="utf-8") if log.exists() else ""
+        return [json.loads(x) for x in text.splitlines()]
+
+    return read
+
+
+def autopilot_next(root: Path, monkeypatch, kind: str, table: str | None = None,
+                   personal: bool = False) -> int:  # fmt: skip
+    """`autopilot.py next` (`--brief 7` for a build, a picked fix job of #41 otherwise) in ROOT with
+    the `[autopilot]` TABLE; the records are invented, GitHub is never read."""
+    autopilot, session = importlib.import_module("autopilot"), importlib.import_module("session")
+    text = table if table is not None else 'mode = "on"\nadapter = "stub"\n'
+    (root / "agk.toml").write_text("[autopilot]\n" + text, encoding="utf-8")
+    pulls = [{"number": 41, "body": "Brief: #7", "state": "open"}]
+    jobs = [{"kind": "fix", "item": 41, "session": "cb7"}] if kind == "fix" else []
+    records = lambda *a: (pulls, [], {}, {})  # noqa: E731
+    table_of = lambda r: {"forge": "files"} if personal else None  # noqa: E731
+    monkeypatch.setattr(autopilot, "personal_table", table_of)
+    monkeypatch.setattr(autopilot, "github_records", records)
+    monkeypatch.setattr(autopilot, "forge_records", records)
+    monkeypatch.setattr(autopilot, "pick", lambda *a: (list(jobs), []))
+    monkeypatch.setattr(session, "repo_name", lambda r: "example/repo")
+    monkeypatch.setattr(autopilot.conductor, "verdict_authors", lambda r: ["boss"])
+    monkeypatch.setattr(autopilot, "NEXT_POLLS", 0)
+    return autopilot.next_command(root, 7 if kind == "build" else None, NOW)
+
+
+def launch_prompts(root: Path, monkeypatch, capsys, plan: dict, *args: str) -> tuple[int, str]:
+    """`launch.py prompts --plan <plan> ARGS` in ROOT, in this process; (exit code, stdout)."""
+    path = root / "plan.json"
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    monkeypatch.chdir(root)
+    code = importlib.import_module("launch").main(["prompts", "--plan", str(path), *args])
+    return code, capsys.readouterr().out
+
+
+def printed(out: str) -> list[dict]:
+    """Each printed prompt as a record: its kind and item from its `Job:` line, else None."""
+    launch = importlib.import_module("launch")
+    found = []
+    for text in [p for p in out.split(launch.SEPARATOR + "\n") if p.strip()]:
+        head = JOB_HEAD.match(text)
+        found.append({"job_kind": head and head.group(1),
+                      "item": head and f"#{head.group(2)}", "prompt": text})  # fmt: skip
+    return found
+
+
+def what_it_sends(start: Start, tmp_path, monkeypatch, capsys, request, sent) -> list[dict]:
+    """The records of what START sends: the adapter's stdin and environment, the printed text,
+    or the launcher step's fired words."""
+    file, where, _ = start.sites[0]
+    if file == LAUNCHER:
+        return [{"job_kind": start.line, "prompt": launcher_steps()[start.sites[0][2]]}]
+    if start.id.startswith("autopilot-"):
+        autopilot_next(tmp_path, monkeypatch, start.line)
+        return sent()
+    if start.id == "watchdog-resume":
+        builders = request.getfixturevalue("builders")
+        builders["table"].clear()
+        fix_list(builders)
+        watchdog(builders, capsys)
+        return sent()
+    resume = where == "resume_main"
+    plan = PLAN_RUNNING if resume else PLAN_START
+    extra = (["--resume"] if resume else []) + (
+        ["--adapter", "stub"] if start.id.startswith("adapter-") else []
     )
+    extra += ["--job"] if start.id.startswith("job-") else []
+    code, out = launch_prompts(tmp_path, monkeypatch, capsys, plan, *extra)
+    assert code == 0, start.id
+    got = sent() if start.id.startswith("adapter-") else printed(out)
+    if start.id.endswith("-fix"):
+        return [r for r in got if r["item"] == "#41"]
+    if start.id.endswith("-resume-build"):
+        return [r for r in got if r["item"] == "#6"]
+    return got
+
+
+@pytest.mark.parametrize("start", START_CASES)
+def test_every_builder_start_is_judged_by_what_it_sends(start, tmp_path, monkeypatch, capsys,
+                                                        request, sent):  # fmt: skip
+    """REQ-071: brief #2616 answer 1 (a), a supervised start sends its kind's job line once with
+    `AGK_JOB_KIND` of that kind; a person's pasted prompt sends none and keeps `watch`."""
+    launch = importlib.import_module("launch")
+    got = what_it_sends(start, tmp_path, monkeypatch, capsys, request, sent)
+    assert got, f"{start.id}: sends nothing"
+    if start.sites[0][0] == LAUNCHER:
+        text = got[0]["prompt"]
+        if start.sites[0][2] == "6":  # the safety net fires as step 5 does
+            assert "as in step 5" in text, f"{start.id}: no reference to step 5"
+            text = launcher_steps()["5"]
+        assert JOB_WORDS in text.lower(), f"{start.id}: no `{JOB_WORDS}` in the fired text"
+        return
+    for record in got:
+        if start.who == "person":
+            assert record["job_kind"] is None and JOB_WORDS not in record["prompt"], start.id
+            continue
+        other = launch.JOB_TEXTS["fix" if start.line == "build" else "build"]
+        assert record["job_kind"] == start.line, f"{start.id}: AGK_JOB_KIND {record['job_kind']}"
+        assert record["prompt"].count(launch.JOB_TEXTS[start.line]) == 1, start.id
+        assert other not in record["prompt"], start.id
+    assert len(got) == 1 or start.who == "person", f"{start.id}: {len(got)} starts"
+
+
+def test_every_start_and_launcher_builder_step_is_a_row_of_starts():
+    """REQ-071: brief #2616 answer 6, every call of `prompt_for`, `resume_for` and `start_with`
+    in scripts/agk/ and every builder step of the launcher is named by `STARTS`."""
+    named = {site for s in STARTS for site in s.sites}
+    missing = [f"{c[0]} {c[1]}:{c[3].lineno} {c[2]}" for c in calls() if c[:3] not in named]
+    steps = {
+        n for n, text in launcher_steps().items()
+        if BUILDER_STEPS.match(f"{n}. {text}") or "fire it as in step" in text
+    }  # fmt: skip
+    missing += [f"{LAUNCHER} step {n}" for n in sorted(steps) if (LAUNCHER, "step", n) not in named]
+    assert not missing, "a start of a builder that STARTS does not name: " + "; ".join(missing)
+    assert steps == {"4", "5", "6"}, steps
+
+
+def short_jobs_paragraph() -> str:
+    text = (RUNTIME / "builder.txt").read_text(encoding="utf-8")
+    return next(p for p in text.split("\n\n") if p.startswith("SHORT JOBS"))
+
+
+def rule_10() -> str:
+    text = (KIT / RULES_FILE).read_text(encoding="utf-8")
+    return " ".join(next(x for x in text.splitlines() if x.startswith("10. ")).split())
+
+
+@pytest.mark.parametrize("start", STARTS, ids=[s.id for s in STARTS])
+def test_every_supervised_row_is_named_by_rule_10_or_short_jobs_and_a_person_s_by_neither(start):
+    """REQ-071: brief #2616 answer 6, the rule, the template and the starts cannot drift apart."""
+    ten = rule_10()
+    if start.who == "person":
+        assert start.rule is None and start.line is None, start.id
+        assert "Any other session" in ten, "rule 10: a person's start keeps the wait"
+        return
+    assert start.who == "supervised" and start.line in ("build", "fix"), start.id
+    file, words = start.rule
+    source = ten if file == RULES_FILE else short_jobs_paragraph()
+    assert file in (RULES_FILE, SHORT_JOBS) and words in source, f"{start.id}: {file} {words}"
+
+
+# --- answer 3: the settings change who starts, never the line ----------------------------------
+
+
+@pytest.mark.parametrize("mode", ["off", "assist", "on"])
+def test_the_autopilot_mode_decides_only_whether_the_build_is_sent(mode, tmp_path, monkeypatch,
+                                                                   capsys, sent):  # fmt: skip
+    """REQ-071: brief #2616 answer 3, `off` sends nothing; `assist` (the owner's yes) and `on`
+    send the same text."""
+    launch = importlib.import_module("launch")
+    code = autopilot_next(tmp_path, monkeypatch, "build", f'mode = "{mode}"\nadapter = "stub"\n')
+    got, out = sent(), capsys.readouterr().out
+    if mode == "off":
+        assert code == 0 and got == [] and "next: nothing started" in out
+        return
+    assert [r["prompt"] for r in got] == [launch.with_job(launch.prompt_for("cb7", 7), "build")]
+
+
+def test_a_bad_autopilot_mode_is_refused_naming_the_setting(tmp_path, monkeypatch, sent):
+    """REQ-071: brief #2616 answer 3, unchanged: the refusal names `mode`, never the value."""
+    with pytest.raises(Exception, match=r"\(setting: [\w.]*mode\)") as err:
+        autopilot_next(tmp_path, monkeypatch, "build", 'mode = "sometimes"\nadapter = "stub"\n')
+    assert "sometimes" not in str(err.value) and sent() == []
+
+
+@pytest.mark.parametrize(
+    "table, side",
+    [
+        ('adapter = "stub"\n', None),
+        ('adapter_wsl = "stub"\nadapter_windows = "stub"\nprimary = "wsl"\n', "wsl"),
+        ('adapter_wsl = "stub"\nadapter_windows = "stub"\nprimary = "wsl"\n', "windows"),
+    ],
+)
+def test_each_adapter_key_gets_the_same_stdin(table, side, tmp_path, monkeypatch, sent):
+    """REQ-071: brief #2616 answer 3, `[autopilot] adapter`, `adapter_windows`, `adapter_wsl` and
+    `primary`: the line is added before the adapter runs, so every command gets the same bytes."""
+    launch = importlib.import_module("launch")
+    monkeypatch.setattr(launch, "supervisor_side", lambda *a, **k: side)
+    monkeypatch.setattr(launch, "other_side_jobs", lambda *a, **k: [])
+    autopilot_next(tmp_path, monkeypatch, "build", 'mode = "on"\n' + table)
+    (got,) = sent()
+    assert got["prompt"] == launch.with_job(launch.prompt_for("cb7", 7), "build")
+    assert got["prompt"].isascii()
+
+
+def test_an_unset_adapter_sends_nothing_and_names_the_setting(tmp_path, monkeypatch, capsys, sent):
+    """REQ-071: brief #2616 answer 3, unchanged: `next: nothing started (setting: ...)`, exit 2."""
+    code = autopilot_next(tmp_path, monkeypatch, "build", 'mode = "on"\n')
+    out = capsys.readouterr().out
+    assert code == 2 and "next: nothing started (setting: autopilot.adapter)" in out
+    assert sent() == []
+
+
+def test_in_personal_mode_the_note_follows_the_job_line_once(tmp_path, monkeypatch, sent):
+    """REQ-071: brief #2616 answer 2, `[personal] forge = "files"`: `PERSONAL_NOTE` follows."""
+    launch, autopilot = importlib.import_module("launch"), importlib.import_module("autopilot")
+    autopilot_next(tmp_path, monkeypatch, "build", personal=True)
+    (got,) = sent()
+    text = got["prompt"]
+    assert text.count(launch.BUILD_JOB) == 1 and text.count(autopilot.PERSONAL_NOTE) == 1
+    assert text.index(launch.BUILD_JOB) < text.index(autopilot.PERSONAL_NOTE)
+
+
+def test_a_build_letter_and_a_fallback_send_the_same_build_line(tmp_path, monkeypatch, capsys,
+                                                                sent):  # fmt: skip
+    """REQ-071: brief #2616 answer 2, `AGK_BUILD` and `AGK_FALLBACK=1` change no line."""
+    launch = importlib.import_module("launch")
+    plan = {**PLAN_START, "start": [{"session": "cb7b", "brief": 7, "build": "b"}]}
+    launch_prompts(tmp_path, monkeypatch, capsys, plan, "--adapter", "stub")
+    launch.start_with("stub", [("cb8", 8, None)], root=tmp_path, fallbacks=[True])
+    lettered, fallback = sent()
+    assert lettered["build"] == "b" and fallback["fallback"] == "1"
+    for record in (lettered, fallback):
+        assert record["job_kind"] == "build" and record["prompt"].count(launch.BUILD_JOB) == 1
+
+
+@pytest.mark.parametrize("where", ["here", "the other side"])
+def test_a_start_refused_as_still_running_sends_nothing(where, tmp_path, monkeypatch, sent):
+    """REQ-071: brief #2616 answer 2, one session per name (brief #1355) and the other side of a
+    laptop (brief #2492): no stdin."""
+    launch = importlib.import_module("launch")
+    if where == "here":
+        monkeypatch.setattr(launch, "has_process", lambda worktree: True)
+    else:
+        there = [("windows", {"session": "cb7"})]
+        monkeypatch.setattr(launch, "other_side_jobs", lambda *a, **k: there)
+    assert launch.start_with("stub", [("cb7", 7, None)], root=tmp_path) == 1
+    assert sent() == []
+
+
+def test_a_start_beyond_max_builders_sends_nothing(tmp_path, monkeypatch, capsys, sent):
+    """REQ-071: brief #2616 answer 3, `[flow] max_builders`: the start beyond it is printed as
+    `not started:` and sends no stdin; a value under 1 is refused naming the setting."""
+    (tmp_path / "agk.toml").write_text("[flow]\nmax_builders = 1\n", encoding="utf-8")
+    plan = {**PLAN_START, "start": [{"session": "cb7", "brief": 7}, {"session": "cb8", "brief": 8}]}
+    code, out = launch_prompts(tmp_path, monkeypatch, capsys, plan, "--adapter", "stub")
+    assert code == 0 and [r["item"] for r in sent()] == ["#7"]
+    assert "(max_builders is 1)" in out and "#8" in out
+    (tmp_path / "agk.toml").write_text("[flow]\nmax_builders = 0\n", encoding="utf-8")
+    path = tmp_path / "plan.json"
+    launch = importlib.import_module("launch")
+    code = launch.main(["prompts", "--plan", str(path), "--adapter", "x"])
+    assert code == 2 and "max_builders" in capsys.readouterr().err and len(sent()) == 1
+
+
+def test_two_model_names_send_the_same_stdin(tmp_path, monkeypatch, sent):
+    """REQ-071: brief #2616 answer 3, `[models]` sets `AGK_MODEL_FAST`, never the text."""
+    launch = importlib.import_module("launch")
+    for name in ("model-a", "model-b"):
+        text = f'[models.names]\nfast = "{name}"\n'
+        (tmp_path / "agk.toml").write_text(text, encoding="utf-8")
+        launch.start_with("stub", [("cb7", 7, None)], root=tmp_path)
+    first, second = sent()
+    assert (first["model_fast"], second["model_fast"]) == ("model-a", "model-b")
+    assert first["prompt"] == second["prompt"]
+
+
+@pytest.mark.parametrize("layout", ["installed", "plugin"])
+def test_both_layouts_fill_step_4_with_the_short_job_words(layout):
+    """REQ-071: brief #2616 answer 3, `[kit] layout`: `cloud.py plan` fills the same step 4."""
+    cloud = importlib.import_module("cloud")
+    ctx = {"repository": "example/repo", "default_branch": "main", "plan_issue": None,
+           "kit": layout, "today": "2026-12-25", "templates_sha": "0123abcd"}  # fmt: skip
+    text = cloud.fill(RUNTIME, "launcher.txt", "AGK launcher :11", "mid", ctx, None)
+    step = next(x for x in text.splitlines() if x.startswith("4. `job: build"))
+    assert "One short job: build it to tests green and ready for review" in step
 
 
 @pytest.mark.parametrize(("name", "key", "file", "pairs"), CONFLICT_CASES)
@@ -1025,7 +1304,7 @@ def test_the_hand_lists_are_live():
     """REQ-071: answers 4 and 8, every entry has a reason and still names a case at its file."""
     ids = [
         p.id
-        for p in FORM_CASES + START_CASES + STEP_CASES + CONFLICT_CASES + PLUGIN_CASES
+        for p in FORM_CASES + START_CASES + CONFLICT_CASES + PLUGIN_CASES
         if p.marks
     ]
     for entry in EXPECTED:
@@ -1043,8 +1322,9 @@ def test_the_hand_lists_are_live():
             f"MODE_SPLITS {file}: stale"
         )
     assert all(guide_paragraphs(r) for r in ROLE_PARAGRAPHS), "ROLE_PARAGRAPHS: a paragraph is gone"
-    called = {c[:3] for c in calls()}
-    assert set(START_PATHS) <= called, f"START_PATHS: stale {sorted(set(START_PATHS) - called)}"
+    called = {c[:3] for c in calls()} | {(LAUNCHER, "step", n) for n in launcher_steps()}
+    named = {site for s in STARTS for site in s.sites}
+    assert named <= called, f"STARTS: stale {sorted(named - called)}"
 
 
 def top_keys_in_tables(data: dict) -> list[tuple[str, str]]:
@@ -1340,6 +1620,6 @@ def test_on_invented_files_a_ban_and_its_order_fail_unless_they_are_two_modes(
 def test_an_expected_case_is_a_strict_expected_failure():
     """REQ-071: answer 4, the day a known case is fixed its entry turns the suite red."""
     marked = [
-        p for p in FORM_CASES + START_CASES + STEP_CASES + CONFLICT_CASES + PLUGIN_CASES if p.marks
+        p for p in FORM_CASES + START_CASES + CONFLICT_CASES + PLUGIN_CASES if p.marks
     ]
     assert marked and all(m.name == "xfail" and m.kwargs["strict"] for p in marked for m in p.marks)
