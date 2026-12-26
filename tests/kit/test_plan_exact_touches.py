@@ -799,15 +799,18 @@ def test_a_brief_without_the_label_gets_no_delete(fb_router):
 # plan reads the file as shared-mechanical (Q-2589-1 answer A, ADR-1054) and never holds a brief
 # for it. It carries no `merge=union` mark, which would fuse two appended blocks: the second pull
 # request merges the default branch and keeps both rows, and a duplicate `id` is refused.
+# Since brief #2646 (ADR-1076) a row is a file of its own under `config/signals.d/`, shared too.
 # Invented rows and trees; no network.
 
 SIG_ROOT = Path(__file__).resolve().parents[2]
 SIG_FILE = "config/signals.toml"
+SIG_ROW = "config/signals.d/0002.toml"
 APPEND_ONLY = [  # ADR-0084 (the logs) and ADR-1018 (the signal rows)
     "docs/runs/decisions-log.md",
     "docs/runs/residuals.md",
     "docs/runs/architect-catches-*.md",
     SIG_FILE,
+    SIG_ROW,
 ]
 SIG_BASE = 'from = "2026-11-27"\n\n' + (
     '[[signal]]\nid = "base-row"\nfeature = "ADR-0001"\nsince = "2026-11-28"\n'
@@ -822,9 +825,10 @@ def sig_row(rid: str, feature: str) -> str:
     )
 
 
-def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub, tmp_path):
-    """REQ-071 (brief #2589 answer 5): neither brief is held for the other by the signals list,
-    in a project whose `.gitattributes` does not name the file."""
+@pytest.mark.parametrize("sig", [SIG_FILE, "config/signals.d/*", SIG_ROW])
+def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub, tmp_path, sig):
+    """REQ-071 (brief #2589 answer 5), REQ-057 (brief #2646): neither brief is held for the other
+    by the signals list, in a project whose `.gitattributes` does not name the file."""
     from test_session_flow import PULLS
 
     assert not (proj.root / ".gitattributes").exists()
@@ -833,8 +837,8 @@ def test_2589_two_briefs_sharing_only_the_signals_list_start_together(proj, stub
     free(stub)
     wave = tmp_path / "wave"
     wave.mkdir()
-    (wave / "a.md").write_text(brief(f"{SIG_FILE}, src/f0.py"), encoding="utf-8")
-    (wave / "b.md").write_text(brief(f"{SIG_FILE}, src/f1.py"), encoding="utf-8")
+    (wave / "a.md").write_text(brief(f"{sig}, src/f0.py"), encoding="utf-8")
+    (wave / "b.md").write_text(brief(f"{sig}, src/f1.py"), encoding="utf-8")
     out = plan(proj, stub, "--what-if", str(wave))
     assert out.returncode == 0, out.stdout + out.stderr
     assert out.stdout.splitlines()[0] == "What-if: 2 of 2 can start together."

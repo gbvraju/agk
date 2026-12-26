@@ -98,6 +98,15 @@ def read(root, rel):
     return (root / rel).read_text(encoding="utf-8")
 
 
+def test_req057_the_signal_row_file_moves_with_its_adr(repo):
+    """REQ-057 (brief #2646, ADR-1076): the row's file is named by the ADR's number, so it moves."""
+    put(repo, {"config/signals.d/0022.toml": '[[signal]]\nid = "mine"\nfeature = "ADR-0022"\n'})
+    proc = renumber(repo, "ADR-0022")
+    assert proc.returncode == 0, proc.stdout
+    assert not (repo / "config/signals.d/0022.toml").exists()
+    assert 'feature = "ADR-0023"' in read(repo, "config/signals.d/0023.toml")
+
+
 def test_ac2_it_moves_the_requirement_spec_and_adr_to_the_next_free_numbers(repo):
     """REQ-032 AC2: rule 2 (files renamed, ids rewritten, the log row it added follows)."""
     proc = renumber(repo, "REQ-004")

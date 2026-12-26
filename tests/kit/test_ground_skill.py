@@ -151,8 +151,9 @@ def test_req037_in_a_project_a_row_on_a_kit_file_is_a_kit_finding(tmp_path):
 def test_req037_the_signal_of_use_is_a_comment_row_of_the_note(tmp_path):
     import metrics
 
-    rows = tomllib.loads((ROOT / "config" / "signals.toml").read_text(encoding="utf-8"))["signal"]
-    row = next(r for r in rows if r["id"] == "ground-run")
+    path = ROOT / "config" / "signals.d" / "0875.toml"  # brief #2646: one file per row
+    row = tomllib.loads(path.read_text(encoding="utf-8"))["signal"][0]
+    assert row["id"] == "ground-run"
     assert (row["feature"], row["kind"]) == ("ADR-0875", "comment")
     pattern = re.compile(row["pattern"])
     note = "Note: grounding 2026-11-28: 15691 to 15100 words, 194 to 180 rule lines"
@@ -189,8 +190,9 @@ def test_req037_each_drift_case_becomes_a_test_in_the_cut(tmp_path):
 
 def test_req037_the_signal_of_the_cut_is_a_commit_row():
     """Brief #2099 (ADR-0874): `rule-diet-cut` counts the cut pull requests merged."""
-    rows = tomllib.loads((ROOT / "config" / "signals.toml").read_text(encoding="utf-8"))["signal"]
-    row = next(r for r in rows if r["id"] == "rule-diet-cut")
+    path = ROOT / "config" / "signals.d" / "0874.toml"  # brief #2646: one file per row
+    row = tomllib.loads(path.read_text(encoding="utf-8"))["signal"][0]
+    assert row["id"] == "rule-diet-cut"
     assert (row["feature"], row["kind"]) == ("ADR-0874", "commit")
     pattern = re.compile(row["pattern"])
     assert pattern.search("Rule diet cut: the conductor's page (#2200)")

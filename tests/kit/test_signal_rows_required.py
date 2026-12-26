@@ -1,9 +1,9 @@
 """Tests of the signal row an added kit ADR carries (brief #2424, ADR-1018; REQ-012).
 
 In the kit, a pull request that adds an ADR dated on or after the signal registry's `from` also adds
-its row to `config/signals.toml`, or `check_adrs.py` fails naming the ADR; `metrics.py --signals
---draft` prints the missing rows and writes nothing. Fixture repositories only (the `repo` fixture);
-invented data, no network.
+its row as `config/signals.d/<nnnn>.toml` (one file per row: brief #2646, ADR-1076), or
+`check_adrs.py` fails naming the ADR and the file; `metrics.py --signals --draft` prints the missing
+rows and writes nothing. Fixture repositories only (the `repo` fixture); invented data, no network.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ sys.path.insert(0, str(KIT / "scripts" / "agk"))
 import metrics  # noqa: E402
 
 REGISTRY = "config/signals.toml"
+ROW_FILE = "config/signals.d/0002.toml"
 HEAD = 'from = "2026-11-27"\n'
 SETTING = f"(ADR-1018; setting: {REGISTRY})"
 
@@ -57,13 +58,13 @@ def test_req012_an_added_adr_with_no_row_fails_naming_it(repo):
     repo.commit({"docs/adr/0002-new.md": adr("0002")})
     proc = check(repo)
     assert proc.returncode == 1
-    assert f"FAIL adrs: ADR-0002 has no row in {REGISTRY} {SETTING}" in proc.stdout
+    assert f"FAIL adrs: ADR-0002 has no row in {ROW_FILE} {SETTING}" in proc.stdout
 
 
 def test_req012_a_none_row_with_its_reason_passes(repo):
-    """REQ-012 AC1: answer 3, a `none` row counts."""
+    """REQ-012 AC1: answer 3, a `none` row counts; REQ-057: read from the ADR's own file."""
     start(repo)
-    repo.commit({"docs/adr/0002-new.md": adr("0002"), REGISTRY: HEAD + row("ADR-0002")})
+    repo.commit({"docs/adr/0002-new.md": adr("0002"), ROW_FILE: row("ADR-0002")})
     proc = check(repo)
     assert proc.returncode == 0, proc.stdout
 
@@ -131,6 +132,8 @@ def test_req012_draft_prints_one_block_per_unrowed_adr_and_writes_nothing(repo):
     assert proc.returncode == 0, proc.stderr
     rows = tomllib.loads(proc.stdout)["signal"]
     assert [r["feature"] for r in rows] == ["ADR-0001", "ADR-0002"]
+    named = [ln for ln in proc.stdout.splitlines() if ln.startswith("# ")]  # brief #2646
+    assert named == ["# config/signals.d/0001.toml", "# config/signals.d/0002.toml"]
     second = rows[1]
     assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", second["id"]) and len(second["id"]) <= 40
     assert second["id"].startswith("every-thing-is-shown-long")
@@ -165,7 +168,7 @@ def test_req012_the_kit_guards_the_class():
     assert re.search(r"^- Status: (Proposed|Accepted)$", text, re.M), "ADR-1018: brief #2424"
     for name in ("`scripts/agk/`", "`tests/kit/`", "`config/`", "`agk.toml`"):
         assert name in text, f"ADR-1018 names {name}: brief #2424"
-    _, rows = metrics.signal_rows((KIT / REGISTRY).read_text(encoding="utf-8"))
+    _, rows = metrics.signal_rows(*metrics.signal_texts(KIT))
     assert "ADR-1018" in {r["feature"] for r in rows}, "ADR-1018's row: brief #2424"
     testing = tomllib.loads((KIT / "agk.toml").read_text(encoding="utf-8"))["testing"]
     me = "tests/kit/test_signal_rows_required.py"
