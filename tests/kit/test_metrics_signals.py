@@ -1,6 +1,6 @@
 """Tests of the signals of use (brief #2054, ADR-0852; REQ-012).
 
-Every shipped decision names one signal of use in `config/signals.toml`; the weekly metrics report
+Every shipped decision names one signal of use in `config/signals.d/`; the weekly metrics report
 lists each built feature whose signal shows zero use in 14 days, `unknown` whenever a read it needs
 was not answered, and the steward's Daily list carries the unused ones to the owner. Invented data
 only (example.com); no network: saved answers under `tests/kit/fixtures/metrics/signals-*/` or

@@ -6,7 +6,7 @@
   the owner on 2026-12-26T07:50Z)
 - Related: brief #2646, brief #2637, brief #2054 (ADR-0852), brief #2424 (ADR-1018), brief #2589 (ADR-1054),
   SPEC-0050 rule 3, SPEC-0047 rule 1, plan #661
-- Amends: ADR-1054 (decision 1)
+- Amends: ADR-0852 (decision 1), ADR-1018 (decision 1), ADR-1018 (decision 2), ADR-1054 (decision 1)
 - Requirements: REQ-057
 
 Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `tests/kit_dev/` (the test of decision 6), `docs/`
