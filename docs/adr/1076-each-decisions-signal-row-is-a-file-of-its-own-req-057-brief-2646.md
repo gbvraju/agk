@@ -9,7 +9,7 @@
 - Amends: ADR-1054 (decision 1)
 - Requirements: REQ-057
 
-Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `docs/`
+Protected classes: `config/`, `scripts/agk/`, `tests/kit/`, `tests/kit_dev/` (the test of decision 6), `docs/`
 
 ## Context
 
