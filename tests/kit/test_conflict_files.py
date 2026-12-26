@@ -67,6 +67,48 @@ def test_a_union_line_clears_the_list(repo) -> None:
     ]
 
 
+def changed_and_deleted(repo, name: str, files: dict[str, str]) -> None:
+    """Two session branches, one changing NAME and one deleting it, the second merging the first: a
+    conflict that no union line settles. FILES join the first commit."""
+    repo.commit({name: BASE, "other.txt": "x\n", **files}, "base")
+    repo.branch("claude/brief-1")
+    repo.commit({name: BASE + "row one\n"}, "change")
+    repo.git("checkout", "-q", "main")
+    repo.branch("claude/brief-2")
+    repo.commit({name: None}, "delete")
+    merged(repo, "claude/brief-2", "claude/brief-1")
+    repo.git("checkout", "-q", "main")
+
+
+def test_a_unioned_file_that_still_conflicts_says_so(repo) -> None:
+    """REQ-057: a file with a union line, changed on one branch and deleted on the other, still
+    conflicts and is printed `unioned: yes`."""
+    changed_and_deleted(repo, LIST, {".gitattributes": f"{LIST} merge=union\n"})
+    proc = repo.run("conflict_files.py", "--days", "30")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines() == [
+        "conflict_files: 1 merges in 30 days, 1 conflicted, 0 unknown",
+        f"1 {LIST} unioned: yes shared index: no",
+    ]
+
+
+def test_a_name_outside_ascii_is_printed_as_it_is(repo) -> None:
+    """REQ-057: a conflicting file whose name git would quote is printed by its real name, and its
+    union line and its `[flow] shared_indexes` entry are both found."""
+    name = "caf\u00e9 rows.txt"
+    changed_and_deleted(
+        repo,
+        name,
+        {
+            ".gitattributes": "*rows.txt merge=union\n",
+            "agk.toml": f'[flow]\nshared_indexes = ["{name}"]\n',
+        },
+    )
+    proc = repo.run("conflict_files.py", "--days", "30")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines()[1:] == [f"1 {name} unioned: yes shared index: yes"]
+
+
 def test_a_shared_index_is_named(repo) -> None:
     """REQ-057: a conflicting file that `[flow] shared_indexes` lists says so."""
     two_appends(repo)

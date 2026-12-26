@@ -43,7 +43,8 @@ PREFIX = "claude/"
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=False
+        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
+        errors="backslashreplace", check=False,  # `-z` names come as raw bytes
     )
 
 
@@ -67,27 +68,22 @@ def merges(root: Path, days: int, prefix: str) -> list[list[str]] | None:
 
 def replay(root: Path, first: str, second: str) -> list[str] | None:
     """The conflicting files of the merge of FIRST and SECOND ([] when clean), or None when the
-    replay fails."""
-    out = git(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", first, second)
-    if out.returncode not in (0, 1):
+    replay fails. `-z` keeps git from quoting a name."""
+    out = git(
+        root, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", first, second
+    )
+    if out.returncode not in (0, 1) or not out.stdout:
         return None
-    lines = out.stdout.splitlines()
-    if not lines:
-        return None
-    return [] if out.returncode == 0 else [p for p in lines[1:] if p]
+    return [] if out.returncode == 0 else [p for p in out.stdout.split("\0")[1:] if p]
 
 
 def unioned(root: Path, paths: list[str]) -> set[str]:
     """The PATHS whose `merge` attribute is `union`."""
     if not paths:
         return set()
-    out = git(root, "check-attr", "merge", "--", *paths)
-    found = set()
-    for line in out.stdout.splitlines():
-        path, _, rest = line.rpartition(": merge: ")
-        if path and rest.strip() == "union":
-            found.add(path)
-    return found
+    fields = git(root, "check-attr", "-z", "merge", "--", *paths).stdout.split("\0")
+    pairs = zip(fields[::3], fields[2::3], strict=False)  # path, attribute, value, ..., empty
+    return {path for path, value in pairs if value == "union"}
 
 
 def render(

@@ -20,7 +20,8 @@ files conflict, so a union line was chosen without a measure.
 The brief also asked for `config/signals.toml merge=union` in `.gitattributes` and the file in `[flow] shared_indexes`.
 The builder's fixture shows that git's union merge drops the shared `[[signal]]` line of two appended rows and leaves one
 table with every key twice, which `tomllib` refuses, while `git merge-tree` reports the merge clean: the reason ADR-1054
-kept the file out of `.gitattributes`. That part waits for the maintainers' answer to Q-2637-1 and is not decided here.
+kept the file out of `.gitattributes`. The maintainers answered Q-2637-1 A on 2026-12-26: this change ships the conflict
+list only, the signals file keeps ADR-1054's handling, and brief #2646 carries the remedy.
 
 ## Decision
 
@@ -50,5 +51,5 @@ uses the attributes of the working tree, so it shows what would conflict now, no
 
 ## Residual
 
-- Q-2637-1 (2026-12-26): whether and how `config/signals.toml` merges two appended rows without a person, given that a
-  union line fuses them.
+- Two appended rows of `config/signals.toml` still conflict: Q-2637-1 was answered A on 2026-12-26, so the file keeps
+  ADR-1054's handling (the builder merges the default branch and keeps both rows) until brief #2646 brings the remedy.
