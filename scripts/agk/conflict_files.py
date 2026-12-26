@@ -43,7 +43,7 @@ PREFIX = "claude/"
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(  # nosec B603 B607 - fixed argument list, no shell
-        ["git", *args], cwd=root, capture_output=True, text=True, check=False
+        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=False
     )
 
 
