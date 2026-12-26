@@ -6,6 +6,9 @@ running jobs, the queue, the owner's waits, the held jobs and the quiet reason f
 the reads of one pass, posting nothing; each pass appends one line of numbers to
 `agk-autopilot.jsonl` in the temp folder and `status --week` prints the week. The process table,
 the GitHub reads and the clock are test doubles; sessions are invented (`cb-example-1`).
+
+REQ-057 (brief #2644, ADR-1074): every open pull request that waits on the owner is an `owner:`
+line of the status on every pass, read through the real sweep.
 """
 
 from __future__ import annotations
@@ -316,3 +319,147 @@ def test_2526_pick_is_unchanged_on_its_saved_records():
     assert jobs[0] == {"kind": "review", "item": 2507, "session": "conductor"} and held == []
     jobs, _ = autopilot.pick(pulls, [], {2518: comments[2518]}, NOW, {}, ["boss"])
     assert all(j["kind"] != "review" for j in jobs)
+
+
+# --- brief #2644 (ADR-1074): a wait on the owner is never `owner: none` -------------------------
+
+ASKED = "Question: Q-1-1 for the maintainers: Friday or a week?"
+PARKED = "Parked-by: wait Q-1-1"
+WAITS = "owner: NEEDS-YOU: pull request #7 waits for Q-1-1"
+
+
+def said(cid: int, body: str, minutes: int) -> dict:
+    when = (datetime.now(UTC) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"id": cid, "user": {"login": "boss"}, "body": body, "created_at": when}
+
+
+@pytest.fixture
+def swept(tmp_path, monkeypatch, capsys):
+    """`swept(labels, comments, toml)`: one `status` over the real sweep of one open pull request
+    #7 (comments None: a page that cannot be read); its exit code, `owner:` lines and output."""
+    import autopilot
+    import conductor
+    import session
+    import session_plan
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    now: dict = {}
+
+    def pull() -> dict:
+        return {
+            "number": 7, "draft": True, "title": "t", "body": "", "user": {"login": "builder1"},
+            "head": {"sha": "a" * 40, "ref": "x"}, "created_at": said(0, "", 1)["created_at"],
+            "labels": [{"name": n} for n in now["labels"]],
+        }  # fmt: skip
+
+    def pages(endpoint, *a, **k):
+        if "/pulls?" in endpoint:
+            return [pull()]
+        return now["comments"] if "/issues/7/comments" in endpoint else []
+
+    monkeypatch.setattr(session, "repo_name", lambda root: "acme/widgets")
+    monkeypatch.setattr(session, "pages", pages)
+    monkeypatch.setattr(session, "gh", lambda *a, **k: {"default_branch": "main"})
+    monkeypatch.setattr(session, "owner_read", lambda repo, n: (pull(), now["comments"]))
+    monkeypatch.setattr(session, "park_pull", lambda repo, n, key: now["park"](key))
+    monkeypatch.setattr(session.STORE, "begin", lambda *a: None)
+    monkeypatch.setattr(conductor, "verdict_authors", lambda root: ["boss"])
+    monkeypatch.setattr(conductor, "spec_approvers", lambda root: ["owner"])
+    monkeypatch.setattr(conductor, "parked_mark", lambda root: tmp_path / "parked")
+    monkeypatch.setattr(conductor, "pull_line", lambda *a: "#7 draft")
+    monkeypatch.setattr(conductor, "branch_line", lambda *a: "main: success at a1b2c3d")
+    monkeypatch.setattr(conductor.caps, "over_lines", lambda *a: [])
+    for name in ("proof_lines", "slot_lines", "stall_report", "unacted_lines", "start_lines",
+                 "tell_lines", "steward_lines", "status_lines", "extra_conductor_lines",
+                 "supervisor_sweep_lines"):  # fmt: skip
+        monkeypatch.setattr(conductor, name, lambda *a: [])
+    monkeypatch.setattr(autopilot, "claude_processes", lambda: [])
+    monkeypatch.setattr(autopilot, "review_line", lambda root: None)
+    real = session.quietly
+
+    def quietly(act, *args):
+        return (0, QUIET_PLAN) if act is session_plan.plan else real(act, *args)
+
+    monkeypatch.setattr(session, "quietly", quietly)
+
+    def once(labels, comments, toml: str = "") -> tuple[int, list[str], str]:
+        def park(key: str) -> bool:
+            comments.append(said(20, f"Parked-by: wait {key}", 0))
+            now["labels"] = ["agk:parked"]
+            return True
+
+        now.update(labels=labels, comments=comments, park=park)
+        (root / "agk.toml").write_text(toml, encoding="utf-8")
+        code = autopilot.main(["status", "--root", str(root)])
+        out = capsys.readouterr().out
+        return code, [x for x in out.splitlines() if x.startswith("owner:")], out
+
+    return once
+
+
+def test_2644_a_parked_question_is_an_owner_line_on_every_pass(swept):
+    """REQ-057: brief #2644 answers 1 and 5: two passes in a row say the same."""
+    comments = [said(1, ASKED, 90), said(2, PARKED, 50)]
+    for _ in range(2):
+        code, owner, _out = swept(["agk:parked"], comments)
+        assert (code, owner) == (0, [WAITS])
+
+
+def test_2644_the_pass_that_parks_says_it_too(swept):
+    """REQ-057: brief #2644 answer 1: the line stands beside the once-only `PARKED` line."""
+    code, owner, _out = swept([], [said(1, ASKED, 90)], "[flow]\nowner_wait_minutes = 30\n")
+    assert (code, owner) == (0, [WAITS])
+
+
+@pytest.mark.parametrize("labels", [[], ["agk:parked"]])
+def test_2644_an_answered_park_is_no_owner_line(swept, labels):
+    """REQ-057: brief #2644 answers 2 and 5: an `Unparked-by:` after the park ends the line."""
+    comments = [
+        said(1, ASKED, 90),
+        said(2, PARKED, 50),
+        said(3, "Maintainer answer: Q-1-1 Friday", 40),
+        said(4, "Unparked-by: answer Q-1-1", 39),
+    ]
+    assert swept(labels, comments)[:2] == (0, ["owner: none"])
+
+
+def test_2644_a_persons_own_park_says_so(swept):
+    """REQ-057: brief #2644 answer 2: the label with no `Parked-by:` is a person's own hold."""
+    owner = swept(["agk:parked"], [])[1]
+    assert owner == ["owner: NEEDS-YOU: pull request #7 parked by a person"]
+
+
+def test_2644_unreadable_comments_are_unknown_never_none(swept):
+    """REQ-057: brief #2644 answer 2: a comment page that cannot be read."""
+    code, owner, _out = swept(["agk:parked"], None)
+    assert (code, owner) == (1, ["owner: unknown (the sweep cannot be read)"])
+
+
+def test_2644_a_refused_owner_wait_setting_hides_no_wait(swept):
+    """REQ-057: brief #2644 answer 1: a bad setting parks nothing; the open park still shows."""
+    comments = [said(1, ASKED, 90), said(2, PARKED, 50)]
+    toml = '[flow]\nowner_rest_hours = "8pm-8am"\n'
+    assert swept(["agk:parked"], comments, toml)[1] == [WAITS]
+
+
+def test_2644_every_owner_wait_label_is_an_owner_line(swept):
+    """REQ-057: brief #2644 answer 6: a new wait label cannot be silent."""
+    import conductor
+    import route
+
+    assert set(route.OWNER_STATES) == set(conductor.OWNER_WAITING)
+    for label, what in conductor.OWNER_WAITING.items():
+        owner = swept([label], [])[1]
+        assert what and owner == [f"owner: NEEDS-YOU: pull request #7 {what}"], label
+
+
+def test_2644_the_supervisor_no_longer_says_nothing_waits(swept, tmp_path, monkeypatch):
+    """REQ-057: brief #2644 answer 1 (SPEC-0064 rule 12): the stop rule reads the same line."""
+    import conductor
+
+    swept(["agk:parked"], [said(1, ASKED, 90), said(2, PARKED, 50)])
+    monkeypatch.setattr(conductor, "queued_items", lambda root, repo: [])
+    _code, text = conductor.session.quietly(conductor.sweep, tmp_path / "proj")
+    reason, _items = conductor.stop_reason(tmp_path / "proj", "acme/widgets", False, None, text)
+    assert reason == "every remaining item waits on the owner"
