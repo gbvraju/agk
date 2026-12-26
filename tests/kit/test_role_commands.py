@@ -297,23 +297,6 @@ class Expect:
 # Answer 4: the known mismatches, each a strict expected failure until P2 or P3 removes it.
 EXPECTED = [
     Expect(
-        1, "check-brief", "conductor", ".claude/agents/conductor.md", "check_brief.py", "Q-P0B-1"
-    ),
-    Expect(
-        1, "checklist", "conductor", ".claude/agents/conductor.md", "agk/checklist.py", "Q-P0B-1"
-    ),
-    Expect(
-        1,
-        "save-checklist",
-        "conductor",
-        ".claude/agents/conductor.md",
-        "--save-checklist",
-        "Q-P0B-1",
-    ),
-    Expect(
-        1, "verdict-status", "conductor", ".claude/agents/conductor.md", "--status --pr", "Q-853-1"
-    ),
-    Expect(
         3,
         "conductor-watch",
         "conductor",
@@ -1578,7 +1561,7 @@ def test_on_invented_files_an_order_its_guard_refuses_fails(tmp_path, monkeypatc
         "role.md",
         (
             "Run `python3 scripts/agk/conductor.py reprove --pr <n> --force`.\n\n"
-            "Run `python3 scripts/agk/checklist.py` once your guard allows it.\n\n"
+            "Run `python3 scripts/agk/checklist.py --days 3` once your guard allows it.\n\n"
             "The scheduler runs `python3 scripts/agk/conductor.py watchdog --pass`.\n\n"
             "Then run `python3 scripts/agk/conductor.py lease ... --show` and\n"
             "`python3 scripts/agk/conductor.py sweep`.\n\n"
@@ -1615,6 +1598,29 @@ def test_on_invented_files_a_ban_and_its_order_fail_unless_they_are_two_modes(
             tmp_path, "one.md", text.replace("LONG: ", "") + "Watch with `conductor.py watch`.\n"
         )
     )
+
+
+# Brief #2617 answer 6 (ADR-1068): no order of a role stands without a guard rule admitting it.
+HEDGE = re.compile(r"\b(?:once|when|until|after) (?:your|the|its) guard (?:allows|admits)\b", re.I)
+
+
+def test_no_refused_order_is_parked_as_an_expected_failure():
+    """REQ-071: brief #2617 answer 6, `EXPECTED` holds no form its role's guard refuses."""
+    assert [e.id for e in EXPECTED if e.answer == 1] == []
+
+
+@pytest.mark.parametrize("name", sorted(ROLES))
+def test_no_role_file_hedges_an_order_on_its_guard(name):
+    """REQ-071: brief #2617 answer 6, no role file says `once your guard allows`."""
+    texts = [(rel(s), n, t) for s in ROLES[name].sources for n, t in paragraphs(s)]
+    assert [f"{file}:{line}" for file, line, text in texts if HEDGE.search(text)] == []
+
+
+def test_the_conductor_leaves_the_verdict_status_to_the_merger_job_and_the_sweep():
+    """REQ-071: brief #2617 answer 1, the role file orders no status write and says who makes it."""
+    text = (AGENTS / "conductor.md").read_text(encoding="utf-8")
+    assert "merge_cleared.py --status" not in text
+    assert "the merger job sets `agk/verdict` and the sweep refreshes it" in text
 
 
 def test_an_expected_case_is_a_strict_expected_failure():
