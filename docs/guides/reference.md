@@ -1283,6 +1283,17 @@ With `pool` or `hybrid` set and no repository variable `AGK_HEAVY_RUNNER`, a sec
 [self-hosted-runner.md](self-hosted-runner.md). It reads through `minutes.py` (GET only), changes no workflow and writes
 nothing (ADR-0237).
 
+## The files that conflict most
+
+    python3 scripts/agk/conflict_files.py [--days N] [--prefix P]
+
+Replays each merge commit of the last N days (30 by default) that a session branch reaches (local and `origin` branches
+starting P, `claude/` by default) with `git merge-tree` on its first two parents, and prints `conflict_files: <m> merges in
+<N> days, <c> conflicted, <u> unknown`, then one line `<count> <path> unioned: yes|no shared index: yes|no` per conflicting
+file, most first. `unioned` is the file's `merge` attribute now; `shared index` is whether `[flow] shared_indexes` lists
+it. A replay that fails is counted as unknown, never dropped; no merge prints `no merges in N days`. A project reads its
+own list here before it chooses a union line. It writes nothing and makes no network call (brief #2637, ADR-1073).
+
 ## A governance fetch step
 
     python3 scripts/agk/gh_get.py ENDPOINT --out FILE [--paginate] [--jq EXPR] [--fallback TEXT] [--fail-unread]

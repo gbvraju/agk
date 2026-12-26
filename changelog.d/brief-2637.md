@@ -1,0 +1,1 @@
+- A new command lists the files that conflict most when a project's working branches merge, with how often, so a project can see which files need a merge rule (brief #2637, ADR-1073)
