@@ -1460,3 +1460,10 @@ feature = "ADR-1074"
 since = "2026-12-26"
 kind = "none"
 reason = "the line is printed by the sweep and the laptop's status only and posts nothing; the sign is an owner line naming the pull request and its question at every status while it is parked"
+
+[[signal]]
+id = "answered-handover-restarts"
+feature = "ADR-1075"
+since = "2026-12-26"
+kind = "none"
+reason = "the restart is a line of the laptop's watchdog pass and posts nothing of its own; the sign is the next answered hand-over, with a builder job started within one pass of the answer"
