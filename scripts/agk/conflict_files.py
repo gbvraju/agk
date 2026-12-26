@@ -82,8 +82,8 @@ def unioned(root: Path, paths: list[str]) -> set[str]:
     if not paths:
         return set()
     fields = git(root, "check-attr", "-z", "merge", "--", *paths).stdout.split("\0")
-    pairs = zip(fields[::3], fields[2::3], strict=False)  # path, attribute, value, ..., empty
-    return {path for path, value in pairs if value == "union"}
+    # path, attribute, value, ..., then one empty field
+    return {fields[i] for i in range(0, len(fields) - 2, 3) if fields[i + 2] == "union"}
 
 
 def render(
