@@ -1,0 +1,5 @@
+# The testing map entries of brief #2637 (ADR-1073): read after the inline map of agk.toml.
+# A change to the conflict list runs its tests (REQ-057).
+[[map]]
+code = "scripts/agk/conflict_files.py"
+tests = ["tests/kit/test_conflict_files.py"]

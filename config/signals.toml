@@ -1453,3 +1453,10 @@ feature = "ADR-1068"
 since = "2026-12-25"
 kind = "comment"
 pattern = '1\. machine capacity: (yes|partly|no|unknown)'
+
+[[signal]]
+id = "conflict-files"
+feature = "ADR-1073"
+since = "2026-12-26"
+kind = "none"
+reason = "the conflict list is a read-only command a person runs on a clone, and it posts nothing; the sign is a union line or a shared index chosen with its list quoted"
