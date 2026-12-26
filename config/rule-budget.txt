@@ -9,7 +9,7 @@ config/session-rules.md 3499 38
 .claude/agents/architect-review.md 763 13
 .claude/agents/architect.md 657 17
 .claude/agents/builder.md 417 5
-.claude/agents/conductor.md 4591 37
+.claude/agents/conductor.md 4574 37
 .claude/agents/drift-auditor.md 151 4
 .claude/agents/personal-reviewer.md 484 0
 .claude/agents/reader.md 89 0
@@ -21,7 +21,7 @@ config/review-checklist.md 306 12
 # reached. Each raise above `low` that the owner approved adds one `raised <words> <rule lines> ADR-<nnnn>` row, newest
 # last, in its own pull request; a cut lowers `ceiling` and lowers or removes the newest `raised` row first, then `low`.
 # `grounded` is the date and brief of the last /agk:ground run.
-ceiling 14878 194
+ceiling 14861 194
 low 14795 194
-raised 83 0 ADR-0982
+raised 66 0 ADR-0982
 grounded 2026-11-30 #2254

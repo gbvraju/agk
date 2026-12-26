@@ -332,6 +332,11 @@ def scratch_of(root: Path, name: str = "agk-conductor-r1") -> str:
 
 
 def conductor_allows(root: Path, command: str, cwd: str, flags: list[str]) -> bool:
+    return conductor_says(root, command, cwd, flags) is None
+
+
+def conductor_says(root: Path, command: str, cwd: str, flags: list[str]) -> str | None:
+    """The guard's reason for refusing the command, None when it is allowed."""
     temp = root.parent / "systmp"
     temp.mkdir(exist_ok=True)
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd}
@@ -350,7 +355,7 @@ def conductor_allows(root: Path, command: str, cwd: str, flags: list[str]) -> bo
         cwd=str(root),
     )
     assert proc.returncode == 0, proc.stderr
-    return not proc.stdout.strip()
+    return reason(proc.stdout)
 
 
 def clean_env(s: str) -> str:
@@ -557,28 +562,42 @@ FILLED = {
     "cap": "5",
     "unit": "tokens",
 }
-GATED = (  # (script, words the form holds, the gate): never run on the pass's own say
-    ("merge_cleared.py", "", "[flow] auto_merge on in both places, or the owner's --owner run"),
-    ("route.py", "", "execution = local (the router moves labels in CI mode)"),
-    ("evidence.py", "", "execution = local"),
-    ("launch.py", "--plan", "a scratch plan file; --adapter needs auto_start and launch_adapter"),
-    ("session.py", "plan --what-if", "a scratch directory that exists"),
-    ("conductor.py", "watchdog --pass", "run by the scheduler, not by the pass"),
-    ("checklist.py", "", "the role file runs it once the guard allows it (an open gap)"),
-    ("check_brief.py", "", "the guard runs it itself on the brief's filing POST (brief 276)"),
+GATED = (  # (script, words the form holds, "setting" or "actor", its name): never on the pass's say
+    ("merge_cleared.py", "--sha", "setting", "flow.auto_merge"),
+    ("merge_cleared.py", "--owner", "actor", "the owner"),
+    ("route.py", "", "setting", "execution"),
+    ("evidence.py", "", "setting", "execution"),
+    ("launch.py", "--adapter", "setting", "flow.auto_start"),
+    ("conductor.py", "watchdog --pass", "actor", "the machine's scheduler"),
 )
 NAMED_LENS = [
     "rules.py size --pr <n>",
     "rules.py imports <script>",
     "session.py ask-lines --pr <n>",
+    "metrics.py --save-checklist",
 ]
 
 
 def gate_of(script: str, form: str) -> str | None:
-    for name, words, gate in GATED:
+    for name, words, _, gate in GATED:
         if script == name and words in form:
             return gate
     return None
+
+
+def test_req071_every_gate_is_a_setting_the_kit_reads_or_another_actor():
+    """REQ-071: brief #2617 answer 6, a gate names a known setting or who runs the form instead, so
+    an order its guard refuses can not wait in GATED as an open gap."""
+    from common import DEFAULT_CONFIG
+
+    from config import TABLE_KEYS, TOP_KEYS
+
+    known = set(DEFAULT_CONFIG) | TOP_KEYS
+    known |= {f"{table}.{key}" for table, keys in TABLE_KEYS.items() for key in keys}
+    for script, words, kind, name in GATED:
+        assert kind in ("setting", "actor"), f"{script} {words}: a gate of no known kind"
+        assert kind == "actor" or name in known, f"{script} {words}: no setting of the kit"
+        assert not re.search(r"guard|conductor|gap", name), f"{script} {words}: no other actor"
 
 
 def role_forms() -> list[str]:
@@ -590,15 +609,19 @@ def role_forms() -> list[str]:
     return found + named
 
 
-def filled(form: str) -> str:
+def filled(form: str, scratch: Path) -> str:
     def one(match: re.Match) -> str:
         key = match.group(1)
+        if key == "that file":
+            return f"{scratch}/brief.md"
+        if key == "scratch directory":
+            return str(scratch)
         if key == "script":
             return "scripts/agk/example_tool.py"
         assert key in FILLED, f"no invented value for <{key}>: add it to FILLED"
         return FILLED[key]
 
-    return PLACEHOLDER.sub(one, form)
+    return PLACEHOLDER.sub(one, form.replace('"FILE"', f'"{scratch}/brief.md"'))
 
 
 @pytest.fixture
@@ -609,6 +632,7 @@ def every_script(tmp_path):
     for name in set(ROLE_FORM.findall(ROLE_FILE.read_text(encoding="utf-8"))) | {
         ("", "rules.py"),
         ("", "session.py"),
+        ("", "metrics.py"),
     }:
         (folder / name[1]).write_text("print('x')\n", encoding="utf-8")
     (root / ".git").mkdir()
@@ -618,7 +642,9 @@ def every_script(tmp_path):
 def test_req037_every_command_the_role_file_names_passes_its_guard(every_script):
     forms = role_forms()
     assert len(forms) >= 12, forms
-    refused = [f for f in forms if reason(run_hook(filled(f), every_script).stdout) is not None]
+    root, scratch = every_script, Path(scratch_of(every_script))
+    (scratch / "brief.md").write_text("Brief: #7\n", encoding="utf-8")
+    refused = [f for f in forms if not conductor_allows(root, filled(f, scratch), str(root), [])]
     assert refused == [], f"the role file names commands its guard refuses: {refused}"
 
 
@@ -700,3 +726,181 @@ def test_req058_ac4_the_acceptance_lists_pass_in_the_plugin_form(tmp_path, comma
     assert conductor_allows(root, form, str(root), []), form
     assert not conductor_allows(root, form, str(root), ["--shadow"]), form
     assert not conductor_allows(root, f"{form} --root .", str(root), []), form
+
+
+# --- the brief check, the checklist and its save (brief #2617, ADR-1068) ------------------------
+# REQ-071. The role file orders `check_brief.py <file> --root .` before a filing and ends each
+# hourly report with `checklist.py` after `metrics.py --save-checklist`. Exactly these three forms
+# pass; every other option of the three scripts stays refused. Invented data only, no network.
+
+CHECK_BRIEF = "scripts/agk/check_brief.py"
+CHECKLIST = "scripts/agk/checklist.py"
+METRICS = "scripts/agk/metrics.py"
+REPORT_FORMS = [
+    f"{CHECK_BRIEF} {{s}}/brief.md --root .",
+    f'{CHECK_BRIEF} "{{s}}/brief.md" --root .',
+    f"{CHECK_BRIEF} {{s}}/brief.md --root {{r}}",
+    CHECKLIST,
+    f"{METRICS} --save-checklist",
+]
+NOT_LAUNCHER = "launcher guard: the launcher runs only its own steps (setting: AGK_AGENT)"
+
+
+def report_world(root: Path) -> tuple[Path, Path]:
+    """ROOT with the three scripts, a brief in it, and a scratch directory that holds a brief, a
+    link to the project's brief and nothing else; beside the project, a link to the project."""
+    for script in (CHECK_BRIEF, CHECKLIST, METRICS):
+        (root / script).parent.mkdir(parents=True, exist_ok=True)
+        (root / script).write_text("print('x')\n", encoding="utf-8")
+    scratch = Path(scratch_of(root))
+    for folder in (root, scratch):
+        (folder / "brief.md").write_text("Brief: #7\n", encoding="utf-8")
+    (scratch / "link.md").symlink_to(root / "brief.md")
+    (root.parent / "linked").symlink_to(root)
+    return root, scratch
+
+
+@pytest.fixture
+def report(lens):
+    return report_world(lens)
+
+
+@pytest.mark.parametrize("python", ["python3", "python"])
+@pytest.mark.parametrize("form", REPORT_FORMS)
+def test_req071_the_three_report_forms_are_allowed(report, python, form):
+    root, scratch = report
+    command = f"{python} {form.format(s=scratch, r=root)}"
+    assert conductor_says(root, command, str(root), []) is None
+
+
+@pytest.mark.parametrize("form", REPORT_FORMS)
+def test_req071_the_shadow_and_the_launcher_gain_none_of_the_report_forms(report, form):
+    root, scratch = report
+    command = f"python3 {form.format(s=scratch, r=root)}"
+    assert conductor_says(root, command, str(root), ["--shadow"]) == RULE
+    assert conductor_says(root, command, str(root), ["--launcher"]) == NOT_LAUNCHER
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        CHECK_BRIEF,
+        f"{CHECK_BRIEF} {{s}}/brief.md",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root=.",
+        f"{CHECK_BRIEF} --root . {{s}}/brief.md",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root {{s}}",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root ..",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root scripts",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root {{r}}/../linked",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root . --number 7",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root . --waves 1",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root . --open-briefs {{s}}/brief.md",
+        f"{CHECK_BRIEF} --event {{s}}/brief.md --root .",
+        f"{CHECK_BRIEF} --event {{s}}/brief.md",
+        f"{CHECK_BRIEF} {{s}}/brief.md --waves 1",
+        f"{CHECK_BRIEF} {{s}}/absent.md --root .",
+        f"{CHECK_BRIEF} {{s}} --root .",
+        f"{CHECK_BRIEF} {{s}}/link.md --root .",
+        f"{CHECK_BRIEF} {{s}}/../brief.md --root .",
+        f"{CHECK_BRIEF} brief.md --root .",
+        f"{CHECK_BRIEF} {{r}}/brief.md --root .",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root . > {{s}}/out.txt",
+        f"{CHECK_BRIEF} {{s}}/brief.md --root .; rm -rf x",
+        f"{CHECKLIST} --root .",
+        f"{CHECKLIST} --days 3",
+        f"{CHECKLIST} --saved {{s}}/brief.md",
+        f"{CHECKLIST} now",
+        f"{CHECKLIST} && date -u",
+        METRICS,
+        f"{METRICS} --save-checklist --to {{s}}/saved.json",
+        f"{METRICS} --to {{s}}/saved.json --save-checklist",
+        f"{METRICS} --save-checklist --api {{s}}",
+        f"{METRICS} --save-checklist --api-dir {{s}}",
+        f"{METRICS} --save-checklist --repo o/r",
+        f"{METRICS} --save-checklist --days 14",
+        f"{METRICS} --save-checklist --save-checklist",
+        f"{METRICS} --print-body",
+        f"{METRICS} --cost --save",
+        f"{METRICS} --signals",
+        f"{METRICS} --save-checklist | tee x",
+    ],
+)
+def test_req071_every_other_form_of_the_three_scripts_is_refused_by_rule(report, form):
+    """The refusal is the rule's fixed text, so it holds no path and no value of the command."""
+    root, scratch = report
+    command = f"python3 {form.format(s=scratch, r=root)}"
+    assert conductor_says(root, command, str(root), []) == RULE
+
+
+@pytest.mark.parametrize("form", REPORT_FORMS)
+def test_req071_another_copy_a_link_or_a_flag_of_the_three_scripts_is_refused(
+    report, tmp_path, form
+):
+    root, scratch = report
+    tail = form.format(s=scratch, r=root)
+    assert conductor_says(root, f"python3 -I {tail}", str(root), []) == RULE
+    assert conductor_says(root, f"python3 /elsewhere/{tail}", str(root), []) == RULE
+    foreign = tmp_path / "foreign.py"
+    foreign.write_text("print(1)\n", encoding="utf-8")
+    script = root / tail.split(" ")[0]
+    script.unlink()
+    script.symlink_to(foreign)
+    assert conductor_says(root, f"python3 {tail}", str(root), []) == RULE
+
+
+def verdicts(root: Path, scratch: Path, prefix: str = "") -> list[str | None]:
+    """The guard's word on each admitted form and on one refused neighbour of each script."""
+    refused = [
+        f"{CHECK_BRIEF} {{s}}/brief.md",
+        f"{CHECKLIST} --days 3",
+        f"{METRICS} --save-checklist --days 14",
+    ]
+    out = []
+    for form in [*REPORT_FORMS, *refused]:
+        script, _, tail = form.format(s=scratch, r=root).partition(" ")
+        named = f'"{prefix}/{script}"' if prefix else script
+        out.append(conductor_says(root, f"python3 {named} {tail}".strip(), str(root), []))
+    return out
+
+
+JUDGED = [None] * len(REPORT_FORMS) + [RULE] * 3
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        "",
+        'review_mode = "solo"\n',
+        'review_mode = "team"\n',
+        'pr_mode = "strict"\n',
+        'pr_mode = "flow"\n',
+        'execution = "hosted"\n',
+        'execution = "local"\n',
+        '[flow]\nauto_merge = true\nauto_merge_method = "squash"\nauto_start = true\n',
+        "[flow]\nauto_merge = false\nauto_start = false\n",
+        '[personal]\nforge = "files"\n',
+    ],
+)
+def test_req071_no_setting_changes_the_three_report_forms(tmp_path, toml):
+    """REQ-071: brief #2617 answer 3, the forms read no setting."""
+    root, scratch = report_world(make_project(tmp_path, toml, installed=True))
+    assert verdicts(root, scratch) == JUDGED
+
+
+def test_req071_a_second_conductor_account_changes_none_of_the_report_forms(tmp_path):
+    """REQ-071: brief #2617 answer 3, `conductor_accounts` of `config/reviewers.yaml`."""
+    root, scratch = report_world(make_project(tmp_path, "", installed=True))
+    (root / "config").mkdir()
+    (root / "config" / "reviewers.yaml").write_text(
+        "conductor_accounts: [example-conductor]\n", encoding="utf-8"
+    )
+    assert verdicts(root, scratch) == JUDGED
+
+
+def test_req071_the_report_forms_pass_in_the_plugin_form(tmp_path):
+    """`[kit] layout = "plugin"`: the plugin's own scripts, the folder written out (ADR-0631)."""
+    root = make_project(tmp_path, CLEAN)
+    scratch = Path(scratch_of(root))
+    (scratch / "brief.md").write_text("Brief: #7\n", encoding="utf-8")
+    assert verdicts(root, scratch, prefix=str(ROOT)) == JUDGED

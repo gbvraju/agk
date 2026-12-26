@@ -1448,6 +1448,13 @@ kind = "none"
 reason = "the brief closed line is printed by the laptop's watchdog pass only, and its release reads as any released: comment; the sign is the next merge while a builder is ended, with no start on the closed brief and no ready brief held by a take no builder works on"
 
 [[signal]]
+id = "hourly-report-nine-lines"
+feature = "ADR-1068"
+since = "2026-12-25"
+kind = "comment"
+pattern = '1\. machine capacity: (yes|partly|no|unknown)'
+
+[[signal]]
 id = "conflict-files"
 feature = "ADR-1073"
 since = "2026-12-26"
