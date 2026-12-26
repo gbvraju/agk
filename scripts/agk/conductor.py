@@ -4989,7 +4989,10 @@ def conductor_job(root, name: str, repo: str, adapter: str, facts: tuple) -> int
 BUILDER_STATE = "builders.json"  # beside the lease mark, in the git directory: never tracked
 RESTART_GAP = timedelta(hours=1)
 OWED = ("Verdict:", "Correction:", "Answer:", "Maintainer answer:")
-FINAL = re.compile(r"Report: \S+ (handing over:|over cap )")
+OVER_CAP = "over cap "  # session rule 32: the pull request then waits for a person
+FINAL_FORMS = ("handing over:", OVER_CAP)
+FINAL = re.compile(rf"Report: \S+ ({'|'.join(FINAL_FORMS)})")
+ANY_AGE = 24 * 365 * 50  # hours: `session.live_takes` with no take left out for its age
 NO_ROOM = "no room: max_builders or builder_memory_gb"
 IDLE = ("idle_minutes", 60)
 QUIET = timedelta(minutes=5)  # a fresh lock heartbeat, and the least gap of the two reads
@@ -5340,6 +5343,26 @@ def owed_of(comments: list, sha: str, authors: list[str] | None) -> datetime | N
     return newest(merge_cleared.builder_owed(comments, sha, authors), OWED)
 
 
+def final_report(line: str, at: datetime, owed: datetime | None) -> bool:
+    """Whether the `Report:` first line LINE, posted AT, ends its builder's work: an `over cap`
+    one always, a hand-over only while no owed line is newer (brief #2645, ADR-1075)."""
+    form = FINAL.match(line)
+    return form is not None and (form.group(1) == OVER_CAP or owed is None or owed <= at)
+
+
+def answered_takes(comments: list, number: int, pulls: list, hours: int, now) -> list[tuple]:
+    """The newest take of the brief, older than HOURS, whose builder handed over blocked there with
+    no pull request and got an owed line after that less than HOURS ago: the take's age counts from
+    the answer (brief #2645, ADR-1075); none once another session took the brief."""
+    last = session.live_takes(comments, number, pulls, ANY_AGE)[-1:]
+    owed = newest(comments, OWED)
+    if owed is None or now - owed >= timedelta(hours=hours):
+        return []
+    if not session.blocked_take(comments, last):
+        return []
+    return last if owed > session.stopped_takes(comments)[last[0][1]][0] else []
+
+
 def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | None:
     """What GitHub says of one recorded session: None when it holds no live take of its brief."""
     number, name = record["brief"], record["session"]
@@ -5347,7 +5370,9 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
         return None
     comments = read(f"repos/{repo}/issues/{number}/comments", f"the comments of #{number}")
     hours = session.flow_int(root, "claim_hours", session.CLAIM_HOURS, 5)
-    takes = [t for t in session.live_takes(comments, number, pulls, hours) if t[2] == name]
+    live = session.live_takes(comments, number, pulls, hours)
+    live = live or answered_takes(comments, number, pulls, hours, now)
+    takes = [t for t in live if t[2] == name]
     if not takes:
         return None
     started = session.moment(record["started_utc"])
@@ -5355,7 +5380,11 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
     pull = next((p for p in pulls if named(p, number)), None)
     facts = {"pr": None, "own": own, "owed": None, "final": False, "parked": False}
     if pull is None:
-        return {**facts, "own": max([own, newest(comments, ALIVE) or own])}
+        # its hand-over is on the brief, and final by the same rule (brief #2645)
+        handed = session.stopped_takes(comments).get(takes[-1][1])
+        answer = newest(comments, OWED)
+        waits = handed is not None and (answer is None or answer <= handed[0])
+        return {**facts, "own": max([own, newest(comments, ALIVE) or own]), "final": waits}
     said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
     sha = str((pull.get("head") or {}).get("sha") or "")
     commit = session.gh(f"repos/{repo}/commits/{sha}") if sha else None
@@ -5369,14 +5398,17 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
         for c in said
         if session.SUMMARY.fullmatch(session.first_line(c))
     ]
+    owed = owed_of(said, sha, verdict_authors(root))
+    last = reports[-1] if reports else {}
+    said_at = session.moment(last.get("created_at")) if last else now
     return {
         "head": sha,  # brief #1389: the head, labels and the mark of progress of the next job
         "labels": session.labels_of(pull),
         "mark": f"{sha}|{newest(said, ALIVE)}|{max(summaries, default='')}",
         "pr": pull["number"],
         "own": max(x for x in moves if x is not None),
-        "owed": owed_of(said, sha, verdict_authors(root)),
-        "final": bool(reports) and bool(FINAL.match(session.first_line(reports[-1]))),
+        "owed": owed,
+        "final": bool(last) and final_report(session.first_line(last), said_at, owed),
         "parked": session.PARKED_LABEL in session.labels_of(pull)
         or session.own_park(said) is not None,
         "author": session.author_of(pull) if isinstance(pull.get("user"), dict) else None,
