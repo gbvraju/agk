@@ -1340,13 +1340,38 @@ def parked_mark(root) -> Path | None:
     return found.with_name("parked") if found else None
 
 
+# Each label that means a wait on the owner, and what `sweep` says of it on every pass (#2644).
+OWNER_WAITING = {
+    "agk:parked": "parked by a person",  # its own park names the item instead
+    "agk:question": "waits for an answer",
+    "agk:approve": "waits for an approval",
+    "agk:owner-merge": "waits for the owner's merge",
+}
+
+
+def owner_wait_line(pull: dict, comments: list) -> str | None:
+    """`NEEDS-YOU: pull request #<n> <what>` for an open pull request whose label shows a wait on
+    the owner, else None (brief #2644, ADR-1074): `waits for <key>` for the unanswered park of
+    `session.own_park`, `parked by a person` for `agk:parked` with no `Parked-by:`, and the words
+    of `OWNER_WAITING` for any other label. A park with a newer `Unparked-by:` says nothing."""
+    names = session.labels_of(pull)
+    if "agk:parked" in names:
+        if own := session.own_park(comments):
+            return f"NEEDS-YOU: pull request #{pull['number']} waits for {own[0]}"
+        if any(session.PARKED_BY.match(session.first_line(c)) for c in comments):
+            names = names - {"agk:parked"}  # answered: only another label still waits
+    what = next((words for label, words in OWNER_WAITING.items() if label in names), None)
+    return f"NEEDS-YOU: pull request #{pull['number']} {what}" if what else None
+
+
 def owner_lines(
-    root, repo: str, pulls: list, settings: dict, authors, approvers, now, kept=None
+    root, repo: str, pulls: list, settings: dict, authors, approvers, now, kept=None, waiting=None
 ) -> list:
     """The owner-wait lines of `sweep` (brief #1282 answers 3 and 4): it parks each open pull
     request whose owner wait has passed (`session.park_pull`) and unparks each one this rule parked
     once the owner answered (`session.unpark_pull`), then prints `PARKED #<n> <key>` once per park,
-    by its `Parked-by:` comment, and `UNPARKED #<n> <key>; run: ... resume --pr <n>`."""
+    by its `Parked-by:` comment, and `UNPARKED #<n> <key>; run: ... resume --pr <n>`. WAITING, when
+    given, gets the `owner_wait_line` of each pull request that still waits (brief #2644)."""
     listed = {a.lstrip("@").lower() for a in authors or []}
     answerers = listed | {a.lstrip("@").lower() for a in approvers or []}
     mark = parked_mark(root)
@@ -1379,6 +1404,8 @@ def owner_lines(
             listed_now.append(cid)
             if cid not in said:
                 parks.append(f"PARKED #{number} {own[0]}")
+        if waiting is not None and (line := owner_wait_line(pull, comments)):
+            waiting.append(line)
     if mark is not None:
         write_held(mark, sorted(set(listed_now)))
     return unparks + parks
@@ -1386,9 +1413,6 @@ def owner_lines(
 
 def unparked_line(number: int, key: str) -> str:
     return f"UNPARKED #{number} {key}; run: python3 scripts/agk/session.py resume --pr {number}"
-
-
-OWNER_WAITING = {"agk:parked", "agk:question", "agk:approve", "agk:owner-merge"}
 
 
 def owner_pass(root, repo: str, now: datetime) -> list[str]:
@@ -1410,9 +1434,9 @@ def owner_pass(root, repo: str, now: datetime) -> list[str]:
     answerers = listed | {a.lstrip("@").lower() for a in spec_approvers(root) or []}
     lines = []
     for pull in sorted(pulls, key=lambda p: p.get("number", 0)):
-        if not session.labels_of(pull) & OWNER_WAITING or not isinstance(pull.get("number"), int):
+        number = pull.get("number")
+        if not session.labels_of(pull) & OWNER_WAITING.keys() or not isinstance(number, int):
             continue
-        number = pull["number"]
         found = session.owner_apply(repo, number, settings, listed, answerers, now,
                                     carried=session.carried_check(root))  # fmt: skip
         if found:
@@ -1540,9 +1564,15 @@ def sweep(root) -> int:
         waits = session.owner_wait_settings(Path(root))
     except CheckError as refused:
         lines.append(f"owner waits: {refused}")
+        for p in sorted(pulls, key=lambda p: p["number"]):  # brief #2644: a wait still shows
+            n = p["number"]
+            said = read(f"repos/{repo}/issues/{n}/comments", f"the comments of #{n}")
+            lines += [found] if (found := owner_wait_line(p, said)) else []
     else:
         kept: dict = {}
-        lines += owner_lines(root, repo, pulls, waits, authors, approvers, now, kept)
+        waiting: list = []  # brief #2644: said on every pass, beside the once-only `PARKED`
+        lines += owner_lines(root, repo, pulls, waits, authors, approvers, now, kept, waiting)
+        lines += waiting
         answerers = {a.lstrip("@").lower() for a in [*(authors or []), *(approvers or [])]}
         lines += steward_lines(root, kept, answerers, now)  # SPEC-0059 rule 2 (brief #1322)
     lines += tell_lines(root, repo)  # brief #1970 answer 3: each unread Tell to the conductor

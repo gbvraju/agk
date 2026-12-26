@@ -1,0 +1,1 @@
+- A pull request that waits on the owner (a parked question, an answer, an approval or a merge) now shows in the laptop's status as waiting on the owner at every check until it is settled, instead of `owner: none` (brief #2644, ADR-1074)
