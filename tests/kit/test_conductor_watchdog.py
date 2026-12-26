@@ -1154,3 +1154,233 @@ def test_2628_every_file_the_builder_is_told_to_write_is_a_leftover():
         ".pr-body-<brief>.md",
         ".report-<n>.md",
     ]  # the reader finds a name the way a prompt writes it
+
+
+# --- brief #2634 (ADR-1072): a closed brief is never restarted, a dead take is released ----------
+
+BRIEF = f"repos/{REPO}/issues/7"
+OTHER = f"repos/{REPO}/issues/9/comments"
+
+
+def closed_brief(leftovers, reason: str = "completed") -> None:
+    """Brief #7 is closed and its pull request #70 is merged, so no open one is listed."""
+    leftovers["stub"].serve(f"repos/{REPO}/pulls", [])
+    leftovers["stub"].serve(BRIEF, {"number": 7, "state": "closed", "state_reason": reason})
+
+
+def other_take(leftovers, *more: dict, minutes: int = 90, login: str = "boss", build="") -> list:
+    """The open brief #9 shows `agk:taken` and a take of the same builder name, MINUTES old."""
+    said = f"taken: {leftovers['name']} 2026-12-25{build} reserves ADR-1068"
+    found = [comment(11, login, said, iso(timedelta(minutes=-minutes))), *more]
+    leftovers["stub"].serve(
+        f"repos/{REPO}/issues", [{"number": 9, "state": "open", "labels": [{"name": "agk:taken"}]}]
+    )
+    leftovers["stub"].serve(OTHER, found)
+    return found
+
+
+def posted(leftovers) -> list[str]:
+    """The body of each comment the pass posted on brief #9."""
+    posts = [c for c in leftovers["stub"].calls() if c[0] == "POST" and c[1] == OTHER]
+    return [x.removeprefix("body=") for c in posts for x in c[2] if x.startswith("body=")]
+
+
+def released(leftovers) -> list[str]:
+    return [body.splitlines()[0] for body in posted(leftovers)]
+
+
+@pytest.mark.parametrize("reason", ["completed", "not_planned"])
+def test_2634_a_builder_of_a_closed_brief_is_left_and_its_record_dropped(leftovers, capsys, reason):
+    """REQ-057: brief #2634 answers 1, 2 and 5 (merged or not planned: no start, folder free)."""
+    closed_brief(leftovers, reason)
+    leftovers["stub"].serve(f"repos/{REPO}/issues", [])
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {leftovers['name']} #7 ended -> left (brief closed)" in lines
+    assert starts(leftovers) == []
+    assert not (leftovers["worktree"] / ".agk-session-pid").exists()
+    assert writes(leftovers["stub"]) == []
+    assert not any(x.startswith("watchdog: builder ") for x in builder_pass(leftovers, capsys))
+
+
+def test_2634_a_dead_take_on_another_brief_is_released_and_that_brief_is_free(leftovers, capsys):
+    """REQ-057: brief #2634 answers 1 and 5 (the same pass; `session.live_takes`, which the queue
+    reads, then finds no take)."""
+    import session
+
+    closed_brief(leftovers)
+    taken = other_take(leftovers)
+    name = leftovers["name"]
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: take of #9 by {name} released: no builder works on it" in lines
+    assert released(leftovers) == [f"released: {name}"]
+    unlabelled = ["DELETE", f"repos/{REPO}/issues/9/labels/agk%3Ataken"]
+    assert unlabelled in [c[:2] for c in writes(leftovers["stub"])]
+    assert session.live_takes(taken, 9, [], 24) != []
+    after = [*taken, comment(12, "boss", posted(leftovers)[0])]
+    assert session.live_takes(after, 9, [], 24) == []
+
+
+def test_2634_a_take_of_one_build_is_released_by_its_build(leftovers, capsys):
+    """REQ-057: brief #2634 answer 1 (another build of the brief is not freed with it)."""
+    closed_brief(leftovers)
+    other_take(leftovers, build=" build (b)")
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [f"released: {leftovers['name']} build (b)"]
+
+
+def test_2634_a_young_take_is_kept_and_released_by_a_later_pass(leftovers, capsys):
+    """REQ-057: brief #2634 answer 2 (a start in progress is not undone; the record stays until
+    then, or no later pass would know the name)."""
+    closed_brief(leftovers)
+    other_take(leftovers, minutes=1)
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [] and starts(leftovers) == []
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+    other_take(leftovers)
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [f"released: {leftovers['name']}"]
+    assert not (leftovers["worktree"] / ".agk-session-pid").exists()
+
+
+def test_2634_a_failed_brief_read_changes_nothing(leftovers, capsys):
+    """REQ-057: brief #2634 answers 2 and 5 (the restart goes ahead as before)."""
+    leftovers["stub"].serve(f"repos/{REPO}/pulls", [])
+    leftovers["stub"].serve(BRIEF, "FAIL")
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {leftovers['name']} #7 ended -> restarted" in lines
+    assert len(starts(leftovers)) == 1 and writes(leftovers["stub"]) == []
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+
+
+@pytest.mark.parametrize("unread", [f"repos/{REPO}/issues", OTHER, "user"])
+def test_2634_no_take_is_released_on_a_failed_read(leftovers, capsys, unread):
+    """REQ-057: brief #2634 answer 2 (and the record stays, so the next pass tries again)."""
+    import common
+
+    common.SIGNED_IN.clear()
+    closed_brief(leftovers)
+    other_take(leftovers)
+    leftovers["stub"].serve(unread, "FAIL")
+    builder_pass(leftovers, capsys)
+    assert writes(leftovers["stub"]) == [] and starts(leftovers) == []
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+
+
+def test_2634_a_live_builder_is_never_touched(leftovers, capsys, monkeypatch):
+    """REQ-057: brief #2634 answer 2 (closed brief or not: no read of it, no release, no drop)."""
+    import launch
+
+    monkeypatch.setattr(launch, "process_alive", lambda pid: True)
+    closed_brief(leftovers)
+    other_take(leftovers)
+    (leftovers["worktree"] / "work.py").write_text("x = 1\n", encoding="utf-8")  # a sign of work
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {leftovers['name']} #7 live -> left" in lines
+    assert writes(leftovers["stub"]) == [] and starts(leftovers) == []
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+    assert BRIEF not in [c[1] for c in leftovers["stub"].calls()]
+
+
+def test_2634_a_session_at_work_in_the_folder_keeps_its_take(leftovers, capsys):
+    """REQ-057: brief #2634 answer 2 (a session a person started by hand writes no record: a
+    fresh file in the folder is its sign of work)."""
+    closed_brief(leftovers)
+    other_take(leftovers)
+    (leftovers["worktree"] / "work.py").write_text("x = 1\n", encoding="utf-8")
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [] and starts(leftovers) == []
+
+
+def test_2634_the_record_of_a_start_made_during_the_pass_is_kept(leftovers, capsys, monkeypatch):
+    """REQ-057: brief #2634 answer 2 (the folder's new session is live: its record stays)."""
+    import conductor
+    import launch
+
+    closed_brief(leftovers)
+
+    def started_meanwhile(*_):
+        monkeypatch.setattr(launch, "process_alive", lambda pid: True)
+        return [], set()
+
+    monkeypatch.setattr(conductor, "release_dead_takes", started_meanwhile)
+    lines = builder_pass(leftovers, capsys)
+    assert f"watchdog: builder {leftovers['name']} #7 ended -> left (brief closed)" in lines
+    assert (leftovers["worktree"] / ".agk-session-pid").exists()
+
+
+def test_2634_a_builder_on_the_other_side_of_the_laptop_keeps_its_take(
+    leftovers, capsys, monkeypatch
+):
+    """REQ-057: brief #2634 answers 2 and 4 (WSL 2 and Windows: a job of that name runs there)."""
+    import launch
+
+    job = {"session": leftovers["name"], "kind": "build"}
+    monkeypatch.setattr(launch, "other_side_jobs", lambda *a, **_: [("windows", job)])
+    closed_brief(leftovers)
+    other_take(leftovers)
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [] and starts(leftovers) == []
+
+
+@pytest.mark.parametrize(
+    "case", ["another account","another name", "a question", "blocked", "an open pull request"]
+)
+def test_2634_a_take_that_is_not_dead_is_kept(leftovers, capsys, case):
+    """REQ-057: brief #2634 answers 1 and 2 (a release counts only from the take's own account; a
+    builder that waits for an answer and one whose pull request is open keep their brief)."""
+    closed_brief(leftovers)
+    said = {
+        "a question": "Question: Q-9-1 which one?",
+        "blocked": "Report: none handing over: blocked: the ruling",
+    }
+    more = [comment(12, "boss", said[case], iso(timedelta(minutes=-60)))] if case in said else []
+    other_take(leftovers, *more, login="someone" if case == "another account" else "boss")
+    if case == "another name":
+        stamp = iso(timedelta(minutes=-90))
+        leftovers["stub"].serve(OTHER, [comment(11, "boss", "taken: zz 2026-12-25", stamp)])
+    if case == "an open pull request":
+        head = {"sha": "b" * 40, "ref": "claude/brief-9"}
+        leftovers["stub"].serve(
+            f"repos/{REPO}/pulls",
+            [{"number": 90, "state": "open", "body": "Brief: #9", "head": head, "labels": [],
+              "user": {"login": "boss"}, "created_at": iso(timedelta(hours=-2))}],
+        )  # fmt: skip
+    builder_pass(leftovers, capsys)
+    assert released(leftovers) == [] and starts(leftovers) == []
+
+
+@pytest.mark.parametrize("alive", [False, True])
+@pytest.mark.parametrize("pull_open", [False, True])
+@pytest.mark.parametrize("fails", [None, 0, 1, 2])
+def test_2634_no_restart_path_starts_a_session_on_a_closed_brief(
+    leftovers, capsys, monkeypatch, alive, pull_open, fails
+):
+    """REQ-057: brief #2634 answer 6 (the class stays closed: ended or idle, with or without an
+    open pull request, the first job, the next one, one that failed and one that failed twice)."""
+    import conductor
+    import launch
+
+    monkeypatch.setattr(launch, "process_alive", lambda pid: alive)
+    monkeypatch.setattr(launch, "process_table", lambda **_: {4242: (1, 10)})
+    monkeypatch.setattr(launch, "stop_tree", lambda pid, **_: pytest.fail("stopped"))
+    monkeypatch.setattr(conductor, "worktree_safe", lambda path: True)
+    monkeypatch.setattr(conductor, "two_reads", lambda *a: True)
+    double = leftovers["stub"]
+    double.serve(f"repos/{REPO}/issues", [])
+    double.serve(BRIEF, {"number": 7, "state": "closed", "state_reason": "completed"})
+    if pull_open:  # the fixture's #70, with a fix list the builder owes an answer to
+        double.serve(
+            f"repos/{REPO}/issues/70/comments",
+            [comment(2, "builder", "Report: aaaaaaa ready for review", iso(timedelta(hours=-2))),
+             comment(3, "boss", "Verdict: fix list aaaaaaa", iso(timedelta(minutes=-90)))],
+        )  # fmt: skip
+    else:
+        double.serve(f"repos/{REPO}/pulls", [])
+    if fails is not None:
+        job = {"open": False, "head": "0" * 40, "mark": "x", "owed": None, "fails": fails}
+        conductor.keep_builder_memo(leftovers["repo"].root, {"jobs": {leftovers["name"]: job}})
+    lines = builder_pass(leftovers, capsys)
+    state = "idle" if alive else "ended"
+    assert f"watchdog: builder {leftovers['name']} #7 {state} -> left (brief closed)" in lines
+    assert starts(leftovers) == []
+    assert (leftovers["worktree"] / ".agk-session-pid").exists() is alive
