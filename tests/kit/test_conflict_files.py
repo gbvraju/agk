@@ -3,7 +3,8 @@
 `conflict_files.py --days N` replays every merge commit of the session branches (`claude/` by
 default) with `git merge-tree` on its two parents and prints each conflicting file with its count,
 most first, saying whether it is unioned (`git check-attr merge`) and whether it is a shared index
-(`[flow] shared_indexes`). Fixture repositories only (the `repo` fixture); invented data, no network.
+(`[flow] shared_indexes`). Fixture repositories only (the `repo` fixture); invented data, no
+network.
 """
 
 from __future__ import annotations

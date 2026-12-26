@@ -20,7 +20,7 @@ as `git check-attr` reads it now (`union`); `shared index` is whether `[flow] sh
 `<u> unknown (the replay failed)`, never dropped. With no such merge it prints `no merges in N
 days`. A project reads its own list here before it chooses a union line.
 
-Exit: 0 printed, 1 refused (`[flow] shared_indexes` invalid, or git cannot list the merges), 2 usage.
+Exit: 0 printed, 1 refused (`[flow] shared_indexes` invalid, or git cannot list them), 2 usage.
 """
 
 from __future__ import annotations
