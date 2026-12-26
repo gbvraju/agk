@@ -1,0 +1,6 @@
+[[signal]]
+id = "over-cap-printed-hand-over"
+feature = "ADR-0878"
+since = "2026-11-28"
+kind = "none"
+reason = "a check of the kit that fails only on a defect; no runtime line"

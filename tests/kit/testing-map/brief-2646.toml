@@ -4,6 +4,11 @@
 code = "config/signals.d/**"
 tests = ["tests/kit/test_metrics_signals.py", "tests/kit/test_signal_rows_required.py", "tests/kit/test_ground_skill.py"]
 
+# The row check names the file of each new decision.
+[[map]]
+code = "scripts/agk/check_adrs.py"
+tests = ["tests/kit/test_metrics_signals.py"]
+
 # The row's file is renamed with its ADR.
 [[map]]
 code = "scripts/agk/intake.py"

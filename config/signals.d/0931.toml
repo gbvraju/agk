@@ -1,0 +1,6 @@
+[[signal]]
+id = "review-protocol-pointers"
+feature = "ADR-0931"
+since = "2026-11-30"
+kind = "none"
+reason = "rule text and a test that fails only on a defect"

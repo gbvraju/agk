@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-scope-grill-line"
+feature = "ADR-0960"
+since = "2026-12-04"
+kind = "none"
+reason = "a rubric line and a test; no runtime line"

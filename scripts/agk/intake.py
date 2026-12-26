@@ -432,6 +432,7 @@ REFERENCE = re.compile(
     r"|\b(?P<spec>SPEC)-(?P<sn>\d{4})\b|\b(?P<adr>ADR)-(?P<an>\d{4})\b"
     r"|\bQ-S(?P<qn>\d{4})-(?P<qi>\d+)\b"
     r"|docs/(?P<folder>specs|adr)/(?P<pn>\d{4})-"
+    r"|config/signals\.d/(?P<gn>\d{4})\.toml"  # an ADR's signal row, named by it (ADR-1076)
 )
 
 
@@ -475,6 +476,8 @@ def rewritten(text: str, maps: dict[str, dict[int, int]]) -> str:
             return f"ADR-{maps['adr'].get(int(g['an']), int(g['an'])):04d}"
         if g["qn"]:
             return f"Q-S{maps['spec'].get(int(g['qn']), int(g['qn'])):04d}-{g['qi']}"
+        if g["gn"]:
+            return f"config/signals.d/{maps['adr'].get(int(g['gn']), int(g['gn'])):04d}.toml"
         kind = "spec" if g["folder"] == "specs" else "adr"
         return f"docs/{g['folder']}/{maps[kind].get(int(g['pn']), int(g['pn'])):04d}-"
 
@@ -523,11 +526,17 @@ def cmd_renumber(root: Path, ident: str, ref: str | None) -> int:
     for k, m in moved.items():
         for old, new in m.items():
             print(f"{labels[k].format(old)} -> {labels[k].format(new)}")
-    for rel, status in sorted(changed_files(root, mb).items()):
-        new_rel = rewritten(rel, maps)
-        if status == "A" and new_rel != rel:
-            git(root, "mv", rel, new_rel)
-            print(f"renamed {rel} -> {new_rel}")
+    todo = [
+        (rel, new_rel)
+        for rel, status in sorted(changed_files(root, mb).items())
+        if status == "A" and (new_rel := rewritten(rel, maps)) != rel
+    ]
+    while todo:
+        # a name that another moved file still holds waits for that file's own move
+        pair = next((p for p in todo if not (root / p[1]).exists()), todo[0])
+        todo.remove(pair)
+        git(root, "mv", *pair)
+        print(f"renamed {pair[0]} -> {pair[1]}")
     return 0
 
 

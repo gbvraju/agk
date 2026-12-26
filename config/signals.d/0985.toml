@@ -1,0 +1,6 @@
+[[signal]]
+id = "data-pipeline-contract-check"
+feature = "ADR-0985"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the data-contract step runs only in data-pipeline projects"

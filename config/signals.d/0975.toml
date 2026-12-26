@@ -1,0 +1,6 @@
+[[signal]]
+id = "delivery-modules-setting"
+feature = "ADR-0975"
+since = "2026-12-08"
+kind = "none"
+reason = "a project setting read by the playbook checks; the kit declares none, and doctor's line is local"

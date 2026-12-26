@@ -1,0 +1,6 @@
+[[signal]]
+id = "brand-kit-framed-prototype"
+feature = "ADR-0951"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so the brand kit and framed prototype show only in projects"

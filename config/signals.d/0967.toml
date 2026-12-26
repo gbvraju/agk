@@ -1,0 +1,6 @@
+[[signal]]
+id = "squash-covered-by-line"
+feature = "ADR-0967"
+since = "2026-12-07"
+kind = "commit"
+pattern = '^Covered-by: ADR-\d{4}\nMerged-by: merge_cleared\.py'

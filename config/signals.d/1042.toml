@@ -1,0 +1,6 @@
+[[signal]]
+id = "autopilot-mode-on"
+feature = "ADR-1042"
+since = "2026-12-22"
+kind = "none"
+reason = "a setting of this repository: builds start without a yes for each; nothing new is posted to GitHub to count"

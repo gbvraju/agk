@@ -1,0 +1,6 @@
+[[signal]]
+id = "session-forms-guide"
+feature = "ADR-0957"
+since = "2026-12-03"
+kind = "none"
+reason = "text moved into a guide; no runtime line"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-device-test-levels"
+feature = "ADR-0903"
+since = "2026-11-29"
+kind = "none"
+reason = "amends ADR-0902; device test levels of a mobile project, which the kit never runs"

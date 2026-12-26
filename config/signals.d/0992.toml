@@ -1,0 +1,6 @@
+[[signal]]
+id = "scorecard-shallow-files"
+feature = "ADR-0992"
+since = "2026-12-10"
+kind = "none"
+reason = "a row of the scorecard, kept in an issue body and not in a log or comment line"

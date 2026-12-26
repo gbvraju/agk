@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-stack-default-row"
+feature = "ADR-0900"
+since = "2026-11-29"
+kind = "none"
+reason = "a stack row read only by a mobile project's stack step; the kit declares no stack"

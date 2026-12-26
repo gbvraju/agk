@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-record-promotes"
+feature = "ADR-0847"
+since = "2026-11-28"
+kind = "none"
+reason = "the release and pack checks fail only on a defect, and the scorecard note sits in an issue body"

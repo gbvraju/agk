@@ -1,0 +1,6 @@
+[[signal]]
+id = "builder-posts-record-comment"
+feature = "ADR-0965"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Local evidence: .*\brecord comment \d+'

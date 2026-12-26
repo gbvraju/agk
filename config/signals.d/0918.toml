@@ -1,0 +1,6 @@
+[[signal]]
+id = "local-merge-needs-tests-ran"
+feature = "ADR-0918"
+since = "2026-11-30"
+kind = "none"
+reason = "the merge hold and its evidence field act only in local mode; the kit runs hosted"

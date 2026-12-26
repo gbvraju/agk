@@ -1,0 +1,6 @@
+[[signal]]
+id = "lesson-prevent"
+feature = "ADR-0873"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^Prevent: (done|brief|draft|kit-defect) '

@@ -1,0 +1,6 @@
+[[signal]]
+id = "kit-records-stay-true"
+feature = "ADR-0953"
+since = "2026-12-02"
+kind = "none"
+reason = "setup tools, router labels and local refusals of record and file-brief; posts no line of its own"

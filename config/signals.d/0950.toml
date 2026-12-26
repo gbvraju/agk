@@ -1,0 +1,6 @@
+[[signal]]
+id = "role-path-forms-quoted"
+feature = "ADR-0950"
+since = "2026-12-02"
+kind = "none"
+reason = "quoted forms in role files and a kit test; no runtime line"

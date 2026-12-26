@@ -1,0 +1,6 @@
+[[signal]]
+id = "merge-base-moved"
+feature = "ADR-1033"
+since = "2026-12-16"
+kind = "comment"
+pattern = '^merger: merge-cleared #\d+ \S+: held: default branch moved during the check'

@@ -1,0 +1,6 @@
+[[signal]]
+id = "solution-record-before-foundation"
+feature = "ADR-0981"
+since = "2026-12-08"
+kind = "none"
+reason = "the kit declares no work type, so the solution record and its check show only in projects"

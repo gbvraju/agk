@@ -1,0 +1,6 @@
+[[signal]]
+id = "licence-list-postgresql"
+feature = "ADR-0956"
+since = "2026-12-02"
+kind = "none"
+reason = "one id added to the default licence list; held by a test, no runtime line"

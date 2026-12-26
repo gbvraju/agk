@@ -1,0 +1,6 @@
+[[signal]]
+id = "record-only-take"
+feature = "ADR-0964"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^taken: \S+ \d{4}-\d{2}-\d{2} record-only #\d+ at [0-9a-f]{12}'

@@ -1,0 +1,6 @@
+[[signal]]
+id = "kit-brief-existing"
+feature = "ADR-0850"
+since = "2026-11-27"
+kind = "none"
+reason = "brief study warnings and failures show only on a defect in a brief; no posted line to count"

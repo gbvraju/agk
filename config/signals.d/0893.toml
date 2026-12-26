@@ -1,0 +1,6 @@
+[[signal]]
+id = "brief-study-fails-30-nov"
+feature = "ADR-0893"
+since = "2026-11-29"
+kind = "none"
+reason = "moves the day a missing study line fails; its refusal prints only on a defect"

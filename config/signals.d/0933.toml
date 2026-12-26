@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-run-all"
+feature = "ADR-0933"
+since = "2026-12-01"
+kind = "none"
+reason = "an evaluation command the owner runs by hand; it prints only to the console"

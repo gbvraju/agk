@@ -1,0 +1,6 @@
+[[signal]]
+id = "relayed-form-guard"
+feature = "ADR-0972"
+since = "2026-12-08"
+kind = "none"
+reason = "a PreToolUse hook's refusal in the session; a denied post leaves no line or comment to count"

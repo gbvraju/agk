@@ -1,0 +1,6 @@
+[[signal]]
+id = "build-files-from-parts"
+feature = "ADR-0862"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type or stack, so build files written from the record show only in projects"

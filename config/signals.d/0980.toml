@@ -1,0 +1,6 @@
+[[signal]]
+id = "playbook-depth-floor"
+feature = "ADR-0980"
+since = "2026-12-08"
+kind = "none"
+reason = "a check that fails only on a rise above the playbook-floor baseline"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "test-writing-rules"
+feature = "ADR-0988"
+since = "2026-12-09"
+kind = "none"
+reason = "text in a guide, a prompt and a checklist question; no runtime line"

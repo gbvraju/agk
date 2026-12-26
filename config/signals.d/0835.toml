@@ -1,0 +1,6 @@
+[[signal]]
+id = "usage-figure"
+feature = "ADR-0835"
+since = "2026-11-26"
+kind = "comment"
+pattern = '^Report:.*\bUsage: \d+ tokens'

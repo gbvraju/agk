@@ -1,0 +1,6 @@
+[[signal]]
+id = "test-lock-isolation"
+feature = "ADR-0921"
+since = "2026-11-30"
+kind = "none"
+reason = "a test harness change and a guard test that fails only on a defect"

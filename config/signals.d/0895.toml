@@ -1,0 +1,6 @@
+[[signal]]
+id = "fixes-failure-open-found-bug"
+feature = "ADR-0895"
+since = "2026-11-29"
+kind = "none"
+reason = "the body refusal and the merge hold fire only on a wrong Fixes-failure line, a defect"

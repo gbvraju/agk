@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-playbook-depth"
+feature = "ADR-0976"
+since = "2026-12-08"
+kind = "none"
+reason = "playbook text and a mobile gate; the kit declares no work type, so nothing runs in its weekly read"

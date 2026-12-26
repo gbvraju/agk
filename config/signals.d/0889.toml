@@ -1,0 +1,6 @@
+[[signal]]
+id = "configure-helper-top-keys"
+feature = "ADR-0889"
+since = "2026-11-29"
+kind = "none"
+reason = "a fix to a test helper; no kit setting, template or check changes"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "brief-evidence-three-answers"
+feature = "ADR-0993"
+since = "2026-12-10"
+kind = "none"
+reason = "a brief check that warns or fails only on a defect in a brief; no runtime line"

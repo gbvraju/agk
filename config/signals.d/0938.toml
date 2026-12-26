@@ -1,0 +1,6 @@
+[[signal]]
+id = "first-run-state-kept"
+feature = "ADR-0938"
+since = "2026-12-02"
+kind = "none"
+reason = "day-zero and setup state printed only at the steward's start; no workflow step, comment or event"

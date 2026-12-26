@@ -22,7 +22,7 @@ import os
 import re
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -1751,7 +1751,8 @@ def parts_report_lines(root: Path, today: date) -> list[str]:
 
 # --- the signals of use (brief #2054, ADR-0852) -----------------------------------------------
 
-SIGNALS_FILE = "config/signals.toml"  # read here only (answer 9)
+SIGNALS_FILE = "config/signals.toml"  # the header and `from`; read here only (answer 9)
+SIGNALS_DIR = "config/signals.d"  # one file per row (brief #2646, ADR-1076)
 SIGNAL_KINDS = ("log", "comment", "run", "commit", "none")
 SIGNAL_FIELDS = {
     "log": ("step", "pattern"),
@@ -1775,7 +1776,11 @@ DRAFT_REASON = "(verify) for the builder to state"
 
 
 class SignalRefused(Exception):
-    """The registry breaks a rule of answer 6; the message is the field, never its value."""
+    """The registry breaks a rule of answer 6; the message is the field, never its value, and the
+    row's file where the row has one of its own (brief #2646)."""
+
+    def __init__(self, field: str, file: str | None = None) -> None:
+        super().__init__(f"{field}; file: {file}" if file else field)
 
 
 def signal_day(value: Any, field: str) -> date:
@@ -1797,19 +1802,65 @@ def signal_setting(name: Any) -> bool:
     return key in TABLE_KEYS.get(table, frozenset())
 
 
-def signal_rows(text: str) -> tuple[date, list[dict]]:
-    """(`from`, the rows) of the registry, or SignalRefused naming the field (answer 6)."""
+def signal_file(feature: str) -> str:
+    """The file of the row of FEATURE: `ADR-1076` is `1076.toml`, `brief #7` is `brief-7.toml`."""
+    return f"{SIGNALS_DIR}/{feature.removeprefix('ADR-').replace(' #', '-')}.toml"
+
+
+def signal_texts(root: Path) -> tuple[str, list[tuple[str, str]]] | None:
+    """(the header file's text, (file, text) of each row's file in name order), the arguments of
+    `signal_rows`; None with neither the file nor the folder, as in every project."""
+    head, folder = root / SIGNALS_FILE, root / SIGNALS_DIR
+    if not head.is_file() and not folder.is_dir():
+        return None
+    texts = []
+    for path in [head, *sorted(folder.glob("*.toml"))]:
+        name = None if path == head else f"{SIGNALS_DIR}/{path.name}"
+        try:
+            texts.append((name or "", path.read_text(encoding="utf-8") if path.is_file() else ""))
+        except UnicodeDecodeError:
+            raise SignalRefused("file", name) from None
+    return texts[0][1], texts[1:]
+
+
+def signal_table(text: str, file: str | None = None) -> tuple[dict, list[dict]]:
+    """(the TOML, its `[[signal]]` rows) of one text, unchecked."""
     import tomllib  # noqa: PLC0415
 
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
-        raise SignalRefused("file") from None
-    since = signal_day(data.get("from"), "from")
+        raise SignalRefused("file", file) from None
     rows = data.get("signal", [])
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
-        raise SignalRefused("signal")
+        raise SignalRefused("signal", file)
+    return data, rows
+
+
+def signal_rows(text: str, files: Iterable[tuple[str, str]] = ()) -> tuple[date, list[dict]]:
+    """(`from`, the rows) of the registry: those of TEXT, then the one row of each of FILES (name,
+    text), or SignalRefused naming the field (answer 6) and the row's file (brief #2646)."""
+    data, rows = signal_table(text)
+    since = signal_day(data.get("from"), "from")
     seen: set[str] = set()
+    check_signals(rows, seen)
+    rows = list(rows)
+    for name, own in files:
+        _, found = signal_table(own, name)
+        if len(found) != 1:
+            raise SignalRefused("signal", name)
+        try:
+            check_signals(found, seen)
+        except SignalRefused as exc:
+            raise SignalRefused(str(exc), name) from None
+        if signal_file(found[0]["feature"]) != name:
+            raise SignalRefused("feature", name)
+        rows += found
+    return since, rows
+
+
+def check_signals(rows: list[dict], seen: set[str]) -> None:
+    """Each of ROWS by the rules of answer 6, its day and patterns read; SEEN gains each id."""
     for item in rows:
         rid = item.get("id")
         if not isinstance(rid, str) or not SIGNAL_ID.fullmatch(rid) or rid in seen:
@@ -1840,7 +1891,6 @@ def signal_rows(text: str) -> tuple[date, list[dict]]:
             raise SignalRefused("event")
         if "setting" in item and not signal_setting(item["setting"]):
             raise SignalRefused("setting")
-    return since, rows
 
 
 def setting_on(source: dict, name: str) -> bool:
@@ -2026,18 +2076,17 @@ def added_row_problems(root: Path, added: list[tuple[str, str]]) -> list[str]:
     """Brief #2424 answer 1 (ADR-1018), for `check_adrs.py`: each ADR of ADDED (number, text) dated
     on or after the registry's `from` needs a row whose `feature` is `ADR-<nnnn>`; a refused
     registry fails once, naming the field. No registry (every project): nothing is read."""
-    path = root / SIGNALS_FILE
-    if not path.is_file():
-        return []
     rule = f"ADR-1018; setting: {SIGNALS_FILE}"
     try:
-        since, rows = signal_rows(path.read_text(encoding="utf-8"))
-    except (SignalRefused, UnicodeDecodeError) as exc:
-        field = exc if isinstance(exc, SignalRefused) else "file"
-        return [f"{SIGNALS_FILE} refused (field: {field}; {rule})"]
+        texts = signal_texts(root)
+        if texts is None:
+            return []
+        since, rows = signal_rows(*texts)
+    except SignalRefused as exc:
+        return [f"{SIGNALS_FILE} refused (field: {exc}; {rule})"]
     named = {r["feature"] for r in rows}
     return [
-        f"ADR-{number} has no row in {SIGNALS_FILE} ({rule})"
+        f"ADR-{number} has no row in {signal_file(f'ADR-{number}')} ({rule})"
         for number, text in added
         if (day := ADR_DATE.search(text))
         and day[1] >= since.isoformat()
@@ -2046,13 +2095,15 @@ def added_row_problems(root: Path, added: list[tuple[str, str]]) -> list[str]:
 
 
 def draft_blocks(root: Path, since: date, rows: list[dict]) -> list[str]:
-    """Brief #2424 answer 2: one `[[signal]]` block of kind `none` per unrowed ADR."""
+    """Brief #2424 answer 2: one `[[signal]]` block of kind `none` per unrowed ADR, under a comment
+    that names the file to create (brief #2646)."""
     blocks = []
     for number, day, text in unrowed_adrs(root, since, rows):
         title = ADR_TITLE.search(text)
         words = re.sub(r"[^a-z0-9]+", "-", (title[1] if title else "").lower()).strip("-")
         slug = words[:40].rstrip("-") or f"adr-{number}"
         blocks.append(
+            f"# {signal_file(f'ADR-{number}')}\n"
             f'[[signal]]\nid = "{slug}"\nfeature = "ADR-{number}"\nsince = "{day}"\n'
             f'kind = "none"\nreason = "{DRAFT_REASON}"\n'
         )
@@ -2064,13 +2115,13 @@ def signal_lines(
 ) -> list[str]:
     """Brief #2054 answers 2, 3, 6 and 7: the section of the weekly report for the DAYS ending
     END; a row is `unknown` whenever a read it needs was not answered, never a zero."""
-    path = root / SIGNALS_FILE
-    if not path.is_file():
-        return ["signals: none declared (path class: config/)"]
     try:
-        since, rows = signal_rows(path.read_text(encoding="utf-8"))
-    except (SignalRefused, UnicodeDecodeError) as exc:
-        return [f"signals: refused (field: {exc if isinstance(exc, SignalRefused) else 'file'})"]
+        texts = signal_texts(root)
+        if texts is None:
+            return ["signals: none declared (path class: config/)"]
+        since, rows = signal_rows(*texts)
+    except SignalRefused as exc:
+        return [f"signals: refused (field: {exc})"]
     source = config_source(root)
     start = end - timedelta(days=days)
     ctx = {"root": root, "start": start, "end": end, "days": days, "saved": saved}
@@ -2982,14 +3033,14 @@ def signals_options(options: dict) -> dict | None:
 
 def draft_main(root: Path) -> int:
     """Brief #2424 answer 2: the missing rows as TOML to paste and finish; it writes nothing."""
-    path = root / SIGNALS_FILE
-    if not path.is_file():
-        print("signals: none declared (path class: config/)")
-        return 0
     try:
-        since, rows = signal_rows(path.read_text(encoding="utf-8"))
-    except (SignalRefused, UnicodeDecodeError) as exc:
-        print(f"signals: refused (field: {exc if isinstance(exc, SignalRefused) else 'file'})")
+        texts = signal_texts(root)
+        if texts is None:
+            print("signals: none declared (path class: config/)")
+            return 0
+        since, rows = signal_rows(*texts)
+    except SignalRefused as exc:
+        print(f"signals: refused (field: {exc})")
         return 1
     blocks = draft_blocks(root, since, rows)
     print("\n".join(blocks) if blocks else f"# signals: every decision since {since} has a row")

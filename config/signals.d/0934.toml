@@ -1,0 +1,6 @@
+[[signal]]
+id = "stack-domain-fit-reason"
+feature = "ADR-0934"
+since = "2026-12-01"
+kind = "none"
+reason = "acts only on a project's stack record; the kit declares no stack"

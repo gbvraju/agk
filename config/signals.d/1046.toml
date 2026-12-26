@@ -1,0 +1,6 @@
+[[signal]]
+id = "builder-forms-allowed"
+feature = "ADR-1046"
+since = "2026-12-22"
+kind = "none"
+reason = "an allowed command leaves no line of its own; the sign is a scheduled builder's pull request opened by its own job, with no Question: about a refused form"

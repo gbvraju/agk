@@ -1,0 +1,6 @@
+[[signal]]
+id = "solo-chat-yes-owner-lift"
+feature = "ADR-0908"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Owner lift: #\d+ [0-9a-f]{40}'

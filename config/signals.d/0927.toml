@@ -1,0 +1,6 @@
+[[signal]]
+id = "found-bug-promote"
+feature = "ADR-0927"
+since = "2026-11-30"
+kind = "comment"
+pattern = '^Decision: #\d+ promoted: '

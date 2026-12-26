@@ -1,0 +1,6 @@
+[[signal]]
+id = "owner-ask-decision-packet"
+feature = "ADR-0872"
+since = "2026-11-28"
+kind = "none"
+reason = "an ask's first line is unchanged; the packet lines follow it, and the daily packet lines print every day"

@@ -107,6 +107,23 @@ def test_req057_the_signal_row_file_moves_with_its_adr(repo):
     assert 'feature = "ADR-0023"' in read(repo, "config/signals.d/0023.toml")
 
 
+def test_req057_two_row_files_move_when_one_takes_the_others_name(repo):
+    """REQ-057 (ADR-1076): 0022 moves to 0023 after 0023 moved to 0024."""
+    put(
+        repo,
+        {
+            "docs/adr/0023-second.md": "# ADR-0023: Second\n",
+            "config/signals.d/0022.toml": '[[signal]]\nid = "one"\nfeature = "ADR-0022"\n',
+            "config/signals.d/0023.toml": '[[signal]]\nid = "two"\nfeature = "ADR-0023"\n',
+        },
+    )
+    proc = renumber(repo, "ADR-0022")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'id = "one"\nfeature = "ADR-0023"' in read(repo, "config/signals.d/0023.toml")
+    assert 'id = "two"\nfeature = "ADR-0024"' in read(repo, "config/signals.d/0024.toml")
+    assert not (repo / "config/signals.d/0022.toml").exists()
+
+
 def test_ac2_it_moves_the_requirement_spec_and_adr_to_the_next_free_numbers(repo):
     """REQ-032 AC2: rule 2 (files renamed, ids rewritten, the log row it added follows)."""
     proc = renumber(repo, "REQ-004")

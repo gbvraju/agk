@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-record-gate"
+feature = "ADR-0970"
+since = "2026-12-07"
+kind = "none"
+reason = "eval_run.py prints its Gate line locally and makes no GitHub call; the gate sits in the record file"

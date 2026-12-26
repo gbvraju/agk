@@ -1,0 +1,6 @@
+[[signal]]
+id = "setup-install-one-yes"
+feature = "ADR-0929"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in the setup or day zero of a new project; the kit never runs it"

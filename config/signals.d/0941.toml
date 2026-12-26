@@ -1,0 +1,6 @@
+[[signal]]
+id = "grill-facts-asked-open"
+feature = "ADR-0941"
+since = "2026-12-01"
+kind = "none"
+reason = "grill.py lines print on the machine and vision-check fails only on a defect; no runtime line"

@@ -1,0 +1,7 @@
+[[signal]]
+id = "folder-sweep-selected"
+feature = "ADR-0879"
+since = "2026-11-29"
+kind = "log"
+step = "Tests of the checks"
+pattern = '^\s*file: \S+ \(sweeps the folder of \S+\)'

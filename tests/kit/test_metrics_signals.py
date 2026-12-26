@@ -522,13 +522,31 @@ def test_req057_two_branches_that_each_add_a_row_merge_clean(tmp_path):
     assert [r["id"] for r in read(root)] == ["base", "row-0002", "row-0003"]
 
 
+def test_req057_two_rows_appended_to_one_file_conflict(tmp_path):
+    """REQ-057: the measured cause, the control of the test above."""
+    root = project(tmp_path, HEAD)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    for number in ("0002", "0003"):
+        git(root, "checkout", "-q", "-b", f"adr-{number}", "main")
+        text = HEAD + none_row(f"ADR-{number}", f"row-{number}")
+        (root / "config" / "signals.toml").write_text(text, encoding="utf-8")
+        git(root, "commit", "-q", "-a", "-m", number)
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        git(root, "merge-tree", "--write-tree", "adr-0002", "adr-0003")
+    assert failed.value.returncode == 1
+    assert "CONFLICT (content)" in failed.value.stdout
+
+
+TWICE = {"0002.toml": none_row("ADR-0002", "a"), "0003.toml": none_row("ADR-0003", "a")}
 BAD_FILES = [
     ({"0002.toml": none_row("ADR-0002", "a") + none_row("ADR-0003", "b")}, "signal", "0002"),
     ({"0002.toml": ""}, "signal", "0002"),
     ({"0002.toml": "not toml ["}, "file", "0002"),
     ({"0002.toml": none_row("ADR-0003", "a")}, "feature", "0002"),
     ({"0007.toml": none_row("brief #7", "a")}, "feature", "0007"),
-    ({"0002.toml": none_row("ADR-0002", "a"), "0003.toml": none_row("ADR-0003", "a")}, "id", "0003"),
+    (TWICE, "id", "0003"),
     ({"0002.toml": none_row("ADR-0002", "a").replace("'none'", "'bell'")}, "kind", "0002"),
 ]
 

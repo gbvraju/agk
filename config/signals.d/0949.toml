@@ -1,0 +1,6 @@
+[[signal]]
+id = "merge-ask-owner-form"
+feature = "ADR-0949"
+since = "2026-12-02"
+kind = "none"
+reason = "a post check that refuses only a wrong merge ask; the refusal prints before any post"

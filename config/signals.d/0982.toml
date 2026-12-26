@@ -1,0 +1,6 @@
+[[signal]]
+id = "large-read-reader-agent"
+feature = "ADR-0982"
+since = "2026-12-09"
+kind = "none"
+reason = "a local hook's context line, off by default; nothing is posted or logged in CI"

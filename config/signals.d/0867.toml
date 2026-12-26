@@ -1,0 +1,6 @@
+[[signal]]
+id = "parts-step"
+feature = "ADR-0867"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the parts step lines show only in projects"

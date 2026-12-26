@@ -1,0 +1,6 @@
+[[signal]]
+id = "ground-run"
+feature = "ADR-0875"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^Note: grounding \d{4}-\d{2}-\d{2}: '

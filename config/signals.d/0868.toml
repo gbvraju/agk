@@ -1,0 +1,6 @@
+[[signal]]
+id = "plan-publish-no-command"
+feature = "ADR-0868"
+since = "2026-11-28"
+kind = "none"
+reason = "a check that runs no command; its not-run line is printed by publish on the machine only"

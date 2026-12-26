@@ -1,0 +1,6 @@
+[[signal]]
+id = "windows-first-run-checks"
+feature = "ADR-0939"
+since = "2026-12-02"
+kind = "none"
+reason = "acts only in a new machine's Windows or WSL setup; the kit never runs it"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "vision-before-setup"
+feature = "ADR-0943"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit is already a repository, so the vision-first offer and its machine line show only in new projects"
