@@ -398,9 +398,7 @@ def test_a_late_answer_never_revives_a_take_another_session_followed(builders, c
 
 @pytest.mark.parametrize("take", [200, 400])  # younger and older than `claim_hours`
 @pytest.mark.parametrize("second, line", [(None, left_final), (10, restarted)])
-def test_a_second_handover_on_the_brief_waits_for_its_own_answer(  # noqa: F811
-    builders, capsys, take, second, line
-):
+def test_a_second_handover_waits_for_its_answer(builders, capsys, take, second, line):  # noqa: F811
     """REQ-057: take, block 1, answer 1, block 2: answer 1 never lifts block 2, its own does."""
     builders["table"].clear()
     builders["stub"].serve(f"repos/{REPO}/pulls", [])

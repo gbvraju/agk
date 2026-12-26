@@ -334,7 +334,8 @@ in this order. Each change to `agk.toml` is a protected change with an ADR in th
    same processes and the same CPU time; any one sign makes it live, so a heavy step of any length is never stopped,
    and until the two reads agree the line says `held (working)`. An idle one is
    stopped and restarted only when its worktree is clean and pushed, a parked one is never restarted, a handed-over one
-   only on a verdict, correction or answer newer than its hand-over (brief #2645, ADR-1075; never after `over cap`), and a
+   only on a verdict, correction or answer by a listed account (`verdict_authors` or `spec_approvers`) newer than its
+   last hand-over (brief #2645, ADR-1075; never after `over cap`), and a
    session is restarted at most once an hour; a held one is a `NEEDS-YOU:` line of the next sweep. A builder whose brief is
    closed is never restarted: the line says `left (brief closed)` and its record is removed. A take of an ended builder's
    name on another open brief, with no pull request and no sign of work, is released in the same pass

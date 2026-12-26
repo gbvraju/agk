@@ -5350,17 +5350,41 @@ def final_report(line: str, at: datetime, owed: datetime | None) -> bool:
     return form is not None and (form.group(1) == OVER_CAP or owed is None or owed <= at)
 
 
-def answered_takes(comments: list, number: int, pulls: list, hours: int, now) -> list[tuple]:
+def said_by(comments: list, people: AbstractSet[str]) -> list:
+    """The COMMENTS by an account of PEOPLE (lower case): only a listed account's line lifts a
+    hand-over, since anyone may comment on a public repository (brief #2645, ADR-1075)."""
+    return [c for c in comments if session.author_of(c).lower() in people]
+
+
+def handed_at(comments: list, take: tuple) -> datetime | None:
+    """When the account of TAKE last handed over blocked on the brief, before any newer take, or
+    None. `session.stopped_takes` gives the first such report; a builder restarted on its answer
+    keeps its take and may block again (brief #2645)."""
+    after = min((t[0] for t in session.all_takes(comments) if t[:2] > take[:2]), default=None)
+    times = [
+        session.moment(c.get("created_at"))
+        for c in said_by(comments, {str(take[3]).lower()})
+        if session.BLOCKED_REPORT.fullmatch(
+            session.plain(str(c.get("body") or "")).split("\n", 1)[0].strip()
+        )
+    ]
+    return max((t for t in times if t >= take[0] and (after is None or t < after)), default=None)
+
+
+def answered_takes(
+    comments: list, number: int, pulls: list, hours: int, now, owed: datetime | None
+) -> list[tuple]:
     """The newest take of the brief, older than HOURS, whose builder handed over blocked there with
-    no pull request and got an owed line after that less than HOURS ago: the take's age counts from
-    the answer (brief #2645, ADR-1075); none once another session took the brief."""
+    no pull request and got the listed line OWED after its newest hand-over, less than HOURS ago:
+    the take's age counts from the answer (brief #2645, ADR-1075); none once another session took
+    the brief."""
     last = session.live_takes(comments, number, pulls, ANY_AGE)[-1:]
-    owed = newest(comments, OWED)
     if owed is None or now - owed >= timedelta(hours=hours):
         return []
     if not session.blocked_take(comments, last):
         return []
-    return last if owed > session.stopped_takes(comments)[last[0][1]][0] else []
+    handed = handed_at(comments, last[0])
+    return last if handed is not None and owed > handed else []
 
 
 def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | None:
@@ -5371,7 +5395,9 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
     comments = read(f"repos/{repo}/issues/{number}/comments", f"the comments of #{number}")
     hours = session.flow_int(root, "claim_hours", session.CLAIM_HOURS, 5)
     live = session.live_takes(comments, number, pulls, hours)
-    live = live or answered_takes(comments, number, pulls, hours, now)
+    people = session.owner_people(root, {})[1]  # whose answers count: brief #2645, ADR-1075
+    answer = newest(said_by(comments, people), OWED)
+    live = live or answered_takes(comments, number, pulls, hours, now, answer)
     takes = [t for t in live if t[2] == name]
     if not takes:
         return None
@@ -5381,9 +5407,8 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
     facts = {"pr": None, "own": own, "owed": None, "final": False, "parked": False}
     if pull is None:
         # its hand-over is on the brief, and final by the same rule (brief #2645)
-        handed = session.stopped_takes(comments).get(takes[-1][1])
-        answer = newest(comments, OWED)
-        waits = handed is not None and (answer is None or answer <= handed[0])
+        handed = handed_at(comments, takes[-1])
+        waits = handed is not None and (answer is None or answer <= handed)
         return {**facts, "own": max([own, newest(comments, ALIVE) or own]), "final": waits}
     said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
     sha = str((pull.get("head") or {}).get("sha") or "")
@@ -5398,9 +5423,11 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
         for c in said
         if session.SUMMARY.fullmatch(session.first_line(c))
     ]
-    owed = owed_of(said, sha, verdict_authors(root))
     last = reports[-1] if reports else {}
     said_at = session.moment(last.get("created_at")) if last else now
+    handed_over = FINAL.match(session.first_line(last)) is not None
+    heard = said_by(said, people) if handed_over else said
+    owed = owed_of(heard, sha, verdict_authors(root))
     return {
         "head": sha,  # brief #1389: the head, labels and the mark of progress of the next job
         "labels": session.labels_of(pull),

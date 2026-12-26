@@ -29,8 +29,11 @@ builder was restarted each hour with no answer.
 2. **`over cap` stays final** whatever follows: the pull request then waits for a person (session rule 32).
 3. **One list of forms.** `FINAL_FORMS` holds the endings a `Report:` may have, and a test asserts that each form but
    `over cap` is lifted, so a new wording cannot strand an answered item.
-4. **The same on a brief.** With no pull request, the blocked hand-over on the brief is final until an owed line there
-   is newer, and the age of that take counts from the answer. A newer take by another session ends this.
+4. **The same on a brief.** With no pull request, the newest blocked hand-over of the take on the brief is final until
+   an owed line there is newer, and the age of that take counts from the answer. A builder that blocks again after its
+   answer waits for the next one. A newer take by another session ends this.
+5. **Only a listed account lifts a hand-over.** The repository may be public, so on a handed-over item, and on the
+   brief, an owed line counts only by an account of `verdict_authors` or `spec_approvers`; anyone else's starts no job.
 
 No setting is added, `claim_hours` keeps its meaning for a builder that went silent, and no new call is made.
 
@@ -52,3 +55,5 @@ for its answer instead of being restarted each hour.
 - `handing over: to <session>` is lifted as every hand-over is (the brief's answer 6), so a verdict after it may start
   both named sessions where both have a record on one machine; the builder's start text stops the second one
   (Q-2645-1).
+- A pull request whose newest `Report:` is not a hand-over still counts an answer by any account, as before this change,
+  and that newest `Report:` is itself read from any account.
