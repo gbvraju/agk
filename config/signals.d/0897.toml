@@ -1,0 +1,6 @@
+[[signal]]
+id = "template-study-day-install"
+feature = "ADR-0897"
+since = "2026-11-29"
+kind = "none"
+reason = "changes project templates read at a project's install; the kit never installs itself"

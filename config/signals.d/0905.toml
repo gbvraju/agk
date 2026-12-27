@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-prototype-phone-frame"
+feature = "ADR-0905"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a mobile project's prototype; the kit never runs it"

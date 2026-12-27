@@ -1,0 +1,6 @@
+[[signal]]
+id = "owner-wait-every-pass"
+feature = "ADR-1074"
+since = "2026-12-26"
+kind = "none"
+reason = "the line is printed by the sweep and the laptop's status only and posts nothing; the sign is an owner line naming the pull request and its question at every status while it is parked"

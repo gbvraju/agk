@@ -1,0 +1,6 @@
+[[signal]]
+id = "take-run-mark"
+feature = "ADR-0922"
+since = "2026-11-30"
+kind = "comment"
+pattern = '^taken: \S+ \d{4}-\d{2}-\d{2}(?: build \(\w+\))? run \S+'

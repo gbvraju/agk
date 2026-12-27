@@ -1,0 +1,6 @@
+[[signal]]
+id = "multi-agent-contracts-budgets"
+feature = "ADR-0987"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the agent-contracts step runs only in multi-agent projects"

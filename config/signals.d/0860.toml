@@ -1,0 +1,6 @@
+[[signal]]
+id = "steward-parts-draft"
+feature = "ADR-0860"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the parts draft and its setup line show only in projects"

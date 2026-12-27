@@ -1,0 +1,6 @@
+[[signal]]
+id = "spec-fit-setting-keys"
+feature = "ADR-0911"
+since = "2026-11-29"
+kind = "none"
+reason = "a brief check that fails only when a brief adds an unlisted key, a defect"

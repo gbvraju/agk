@@ -1,0 +1,6 @@
+[[signal]]
+id = "stack-designs-per-layer"
+feature = "ADR-0990"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type and has no stack record, so the designs step shows only in projects"

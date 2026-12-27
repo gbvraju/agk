@@ -1,0 +1,6 @@
+[[signal]]
+id = "owner-ask-withdrawn"
+feature = "ADR-0885"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Owner ask withdrawn: \d+: \S'

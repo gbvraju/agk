@@ -1,0 +1,6 @@
+[[signal]]
+id = "clean-project-safety-floor"
+feature = "ADR-0919"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in a clean plugin-layout project; the kit keeps its own settings"

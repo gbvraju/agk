@@ -1,0 +1,6 @@
+[[signal]]
+id = "knowledge-tables-defaults"
+feature = "ADR-0883"
+since = "2026-11-29"
+kind = "none"
+reason = "template text; doctor's note prints on a machine only when a table is missing"

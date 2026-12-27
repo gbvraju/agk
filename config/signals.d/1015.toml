@@ -1,0 +1,7 @@
+[[signal]]
+id = "kit-suite-shards"
+feature = "ADR-1015"
+since = "2026-12-22"
+kind = "log"
+step = "Kit suite shard"
+pattern = '^tests: shard \d+ of \d+, \d+ test files?$'

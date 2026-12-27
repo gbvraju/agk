@@ -1,0 +1,6 @@
+[[signal]]
+id = "reprove-brief-comments"
+feature = "ADR-0973"
+since = "2026-12-08"
+kind = "none"
+reason = "a passing re-prove posts the older Local evidence line; only the failure line is new"

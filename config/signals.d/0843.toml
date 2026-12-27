@@ -1,0 +1,6 @@
+[[signal]]
+id = "uninstall-hand-over"
+feature = "ADR-0843"
+since = "2026-11-28"
+kind = "none"
+reason = "uninstall prints its report and hand-over on the person's machine; nothing is posted to count"

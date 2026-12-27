@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-react-native-skeleton"
+feature = "ADR-0906"
+since = "2026-11-29"
+kind = "none"
+reason = "writes the skeleton only in a mobile project's foundation; the kit never runs it"

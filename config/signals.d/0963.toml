@@ -1,0 +1,6 @@
+[[signal]]
+id = "evidence-record-comment"
+feature = "ADR-0963"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Evidence record: [0-9a-f]{40} [0-9a-f]{64}'

@@ -1,0 +1,6 @@
+[[signal]]
+id = "uv-pnpm-lock-readers"
+feature = "ADR-0865"
+since = "2026-11-28"
+kind = "none"
+reason = "lock readers for uv and pnpm projects; the pins and parts lines are the same, so it adds no line of its own"

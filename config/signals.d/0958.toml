@@ -1,0 +1,6 @@
+[[signal]]
+id = "closed-brief-loses-taken"
+feature = "ADR-0958"
+since = "2026-12-03"
+kind = "none"
+reason = "a label DELETE on a closed brief; posts no comment, prints only local note or dry-run lines"

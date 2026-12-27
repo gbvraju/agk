@@ -1,0 +1,6 @@
+[[signal]]
+id = "open-pr-brief-touches"
+feature = "ADR-0924"
+since = "2026-11-30"
+kind = "none"
+reason = "changes how overlap is judged; it reuses an existing console line and posts nothing new"

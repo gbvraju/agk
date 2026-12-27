@@ -1,0 +1,6 @@
+[[signal]]
+id = "local-reprove-carried-scan"
+feature = "ADR-0913"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a local-mode re-prove; the kit runs hosted"

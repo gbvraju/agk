@@ -1,0 +1,6 @@
+[[signal]]
+id = "evals-outside-checks"
+feature = "ADR-0846"
+since = "2026-11-27"
+kind = "none"
+reason = "a kit-only eval script that no check, workflow or governance step runs; nothing is posted to count"

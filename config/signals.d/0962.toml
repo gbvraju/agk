@@ -1,0 +1,6 @@
+[[signal]]
+id = "builder-reads-line"
+feature = "ADR-0962"
+since = "2026-12-07"
+kind = "comment"
+pattern = '^Reads: \d+ large of \d+; carried \d+ tokens \('

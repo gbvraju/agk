@@ -1,0 +1,6 @@
+[[signal]]
+id = "transport-test-one-world"
+feature = "ADR-0877"
+since = "2026-11-28"
+kind = "none"
+reason = "a fix to a kit test; a test that passes prints no line of its own"

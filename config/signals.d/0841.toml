@@ -1,0 +1,6 @@
+[[signal]]
+id = "pack-scan"
+feature = "ADR-0841"
+since = "2026-11-27"
+kind = "none"
+reason = "the pack scan refuses only a bad pack, inside packs add or verify; nothing is posted to count"

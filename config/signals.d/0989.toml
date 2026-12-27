@@ -1,0 +1,6 @@
+[[signal]]
+id = "refactor-commit-test-refused"
+feature = "ADR-0989"
+since = "2026-12-10"
+kind = "none"
+reason = "a check that fails only on a defect, in prepush and the proof job; no governance step line"

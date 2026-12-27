@@ -1,0 +1,6 @@
+[[signal]]
+id = "first-run-start-line"
+feature = "ADR-0940"
+since = "2026-12-02"
+kind = "none"
+reason = "steward, day_zero and guard lines print on the person's machine; nothing posted or printed in governance"

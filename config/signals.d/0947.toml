@@ -1,0 +1,6 @@
+[[signal]]
+id = "prototype-phone-review"
+feature = "ADR-0947"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type; its look checks fail only on a defect and the review prints on the machine"

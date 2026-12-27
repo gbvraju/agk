@@ -1,0 +1,6 @@
+[[signal]]
+id = "blocked-take-no-overlap"
+feature = "ADR-0968"
+since = "2026-12-08"
+kind = "none"
+reason = "a survey rule in session.py; a freed overlap posts no line of its own"

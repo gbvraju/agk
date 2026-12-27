@@ -1,0 +1,6 @@
+[[signal]]
+id = "parts-form-placeholder-dates"
+feature = "ADR-0892"
+since = "2026-11-29"
+kind = "none"
+reason = "form text and a test moved to the whole tests; nothing new prints in normal operation"

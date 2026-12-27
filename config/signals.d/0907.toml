@@ -1,0 +1,6 @@
+[[signal]]
+id = "setup-mobile-machine"
+feature = "ADR-0907"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in the setup of a mobile project; the kit never runs setup"

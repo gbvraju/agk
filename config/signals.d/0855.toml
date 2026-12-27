@@ -1,0 +1,6 @@
+[[signal]]
+id = "one-short-job-words"
+feature = "ADR-0855"
+since = "2026-11-27"
+kind = "none"
+reason = "start-prompt words and a printed Job: line; the Started: comment it carries is ADR-0586's row"

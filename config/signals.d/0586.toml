@@ -1,0 +1,7 @@
+[[signal]]
+id = "short-jobs"
+feature = "ADR-0586"
+since = "2026-11-16"
+kind = "comment"
+pattern = '^Started: \S+ \S+ by the supervisor \((build|fix)\)'
+then = '^Report: '

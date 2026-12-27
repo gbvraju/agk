@@ -246,7 +246,240 @@ def test_a_job_fails_on_an_exit_code_or_no_progress(code, mark, fails):
     assert job["fails"] == fails
 
 
-# --- the summary's fixed sections (Q-S0064-1 as ruled) -----------------------------------------
+# --- brief #2645: a hand-over is final only while nothing newer is owed (ADR-1075) --------------
+
+HANDED = "Report: aaaaaaa handing over: blocked: Q-1-1"
+BLOCKED = "Report: none handing over: blocked: Q-1-1"  # on the brief: it had no pull request
+ANSWER = "Maintainer answer: Q-1-1 A"
+
+
+def ago(minutes: int) -> str:
+    return iso(timedelta(minutes=-minutes))
+
+
+def left_final(builders) -> str:  # noqa: F811
+    return f"watchdog: builder {builders['name']} #7 ended -> left (final report)"
+
+
+def restarted(builders) -> str:  # noqa: F811
+    return f"watchdog: builder {builders['name']} #7 ended -> restarted"
+
+
+def taken(builders, minutes: int, *more: dict) -> None:  # noqa: F811
+    """The builder's take of brief #7 MINUTES ago, then MORE on the brief."""
+    builders["stub"].serve(
+        f"repos/{REPO}/issues/7/comments",
+        [comment(1, "builder", f"taken: {builders['name']} 2026-11-15", ago(minutes)), *more],
+    )
+
+
+@pytest.mark.parametrize("line", [ANSWER, "Answer: Q-1-1 A", "Correction: use A"])
+def test_an_answer_after_a_handover_starts_one_fix_job(builders, capsys, monkeypatch, line):  # noqa: F811
+    """REQ-057: a person's answer, the steward's relayed one and a correction each restart it."""
+    seen: list = []
+    real = launch.start_with
+
+    def spy(*args):
+        seen.append(args[5])
+        return real(*args)
+
+    monkeypatch.setattr(launch, "start_with", spy)
+    builders["table"].clear()
+    pr_comments(builders, comment(2, "builder", HANDED, ago(90)), comment(3, "boss", line, ago(5)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+    assert seen == [[("fix", 70)]] and "resume --pr 70" in starts(builders)[0]["prompt"]
+
+
+def test_a_handover_with_no_newer_answer_stays_final(builders, capsys):  # noqa: F811
+    """REQ-057: no answer, or one older than the hand-over, starts nothing."""
+    builders["table"].clear()
+    handed = comment(3, "builder", HANDED, ago(30))
+    for said in ([handed], [comment(2, "boss", ANSWER, ago(40)), handed]):
+        pr_comments(builders, *said)
+        _, out = watchdog(builders, capsys)
+        assert builder_line(out) == left_final(builders)
+    assert starts(builders) == []
+
+
+def test_a_late_answer_finds_a_session_with_an_old_take(builders, capsys):  # noqa: F811
+    """REQ-057: the take is 6 hours old (`claim_hours` is 5), the answer 10 minutes."""
+    builders["table"].clear()
+    taken(builders, 360)
+    pr_comments(
+        builders, comment(2, "builder", HANDED, ago(350)), comment(3, "boss", ANSWER, ago(10))
+    )
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+
+
+def test_two_answers_start_one_job_and_an_acted_on_answer_none(builders, capsys):  # noqa: F811
+    """REQ-057: two answers are one event; after the builder's newer `Progress:` none is owed."""
+    builders["table"].clear()
+    said = [
+        comment(2, "builder", HANDED, ago(90)),
+        comment(3, "boss", ANSWER, ago(20)),
+        comment(4, "boss", "Maintainer answer: Q-1-2 B", ago(10)),
+    ]
+    pr_comments(builders, *said)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+    pr_comments(builders, *said, comment(5, "builder", "Progress: aaaaaaa done 1/2", iso()))
+    age_restart(builders)
+    _, out = watchdog(builders, capsys)
+    assert "ended -> left (waits for an event)" in builder_line(out)
+    assert len(starts(builders)) == 1
+
+
+def test_an_over_cap_report_stays_final_whatever_follows(builders, capsys):  # noqa: F811
+    """REQ-057: a builder stopped at its cap waits for a person (session rule 32)."""
+    builders["table"].clear()
+    pr_comments(
+        builders,
+        comment(2, "builder", "Report: aaaaaaa over cap 9/8 tokens", ago(90)),
+        comment(3, "boss", ANSWER, ago(5)),
+    )
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+def test_every_final_form_but_over_cap_is_lifted_by_a_newer_owed_line():
+    """REQ-057: the class stays closed: a new hand-over wording cannot strand an answered item."""
+    at = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+    assert "over cap " in conductor.FINAL_FORMS and len(conductor.FINAL_FORMS) > 1
+    for form in conductor.FINAL_FORMS:
+        report = f"Report: aaaaaaa {form}1/2"
+        assert conductor.final_report(report, at, None) is True, form
+        assert conductor.final_report(report, at, at) is True, form
+        lifted = not conductor.final_report(report, at, at + timedelta(minutes=1))
+        assert lifted is (form != "over cap "), form
+    assert conductor.final_report("Report: aaaaaaa ready for review", at, None) is False
+
+
+@pytest.mark.parametrize(
+    "take, answer, line",
+    [
+        (120, None, left_final),  # it waits for its answer, not for the next hour
+        (120, 10, restarted),
+        (360, 10, restarted),  # the age counts from the answer
+        (720, 310, None),  # an answer older than `claim_hours` finds no session, as before
+        (360, None, None),
+    ],
+)
+def test_a_handover_on_the_brief_is_answered_the_same_way(builders, capsys, take, answer, line):  # noqa: F811
+    """REQ-057: a builder blocked before it had a pull request asks, and is answered, there."""
+    builders["table"].clear()
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    more = [comment(2, "builder", BLOCKED, ago(take - 5))]
+    if answer is not None:
+        more.append(comment(3, "boss", ANSWER, ago(answer)))
+    taken(builders, take, *more)
+    _, out = watchdog(builders, capsys)
+    found = [x for x in out.splitlines() if x.startswith("watchdog: builder ")]
+    assert found == ([line(builders)] if line else [])
+    assert len(starts(builders)) == (line is restarted)
+
+
+def test_a_late_answer_never_revives_a_take_another_session_followed(builders, capsys):  # noqa: F811
+    """REQ-057: a newer take of the brief holds it, so the old session stays away."""
+    builders["table"].clear()
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    taken(
+        builders,
+        400,
+        comment(2, "builder", BLOCKED, ago(390)),
+        comment(3, "builder", "taken: b-other 2026-11-15", ago(60)),
+        comment(4, "boss", ANSWER, ago(10)),
+    )
+    _, out = watchdog(builders, capsys)
+    assert not [x for x in out.splitlines() if x.startswith("watchdog: builder ")]
+    assert starts(builders) == []
+
+
+@pytest.mark.parametrize("take", [200, 400])  # younger and older than `claim_hours`
+@pytest.mark.parametrize("second, line", [(None, left_final), (10, restarted)])
+def test_a_second_handover_waits_for_its_answer(builders, capsys, take, second, line):  # noqa: F811
+    """REQ-057: take, block 1, answer 1, block 2: answer 1 never lifts block 2, its own does."""
+    builders["table"].clear()
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    more = [
+        comment(2, "builder", BLOCKED, ago(take - 5)),
+        comment(3, "boss", ANSWER, ago(100)),
+        comment(4, "builder", "Report: none handing over: blocked: Q-1-2", ago(90)),
+    ]
+    if second is not None:
+        more.append(comment(5, "boss", "Maintainer answer: Q-1-2 B", ago(second)))
+    taken(builders, take, *more)
+    _, out = watchdog(builders, capsys)
+    found = [x for x in out.splitlines() if x.startswith("watchdog: builder ")]
+    if take > 300 and second is None:
+        assert found == []  # the old take is revived by no answer to block 2
+    else:
+        assert found == [line(builders)]
+    assert len(starts(builders)) == (line is restarted)
+
+
+LISTED = [("stranger", left_final), ("boss", restarted), ("o", restarted)]  # `o` approves specs
+
+
+@pytest.mark.parametrize("who, line", LISTED)
+@pytest.mark.parametrize("said", [ANSWER, "Answer: Q-1-1 A", "Correction: use A"])
+def test_only_a_listed_account_lifts_a_handover(builders, capsys, said, who, line):  # noqa: F811
+    """REQ-057: on a public repository a stranger's comment starts no builder job."""
+    builders["table"].clear()
+    pr_comments(builders, comment(2, "builder", HANDED, ago(90)), comment(3, who, said, ago(5)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == line(builders)
+    assert len(starts(builders)) == (line is restarted)
+
+
+@pytest.mark.parametrize("who, line", LISTED)
+def test_only_a_listed_account_lifts_a_handover_on_the_brief(builders, capsys, who, line):  # noqa: F811
+    """REQ-057: the same on the brief, before the builder has a pull request."""
+    builders["table"].clear()
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    taken(
+        builders,
+        120,
+        comment(2, "builder", BLOCKED, ago(110)),
+        comment(3, who, ANSWER, ago(10)),
+    )
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == line(builders)
+    assert len(starts(builders)) == (line is restarted)
+
+
+def test_a_stranger_never_revives_an_old_take(builders, capsys):  # noqa: F811
+    """REQ-057: the age of a take counts from a listed account's answer alone."""
+    builders["table"].clear()
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    taken(
+        builders,
+        400,
+        comment(2, "builder", BLOCKED, ago(390)),
+        comment(3, "stranger", ANSWER, ago(10)),
+    )
+    _, out = watchdog(builders, capsys)
+    assert not [x for x in out.splitlines() if x.startswith("watchdog: builder ")]
+    assert starts(builders) == []
+
+
+def test_a_stranger_after_a_served_answer_starts_nothing(builders, capsys):  # noqa: F811
+    """REQ-057: a listed answer the builder acted on does not open the item to a stranger's."""
+    builders["table"].clear()
+    pr_comments(
+        builders,
+        comment(2, "builder", HANDED, ago(90)),
+        comment(3, "boss", ANSWER, ago(60)),
+        comment(4, "builder", "Progress: aaaaaaa done 1/2", ago(30)),
+        comment(5, "stranger", ANSWER, ago(5)),
+    )
+    _, out = watchdog(builders, capsys)
+    assert "ended -> left (waits for an event)" in builder_line(out)
+    assert starts(builders) == []
+
+
+# --- the summary's fixed sections (Q-S0064-1 as ruled)-----------------------------------------
 
 SECTIONED = (
     "Built: the short jobs.\n"

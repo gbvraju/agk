@@ -1,0 +1,6 @@
+[[signal]]
+id = "multi-word-part-name"
+feature = "ADR-0901"
+since = "2026-11-29"
+kind = "none"
+reason = "how a part name is parsed; no runtime line, and a failure shows only on a defect"

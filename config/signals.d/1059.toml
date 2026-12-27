@@ -1,0 +1,6 @@
+[[signal]]
+id = "hook-budget-shared"
+feature = "ADR-1059"
+since = "2026-12-23"
+kind = "none"
+reason = "a shared deadline and a named cause in the plugin hook; the sign is the refusal log's plugin hooks lines by cause, which agk logs --refusals and agk status already count"

@@ -1,0 +1,7 @@
+[[signal]]
+id = "review-two-axes"
+feature = "ADR-0991"
+since = "2026-12-10"
+kind = "none"
+reason = "the review skill shows its report on the machine and posts nothing; no runtime line to count"
+setting = "experimental_reviewer"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "setup-proposes-autopilot-adapter"
+feature = "ADR-0916"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a project's setup or WSL switch; the kit never runs them"

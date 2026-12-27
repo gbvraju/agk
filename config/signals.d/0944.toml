@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-prototype-first-screen"
+feature = "ADR-0944"
+since = "2026-12-01"
+kind = "none"
+reason = "the kit declares no work type, so the phone frame and its check show only in projects"

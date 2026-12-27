@@ -1,0 +1,6 @@
+[[signal]]
+id = "unattended-permissions"
+feature = "ADR-1030"
+since = "2026-12-17"
+kind = "none"
+reason = "permission rules, a settings-file check and a guard refusal; a run that no longer stops leaves no line of its own"

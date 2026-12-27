@@ -1,0 +1,6 @@
+[[signal]]
+id = "mcp-tool-contracts-check"
+feature = "ADR-0986"
+since = "2026-12-09"
+kind = "none"
+reason = "the kit declares no work type, so the tool-contracts step runs only in mcp-server projects"

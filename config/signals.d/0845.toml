@@ -1,0 +1,6 @@
+[[signal]]
+id = "docs-server-research-only"
+feature = "ADR-0845"
+since = "2026-11-27"
+kind = "none"
+reason = "the research and doctor lines print on the person's machine only; nothing is posted or logged in CI"

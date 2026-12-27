@@ -1,0 +1,6 @@
+[[signal]]
+id = "quick-selection-left-to-ci"
+feature = "ADR-0983"
+since = "2026-12-09"
+kind = "none"
+reason = "a prepush --quick line printed on the builder's machine only; nothing is posted or logged in CI"

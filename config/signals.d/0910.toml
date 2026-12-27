@@ -1,0 +1,6 @@
+[[signal]]
+id = "quick-prepush-runs-selection"
+feature = "ADR-0910"
+since = "2026-11-29"
+kind = "none"
+reason = "its lines go to the builder's local prepush output only, never a workflow step or a comment"

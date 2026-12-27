@@ -1,0 +1,6 @@
+[[signal]]
+id = "signal-row-own-file"
+feature = "ADR-1076"
+since = "2026-12-26"
+kind = "none"
+reason = "a file layout of the kit's own registry; a merge that no longer conflicts leaves no line, and the sign is the next two pull requests that both add a decision with no conflict on a signal row"

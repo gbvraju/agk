@@ -1,0 +1,6 @@
+[[signal]]
+id = "conductor-last-line"
+feature = "ADR-1058"
+since = "2026-12-23"
+kind = "none"
+reason = "the last line is printed by lease --show for the steward and a person; nothing is posted to count"

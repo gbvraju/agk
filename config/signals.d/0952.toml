@@ -1,0 +1,6 @@
+[[signal]]
+id = "steward-plain-business-chat"
+feature = "ADR-0952"
+since = "2026-12-02"
+kind = "none"
+reason = "steward lines print in the person's chat on the machine; nothing posted or printed in governance"

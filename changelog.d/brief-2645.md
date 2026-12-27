@@ -1,0 +1,1 @@
+- A builder that stopped on a question and handed over now starts again by itself, within one pass of the laptop's supervisor, once the question is answered; before, it stayed stopped until a person started it (brief #2645, ADR-1075)

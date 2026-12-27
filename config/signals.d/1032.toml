@@ -1,0 +1,6 @@
+[[signal]]
+id = "conductor-lens-commands"
+feature = "ADR-1032"
+since = "2026-12-16"
+kind = "none"
+reason = "a guard allowance; the lens lines it unblocks are ADR-0749's and ADR-0747's, so it posts no line of its own"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "found-bug-tests-close"
+feature = "ADR-0928"
+since = "2026-11-30"
+kind = "none"
+reason = "no runtime line found in scripts/agk/failures.py: close edits and closes the issue, posting no comment"

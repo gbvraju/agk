@@ -1,0 +1,6 @@
+[[signal]]
+id = "local-ready-head-needs-record"
+feature = "ADR-0909"
+since = "2026-11-29"
+kind = "none"
+reason = "a router change in local mode only; the kit runs hosted"

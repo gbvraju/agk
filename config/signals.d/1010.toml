@@ -1,0 +1,6 @@
+[[signal]]
+id = "weekly-body-limit"
+feature = "ADR-1010"
+since = "2026-12-16"
+kind = "none"
+reason = "a fixed shortening rule in two renderers; the shortened body names itself and no runtime event is counted"

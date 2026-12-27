@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-median-prices-saved"
+feature = "ADR-0891"
+since = "2026-11-29"
+kind = "none"
+reason = "an evaluation tool the owner runs by hand; no workflow step or comment prints its line"

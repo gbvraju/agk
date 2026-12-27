@@ -1,0 +1,6 @@
+[[signal]]
+id = "stale-pack-shown"
+feature = "ADR-0848"
+since = "2026-11-27"
+kind = "none"
+reason = "stale lines show in doctor and in the metrics report body, never in a governance step or a comment"

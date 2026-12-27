@@ -1,0 +1,6 @@
+[[signal]]
+id = "inspiration-design-intent"
+feature = "ADR-0904"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a project's design work with an inspirations file, which the kit lacks"
