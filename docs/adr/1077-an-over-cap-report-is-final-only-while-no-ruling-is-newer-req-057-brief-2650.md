@@ -5,6 +5,7 @@
 - Deciders: maintainers (brief #2650, filed on the owner's word of 2026-12-27T17:00Z: "yes")
 - Related: brief #2650, brief #2645 (ADR-1075), brief #1389 (ADR-0586), ADR-0583, SPEC-0049 rule 10, SPEC-0064 rule 4,
   SPEC-0050 rule 3, plan #661
+- Amends: ADR-1075 (decision 2)
 - Requirements: REQ-057
 
 Protected classes: `scripts/agk/`, `tests/kit/`, `docs/`, `config/` (its signal row)
