@@ -540,6 +540,22 @@ def test_a_line_that_is_no_ruling_leaves_an_over_cap_report_final(builders, caps
     assert builder_line(out) == left_final(builders) and starts(builders) == []
 
 
+def test_a_solo_owner_rules_from_the_account_the_builder_posts_with(builders, capsys):  # noqa: F811
+    """REQ-057: in solo mode the one person's account is the builder's too (#2638): the answer
+    counts because the account is listed."""
+    builders["table"].clear()
+    sized(builders, "M")
+    head = {"sha": "a" * 40, "ref": "claude/brief-7"}
+    builders["stub"].serve(
+        f"repos/{REPO}/pulls",
+        [{"number": 70, "state": "open", "body": "Brief: #7", "head": head, "labels": [],
+          "user": {"login": "o"}, "created_at": iso(timedelta(hours=-2))}],
+    )  # fmt: skip
+    pr_comments(builders, comment(2, "o", OVER, ago(90)), comment(3, "o", ANSWER, ago(20)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+
+
 def test_an_answer_older_than_the_over_cap_report_is_no_ruling(builders, capsys):  # noqa: F811
     """REQ-057: a person's answer to an earlier question does not lift a later stop."""
     sized(builders, "M")

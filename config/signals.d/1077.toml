@@ -1,0 +1,6 @@
+[[signal]]
+id = "ruled-over-cap-restarts"
+feature = "ADR-1077"
+since = "2026-12-27"
+kind = "none"
+reason = "the restart is a line of the laptop's watchdog pass and posts nothing of its own; the sign is the next over-cap item a person rules on, with a builder job started within one pass of the ruling"

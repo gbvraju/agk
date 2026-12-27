@@ -1,0 +1,1 @@
+- A builder that stopped at its time or token cap now starts again by itself, within one pass of the laptop's supervisor, once a person answers that the work may go on or raises the brief's size; before, it stayed stopped until a person started it (brief #2650, ADR-1077)
