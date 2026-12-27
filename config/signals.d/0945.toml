@@ -1,0 +1,6 @@
+[[signal]]
+id = "prototype-icons-palette-preset"
+feature = "ADR-0945"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so the icons, palettes and presets show only in projects"

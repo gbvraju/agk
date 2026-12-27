@@ -1,0 +1,6 @@
+[[signal]]
+id = "steward-planning-merge"
+feature = "ADR-0942"
+since = "2026-12-02"
+kind = "comment"
+pattern = "^Merged: #\\d+ \\S+ as \\S+ on the person's recorded yes \\(planning\\)"

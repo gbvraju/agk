@@ -1,0 +1,6 @@
+[[signal]]
+id = "python-parts-catalogue"
+feature = "ADR-0869"
+since = "2026-11-28"
+kind = "none"
+reason = "catalogue data only; a shipped TOML file has no runtime line"

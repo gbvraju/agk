@@ -1,0 +1,6 @@
+[[signal]]
+id = "merge-full-checkout"
+feature = "ADR-0856"
+since = "2026-11-27"
+kind = "none"
+reason = "the shallow hold shows only when a fetch fails; the retry reason is printed by the pass on the machine only"

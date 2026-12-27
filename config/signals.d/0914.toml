@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-compare-phone-frame"
+feature = "ADR-0914"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only in a mobile project's design compare; the kit never runs it"

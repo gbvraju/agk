@@ -1,0 +1,6 @@
+[[signal]]
+id = "steward-runs-setup"
+feature = "ADR-0930"
+since = "2026-11-30"
+kind = "none"
+reason = "acts only in day zero and the setup settings change; the kit never runs them"

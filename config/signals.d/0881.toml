@@ -1,0 +1,6 @@
+[[signal]]
+id = "record-forms-config"
+feature = "ADR-0881"
+since = "2026-11-29"
+kind = "none"
+reason = "the record forms move to config/forms/ and are read through kit_root; no runtime line"

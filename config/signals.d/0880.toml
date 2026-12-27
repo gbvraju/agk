@@ -1,0 +1,6 @@
+[[signal]]
+id = "red-branch-root-cause"
+feature = "ADR-0880"
+since = "2026-11-29"
+kind = "none"
+reason = "the body warnings show only on a defect, and the recurred lines sit inside the daily list, not first"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "pack-manifest"
+feature = "ADR-0838"
+since = "2026-11-27"
+kind = "none"
+reason = "a manifest form and a check that fails only on a defect; it prints no line of its own"

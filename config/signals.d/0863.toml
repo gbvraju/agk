@@ -1,0 +1,6 @@
+[[signal]]
+id = "reviewer-sees-new-library"
+feature = "ADR-0863"
+since = "2026-11-28"
+kind = "none"
+reason = "a review bundle section and a bill field; nothing is posted as a comment or step line to count"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "engine-pack-skill"
+feature = "ADR-0842"
+since = "2026-11-27"
+kind = "none"
+reason = "a doctor row on the person's machine; nothing is posted or printed in CI to count"

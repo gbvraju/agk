@@ -1,0 +1,6 @@
+[[signal]]
+id = "install-into-local-mode"
+feature = "ADR-0917"
+since = "2026-11-29"
+kind = "none"
+reason = "acts only at an install or the local-mode switch; the kit never runs them"

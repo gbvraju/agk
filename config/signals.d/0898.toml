@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-cost-by-model"
+feature = "ADR-0898"
+since = "2026-11-29"
+kind = "none"
+reason = "amends ADR-0891; an evaluation tool the owner runs by hand, with no workflow or comment line"

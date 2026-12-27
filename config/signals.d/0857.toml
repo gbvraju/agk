@@ -1,0 +1,6 @@
+[[signal]]
+id = "project-brief-existing"
+feature = "ADR-0857"
+since = "2026-11-28"
+kind = "none"
+reason = "project-only: the kit reads as ADR-0850 says, so these warnings show only in projects"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "kit-tests-clear-runner-env"
+feature = "ADR-0912"
+since = "2026-11-29"
+kind = "none"
+reason = "a test fixture change with no runtime line"

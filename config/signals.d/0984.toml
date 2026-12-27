@@ -1,0 +1,6 @@
+[[signal]]
+id = "depth-floor-three-playbooks"
+feature = "ADR-0984"
+since = "2026-12-09"
+kind = "none"
+reason = "playbook data only; the kit declares no work type, so the new phases and layers show only in projects"

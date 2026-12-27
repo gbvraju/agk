@@ -1,0 +1,6 @@
+[[signal]]
+id = "conductor-evidence-record"
+feature = "ADR-0854"
+since = "2026-11-28"
+kind = "comment"
+pattern = "^Report: \\S+ evidence record \\(the conductor's evidence record\\)"

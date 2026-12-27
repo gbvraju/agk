@@ -1,6 +1,6 @@
 """Tests of the signals of use (brief #2054, ADR-0852; REQ-012).
 
-Every shipped decision names one signal of use in `config/signals.toml`; the weekly metrics report
+Every shipped decision names one signal of use in `config/signals.d/`; the weekly metrics report
 lists each built feature whose signal shows zero use in 14 days, `unknown` whenever a read it needs
 was not answered, and the steward's Daily list carries the unused ones to the owner. Invented data
 only (example.com); no network: saved answers under `tests/kit/fixtures/metrics/signals-*/` or
@@ -30,6 +30,7 @@ import steward_daily  # noqa: E402
 MIXED = KIT / "tests" / "kit" / "fixtures" / "metrics" / "signals-mixed"
 END = date(2026, 12, 28)  # the window end of `--today 2026-12-28`
 REGISTRY = KIT / "config" / "signals.toml"  # read by each test, never at collection
+ROWS = KIT / "config" / "signals.d"  # brief #2646, ADR-1076: one file per row
 SHIPPED = object()  # `project`'s default: the shipped registry
 
 
@@ -43,7 +44,9 @@ def plugin_toml() -> str:
 
 
 def shipped() -> str:
-    return REGISTRY.read_text(encoding="utf-8")
+    """Every shipped row as one text: the header file, then each row's file in name order."""
+    files = [REGISTRY, *sorted(ROWS.glob("*.toml"))]
+    return "\n".join(p.read_text(encoding="utf-8") for p in files)
 
 
 HEAD = 'from = "2026-11-27"\n'
@@ -118,9 +121,11 @@ def project(tmp_path: Path, signals: object = SHIPPED, toml: str = "") -> Path:
     root = tmp_path / "project"
     (root / "config").mkdir(parents=True)
     (root / "agk.toml").write_text(toml or "[flow]\nmerge_queue = false\n", encoding="utf-8")
-    if signals is not None:
-        text = shipped() if signals is SHIPPED else str(signals)
-        (root / "config" / "signals.toml").write_text(text, encoding="utf-8")
+    if signals is SHIPPED:
+        shutil.copy(REGISTRY, root / "config" / "signals.toml")
+        shutil.copytree(ROWS, root / "config" / "signals.d")
+    elif signals is not None:
+        (root / "config" / "signals.toml").write_text(str(signals), encoding="utf-8")
     return root
 
 
@@ -171,12 +176,13 @@ def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_p
         f"{no_use()} (14 days to 2026-12-28)"
     )
     fixture_unused = [
-        "unused: short-jobs (ADR-0586): 0 in 14 days (comment)",
+        # brief #2646: the rows are read in the order of their file names
         "unused: merge-queue (ADR-0417): 0 in 14 days (run); off by flow.merge_queue",
+        "unused: short-jobs (ADR-0586): 0 in 14 days (comment)",
         "unused: unused-on-owner-list (ADR-0852): 0 in 14 days (comment)",
-        "unused: ground-run (ADR-0875): 0 in 14 days (comment)",
-        "unused: lesson-prevent (ADR-0873): 0 in 14 days (comment)",  # brief #2098
         "unused: decision-lines (ADR-0871): 0 in 14 days (comment)",  # brief #2096
+        "unused: lesson-prevent (ADR-0873): 0 in 14 days (comment)",  # brief #2098
+        "unused: ground-run (ADR-0875): 0 in 14 days (comment)",
     ]
     fixture_unknown = [
         "unknown: tests-selected (ADR-0348): unknown (refused) (log)",
@@ -207,8 +213,8 @@ def test_req_012_the_mixed_fixture_reads_two_used_three_unused_one_unknown(tmp_p
         "signal-runs-pull_request",
         "run-jobs-501",
         "job-log-5010",
-        "comments-signals",
         "signal-runs-merge_group",
+        "comments-signals",
     ]
 
 
@@ -464,6 +470,147 @@ def test_req_012_the_class_stays_closed():
         if re.search(r"(?<![\w-])signals\.toml", p.read_text(encoding="utf-8"))
     }
     assert readers == {"metrics.py"}
+
+
+# --- one file per row (brief #2646, ADR-1076; REQ-057) ------------------------------------------
+
+
+def none_row(feature: str, rid: str) -> str:
+    return row(rid, "none", feature=feature, reason="a wording decision")
+
+
+def with_files(root: Path, files: dict[str, str]) -> Path:
+    """ROOT with each of FILES (name: text) written under `config/signals.d/`."""
+    folder = root / "config" / "signals.d"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
+    return root
+
+
+def read(root: Path) -> list[dict]:
+    found = metrics.signal_texts(root)
+    assert found is not None
+    return metrics.signal_rows(*found)[1]
+
+
+def test_req057_two_rows_in_two_files_read_as_two_rows_in_name_order(tmp_path):
+    files = {
+        "brief-7.toml": none_row("brief #7", "third"),
+        "0003.toml": none_row("ADR-0003", "second"),
+        "0002.toml": none_row("ADR-0002", "first"),
+    }
+    root = with_files(project(tmp_path, HEAD), files)
+    assert [r["id"] for r in read(root)] == ["first", "second", "third"]
+    assert lines(root, Recorder(MIXED))[0].startswith("signals: 3 declared; ")
+
+
+def test_req057_two_branches_that_each_add_a_row_merge_clean(tmp_path):
+    """REQ-057 (answer 5): the conflict this brief removes, with git's own merge."""
+    root = with_files(project(tmp_path, HEAD), {"0001.toml": none_row("ADR-0001", "base")})
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    for number in ("0002", "0003"):
+        git(root, "checkout", "-q", "-b", f"adr-{number}", "main")
+        with_files(root, {f"{number}.toml": none_row(f"ADR-{number}", f"row-{number}")})
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", number)
+    # `git` raises on a conflict: merge-tree then exits 1
+    tree = git(root, "merge-tree", "--write-tree", "adr-0002", "adr-0003").split()[0]
+    git(root, "checkout", "-q", tree, "--", "config")
+    assert [r["id"] for r in read(root)] == ["base", "row-0002", "row-0003"]
+
+
+def test_req057_two_rows_appended_to_one_file_conflict(tmp_path):
+    """REQ-057: the measured cause, the control of the test above."""
+    root = project(tmp_path, HEAD)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    for number in ("0002", "0003"):
+        git(root, "checkout", "-q", "-b", f"adr-{number}", "main")
+        text = HEAD + none_row(f"ADR-{number}", f"row-{number}")
+        (root / "config" / "signals.toml").write_text(text, encoding="utf-8")
+        git(root, "commit", "-q", "-a", "-m", number)
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        git(root, "merge-tree", "--write-tree", "adr-0002", "adr-0003")
+    assert failed.value.returncode == 1
+    assert "CONFLICT (content)" in failed.value.stdout
+
+
+TWICE = {"0002.toml": none_row("ADR-0002", "a"), "0003.toml": none_row("ADR-0003", "a")}
+BAD_FILES = [
+    ({"0002.toml": none_row("ADR-0002", "a") + none_row("ADR-0003", "b")}, "signal", "0002"),
+    ({"0002.toml": ""}, "signal", "0002"),
+    ({"0002.toml": "not toml ["}, "file", "0002"),
+    ({"0002.toml": none_row("ADR-0003", "a")}, "feature", "0002"),
+    ({"0007.toml": none_row("brief #7", "a")}, "feature", "0007"),
+    (TWICE, "id", "0003"),
+    ({"0002.toml": none_row("ADR-0002", "a").replace("'none'", "'bell'")}, "kind", "0002"),
+]
+
+
+@pytest.mark.parametrize(("files", "field", "name"), BAD_FILES)
+def test_req057_a_broken_row_file_is_refused_naming_it(tmp_path, files, field, name):
+    root = with_files(project(tmp_path, HEAD), files)
+    said = f"field: {field}; file: config/signals.d/{name}.toml"
+    assert lines(root, Recorder(MIXED)) == [f"signals: refused ({said})"]
+    problems = metrics.added_row_problems(root, [("0002", "- Date: 2026-12-01\n")])
+    assert problems == [
+        f"config/signals.toml refused ({said}; ADR-1018; setting: config/signals.toml)"
+    ]
+
+
+def test_req057_an_id_of_the_header_file_repeated_in_a_row_file_is_refused(tmp_path):
+    root = project(tmp_path, HEAD + none_row("ADR-0001", "same"))
+    with_files(root, {"0002.toml": none_row("ADR-0002", "same")})
+    said = "field: id; file: config/signals.d/0002.toml"
+    assert lines(root, Recorder(MIXED)) == [f"signals: refused ({said})"]
+
+
+def test_req057_an_empty_folder_reads_as_an_empty_list(tmp_path):
+    bare = lines(project(tmp_path / "bare", HEAD), Recorder(MIXED))
+    empty = lines(with_files(project(tmp_path / "empty", HEAD), {}), Recorder(MIXED))
+    assert empty == bare
+    assert bare[0].startswith("signals: 0 declared; ")
+
+
+def test_req057_neither_the_file_nor_the_folder_reads_nothing(tmp_path):
+    root = project(tmp_path, None)
+    assert metrics.signal_texts(root) is None
+    assert metrics.added_row_problems(root, [("0002", "- Date: 2026-12-01\n")]) == []
+
+
+def test_req057_a_folder_with_no_header_file_is_refused_for_its_from(tmp_path):
+    root = with_files(project(tmp_path, None), {"0002.toml": none_row("ADR-0002", "a")})
+    assert lines(root, Recorder(MIXED)) == ["signals: refused (field: from)"]
+
+
+def test_req057_the_shipped_header_file_holds_no_row():
+    """REQ-057 (answer 6): a row appended to the shared file again fails here."""
+    assert set(tomllib.loads(REGISTRY.read_text(encoding="utf-8"))) == {"from"}
+    assert len(read(KIT)) == len(list(ROWS.iterdir())) >= 207
+
+
+def test_req057_no_two_decisions_are_asked_for_a_row_in_one_file(repo):
+    """REQ-057 (answer 6): whatever registry `check_adrs.py` asks a row of, two new decisions are
+    sent to two files, so a registry that every decision appends to fails here."""
+    text = (
+        "# ADR-{n}: A decision\n\n- Status: Proposed\n- Date: 2026-12-01\n"
+        "- Deciders: maintainers\n- Related: none\n- Requirements: REQ-012\n\n"
+        "## Context\n\nc\n\n## Decision\n\nd\n\n## Consequences\n\nq\n\n## Residual\n\nr\n"
+    )
+    repo.commit({"config/signals.toml": HEAD}, "base")
+    repo.branch()
+    numbers = ("0002", "0003")
+    repo.commit({f"docs/adr/{n}-new.md": text.replace("{n}", n) for n in numbers})
+    out = repo.run("check_adrs.py", "--base", "main").stdout
+    asked = {n: set(re.findall(rf"ADR-{n} has no row in (\S+)", out)) for n in numbers}
+    assert asked == {n: {f"config/signals.d/{n}.toml"} for n in numbers}
+    repo.commit({f"config/signals.d/{n}.toml": none_row(f"ADR-{n}", f"r-{n}") for n in numbers})
+    done = repo.run("check_adrs.py", "--base", "main")
+    assert done.returncode == 0, done.stdout
 
 
 def test_req_012_the_weekly_report_carries_the_section_after_the_packs(tmp_path):

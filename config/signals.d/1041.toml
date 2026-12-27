@@ -1,0 +1,6 @@
+[[signal]]
+id = "record-reads-narrowed"
+feature = "ADR-1041"
+since = "2026-12-20"
+kind = "none"
+reason = "the reads happen inside prepush's governance step on the builder's machine, whose own line is the same with or without them"

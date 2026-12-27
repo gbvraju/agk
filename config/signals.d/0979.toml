@@ -1,0 +1,6 @@
+[[signal]]
+id = "voice-notes-eval-product"
+feature = "ADR-0979"
+since = "2026-12-08"
+kind = "none"
+reason = "an evaluation product and record line; evals run on a maintainer's machine, not in CI or a comment"

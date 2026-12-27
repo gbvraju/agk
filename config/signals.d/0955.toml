@@ -1,0 +1,6 @@
+[[signal]]
+id = "finished-brief-holds-nothing"
+feature = "ADR-0955"
+since = "2026-12-02"
+kind = "none"
+reason = "a take rule and a label DELETE; the survey's 'finished by' is a local print"

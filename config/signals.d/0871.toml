@@ -1,0 +1,6 @@
+[[signal]]
+id = "decision-lines"
+feature = "ADR-0871"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^(Waiting decision|Ruling( expired)?): '

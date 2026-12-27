@@ -1,0 +1,6 @@
+[[signal]]
+id = "leftovers-kept-before-restart"
+feature = "ADR-1070"
+since = "2026-12-25"
+kind = "none"
+reason = "the move and the owner line are printed by the laptop's watchdog pass only and post nothing; the sign is a fix job started by the supervisor on a re-prove within one pass, with no held line for a failed start"

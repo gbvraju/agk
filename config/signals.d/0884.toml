@@ -1,0 +1,6 @@
+[[signal]]
+id = "failure-record-on"
+feature = "ADR-0884"
+since = "2026-11-29"
+kind = "none"
+reason = "the seen lines print on the machine that runs failures.py seen; nothing posted or printed in governance"

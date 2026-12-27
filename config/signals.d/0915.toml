@@ -1,0 +1,6 @@
+[[signal]]
+id = "local-doctor-ruleset-reading"
+feature = "ADR-0915"
+since = "2026-11-29"
+kind = "none"
+reason = "a doctor reading only with execution local; the kit runs hosted"

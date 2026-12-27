@@ -1,0 +1,6 @@
+[[signal]]
+id = "skill-commands-parsed"
+feature = "ADR-0882"
+since = "2026-11-29"
+kind = "none"
+reason = "a wording fix to a skill and a test of it; no runtime line"

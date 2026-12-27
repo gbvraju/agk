@@ -1,0 +1,6 @@
+[[signal]]
+id = "owner-list-filing-yes"
+feature = "ADR-0890"
+since = "2026-11-29"
+kind = "none"
+reason = "a guard and a voice check that print only when an owner list offers a filing line wrongly, a defect"

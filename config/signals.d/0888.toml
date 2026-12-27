@@ -1,0 +1,6 @@
+[[signal]]
+id = "lesson-repeat-comment-id"
+feature = "ADR-0888"
+since = "2026-11-29"
+kind = "comment"
+pattern = '^Lesson repeat: comment \d+ seen \d+ times'

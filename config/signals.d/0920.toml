@@ -1,0 +1,6 @@
+[[signal]]
+id = "solo-approvals-choice"
+feature = "ADR-0920"
+since = "2026-11-30"
+kind = "none"
+reason = "amends ADR-0908; a setting asked once at setup, which the kit never runs"

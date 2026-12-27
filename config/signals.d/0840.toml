@@ -1,0 +1,6 @@
+[[signal]]
+id = "packs-lock-verified"
+feature = "ADR-0840"
+since = "2026-11-27"
+kind = "none"
+reason = "the lock check fails only on a defect, and packs.py add runs on the person's machine and posts nothing"

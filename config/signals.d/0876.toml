@@ -1,0 +1,6 @@
+[[signal]]
+id = "parts-path-one-writer"
+feature = "ADR-0876"
+since = "2026-11-28"
+kind = "none"
+reason = "the reader takes the record path from the one writer; what it reads, writes and prints is unchanged"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "old-record-saved"
+feature = "ADR-0966"
+since = "2026-12-08"
+kind = "comment"
+pattern = '^Local evidence: .* \(old record saved from '

@@ -1,0 +1,6 @@
+[[signal]]
+id = "brief-names-spec-rules"
+feature = "ADR-0887"
+since = "2026-11-29"
+kind = "none"
+reason = "a brief check that warns or fails only when a governed spec rule is left out; no runtime line"

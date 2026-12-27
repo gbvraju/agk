@@ -1,0 +1,6 @@
+[[signal]]
+id = "workforce-in-wsl"
+feature = "ADR-1034"
+since = "2026-12-17"
+kind = "none"
+reason = "a setting of the owner's laptop: sessions start through the WSL adapter there; nothing is posted to GitHub to count"

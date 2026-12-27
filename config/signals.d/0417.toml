@@ -1,0 +1,7 @@
+[[signal]]
+id = "merge-queue"
+feature = "ADR-0417"
+since = "2026-11-10"
+kind = "run"
+event = "merge_group"
+setting = "flow.merge_queue"

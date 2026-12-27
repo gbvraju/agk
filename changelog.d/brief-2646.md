@@ -1,0 +1,1 @@
+- Each decision's signal row now lives in a file of its own under `config/signals.d/`, so two pull requests that each add a decision no longer conflict on the signals list; the missing-row failure and `metrics.py --signals --draft` name the file to add (brief #2646, ADR-1076)

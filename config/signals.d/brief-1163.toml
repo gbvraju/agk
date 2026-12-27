@@ -1,0 +1,6 @@
+[[signal]]
+id = "light-reprove"
+feature = "brief #1163"
+since = "2026-11-25"
+kind = "comment"
+pattern = '^Report: \S+ merge of main \(light re-prove'

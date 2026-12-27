@@ -204,21 +204,26 @@ the `[cost.prices.<model>]` table above it adds USD; a figure without its split,
 
     python3 scripts/agk/metrics.py --signals [--today YYYY-MM-DD] [--days N] [--repo OWNER/REPO] [--api-dir DIR] [--saved FILE]
 
-Reads `config/signals.toml`, one `[[signal]]` row per shipped feature (`id`, `feature`, `since`, `kind` of `log`,
-`comment`, `run`, `commit` or `none`, optional `setting`), and prints the section the weekly metrics issue carries:
+Reads `config/signals.toml` (its header and `from`) and every `config/signals.d/*.toml` in name order, one `[[signal]]`
+row per file and per shipped feature, the file named by the feature (`ADR-1076` is `1076.toml`, `brief #1163` is
+`brief-1163.toml`; ADR-1076). A row has `id`, `feature`, `since`, `kind` of `log`, `comment`, `run`, `commit` or `none`,
+and an optional `setting`. It prints the section the weekly metrics issue carries:
 `signals: <n> declared; used <a>; unused <b>; new <c>; unknown <d> (14 days to <end>)`, one `unused:` line per row with
 no use in the 14 days (ending `; off by <setting>` when that setting is off), one `unknown:` line per row whose reads
 were not all answered, never 0, and the decisions dated on or after `from` that no row names. Reads are GET only, at
 most 20 (`--api-dir` reads saved answers; `--saved FILE`, a `--save-checklist --days 14` file, serves the comment and
-run rows). No file: `signals: none declared`; a broken file: `signals: refused (field: <field>)`. It writes nothing.
+run rows). Neither file nor folder: `signals: none declared`; a broken file: `signals: refused (field: <field>)`, ending
+`; file: <file>)` for a row's own file. It writes nothing.
 The steward's `Daily:` list carries each unused row as `Built but unused: <id> (<feature>)`. See ADR-0852.
 
     python3 scripts/agk/metrics.py --signals --draft
 
 Prints one `[[signal]]` block per decision dated on or after `from` that no row names (`kind = "none"`, `reason =
-"(verify) for the builder to state"`) and writes nothing; the registry refuses that reason, so state it before pasting.
-In the kit, `check_adrs.py` fails a pull request that adds such a decision with no row:
-`FAIL adrs: ADR-<nnnn> has no row in config/signals.toml (ADR-1018; setting: config/signals.toml)`. See ADR-1018.
+"(verify) for the builder to state"`), each under a comment that names the file to create, and writes nothing; the
+registry refuses that reason, so state it before saving the file. In the kit, `check_adrs.py` fails a pull request that
+adds such a decision with no row:
+`FAIL adrs: ADR-<nnnn> has no row in config/signals.d/<nnnn>.toml (ADR-1018; setting: config/signals.toml)`. See
+ADR-1018 and ADR-1076.
 
 ## Release pack
 

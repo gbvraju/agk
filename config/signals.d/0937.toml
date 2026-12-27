@@ -1,0 +1,6 @@
+[[signal]]
+id = "setup-pr-steward-merge"
+feature = "ADR-0937"
+since = "2026-12-01"
+kind = "none"
+reason = "acts only while the default branch has no agk.toml, so never in the kit"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "not-blocking-question-unlabelled"
+feature = "ADR-0948"
+since = "2026-12-02"
+kind = "none"
+reason = "the router drops a label; no comment or step line is added"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "pass-starts-waiting-review"
+feature = "ADR-1031"
+since = "2026-12-21"
+kind = "none"
+reason = "the scheduled pass prints its review reason and lease release on the machine only; the review it starts leaves the conductor's own Verdict: comment"

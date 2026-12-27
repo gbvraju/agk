@@ -1,0 +1,6 @@
+[[signal]]
+id = "layers-node-imports"
+feature = "ADR-0977"
+since = "2026-12-08"
+kind = "none"
+reason = "the layers step reads Node imports only in a project with a node stack record; the kit has none"

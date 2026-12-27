@@ -1,0 +1,6 @@
+[[signal]]
+id = "catalogue-dates-literal"
+feature = "ADR-0861"
+since = "2026-11-28"
+kind = "none"
+reason = "a test exemption for the dates of a catalogue; no runtime line"

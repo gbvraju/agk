@@ -244,6 +244,7 @@ from common import (
 )
 from facts import ORIGIN
 from metrics import (
+    SIGNALS_DIR,
     SIGNALS_FILE,
     author_of,
     counted_authors,
@@ -2526,10 +2527,10 @@ def literal(glob: str) -> str:
 
 
 # Shared-mechanical without a `merge=union` mark (brief #2589, Q-2589-1 answer A, ADR-1054): every
-# brief with an ADR appends a `[[signal]]` row (ADR-1018), so the plan never holds a brief for the
-# file; a union merge would fuse two appended blocks, so the second pull request merges the
-# default branch and keeps both rows. The file's one name stays in `metrics` (ADR-1018).
-SHARED_MECHANICAL = ("changelog.d/**", SIGNALS_FILE)
+# brief with an ADR adds a `[[signal]]` row (ADR-1018), a file of its own in the folder (brief
+# #2646, ADR-1076), so the plan never holds a brief for it. The header file stays named because
+# briefs filed before that name it in `Touches:`. Both names stay in `metrics` (ADR-1018).
+SHARED_MECHANICAL = ("changelog.d/**", SIGNALS_FILE, f"{SIGNALS_DIR}/**")
 
 
 def shared_patterns(root) -> list[str]:

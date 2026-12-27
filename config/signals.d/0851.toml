@@ -1,0 +1,6 @@
+[[signal]]
+id = "role-words-match-guard"
+feature = "ADR-0851"
+since = "2026-11-27"
+kind = "none"
+reason = "a kit test that matches role words to guards and start prompts; no runtime line"

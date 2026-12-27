@@ -1,0 +1,6 @@
+[[signal]]
+id = "knowledge-read-order"
+feature = "ADR-0839"
+since = "2026-11-27"
+kind = "none"
+reason = "a resolver that reads the layers in order and refuses a weaker gate; it fails only on a defect"

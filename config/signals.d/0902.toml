@@ -1,0 +1,6 @@
+[[signal]]
+id = "mobile-offline-device-matrix"
+feature = "ADR-0902"
+since = "2026-11-29"
+kind = "none"
+reason = "gates of a mobile project only; the kit has no device matrix"

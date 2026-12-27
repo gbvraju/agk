@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-record-accept-comment"
+feature = "ADR-0971"
+since = "2026-12-08"
+kind = "comment"
+pattern = '^Accept: eval-record \d{4}-\d{2}-\d{2} [0-9a-f]{40}'

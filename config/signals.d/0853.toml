@@ -1,0 +1,7 @@
+[[signal]]
+id = "hub-importers-not-expanded"
+feature = "ADR-0853"
+since = "2026-11-27"
+kind = "log"
+step = "Tests of the checks"
+pattern = '^selected: \S+ -> \d+ tests \(hub: \d+ importers, importers not expanded'

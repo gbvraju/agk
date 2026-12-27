@@ -1,0 +1,6 @@
+[[signal]]
+id = "rag-voice-ai-feature-step"
+feature = "ADR-0978"
+since = "2026-12-08"
+kind = "none"
+reason = "playbook gates of rag-app and voice-agent; the kit declares no work type, so no step runs here"

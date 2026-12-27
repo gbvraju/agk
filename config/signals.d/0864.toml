@@ -1,0 +1,6 @@
+[[signal]]
+id = "parts-harvest-baseline"
+feature = "ADR-0864"
+since = "2026-11-28"
+kind = "none"
+reason = "the kit declares no work type, so the harvest and baseline lines show only in adopted projects"

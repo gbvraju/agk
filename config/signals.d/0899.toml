@@ -1,0 +1,6 @@
+[[signal]]
+id = "brief-correction-merge-hold"
+feature = "ADR-0899"
+since = "2026-11-29"
+kind = "none"
+reason = "the body check, merge hold and prepush line fire only on a correction left unapplied, a defect"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "steward-owner-wait-line"
+feature = "ADR-0969"
+since = "2026-12-07"
+kind = "none"
+reason = "the waiting line is printed by steward.py refresh on the machine only; nothing is posted to count"

@@ -1,0 +1,6 @@
+[[signal]]
+id = "pack-playbook-source"
+feature = "ADR-0844"
+since = "2026-11-27"
+kind = "none"
+reason = "a form rule for a pack playbook's source and basis keys, checked only on a defect"

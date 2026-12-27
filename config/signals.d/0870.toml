@@ -1,0 +1,6 @@
+[[signal]]
+id = "fix-recurred-count"
+feature = "ADR-0870"
+since = "2026-11-28"
+kind = "comment"
+pattern = '^Recurred: \d+ times; newest #\d+ \(\d{4}-\d{2}-\d{2}\)'

@@ -1,0 +1,15 @@
+# The testing map entries of brief #2646 (REQ-057): read after the inline map of agk.toml.
+# A new signal row is a file of its own and runs the tests that read the shipped rows (ADR-1076).
+[[map]]
+code = "config/signals.d/**"
+tests = ["tests/kit/test_metrics_signals.py", "tests/kit/test_signal_rows_required.py", "tests/kit/test_ground_skill.py"]
+
+# The row check names the file of each new decision.
+[[map]]
+code = "scripts/agk/check_adrs.py"
+tests = ["tests/kit/test_metrics_signals.py"]
+
+# The row's file is renamed with its ADR.
+[[map]]
+code = "scripts/agk/intake.py"
+tests = ["tests/kit_dev/test_renumber.py"]

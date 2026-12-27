@@ -1,0 +1,6 @@
+[[signal]]
+id = "rehearsal-record-layout"
+feature = "ADR-0936"
+since = "2026-12-02"
+kind = "none"
+reason = "a record written by hand and a setup plan line; the kit never runs setup"

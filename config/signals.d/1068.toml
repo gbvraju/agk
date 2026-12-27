@@ -1,0 +1,6 @@
+[[signal]]
+id = "hourly-report-nine-lines"
+feature = "ADR-1068"
+since = "2026-12-25"
+kind = "comment"
+pattern = '1\. machine capacity: (yes|partly|no|unknown)'

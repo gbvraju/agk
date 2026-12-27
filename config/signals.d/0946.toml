@@ -1,0 +1,6 @@
+[[signal]]
+id = "prototype-screens-composed"
+feature = "ADR-0946"
+since = "2026-12-02"
+kind = "none"
+reason = "the kit declares no work type, so composed screens and their checks show only in projects"

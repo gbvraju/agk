@@ -1,0 +1,6 @@
+[[signal]]
+id = "owner-ask-open-ids"
+feature = "ADR-0954"
+since = "2026-12-02"
+kind = "none"
+reason = "how session.asked_ids reads an ask's Q ids; no runtime line of its own"

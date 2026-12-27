@@ -1,0 +1,6 @@
+[[signal]]
+id = "ai-feature-module"
+feature = "ADR-0974"
+since = "2026-12-08"
+kind = "none"
+reason = "the kit declares no work type or modules, so the ai-feature steps run only in projects' gates"

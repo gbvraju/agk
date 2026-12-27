@@ -1,0 +1,6 @@
+[[signal]]
+id = "kit-files-one-resolver"
+feature = "ADR-0886"
+since = "2026-11-29"
+kind = "none"
+reason = "a whole test and reads moved to kit_root; no runtime line"
