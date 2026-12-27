@@ -30,9 +30,14 @@ UTC. The watchdog held an `over cap` report final for ever, whatever a person sa
    author, is lifted by no size.
 4. **One job per ruling.** The lifted builder is restarted as one `fix` job by the rules of any other event. A raised size
    has no comment and so no time: it is itself the event until the builder's next post, push or start.
+5. **Closing the pull request is a ruling that starts nothing.** While the brief stays open, a builder whose own pull
+   request was closed unmerged with an `over cap` report as its newest, posted after the builder's newest take, is final
+   whatever the age of the take and whatever answer or size follows. A new take of the brief is new work and starts, as
+   does a builder that never had a pull request.
 
 No setting is added. The watchdog makes one GET of the brief per over-cap builder and pass, and only while no answer
-lifted the report. A park, a closed brief, a job that failed twice and the room on the machine still hold the builder.
+lifted the report. For a builder with no open pull request it also reads the pull requests updated since its take, and
+the comments of a closed one of its brief. A park, a closed brief, a job that failed twice and the room on the machine still hold the builder.
 
 ## Consequences
 
@@ -53,5 +58,5 @@ A ruled item resumes within one pass of the laptop's supervisor. An over-cap bui
   parking the pull request.
 - In solo mode the kit cannot tell the owner's `Maintainer answer:` from one a session posted under the same account; the
   rule that no builder posts one is what holds it, as for `Confirmed:` (session rule 29).
-- A pull request closed while its brief stays open and its take is younger than `[flow] claim_hours` is read as a builder
-  with no pull request yet, as before this change (Q-2650-1).
+- A closed pull request holds only its over-cap builder (decision 5). One closed after any other report, with its brief
+  open and its take younger than `[flow] claim_hours`, is read as a builder with no pull request yet, as before.

@@ -5373,6 +5373,35 @@ def size_raised(root, repo: str, pull: dict, said: list, last: dict) -> bool:
     return not session.parked(root, repo, pull, said)
 
 
+def closed_over_cap(repo: str, number: int, take: tuple, now) -> bool:
+    """Whether a person closed, unmerged, the pull request of brief NUMBER whose builder stopped
+    over its cap after TAKE: closing it is a ruling that starts nothing, whatever the take's age
+    (brief #2650, ADR-1077). Only the take's own account counts, for the pull request and for its
+    newest report. Read only for a builder with no open pull request."""
+    hours = int((now - take[0]).total_seconds() // 3600) + 1  # such a one closed after the take
+    pulls = session.recent_pulls(repo, hours)
+    if pulls is None:
+        raise CheckError("the closed pull requests cannot be read")
+    mine = {str(take[3]).lower()}
+    for pull in pulls:
+        if pull.get("state") == "open" or pull.get("merged_at") or not named(pull, number):
+            continue
+        if session.author_of(pull).lower() not in mine:
+            continue
+        said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
+        reports = [
+            c
+            for c in session.in_order(said_by(said, mine))
+            if session.first_line(c).startswith("Report:")
+        ]
+        form = FINAL.match(session.first_line(reports[-1])) if reports else None
+        if form is None or form.group(1) != OVER_CAP:
+            continue
+        if session.moment(reports[-1].get("created_at")) > take[0]:
+            return True
+    return False
+
+
 def said_by(comments: list, people: AbstractSet[str]) -> list:
     """The COMMENTS by an account of PEOPLE (lower case): only a listed account's line lifts a
     hand-over, since anyone may comment on a public repository (brief #2645, ADR-1075)."""
@@ -5432,6 +5461,7 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
         # its hand-over is on the brief, and final by the same rule (brief #2645)
         handed = handed_at(comments, takes[-1])
         waits = handed is not None and (answer is None or answer <= handed)
+        waits = waits or closed_over_cap(repo, number, takes[-1], now)
         return {**facts, "own": max([own, newest(comments, ALIVE) or own]), "final": waits}
     said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
     sha = str((pull.get("head") or {}).get("sha") or "")
