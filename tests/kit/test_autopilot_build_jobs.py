@@ -614,17 +614,87 @@ def test_a_raised_size_is_judged_on_the_builders_own_figure(builders, capsys, wh
     assert builder_line(out) == left_final(builders) and starts(builders) == []
 
 
-def test_a_ruling_starts_nothing_on_a_closed_brief_or_pull_request(builders, capsys):  # noqa: F811
-    """REQ-057: closing the work is a ruling too, and it starts no job."""
+def test_a_ruling_starts_nothing_on_a_closed_brief(builders, capsys):  # noqa: F811
+    """REQ-057: closing the brief is a ruling too, and it starts no job."""
     sized(builders, "L", "closed")
     over_cap(builders, comment(3, "boss", ANSWER, ago(5)))
     watchdog(builders, capsys)
     assert starts(builders) == []
-    sized(builders, "L")
-    taken(builders, 800)  # a 12-hour build: its take is older than `claim_hours`
-    builders["stub"].serve(f"repos/{REPO}/pulls", [])  # the open ones: #70 is closed
-    watchdog(builders, capsys)
-    assert starts(builders) == []
+
+
+def closed_pull(builders, monkeypatch, **more) -> None:  # noqa: F811
+    """#70 is closed, not open: only a read of the closed pull requests shows it."""
+    found = {
+        "number": 70,
+        "state": "closed",
+        "body": "Brief: #7",
+        "head": {"sha": "a" * 40, "ref": "claude/brief-7"},
+        "labels": [],
+        "user": {"login": "builder"},
+        "merged_at": None,
+        "updated_at": ago(3),
+        **more,
+    }
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    real = conductor.session.gh
+
+    def gh(endpoint, *extra, **how):
+        shut = endpoint.startswith(f"repos/{REPO}/pulls?") and "state=closed" in endpoint
+        return [found] if shut else real(endpoint, *extra, **how)
+
+    monkeypatch.setattr(conductor.session, "gh", gh)
+
+
+@pytest.mark.parametrize("take, hours", [(120, None), (800, 24)])
+@pytest.mark.parametrize("size, answer", [("M", False), ("M", True), ("L", False)])
+def test_a_closed_over_cap_pull_request_starts_nothing(
+    builders,  # noqa: F811
+    capsys,
+    monkeypatch,
+    take,
+    hours,
+    size,
+    answer,
+):
+    """REQ-057: closing the pull request is a ruling while its brief stays open and its take is
+    live (younger than `claim_hours`), whatever else a person said: no job starts."""
+    if hours:
+        builders["repo"].commit({"agk.toml": builders["toml"] + f"claim_hours = {hours}\n"})
+    sized(builders, size)
+    taken(builders, take)
+    over_cap(builders, *([comment(3, "boss", ANSWER, ago(20))] if answer else []))
+    closed_pull(builders, monkeypatch)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+@pytest.mark.parametrize(
+    "take, said, more",
+    [
+        (60, ("builder", OVER), {}),  # taken again after the stop: new work
+        (120, ("builder", "Report: aaaaaaa ready for review"), {}),  # it stopped at no cap
+        (120, ("stranger", OVER), {}),  # another account's line stops no builder
+        (120, ("stranger", OVER), {"user": {"login": "stranger"}}),  # nor its pull request
+        (120, ("builder", OVER), {"merged_at": ago(3)}),  # merged: the brief's next build
+        (120, ("builder", OVER), {"body": "Brief: #8", "head": {"ref": "claude/brief-8"}}),
+    ],
+)
+def test_a_builder_with_no_closed_over_cap_pull_request_starts_as_before(
+    builders,  # noqa: F811
+    capsys,
+    monkeypatch,
+    take,
+    said,
+    more,
+):
+    """REQ-057: only the over-cap pull request of this very take, closed unmerged, holds it."""
+    sized(builders, "M")
+    taken(builders, take)
+    builders["table"].clear()
+    pr_comments(builders, comment(2, *said, ago(90)))
+    closed_pull(builders, monkeypatch, **more)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
 
 
 # --- the summary's fixed sections (Q-S0064-1 as ruled)-----------------------------------------
