@@ -4990,6 +4990,7 @@ BUILDER_STATE = "builders.json"  # beside the lease mark, in the git directory: 
 RESTART_GAP = timedelta(hours=1)
 OWED = ("Verdict:", "Correction:", "Answer:", "Maintainer answer:")
 OVER_CAP = "over cap "  # session rule 32: the pull request then waits for a person
+RULING = ("Maintainer answer:",)  # the line by which a person rules on it (brief #2650)
 FINAL_FORMS = ("handing over:", OVER_CAP)
 FINAL = re.compile(rf"Report: \S+ ({'|'.join(FINAL_FORMS)})")
 ANY_AGE = 24 * 365 * 50  # hours: `session.live_takes` with no take left out for its age
@@ -5075,8 +5076,9 @@ def job_ended(job: dict | None, facts: dict, code: str | None) -> None:
 def job_gate(job: dict | None, facts: dict, now) -> tuple[str, str | None] | None:
     """For an ended builder with a pull request: `held (failed twice)` until its head or a listed
     author's comment changes, `left (waits for an event)` while it owes nothing; None when its
-    event is there (a verdict, a correction or an answer newer than its own move, a conflict or
-    red-check label, or its last job failed once), so the next job starts (rules 4 and 9)."""
+    event is there (a verdict, a correction or an answer newer than its own move, a size raised
+    after its over-cap report, a conflict or red-check label, or its last job failed once), so the
+    next job starts (rules 4 and 9)."""
     owed = facts.get("owed")
     if job and job.get("fails", 0) >= 2:
         moved = facts.get("head") != job.get("head") or (
@@ -5088,6 +5090,8 @@ def job_gate(job: dict | None, facts: dict, now) -> tuple[str, str | None] | Non
     if job and job.get("fails", 0) == 1:  # the event it was started on is still not served
         return None
     if owed is not None and owed > facts["own"]:
+        return None
+    if facts.get("raised"):
         return None
     if any(x in EVENT_LABELS for x in facts.get("labels") or []):
         return None
@@ -5343,11 +5347,59 @@ def owed_of(comments: list, sha: str, authors: list[str] | None) -> datetime | N
     return newest(merge_cleared.builder_owed(comments, sha, authors), OWED)
 
 
-def final_report(line: str, at: datetime, owed: datetime | None) -> bool:
-    """Whether the `Report:` first line LINE, posted AT, ends its builder's work: an `over cap`
-    one always, a hand-over only while no owed line is newer (brief #2645, ADR-1075)."""
+def final_report(
+    line: str, at: datetime, owed: datetime | None, ruled: datetime | None, raised: bool = False
+) -> bool:
+    """Whether the `Report:` first line LINE, posted AT, ends its builder's work: a hand-over only
+    while no owed line is newer (brief #2645, ADR-1075), an `over cap` one only while no person's
+    ruling is: the answer RULED, or the brief's size RAISED (brief #2650, ADR-1077)."""
     form = FINAL.match(line)
-    return form is not None and (form.group(1) == OVER_CAP or owed is None or owed <= at)
+    if form is None:
+        return False
+    if form.group(1) == OVER_CAP and raised:
+        return False
+    lifts = ruled if form.group(1) == OVER_CAP else owed
+    return lifts is None or lifts <= at
+
+
+def size_raised(root, repo: str, pull: dict, said: list, last: dict) -> bool:
+    """Whether the brief's `Size:` now gives a cap at or above the figure of LAST, the newest
+    report, an `over cap` one by the pull request's own author: `session.parked`, the rule by which
+    `session.py next` offers it again (SPEC-0049 rule 10). One GET of the brief."""
+    if session.author_of(last) != session.author_of(pull):
+        return False
+    if not session.OVER_CAP.fullmatch(session.first_line(last)):  # no figure to compare
+        return False
+    return not session.parked(root, repo, pull, said)
+
+
+def closed_over_cap(repo: str, number: int, take: tuple, now) -> bool:
+    """Whether a person closed, unmerged, the pull request of brief NUMBER whose builder stopped
+    over its cap after TAKE: closing it is a ruling that starts nothing, whatever the take's age
+    (brief #2650, ADR-1077). Only the take's own account counts, for the pull request and for its
+    newest report. Read only for a builder with no open pull request."""
+    hours = int((now - take[0]).total_seconds() // 3600) + 1  # such a one closed after the take
+    pulls = session.recent_pulls(repo, hours)
+    if pulls is None:
+        raise CheckError("the closed pull requests cannot be read")
+    mine = {str(take[3]).lower()}
+    for pull in pulls:
+        if pull.get("state") == "open" or pull.get("merged_at") or not named(pull, number):
+            continue
+        if session.author_of(pull).lower() not in mine:
+            continue
+        said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
+        reports = [
+            c
+            for c in session.in_order(said_by(said, mine))
+            if session.first_line(c).startswith("Report:")
+        ]
+        form = FINAL.match(session.first_line(reports[-1])) if reports else None
+        if form is None or form.group(1) != OVER_CAP:
+            continue
+        if session.moment(reports[-1].get("created_at")) > take[0]:
+            return True
+    return False
 
 
 def said_by(comments: list, people: AbstractSet[str]) -> list:
@@ -5409,6 +5461,7 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
         # its hand-over is on the brief, and final by the same rule (brief #2645)
         handed = handed_at(comments, takes[-1])
         waits = handed is not None and (answer is None or answer <= handed)
+        waits = waits or closed_over_cap(repo, number, takes[-1], now)
         return {**facts, "own": max([own, newest(comments, ALIVE) or own]), "final": waits}
     said = read(f"repos/{repo}/issues/{pull['number']}/comments", "the pull request's comments")
     sha = str((pull.get("head") or {}).get("sha") or "")
@@ -5428,14 +5481,20 @@ def builder_facts(root, repo: str, record: dict, pulls: list, now) -> dict | Non
     handed_over = FINAL.match(session.first_line(last)) is not None
     heard = said_by(said, people) if handed_over else said
     owed = owed_of(heard, sha, verdict_authors(root))
+    line, own = session.first_line(last), max(x for x in moves if x is not None)
+    ruled = newest(said_by(said, people), RULING)
+    raised = False
+    if handed_over and final_report(line, said_at, owed, ruled):  # the GET only when it decides
+        raised = size_raised(root, repo, pull, said, last)
     return {
         "head": sha,  # brief #1389: the head, labels and the mark of progress of the next job
         "labels": session.labels_of(pull),
         "mark": f"{sha}|{newest(said, ALIVE)}|{max(summaries, default='')}",
         "pr": pull["number"],
-        "own": max(x for x in moves if x is not None),
+        "own": own,
         "owed": owed,
-        "final": bool(last) and final_report(session.first_line(last), said_at, owed),
+        "final": bool(last) and final_report(line, said_at, owed, ruled, raised),
+        "raised": raised and own <= said_at,  # an event until the builder's next move
         "parked": session.PARKED_LABEL in session.labels_of(pull)
         or session.own_park(said) is not None,
         "author": session.author_of(pull) if isinstance(pull.get("user"), dict) else None,

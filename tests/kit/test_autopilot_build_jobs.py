@@ -331,29 +331,29 @@ def test_two_answers_start_one_job_and_an_acted_on_answer_none(builders, capsys)
     assert len(starts(builders)) == 1
 
 
-def test_an_over_cap_report_stays_final_whatever_follows(builders, capsys):  # noqa: F811
-    """REQ-057: a builder stopped at its cap waits for a person (session rule 32)."""
-    builders["table"].clear()
-    pr_comments(
-        builders,
-        comment(2, "builder", "Report: aaaaaaa over cap 9/8 tokens", ago(90)),
-        comment(3, "boss", ANSWER, ago(5)),
-    )
-    _, out = watchdog(builders, capsys)
-    assert builder_line(out) == left_final(builders) and starts(builders) == []
-
-
-def test_every_final_form_but_over_cap_is_lifted_by_a_newer_owed_line():
-    """REQ-057: the class stays closed: a new hand-over wording cannot strand an answered item."""
+def test_every_final_form_is_lifted_only_by_a_newer_ruling():
+    """REQ-057: the class stays closed: no stopping report strands an item a person ruled on."""
     at = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+    later = at + timedelta(minutes=1)
     assert "over cap " in conductor.FINAL_FORMS and len(conductor.FINAL_FORMS) > 1
     for form in conductor.FINAL_FORMS:
         report = f"Report: aaaaaaa {form}1/2"
-        assert conductor.final_report(report, at, None) is True, form
-        assert conductor.final_report(report, at, at) is True, form
-        lifted = not conductor.final_report(report, at, at + timedelta(minutes=1))
-        assert lifted is (form != "over cap "), form
-    assert conductor.final_report("Report: aaaaaaa ready for review", at, None) is False
+        assert conductor.final_report(report, at, None, None) is True, form
+        assert conductor.final_report(report, at, at, at) is True, form
+        assert conductor.final_report(report, at, later, later) is False, form
+    over = "Report: aaaaaaa over cap 9/8 tokens"
+    assert conductor.final_report(over, at, later, None) is True  # a verdict alone is no ruling
+    assert conductor.final_report("Report: aaaaaaa ready for review", at, None, None) is False
+
+
+@pytest.mark.parametrize("form", conductor.FINAL_FORMS)
+def test_a_persons_ruling_after_each_final_form_starts_a_job(builders, capsys, form):  # noqa: F811
+    """REQ-057: the same through a whole watchdog pass, for every form of the list."""
+    builders["table"].clear()
+    stop = comment(2, "builder", f"Report: aaaaaaa {form}1/2", ago(90))
+    pr_comments(builders, stop, comment(3, "boss", ANSWER, ago(5)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
 
 
 @pytest.mark.parametrize(
@@ -477,6 +477,224 @@ def test_a_stranger_after_a_served_answer_starts_nothing(builders, capsys):  # n
     _, out = watchdog(builders, capsys)
     assert "ended -> left (waits for an event)" in builder_line(out)
     assert starts(builders) == []
+
+
+# --- brief #2650: an `over cap` report is final only while no person ruled after it (ADR-1077) ---
+
+OVER = "Report: aaaaaaa over cap 12.2/12 hours"  # the cap of `Size: M`
+FIX = "Verdict: fix list aaaaaaa"
+
+
+def sized(builders, size: str, state: str = "open") -> None:  # noqa: F811
+    """Brief #7 with the line `Size: <SIZE>` now."""
+    issue = {"number": 7, "state": state, "body": f"Text.\nSize: {size}\n"}
+    builders["stub"].serve(f"repos/{REPO}/issues/7", issue)
+
+
+def over_cap(builders, *more: dict) -> None:  # noqa: F811
+    """The ended builder's over-cap report 90 minutes ago, then MORE."""
+    builders["table"].clear()
+    pr_comments(builders, comment(2, "builder", OVER, ago(90)), *more)
+
+
+@pytest.mark.parametrize("who, line", LISTED)
+def test_only_a_listed_persons_answer_lifts_an_over_cap_report(
+    builders,  # noqa: F811
+    capsys,
+    monkeypatch,
+    who,
+    line,
+):
+    """REQ-057: the ruling and the conductor's fix list after it start one fix job; the same
+    line by an account that is not listed starts none."""
+    seen: list = []
+    real = launch.start_with
+
+    def spy(*args):
+        seen.append(args[5])
+        return real(*args)
+
+    monkeypatch.setattr(launch, "start_with", spy)
+    sized(builders, "M")
+    over_cap(builders, comment(3, who, ANSWER, ago(20)), comment(4, "boss", FIX, ago(10)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == line(builders)
+    assert seen == ([[("fix", 70)]] if line is restarted else [])
+
+
+@pytest.mark.parametrize(
+    "who, said",
+    [
+        ("builder", ANSWER),  # its own line
+        ("builder", "Progress: aaaaaaa done 1/2; next: 2"),
+        ("boss", FIX),  # the conductor's lines
+        ("boss", "Correction: use A"),
+        ("boss", "Answer: Q-1-1 A"),
+    ],
+)
+def test_a_line_that_is_no_ruling_leaves_an_over_cap_report_final(builders, capsys, who, said):  # noqa: F811
+    """REQ-057: with the size unchanged, only a listed person's `Maintainer answer:` lifts it."""
+    sized(builders, "M")
+    over_cap(builders, comment(3, who, said, ago(20)), comment(4, "boss", FIX, ago(10)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+def test_a_solo_owner_rules_from_the_account_the_builder_posts_with(builders, capsys):  # noqa: F811
+    """REQ-057: in solo mode the one person's account is the builder's too (#2638): the answer
+    counts because the account is listed."""
+    builders["table"].clear()
+    sized(builders, "M")
+    head = {"sha": "a" * 40, "ref": "claude/brief-7"}
+    builders["stub"].serve(
+        f"repos/{REPO}/pulls",
+        [{"number": 70, "state": "open", "body": "Brief: #7", "head": head, "labels": [],
+          "user": {"login": "o"}, "created_at": iso(timedelta(hours=-2))}],
+    )  # fmt: skip
+    pr_comments(builders, comment(2, "o", OVER, ago(90)), comment(3, "o", ANSWER, ago(20)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+
+
+def test_an_answer_older_than_the_over_cap_report_is_no_ruling(builders, capsys):  # noqa: F811
+    """REQ-057: a person's answer to an earlier question does not lift a later stop."""
+    sized(builders, "M")
+    over_cap(builders, comment(1, "boss", ANSWER, ago(100)), comment(4, "boss", FIX, ago(10)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+@pytest.mark.parametrize("size, line", [("L", restarted), ("M", left_final), ("S", left_final)])
+@pytest.mark.parametrize("verdict", [True, False])
+def test_a_raised_size_line_restarts_an_over_cap_builder(builders, capsys, size, line, verdict):  # noqa: F811
+    """REQ-057: a larger `Size:` is a ruling with no answer beside it, whether or not a verdict
+    follows (SPEC-0049 rule 10); the same or a smaller one is not."""
+    sized(builders, size)
+    over_cap(builders, *([comment(4, "boss", FIX, ago(10))] if verdict else []))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == line(builders)
+    assert len(starts(builders)) == (line is restarted)
+
+
+def test_a_raised_size_starts_one_job_not_one_per_pass(builders, capsys):  # noqa: F811
+    """REQ-057: the edit has no time of its own, so the builder's next move ends the event."""
+    sized(builders, "L")
+    over_cap(builders)
+    watchdog(builders, capsys)
+    over_cap(builders, comment(5, "builder", "Progress: aaaaaaa done 1/2; next: 2", iso()))
+    age_restart(builders)
+    _, out = watchdog(builders, capsys)
+    assert "ended -> left (waits for an event)" in builder_line(out)
+    assert len(starts(builders)) == 1
+
+
+def test_two_rulings_start_one_job(builders, capsys):  # noqa: F811
+    """REQ-057: two answers and a raised size are one event, served by one job."""
+    sized(builders, "L")
+    said = [comment(3, "boss", ANSWER, ago(20)), comment(4, "o", ANSWER, ago(10))]
+    over_cap(builders, *said)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
+    over_cap(builders, *said, comment(5, "builder", "Report: aaaaaaa fix list applied", iso()))
+    age_restart(builders)
+    _, out = watchdog(builders, capsys)
+    assert "ended -> left (waits for an event)" in builder_line(out)
+    assert len(starts(builders)) == 1
+
+
+@pytest.mark.parametrize(
+    "who, report", [("builder", "Report: aaaaaaa over cap by a lot"), ("stranger", OVER)]
+)
+def test_a_raised_size_is_judged_on_the_builders_own_figure(builders, capsys, who, report):  # noqa: F811
+    """REQ-057: a report with no figure, or one by another account, is lifted by no size."""
+    sized(builders, "L")
+    builders["table"].clear()
+    pr_comments(builders, comment(2, who, report, ago(90)))
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+def test_a_ruling_starts_nothing_on_a_closed_brief(builders, capsys):  # noqa: F811
+    """REQ-057: closing the brief is a ruling too, and it starts no job."""
+    sized(builders, "L", "closed")
+    over_cap(builders, comment(3, "boss", ANSWER, ago(5)))
+    watchdog(builders, capsys)
+    assert starts(builders) == []
+
+
+def closed_pull(builders, monkeypatch, **more) -> None:  # noqa: F811
+    """#70 is closed, not open: only a read of the closed pull requests shows it."""
+    found = {
+        "number": 70,
+        "state": "closed",
+        "body": "Brief: #7",
+        "head": {"sha": "a" * 40, "ref": "claude/brief-7"},
+        "labels": [],
+        "user": {"login": "builder"},
+        "merged_at": None,
+        "updated_at": ago(3),
+        **more,
+    }
+    builders["stub"].serve(f"repos/{REPO}/pulls", [])
+    real = conductor.session.gh
+
+    def gh(endpoint, *extra, **how):
+        shut = endpoint.startswith(f"repos/{REPO}/pulls?") and "state=closed" in endpoint
+        return [found] if shut else real(endpoint, *extra, **how)
+
+    monkeypatch.setattr(conductor.session, "gh", gh)
+
+
+@pytest.mark.parametrize("take, hours", [(120, None), (800, 24)])
+@pytest.mark.parametrize("size, answer", [("M", False), ("M", True), ("L", False)])
+def test_a_closed_over_cap_pull_request_starts_nothing(
+    builders,  # noqa: F811
+    capsys,
+    monkeypatch,
+    take,
+    hours,
+    size,
+    answer,
+):
+    """REQ-057: closing the pull request is a ruling while its brief stays open and its take is
+    live (younger than `claim_hours`), whatever else a person said: no job starts."""
+    if hours:
+        builders["repo"].commit({"agk.toml": builders["toml"] + f"claim_hours = {hours}\n"})
+    sized(builders, size)
+    taken(builders, take)
+    over_cap(builders, *([comment(3, "boss", ANSWER, ago(20))] if answer else []))
+    closed_pull(builders, monkeypatch)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == left_final(builders) and starts(builders) == []
+
+
+@pytest.mark.parametrize(
+    "take, said, more",
+    [
+        (60, ("builder", OVER), {}),  # taken again after the stop: new work
+        (120, ("builder", "Report: aaaaaaa ready for review"), {}),  # it stopped at no cap
+        (120, ("stranger", OVER), {}),  # another account's line stops no builder
+        (120, ("stranger", OVER), {"user": {"login": "stranger"}}),  # nor its pull request
+        (120, ("builder", OVER), {"merged_at": ago(3)}),  # merged: the brief's next build
+        (120, ("builder", OVER), {"body": "Brief: #8", "head": {"ref": "claude/brief-8"}}),
+    ],
+)
+def test_a_builder_with_no_closed_over_cap_pull_request_starts_as_before(
+    builders,  # noqa: F811
+    capsys,
+    monkeypatch,
+    take,
+    said,
+    more,
+):
+    """REQ-057: only the over-cap pull request of this very take, closed unmerged, holds it."""
+    sized(builders, "M")
+    taken(builders, take)
+    builders["table"].clear()
+    pr_comments(builders, comment(2, *said, ago(90)))
+    closed_pull(builders, monkeypatch, **more)
+    _, out = watchdog(builders, capsys)
+    assert builder_line(out) == restarted(builders)
 
 
 # --- the summary's fixed sections (Q-S0064-1 as ruled)-----------------------------------------
