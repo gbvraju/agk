@@ -1,0 +1,6 @@
+[[signal]]
+id = "stale-guide-one-meaning"
+feature = "ADR-1081"
+since = "2026-12-28"
+kind = "none"
+reason = "wording of one spec and a kit test that keeps its three places together, no runtime event"
