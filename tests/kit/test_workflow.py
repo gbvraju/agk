@@ -447,6 +447,33 @@ def test_the_secret_scanner_is_restored_from_a_cache_keyed_on_its_version_and_di
     assert text.count("actions/cache") == 1 and "save-always" not in text
 
 
+# --- the pinned releases of the Python setup and cache actions (brief #2652, ADR-1078) ----------
+
+ACTION_MAJORS = {"actions/setup-python": "v7", "actions/cache": "v5"}
+
+
+def workflows_as_proposed() -> dict[str, str]:
+    """Each workflow by file name; a proposal on the branch stands for its workflow (ADR-0505)."""
+    paths = {p.name: p for p in WORKFLOW.parent.glob("*.yml")}
+    paths.update({p.name: p for p in PROPOSAL.parent.glob("*.yml")})
+    return {name: path.read_text(encoding="utf-8") for name, path in sorted(paths.items())}
+
+
+def test_the_python_setup_and_cache_actions_have_one_pin_each_of_the_current_major():
+    """REQ-054: brief #2652 answer 5 (one SHA and one release per action, of the major above)."""
+    pins: dict[str, set[tuple[str, str]]] = {action: set() for action in ACTION_MAJORS}
+    for name, text in workflows_as_proposed().items():
+        for line in re.findall(r"^\s*-?\s*uses:\s*(.+)$", text, flags=re.M):
+            action = line.split("@", 1)[0]
+            if action not in ACTION_MAJORS:
+                continue
+            match = re.fullmatch(r"\S+@([0-9a-f]{40})\s+# (v\d+)((?:\.\d+){1,2})", line.strip())
+            assert match, (name, line)
+            assert match.group(2) == ACTION_MAJORS[action], (name, line)
+            pins[action].add((match.group(1), match.group(2) + match.group(3)))
+    assert {action: len(found) for action, found in pins.items()} == dict.fromkeys(ACTION_MAJORS, 1)
+
+
 # --- a body failure hides no later step (brief #261, ADR-0159) ----------------------------------
 
 
