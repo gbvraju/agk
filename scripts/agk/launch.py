@@ -105,11 +105,11 @@ primary` passed within three intervals. `other_side_jobs` reads the other side's
 `conductor_gate` and `start_with` refuse a second conductor or a second session of a name across
 both sides.
 
-Brief #2628 (ADR-1070): before each adapter call, `start_with` moves the ended builder's own draft
-files (`LEFTOVERS`: `.pr-body-*.md`, `.pr-title-*.txt`, `.pr-report-*.md`, `.pr-summary-*.md`,
-`.report-*.md`, `.question-*.md`, `.summary-*.md` at the top level of its reused folder
-`agk-<session>`) to a new folder `<git dir>/agk/leftovers/<session>/<UTC second>`, only when they
-are that folder's only changes, and names the kept folder in the prompt, so a new brief's start in
+Briefs #2628 and #2657 (ADR-1070, ADR-1080): before each adapter call, `start_with` moves the ended
+builder's own draft files (`LEFTOVERS`: the untracked `.pr-*.md`, `.pr-*.txt`, `.report*.md`,
+`.question*.md` and `.summary*.md` at the top level of its reused folder `agk-<session>`) to
+a new folder `<git dir>/agk/leftovers/<session>/<UTC second>`, only when they are that folder's
+only changes, and names the kept folder in the prompt, so a new brief's start in
 a reused folder passes the adapters' clean-folder check, which is unchanged. Any other change moves
 nothing and the adapter refuses as before; a session with a live process is never touched.
 """
@@ -1147,10 +1147,8 @@ def not_started(rest: list[tuple[str, int, str | None]]) -> None:
 
 # --- a builder's own leftovers before a start in its reused folder (brief #2628, ADR-1070) ------
 
-LEFTOVERS = (
-    ".pr-body-*.md", ".pr-title-*.txt", ".pr-report-*.md", ".pr-summary-*.md", ".report-*.md",
-    ".question-*.md", ".summary-*.md",
-)  # fmt: skip
+# Any draft name, with or without a number (brief #2657, ADR-1080).
+LEFTOVERS = (".pr-*.md", ".pr-*.txt", ".report*.md", ".question*.md", ".summary*.md")
 LEFTOVERS_KEPT = (
     "\nThe draft files your last job left in its folder were moved to {folder} before this start; "
     "read them there when you need them.\n"

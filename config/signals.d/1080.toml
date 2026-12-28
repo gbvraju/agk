@@ -1,0 +1,6 @@
+[[signal]]
+id = "leftovers-of-any-draft-name"
+feature = "ADR-1080"
+since = "2026-12-28"
+kind = "none"
+reason = "the move happens on the laptop before a start and posts nothing; the sign is the next start in a reused folder that holds only drafts, with no failed adapter line"
