@@ -736,7 +736,7 @@ def test_ac5_every_guide_of_the_kit_that_counts_is_named_with_its_missing_word()
         for word in words
     ]
     # the guides do show commands, so a count of 0 is not a reader that reads nothing
-    assert ("session.py", "claim") in read and ("session.py", "--session") in read
+    assert ("personal.py", "floor") in read and ("personal.py", "--approve") in read
     gaps = scorecard.guide_gaps(KIT, "HEAD")
     assert gaps is not None
     assert scorecard.stale_guides(KIT, "HEAD") == str(len(gaps))
