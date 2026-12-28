@@ -1,0 +1,6 @@
+[[signal]]
+id = "stale-guides-by-command"
+feature = "ADR-1079"
+since = "2026-12-28"
+kind = "none"
+reason = "a row of the weekly scorecard, kept in the audit issue's body and not in a log or comment line; the row's own weekly value is its record of use"

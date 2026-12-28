@@ -444,6 +444,9 @@ RELEASES = {
 }  # acme/gamma has no saved response: its upstream answers 404
 
 
+TOOL = 'COMMANDS = ("run",)\nOPTIONS = ("--fast", \'--slow\')\n'  # a script and what it declares
+
+
 def dated(repo, files: dict[str, str], day: str) -> None:
     for rel, text in files.items():
         repo.write(rel, text)
@@ -462,8 +465,8 @@ def fresh_project(repo, plugin: bool = True) -> None:
         "docs/specs/0002-b.md": "# SPEC-0002: b\n\n- Status: Draft\n\nA guess (verify).\n",
         ".github/workflows/ci.yml": WORKFLOW,
         "pyproject.toml": '[project]\nname = "x"\ndependencies = ["examplepkg==1.0.0", "o>=2"]\n',
-        "scripts/agk/tool.py": "# one\n",
-        "docs/guides/old.md": "Run `python3 scripts/agk/tool.py --x` and `missing.py`.\n",
+        "scripts/agk/tool.py": TOOL,
+        "docs/guides/old.md": "Run `python3 scripts/agk/tool.py run --gone` and `missing.py`.\n",
         "docs/runs/residuals.md": "# Register\n\n## Open\n\n"
         "- docs/adr/0001-a.md 2026-01-01 | a line | (due 2026-03-01) | open\n",
     }
@@ -473,8 +476,10 @@ def fresh_project(repo, plugin: bool = True) -> None:
         )
     dated(repo, files, "2026-08-09")
     spec = approved.replace("The route (verify).", "The route (verify).\nA fact (verify: why).")
-    dated(repo, {"docs/specs/0001-a.md": spec, "scripts/agk/tool.py": "# two\n"}, "2026-10-08")
-    dated(repo, {"docs/guides/new.md": "See `tool.py`.\n"}, "2026-10-09")
+    guide = {"docs/guides/new.md": "Run `python3 scripts/agk/tool.py run --fast`.\n"}
+    dated(repo, guide, "2026-10-07")
+    later = {"docs/specs/0001-a.md": spec, "scripts/agk/tool.py": TOOL + "# two\n"}
+    dated(repo, later, "2026-10-08")
 
 
 def fresh_rows(stdout: str) -> dict[str, tuple[str, str]]:
@@ -502,7 +507,7 @@ def test_ac5_saved_releases_give_each_freshness_metric(repo, tmp_path):
         "pins_behind": "1",  # alpha two releases behind; beta at the newest; gamma unknown
         "pins_oldest_gap_days": "180",  # 2026-01-01 to 2026-06-30, the prerelease skipped
         "kit_releases_behind": "2",  # v0.6.0 and v0.7.0; the draft skipped
-        "stale_guides": "1",  # old.md is older than tool.py; new.md is newer
+        "stale_guides": "1",  # old.md shows --gone; new.md is only older than tool.py
         "stale_playbooks": "0",  # the project has no playbook (amendment 313)
     }
     assert got["verify_oldest_days"][1] == "90" and got["pins_behind"][1] == "-"
@@ -627,6 +632,120 @@ def test_ac5_a_shallow_clone_dates_nothing(repo, tmp_path_factory):
     assert ref == "origin/main"
     assert scorecard.verify_metrics(clone, ref, scorecard.date(2026, 11, 7)) == ("2", "unknown")
     assert scorecard.stale_guides(clone, ref) == "unknown"
+
+
+# --- the commands a guide shows (rule 1 by amendment 329, brief #2655, ADR-1079) ----------------
+
+
+def shown(repo, guide: str, tool: str = TOOL, **scripts: str) -> str:
+    """`stale_guides` of a project whose one guide says GUIDE, committed before its scripts."""
+    project(repo)
+    dated(repo, {"docs/guides/a.md": guide}, "2026-08-09")
+    files = {f"scripts/agk/{name}.py": text for name, text in scripts.items()}
+    dated(repo, {"scripts/agk/tool.py": tool, **files}, "2026-10-08")
+    return scorecard.stale_guides(repo.root, "main")
+
+
+def test_ac5_a_guide_older_than_its_script_is_not_stale_while_its_command_exists(repo):
+    """REQ-054 AC5: amendment 329, a script that changed after the guide does not make it stale."""
+    assert shown(repo, "Run `python3 scripts/agk/tool.py run --fast`.\n") == "0"
+
+
+@pytest.mark.parametrize(
+    "tool",
+    ['X = ("run",)\n', 'X = ("--fast",)\n', 'X = ("run",)  # --fast\n'],
+    ids=["option", "sub-command", "option-only-in-a-comment"],
+)
+def test_ac5_a_guide_showing_a_removed_word_is_stale(repo, tool):
+    """REQ-054 AC5: amendment 329, a word the script no longer holds as a quoted string counts."""
+    assert shown(repo, "Run `python3 scripts/agk/tool.py run --fast`.\n", tool) == "1"
+
+
+def test_ac5_a_guide_with_two_missing_words_counts_once(repo):
+    """REQ-054 AC5: amendment 329, the row counts guides, not words."""
+    assert shown(repo, "Run `tool.py walk --gone` or `tool.py --lost`.\n") == "1"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "tool.py",
+        "tool.py <ID>",
+        "tool.py N",
+        "tool.py run --fast <ID> --slow N",
+        "tool.py run --fast value",
+        "tool.py run --fast=value",
+        "tool.py run [--fast | --slow]",
+        "tool.py run -- other --their-option",
+        "tool.py run && other --their-option",
+    ],
+)
+def test_ac5_names_placeholders_values_and_other_commands_are_not_read(repo, command):
+    """REQ-054 AC5: amendment 329, only a sub-command word and options of the script are read."""
+    assert shown(repo, f"Run `{command}`.\n") == "0"
+
+
+def test_ac5_a_word_held_by_an_imported_module_exists(repo):
+    """REQ-054 AC5: amendment 329, the source is the script and the modules it imports."""
+    guide = "Run `tool.py run --shared`.\n"
+    tool = 'from helper import flags\n\nX = ("run",)\n'
+    assert shown(repo, guide, tool, helper='flags = ["--shared"]\n') == "0"
+
+
+def test_ac5_a_word_held_only_by_a_module_not_imported_is_missing(repo):
+    """REQ-054 AC5: amendment 329, another script's option does not stand in for this one's."""
+    assert shown(repo, "Run `tool.py run --shared`.\n", helper='flags = ["--shared"]\n') == "1"
+
+
+def test_ac5_a_guide_naming_a_script_that_no_longer_exists_is_stale(repo):
+    """REQ-054 AC5: brief #2655 answer 2, a `scripts/agk/` path that is gone counts its guide."""
+    assert shown(repo, "Run `python3 scripts/agk/gone.py`.\n") == "1"
+
+
+def test_ac5_an_unreadable_script_makes_the_row_unknown(repo, monkeypatch):
+    """REQ-054 AC5: brief #2655 answer 2, a script git cannot show gives `unknown`, never 0."""
+    real = scorecard.git
+
+    def failing(root, *args, **kwargs):
+        if args[0] == "show" and args[1].endswith("tool.py"):
+            raise scorecard.CheckError("unreadable")
+        return real(root, *args, **kwargs)
+
+    monkeypatch.setattr(scorecard, "git", failing)
+    assert shown(repo, "Run `tool.py run`.\n") == "unknown"
+
+
+def test_ac5_the_printed_table_names_each_stale_guide_and_its_missing_word(repo, tmp_path):
+    """REQ-054 AC5: brief #2655 answer 6, the note under the table lists what to fix."""
+    fresh_project(repo)
+    proc = repo.run("scorecard.py", "--today", TODAY, "--api-dir", str(saved(tmp_path, WEEK)))
+    assert "Stale guide: docs/guides/old.md (tool.py --gone)" in proc.stdout.splitlines()
+    assert "docs/guides/new.md" not in proc.stdout
+
+
+def test_ac5_every_guide_of_the_kit_that_counts_is_named_with_its_missing_word():
+    """REQ-054 AC5: brief #2655 answer 6, on the kit's own guides at the test's head."""
+    if scorecard.shallow(KIT):
+        pytest.skip("a shallow clone reads as unknown")
+    guides = scorecard.tracked(KIT, "HEAD", "docs/guides")
+    texts = [scorecard.git(KIT, "show", f"HEAD:{guide}") for guide in guides]
+    read = [
+        (script, word)
+        for text in texts
+        for script, _, words in scorecard.shown_commands(text)
+        for word in words
+    ]
+    # the guides do show commands, so a count of 0 is not a reader that reads nothing
+    assert ("personal.py", "floor") in read and ("personal.py", "--approve") in read
+    gaps = scorecard.guide_gaps(KIT, "HEAD")
+    assert gaps is not None
+    assert scorecard.stale_guides(KIT, "HEAD") == str(len(gaps))
+    for guide, missing in gaps.items():
+        text = scorecard.git(KIT, "show", f"HEAD:{guide}")
+        assert missing, guide
+        for entry in missing:
+            script, _, word = entry.partition(" ")
+            assert script in text and word in text, f"{guide}: {entry}"
 
 
 # --- findings, trends and the issue writer (rules 4, 5 and 7, brief #723, build (d)) -----------
