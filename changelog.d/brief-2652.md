@@ -1,0 +1,1 @@
+- Workflows: the kit's GitHub workflows use the current releases of the Python setup action (v7.1.0) and the cache action (v5.1.0), each pinned by commit; both need Actions Runner v2.327.1 or later, which GitHub's own runners have, so a project with a self-hosted runner updates it before the upgrade (brief #2652, ADR-1078)

@@ -1,0 +1,6 @@
+[[signal]]
+id = "action-pins-current"
+feature = "ADR-1078"
+since = "2026-12-28"
+kind = "none"
+reason = "two pins move to newer releases and post nothing of their own; the sign is pins_oldest_gap_days of the weekly scorecard, 0 for both actions in the next run"
