@@ -534,9 +534,9 @@ def guide_gaps(root: Path, ref: str | None) -> dict[str, list[str]] | None:
             held = sources(name)
             if held is None:
                 return None
-            missing |= {
-                f"{name} {w}" for w in words if not any(f'"{w}"' in t or f"'{w}'" in t for t in held)
-            }
+            for word in words:
+                if not any(f'"{word}"' in t or f"'{word}'" in t for t in held):
+                    missing.add(f"{name} {word}")
         if missing:
             gaps[rel] = sorted(missing)
     return gaps

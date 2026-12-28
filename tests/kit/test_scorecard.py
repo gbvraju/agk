@@ -727,10 +727,12 @@ def test_ac5_every_guide_of_the_kit_that_counts_is_named_with_its_missing_word()
     """REQ-054 AC5: brief #2655 answer 6, on the kit's own guides at the test's head."""
     if scorecard.shallow(KIT):
         pytest.skip("a shallow clone reads as unknown")
+    guides = scorecard.tracked(KIT, "HEAD", "docs/guides")
+    texts = [scorecard.git(KIT, "show", f"HEAD:{guide}") for guide in guides]
     read = [
         (script, word)
-        for guide in scorecard.tracked(KIT, "HEAD", "docs/guides")
-        for script, _, words in scorecard.shown_commands(scorecard.git(KIT, "show", f"HEAD:{guide}"))
+        for text in texts
+        for script, _, words in scorecard.shown_commands(text)
         for word in words
     ]
     # the guides do show commands, so a count of 0 is not a reader that reads nothing
