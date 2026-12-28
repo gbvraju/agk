@@ -1,0 +1,1 @@
+- A builder's start in a reused folder now moves aside every draft file its last job left, whatever the draft is called (`.pr-report.md` as well as `.pr-report-12.md`), so the start no longer fails on them; any other change in the folder still refuses the start (brief #2657, ADR-1080)
