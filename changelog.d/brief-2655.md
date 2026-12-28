@@ -1,0 +1,1 @@
+- The weekly scorecard's `stale_guides` counts a guide only when a command or option it shows no longer exists in the script it names, not when that script merely changed after the guide, and `scorecard.py` names each such guide with the missing word under its table (brief #2655, ADR-1079, amendment 329)

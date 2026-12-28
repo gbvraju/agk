@@ -20,7 +20,8 @@ A value whose inputs cannot be read, or that has nothing to count, is `unknown`,
 prints and writes nothing; no check, `make governance` or `prepush.py` step runs it (rule 2).
 The freshness rows (rule 8, brief #719, build (c)) read the default branch with `git` and one GET
 of each upstream's releases (`releases-<owner>-<name>`, `kit-releases`); `stale_playbooks`
-(amendment 313, brief #2429) reads the playbooks' files only.
+(amendment 313, brief #2429) reads the playbooks' files only, and `stale_guides` (amendment 329,
+brief #2655) the commands the guides show, with one `Stale guide:` note under the table for each.
 `findings` (rules 4 and 7, brief #723, build (d)) also reads the earlier weeks from the previous
 audit body (`--previous FILE`), prints the section of the last `trend_weeks` weeks and the
 findings, and writes nothing. `goals_not_met` and the `acceptance:` line (SPEC-0051 rule 9, brief
@@ -107,6 +108,11 @@ PIN = re.compile(
 EXACT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*==(?!=)")
 SPAN = re.compile(r"`([^`\n]+)`")
 NAMED = re.compile(r"\b(?:scripts/agk/)?([a-z0-9_]+\.py)\b")
+# what a guide shows after a script's name (amendment 329)
+SUBCOMMAND = re.compile(r"\s+([a-z][a-z0-9_-]*)(?=\s|$)")
+OPTION = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
+COMMAND_END = re.compile(r"\s--(?=\s|$)|&&|;|\s\|\|?\s(?!-)|\s>")
+IMPORT = re.compile(r"^\s*(?:from\s+(\w+)\s+import\b|import\s+([\w ,]+))", re.MULTILINE)
 RULES_READER = Path(__file__).resolve().parent / "rules.py"  # kit-only (Q-S0047-14)
 
 
@@ -464,35 +470,88 @@ def kit_releases_behind(root: Path, src: Any, installed: object) -> str:
     return str(len(newer))
 
 
-def stale_guides(root: Path, ref: str | None) -> str:
-    """The guides whose last change on the default branch is older than a script they name in
-    backticks (Q-S0047-19)."""
+def shown_commands(text: str) -> list[tuple[str, bool, list[str]]]:
+    """(script, whether its `scripts/agk/` path is written, the sub-command word and options shown
+    after it) of each script a backticked span of TEXT names. Placeholders, option values and what
+    follows a shell operator or a bare `--` are not read."""
+    found = []
+    for span in SPAN.findall(text):
+        names = list(NAMED.finditer(span))
+        for at, name in enumerate(names):
+            end = names[at + 1].start() if at + 1 < len(names) else len(span)
+            rest = COMMAND_END.split(span[name.end() : end], maxsplit=1)[0]
+            word = SUBCOMMAND.match(rest)
+            words = ([word.group(1)] if word else []) + OPTION.findall(rest)
+            found.append((name.group(1), name.group(0).startswith("scripts/agk/"), words))
+    return found
+
+
+def guide_gaps(root: Path, ref: str | None) -> dict[str, list[str]] | None:
+    """Each guide of REF that shows a sub-command word or an option its script, with the
+    `scripts/agk/` modules it imports, does not hold as a quoted string, or a `scripts/agk/` path
+    that is gone, with what is missing; None when something cannot be read (Q-S0047-19, amendment
+    329)."""
     if ref is None or shallow(root):
-        return UNKNOWN
-    scripts = {
-        Path(p).name
-        for p in (git_out(root, "ls-tree", "--name-only", ref, "scripts/agk/") or "").split()
-    }
-    seen: dict[str, int | None] = {}
+        return None
+    listing = git_out(root, "ls-tree", "--name-only", ref, "scripts/agk/")
+    if listing is None:
+        return None
+    scripts = {Path(p).name for p in listing.splitlines() if p.endswith(".py")}
+    texts: dict[str, str | None] = {}
 
-    def changed(rel: str) -> int | None:
-        if rel not in seen:
-            out = (git_out(root, "log", "-1", "--format=%at", ref, "--", rel) or "").strip()
-            seen[rel] = int(out) if out.isdigit() else None
-        return seen[rel]
+    def source(name: str) -> str | None:
+        if name not in texts:
+            texts[name] = git_out(root, "show", f"{ref}:scripts/agk/{name}")
+        return texts[name]
 
-    stale = 0
+    def sources(name: str) -> list[str] | None:
+        own = source(name)
+        if own is None:
+            return None
+        modules = {
+            f"{part.split()[0]}.py"
+            for one, several in IMPORT.findall(own)
+            for part in (one or several).split(",")
+            if part.strip()
+        }
+        read = [own, *(source(m) for m in sorted(modules & scripts - {name}))]
+        known = [t for t in read if t is not None]
+        return known if len(known) == len(read) else None
+
+    gaps: dict[str, list[str]] = {}
     for rel in tracked(root, ref, "docs/guides"):
         text = git_out(root, "show", f"{ref}:{rel}")
-        guide = changed(rel)
-        if text is None or guide is None:
-            return UNKNOWN
-        named = {n for span in SPAN.findall(text) for n in NAMED.findall(span) if n in scripts}
-        times = [changed(f"scripts/agk/{n}") for n in sorted(named)]
-        if any(t is None for t in times):
-            return UNKNOWN
-        stale += any((t or 0) > guide for t in times)
-    return str(stale)
+        if text is None:
+            return None
+        missing = set()
+        for name, pathed, words in shown_commands(text):
+            if name not in scripts:
+                if pathed:
+                    missing.add(f"scripts/agk/{name}")
+                continue
+            if not words:
+                continue
+            held = sources(name)
+            if held is None:
+                return None
+            missing |= {
+                f"{name} {w}" for w in words if not any(f'"{w}"' in t or f"'{w}'" in t for t in held)
+            }
+        if missing:
+            gaps[rel] = sorted(missing)
+    return gaps
+
+
+def stale_guides(root: Path, ref: str | None) -> str:
+    """The number of `guide_gaps`, unknown when they cannot be read."""
+    gaps = guide_gaps(root, ref)
+    return UNKNOWN if gaps is None else str(len(gaps))
+
+
+def guide_notes(root: Path, ref: str | None) -> list[str]:
+    """One note under the table per stale guide, naming what it shows that is gone."""
+    gaps = guide_gaps(root, ref) or {}
+    return [f"Stale guide: {rel} ({', '.join(missing)})" for rel, missing in gaps.items()]
 
 
 def stale_playbooks(root: Path, today: date) -> str:
@@ -610,10 +669,12 @@ def scorecard(root: Path, src: Any, today: date) -> tuple[list[tuple[str, str, s
         lines[key] = lines[key] if lines[key] is not None else total
     values.update(freshness(root, src, today, config))
     values[SHALLOW], candidates = shallow_reader.survey(root, today)
-    values[GOALS], information = acceptance(root, default_ref(root, config["default_branch"]))
+    ref = default_ref(root, config["default_branch"])
+    values[GOALS], information = acceptance(root, ref)
     found = shallow_reader.note(candidates, shallow_reader.is_personal(root))
     # the shallow note before the acceptance line, which `findings` reads as the last note
-    notes = [f"pins unknown: {values['pins_unknown']}", *([found] if found else []), information]
+    notes = [f"pins unknown: {values['pins_unknown']}", *guide_notes(root, ref)]
+    notes += [*([found] if found else []), information]
     note = evals_note(root)
     notes += [note] if note else []
     shown = [(m, values[m], "-" if lines[m] is None else f"{lines[m]:g}") for m in METRICS]
