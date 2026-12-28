@@ -76,7 +76,7 @@ jobs:
           if [ -n "$base" ]; then
             echo "AGK_BASE=$base" >> "$GITHUB_ENV"
           fi
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
         with:
           python-version: "3.12"
       - name: Paused
@@ -369,7 +369,7 @@ jobs:
       # (the proof job runs it); there the step is skipped. In a project kit/agk-kit.mk is absent and the step runs.
       - name: Restore the secret scanner
         if: ${{ !cancelled() && github.event.action != 'edited' && steps.paused.outputs.paused != 'true' }}
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25   # v5.1.0
         env:
           # The same pins as the step `Secret scan`; a test keeps the two equal.
           GITLEAKS_VERSION: 8.30.1
@@ -457,7 +457,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
         if: ${{ hashFiles('kit/agk-kit.mk') != '' }}
         with:
           python-version: "3.12"
