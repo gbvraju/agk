@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
 import stat
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
@@ -730,3 +731,98 @@ def test_2628_a_reused_folder_holding_another_file_still_refuses_and_moves_nothi
     assert "FAIL launch: the adapter failed for builder-a" in capsys.readouterr().err
     assert [x["clean"] for x in calls(tmp_path)] == [False]
     assert (tree / ".pr-body-2615.md").exists() and kept_of(root, "builder-a") == {}
+
+
+# --- a builder's own drafts of any `.pr-` name (brief #2657, ADR-1080) ---------------------------
+
+HELD_DRAFTS = {".pr-report.md": "Report: x\n", ".pr-body-live.md": "Brief: #2638\n"}
+
+
+def test_2657_a_start_moves_drafts_whose_names_have_no_number(tmp_path, reused, capsys):
+    """REQ-057: brief #2657 answers 1 and 5 (the two files that held #2655's start on 2026-12-28
+    move to the kept folder, and the start goes on)."""
+    import launch as launch_module
+
+    tree, root = reused["tree"], reused["root"]
+    for name, text in HELD_DRAFTS.items():
+        (tree / name).write_text(text, encoding="utf-8")
+    code = launch_module.start_with(reused["adapter"], [("builder-a", 2655, None)], root=root)
+    assert code == 0, capsys.readouterr().err
+    assert [x["clean"] for x in calls(tmp_path)] == [True]
+    assert not any((tree / name).exists() for name in HELD_DRAFTS)
+    assert kept_of(root, "builder-a") == HELD_DRAFTS
+
+
+@pytest.mark.parametrize("tracked", ["work.txt", ".pr-notes.md"])
+def test_2657_a_changed_tracked_file_still_moves_nothing(tmp_path, reused, capsys, tracked):
+    """REQ-057: brief #2657 answers 2 and 5 (a tracked file, even one with a draft's name, is work:
+    nothing moves and the start refuses as before)."""
+    import launch as launch_module
+
+    tree, root = reused["tree"], reused["root"]
+    (tree / tracked).write_text("committed\n", encoding="utf-8")
+    git_in(tree, "add", "--", tracked)
+    git_in(tree, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "one")
+    (tree / tracked).write_text("changed\n", encoding="utf-8")
+    for name, text in HELD_DRAFTS.items():
+        (tree / name).write_text(text, encoding="utf-8")
+    code = launch_module.start_with(reused["adapter"], [("builder-a", 2655, None)], root=root)
+    assert code == 1
+    assert "FAIL launch: the adapter failed for builder-a" in capsys.readouterr().err
+    assert [x["clean"] for x in calls(tmp_path)] == [False]
+    assert all((tree / name).exists() for name in HELD_DRAFTS)
+    assert (tree / tracked).read_text(encoding="utf-8") == "changed\n"
+    assert kept_of(root, "builder-a") == {}
+
+
+@pytest.mark.parametrize(
+    "name, leftover",
+    [
+        (".pr-report.md", True),
+        (".pr-body-live.md", True),
+        (".pr-title.txt", True),
+        (".pr-title-2655.txt", True),
+        (".report.md", True),
+        (".question.md", True),
+        (".summary.md", True),
+        (".prettierrc", False),
+        (".prettierrc.md", False),
+        (".pr", False),
+        (".pr-report", False),
+        (".pr-data.json", False),
+        (".report.txt", False),
+        ("pr-report.md", False),
+        ("docs/.pr-report.md", False),
+    ],
+)
+def test_2657_the_leftover_names(launch_import, name, leftover):
+    """REQ-057: brief #2657 answers 1 and 2 (every top-level draft name, and nothing else)."""
+    import launch as launch_module
+
+    assert launch_module.is_leftover(name) is leftover
+
+
+# The steward's notes are not in the repository; brief #2657 records the names they and the
+# builders use. The texts below are read, so a name added to one of them is judged too.
+NOTED_DRAFTS = (".pr-body-live.md", ".pr-report.md", ".pr-body-2644.md")
+DRAFT_TEXTS = (
+    ".claude/agents/builder.md",
+    ".claude/agents/steward.md",
+    "kit/templates/runtime/builder.txt",
+    "docs/guides/session-forms.md",
+)
+DRAFT_NAME = re.compile(r"(?<![\w./-])\.(?:pr|report|question|summary)\b[\w<>*-]*\.\w+")
+
+
+def test_2657_every_draft_name_a_builder_is_told_to_write_is_a_leftover(launch_import):
+    """REQ-057: brief #2657 answer 6 (the class stays closed: a draft name that the builder's or
+    the steward's texts name and the list misses would refuse a fresh start again)."""
+    import launch as launch_module
+
+    told = list(NOTED_DRAFTS)
+    for where in DRAFT_TEXTS:
+        told += DRAFT_NAME.findall((SCRIPT.parents[2] / where).read_text(encoding="utf-8"))
+    names = [re.sub(r"<[^<>]*>|\*", "1", x) for x in told]
+    assert [x for x in names if not launch_module.is_leftover(x)] == []
+    found = DRAFT_NAME.findall("write `.pr-report.md`, .pr-body-<n>.md and `.report.md`")
+    assert found == [".pr-report.md", ".pr-body-<n>.md", ".report.md"]  # the reader sees each form
