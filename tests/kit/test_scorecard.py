@@ -723,6 +723,26 @@ def test_ac5_the_printed_table_names_each_stale_guide_and_its_missing_word(repo,
     assert "docs/guides/new.md" not in proc.stdout
 
 
+SPEC_0047 = (
+    "docs/specs/0047-every-repository-has-one-weekly-scorecard-of-numbers-with-thresholds-and-"
+    "trends.md"
+)
+
+
+def test_ac5_the_spec_describes_a_stale_guide_by_its_commands_everywhere():
+    """REQ-054 AC5: amendment 330, brief #2659: rule 1, its test line and its reading agree."""
+    lines = (KIT / SPEC_0047).read_text(encoding="utf-8").splitlines()
+    for old in (
+        "older than a script it names",
+        "last commit on the default branch is newer than the guide's",
+    ):
+        assert [n for n, line in enumerate(lines, 1) if old in line] == [], old
+    for start in ("- `stale_guides`:", "- Rule 8:", "- Q-S0047-19:"):
+        found = [line for line in lines if line.strip().startswith(start)]
+        assert len(found) == 1, start
+        assert "sub-command word or a `--option`" in found[0], start
+
+
 def test_ac5_every_guide_of_the_kit_that_counts_is_named_with_its_missing_word():
     """REQ-054 AC5: brief #2655 answer 6, on the kit's own guides at the test's head."""
     if scorecard.shallow(KIT):
