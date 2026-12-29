@@ -11,6 +11,7 @@ word. Fixtures in `tmp_path` only: invented data (example.com), no network.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -119,7 +120,7 @@ def test_ac4_a_rule_id_twice_fails_naming_both_files_and_the_id(tmp_path):
     ],
 )
 def test_ac4_a_rule_with_no_source_owner_or_status_fails_naming_the_id(tmp_path, line, what):
-    """REQ-081 AC4: rule 7 (each rule has a source of three kinds, an owner and a status)."""
+    """REQ-081 AC4: rule 7 (each rule has a source of four kinds, an owner and a status)."""
     found = changed(tmp_path, "rules-stock.md", f"# Rules\n\n{line}\n")
     assert len(found) == 1 and what in found[0] and found[0].endswith("(id: BR-3)"), found
     assert found[0].startswith("rule 7: docs/domain/rules-stock.md: ")
@@ -302,6 +303,75 @@ def test_ac4_confirm_changes_only_the_status_word(tmp_path):
     )
     assert run(tmp_path, "confirm", "--id", "BR-2") == 1  # already confirmed
     assert run(tmp_path, "confirm", "--id", "BR-9") == 1
+
+
+# --- a rule filled in with no person present (brief #2668, ADR-1084, amendment 331) -----------
+
+KINDS = ("customer material", "interview", "code", "recommendation")
+ADVISED = ["--text", "a guest may book", "--source", "recommendation", "--where", "steward, plan"]
+
+
+def test_ac4_an_inferred_recommendation_is_a_sound_rule(tmp_path):
+    """REQ-081 AC4: rule 7, amendment 331 (`recommendation` is a source kind; it needs a place)."""
+    line = "- BR-3: a guest may book; source: recommendation, steward; owner: ops; inferred"
+    assert changed(tmp_path, "rules-stock.md", f"# Rules\n\n{line}\n") == []
+    assert [r.source for r in domain_model.rules(tmp_path) if r.id == "BR-3"] == ["recommendation"]
+    bare = line.replace("recommendation, steward", "recommendation")
+    found = changed(tmp_path / "b", "rules-stock.md", f"# Rules\n\n{bare}\n")
+    assert found == ["rule 7: docs/domain/rules-stock.md: the source names no place (id: BR-3)"]
+
+
+def test_ac4_a_recommendation_is_never_written_confirmed(tmp_path, capsys):
+    """REQ-081 AC4: rule 7, amendment 331 (without `--inferred` the writer refuses, naming
+    `--source`, and writes nothing)."""
+    model(tmp_path)
+    path = tmp_path / "docs" / "domain" / "rules-stock.md"
+    before = path.read_text(encoding="utf-8")
+    assert run(tmp_path, "rule", "--area", "stock", *ADVISED, "--owner", "ops") == 1
+    out = capsys.readouterr().out
+    assert "(setting: --source)" in out and "--inferred" in out and "a guest may book" not in out
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_ac4_only_the_persons_yes_confirms_a_recommendation_and_its_kind_stays(tmp_path):
+    """REQ-081 AC4: rules 7 and 9, amendment 331 (`confirm` keeps the source kind; a confirmed
+    recommendation is a sound rule)."""
+    model(tmp_path)
+    args = ["rule", "--area", "stock", *ADVISED, "--owner", "ops", "--inferred"]
+    assert run(tmp_path, *args) == 0
+    path = tmp_path / "docs" / "domain" / "rules-stock.md"
+    line = "- BR-3: a guest may book; source: recommendation, steward, plan; owner: ops; "
+    assert path.read_text(encoding="utf-8").endswith(line + "inferred\n")
+    assert run(tmp_path, "confirm", "--id", "BR-3") == 0
+    assert path.read_text(encoding="utf-8").endswith(line + "confirmed\n")
+    assert domain_model.findings(tmp_path) == []
+
+
+def test_ac4_an_unknown_source_kind_is_refused_naming_the_four_kinds(tmp_path, capsys):
+    """REQ-081 AC4: rule 7 (the writer and the check name every kind, never the value)."""
+    line = "- BR-3: a rule; source: rumour, x; owner: y; inferred"
+    found = changed(tmp_path, "rules-stock.md", f"# Rules\n\n{line}\n")
+    args = ["--text", "t", "--source", "rumour", "--where", "w", "--owner", "o", "--inferred"]
+    assert run(tmp_path, "rule", "--area", "stock", *args) == 1
+    for text in (found[0], capsys.readouterr().out):
+        assert all(kind in text for kind in KINDS) and "rumour" not in text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/specs/0074-the-day-1-quality-path-knows-the-customer-s-domain.md",
+        "config/forms/domain-rules.md",
+        "scripts/agk/domain_model.py",
+    ],
+)
+def test_ac4_every_written_form_names_the_kinds_of_the_code(path):
+    """REQ-081 AC4: brief #2668 answer 6 (the spec's rule 7, the template and the module's own
+    text name the kinds of `SOURCES`, in its order)."""
+    text = (KIT_ROOT / path).read_text(encoding="utf-8")
+    forms = re.findall(r"source: <([^>]+)>, <where>", text)
+    assert forms and all(tuple(form.split("|")) == domain_model.SOURCES for form in forms)
+    assert domain_model.SOURCES == KINDS
 
 
 def test_ac4_the_forms_live_in_domain_model_only():

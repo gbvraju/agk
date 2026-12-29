@@ -1,0 +1,1 @@
+- A business rule that the steward or the architect fills in with no person present has the source kind `recommendation`: `domain_model.py rule --source recommendation` is refused without `--inferred`, and only `confirm`, after the person's yes, makes it `confirmed` (brief #2668, ADR-1084, amendment 331)
