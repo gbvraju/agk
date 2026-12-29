@@ -6,7 +6,7 @@
 - Related: brief #2681, SPEC-0075 (intake #1948), ADR-0677, ADR-1083, ADR-1085, ADR-1086, plan #661
 - Requirements: REQ-082
 
-Protected classes: `scripts/agk/`, `scripts/agk/gates/`, `kit/`, `config/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `scripts/agk/gates/`, `kit/`, `config/`, `tests/kit/`, `tests/kit_dev/`
 
 ## Context
 
@@ -36,6 +36,8 @@ SPEC-0075 (Approved) rule 14 build (d) asks for the check of rule 7 and the hold
    model, so they are not held.
 9. **An older record warns.** A record in ADR-0677's one-table form warns once per missing section and never fails
    (rule 11), under `required` too (`Q-2681-2`).
+10. **The gate-runner map test reads the joined map.** `tests/kit_dev/test_gate_runner_map.py` read only the inline map of
+    `agk.toml`, where governance no longer lets a new entry go. Its rule is unchanged.
 
 ## Consequences
 
