@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-run-own-temp"
+feature = "ADR-1087"
+since = "2026-12-29"
+kind = "none"
+reason = "an evaluation runs on the person's machine, never under CI; its warning line is printed there only"
