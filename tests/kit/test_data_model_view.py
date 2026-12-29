@@ -192,6 +192,37 @@ def test_ac2_a_class_in_the_domain_model_settles_a_sensitive_field(tmp_path):
     assert classes(root)["Booking"] == "personal, health"
 
 
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "health_note (sensitive)",
+        "phone (contact)",
+        "`health_note`: Sensitive",
+        "health_note = sensitive; `email`: contact",
+        "health_note (sensitive), `total`: none",
+        "phone (contact), `total`: none",
+    ],
+)
+def test_ac2_an_old_class_the_reader_cannot_parse_is_open(tmp_path, cell):
+    """REQ-082 AC2: SPEC-0075 rule 12 (another item's class never hides an old class)."""
+    root = project(tmp_path)
+    write(root, MODEL, OLD_HEAD + f"| Booking | `id` | {cell} | 1 month | staff |\n")
+    assert classes(root)["Booking"].endswith("open")
+    points = dmv.view(root).open
+    assert len(points) == 1 and points[0].startswith("Booking: ") and "cannot be read" in points[0]
+
+
+@pytest.mark.parametrize(
+    "cell", ["`contact`: contact", "contact phone: contact", "`contact_name`: none", "personal"]
+)
+def test_ac2_a_field_named_like_an_old_class_is_still_read(tmp_path, cell):
+    """REQ-082 AC2: SPEC-0075 rule 12 (a cell in form gives no open point)."""
+    root = project(tmp_path)
+    write(root, MODEL, OLD_HEAD + f"| Booking | `id` | {cell} | 1 month | staff |\n")
+    assert "open" not in classes(root)["Booking"]
+    assert dmv.view(root).open == []
+
+
 def test_ac2_an_entity_the_domain_does_not_name_is_refused_by_its_row(tmp_path):
     """REQ-082 AC2: brief #2677 answer 6 (the row's number and no value)."""
     root = project(tmp_path)
