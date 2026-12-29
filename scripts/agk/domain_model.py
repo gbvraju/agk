@@ -17,9 +17,10 @@ ADR-0810). Installed: `kit/manifest.json` lists it in `verbatim`.
 The one place that holds the four forms, imported by `check_domains.py`, the steward's harvest and
 the data model's reader. `entities.md`: a `## <Entity>` section per entity, its meaning, then
 `- relates to <Entity>: <one|many> to <one|many>, <reason>` lines. `rules-<area>.md`: lines
-`- BR-<n>: <rule>; source: <customer material|interview|code>, <where>; owner: <who>;
-<confirmed|inferred>`, read from the right, at most 200 per file, `BR-<n>` unique across the
-folder. `data.md`: `- <item>: <personal|health|payment|confidential|public>`. `regulations.md`:
+`- BR-<n>: <rule>; source: <customer material|interview|code|recommendation>, <where>; owner:
+<who>; <confirmed|inferred>`, read from the right, at most 200 per file, `BR-<n>` unique across the
+folder. A `recommendation` has no person's words behind it: `rule` writes it only with
+`--inferred`, and `confirm` keeps the kind (ADR-1084). `data.md`: `- <item>: <personal|health|payment|confidential|public>`. `regulations.md`:
 `- <pack>.<regulation>: <in scope|out of scope>, <reason>`, a regulation of a pack in `[domain]
 packs`. `findings` gives one line per problem, `rule 7: docs/domain/<file>: <what> (id: <id>)`,
 never a rule's text or a value, only where `docs/domain/` exists. The commands write only under
@@ -54,7 +55,9 @@ RELATION = re.compile(r"^- relates to ([^:]+):\s*(.*)$")
 CARDINALITY = re.compile(r"^(one|many) to (one|many), \S")
 ITEM_LINE = re.compile(r"^- (.+): ([^:]*)$")
 REG_LINE = re.compile(r"^- ([^\s:]+\.[^\s:]+):\s*(.*)$")
-SOURCES = ("customer material", "interview", "code")
+RECOMMENDATION = "recommendation"  # no person's words behind the rule (ADR-1084)
+SOURCES = ("customer material", "interview", "code", RECOMMENDATION)
+NO_SOURCE_KIND = f"the source kind is not {', '.join(SOURCES[:-1])} or {SOURCES[-1]}"
 STATUSES = ("confirmed", "inferred")
 CLASSES = ("personal", "health", "payment", "confidential", "public")
 SCOPES = ("in scope", "out of scope")
@@ -114,7 +117,7 @@ def parse_rule(rest: str) -> tuple[dict, str | None]:
     kind, _, where = parts.pop()[7:].strip().partition(",")
     found |= {"source": kind.strip(), "where": where.strip(), "text": "; ".join(parts).strip()}
     if found["source"] not in SOURCES:
-        return found, "the source kind is not customer material, interview or code"
+        return found, NO_SOURCE_KIND
     if not found["where"]:
         return found, "the source names no place"
     return found, None if found["text"] else "the rule has no text"
@@ -365,8 +368,11 @@ def cmd_init(root: Path, area: str) -> str:
 def cmd_rule(root: Path, opts: argparse.Namespace) -> str:
     _scan(root, opts.text, opts.where, opts.owner)
     if opts.source not in SOURCES:
+        raise Refused(f"{NO_SOURCE_KIND} (setting: --source)")
+    if opts.source == RECOMMENDATION and not opts.inferred:
         raise Refused(
-            "the source kind is not customer material, interview or code (setting: --source)"
+            "a recommendation stays inferred until the person's recorded yes: add --inferred "
+            "(setting: --source)"
         )
     if ";" in opts.where + opts.owner or not (
         opts.text.strip() and opts.where.strip() and opts.owner.strip()

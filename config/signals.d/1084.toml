@@ -1,0 +1,6 @@
+[[signal]]
+id = "domain-rule-recommendation"
+feature = "ADR-1084"
+since = "2026-12-29"
+kind = "none"
+reason = "a word in a project's own docs/domain/ files, not in a log or comment line; the eval record's domain-rules median is its measure"
