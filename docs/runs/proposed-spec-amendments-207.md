@@ -34,3 +34,6 @@ Rule 5's architecture record names the layers and the stack record, but no inter
    ```
 
 No other rule changes.
+
+Applied: 2026-12-29, items 1 and 2 word for word to SPEC-0072 by brief #2677 (ADR-1086), on "Maintainer answer:
+amendment 207 approved" by the owner on #2680 (comment 8192532413).

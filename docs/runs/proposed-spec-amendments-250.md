@@ -20,3 +20,6 @@ The sentence (brief #1948), quoted as data: "Intake for the data model on the Da
    person's yes, and is held as an open point until then (amendment 250)."
 
 No other rule changes.
+
+Applied: 2026-12-29, item 1 word for word to SPEC-0072 rule 5 after amendment 207 by brief #2677 (ADR-1086), on
+"Maintainer answer: amendment 250 approved" by the owner on #2680 (comment 8192533933).
