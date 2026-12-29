@@ -1,0 +1,6 @@
+[[signal]]
+id = "solution-names-the-accepted-stack"
+feature = "ADR-1082"
+since = "2026-12-29"
+kind = "none"
+reason = "the check and the refresh read and write files only and post nothing; the sign is the architecture median of the next booking-web eval record"

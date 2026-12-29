@@ -1456,6 +1456,7 @@ team mode, naming `review_mode`. `ready` prints `critical <settled>/<total>; ris
 
     python3 scripts/agk/solution.py draft --answers FILE [--gap ID ...] [--replace] [--root DIR]
     python3 scripts/agk/solution.py check [--root DIR]
+    python3 scripts/agk/solution.py refresh [--root DIR]
 
 Before the foundation brief, one record, `docs/solution.md` from `config/forms/solution.md` (SPEC-0072 rule 8 by amendment
 304, brief #2366, ADR-0981): the shape (`[delivery] work_type`), the capabilities (`[delivery] modules`), the domain
@@ -1463,7 +1464,9 @@ Before the foundation brief, one record, `docs/solution.md` from `config/forms/s
 grill keeps its answers file outside the repository, so the record carries them) and one `## Needs` row per critical grill
 answer naming the part that covers it (`shipped <playbook>`, `pack <id>`, `domain <slug>`) or `gap`, with two or more
 options, trade-offs, a source `<URL> (accessed YYYY-MM-DD)` from `steward_owner.py research` and a `(verify)`
-recommendation. `draft` refuses to overwrite a record without `--replace`. `check`, run by `check_playbooks.py` beside the
+recommendation. `draft` refuses to overwrite a record without `--replace`. `refresh`, run once the stack record is
+Accepted (brief #2665, ADR-1082), rewrites only a `## Stack` that does not name the newest Accepted stack record, and
+`check` fails such a section. `check`, run by `check_playbooks.py` beside the
 domain check, fails a missing record while the foundation is pending (a declared work type, a planned `Kind: foundation` brief file and
 no `docs/architecture.md`), a critical
 answer with no row, a part not shipped, installed or declared, and a gap with no options or source, each as `rule 8:

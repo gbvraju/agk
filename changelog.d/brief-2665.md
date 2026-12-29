@@ -1,0 +1,1 @@
+- The solution record now names the accepted stack: `solution.py refresh` rewrites only its `## Stack` section once a stack record is Accepted, the stack skill runs it, and governance fails a record that still says `not chosen yet` or names another record; a project whose record is already behind runs `refresh` once after the upgrade (brief #2665, ADR-1082)

@@ -274,3 +274,108 @@ def test_a_record_edited_after_the_yes_asks_the_yes_again(tmp_path):
         root, "- ai-offline: shipped ai-feature, shipped mobile", "- ai-offline: shipped ai-feature"
     )
     assert steward_owner.confirmed(root)  # the record the person said yes to
+
+
+def stack_record(root: Path, number: str, status: str = "Accepted") -> None:
+    """An invented stack record (`docs/adr/<n>-stack-options.md`)."""
+    folder = root / "docs/adr"
+    folder.mkdir(parents=True, exist_ok=True)
+    text = f"# ADR-{number}: Stack options\n\n- Status: {status}\n- Date: 2026-12-08\n"
+    (folder / f"{number}-stack-options.md").write_text(text, encoding="utf-8")
+
+
+def refresh(root: Path) -> int:
+    return solution.main(["refresh", "--root", str(root)])
+
+
+def test_a_stack_line_behind_the_accepted_record_fails_until_the_refresh(tmp_path):
+    """REQ-079: brief #2665 answers 1 and 5: the record drafted before the choice fails once a
+    stack record is Accepted, naming the rule and the section, never the number; `refresh`
+    rewrites `## Stack` alone."""
+    root = project(tmp_path)
+    before = drafted(root)
+    stack_record(root, "0002")
+    found = solution.findings(root)
+    assert len(found) == 1, found
+    assert found[0].startswith("rule 8: docs/solution.md: ") and "(section: Stack)" in found[0]
+    assert "0002" not in found[0]
+    assert found[0] in check_playbooks.findings(root, domains=True)
+    assert refresh(root) == 0
+    after = (root / solution.RECORD).read_text(encoding="utf-8")
+    assert after == before.replace("- not chosen yet", "- ADR-0002")
+    assert solution.findings(root) == []
+
+
+def test_no_accepted_stack_record_leaves_not_chosen_yet_right(tmp_path):
+    """REQ-079: brief #2665 answer 2: no stack record, or a Proposed one, passes and refreshes to
+    the same bytes."""
+    root = project(tmp_path)
+    before = drafted(root)
+    assert solution.findings(root) == []
+    stack_record(root, "0002", "Proposed")
+    assert solution.findings(root) == []
+    assert refresh(root) == 0
+    assert (root / solution.RECORD).read_text(encoding="utf-8") == before
+
+
+def test_a_second_refresh_leaves_the_digest(tmp_path):
+    """REQ-079: brief #2665 answer 2: a refresh that changes the record changes the digest the yes
+    carries; one that changes nothing leaves it, and a hand-written note beside the right number."""
+    root = project(tmp_path)
+    drafted(root)
+    drafted_digest = solution.digest(root)
+    stack_record(root, "0002")
+    assert refresh(root) == 0
+    first = solution.digest(root)
+    assert first != drafted_digest
+    assert refresh(root) == 0
+    assert solution.digest(root) == first
+    rewrite(root, "- ADR-0002", "- ADR-0002: one web application")
+    noted = solution.digest(root)
+    assert solution.findings(root) == []
+    assert refresh(root) == 0
+    assert solution.digest(root) == noted
+
+
+def test_the_newest_accepted_stack_record_is_the_one_named(tmp_path):
+    """REQ-079: brief #2665 answer 2: of two Accepted records the highest number counts, in the
+    draft, the check and the refresh; a superseded one never does."""
+    root = project(tmp_path)
+    stack_record(root, "0002")
+    assert "- ADR-0002" in drafted(root)
+    stack_record(root, "0007")
+    stack_record(root, "0009", "Superseded by ADR-0010")
+    assert solution.findings(root) == [solution.STALE_STACK]
+    assert refresh(root) == 0
+    text = (root / solution.RECORD).read_text(encoding="utf-8")
+    assert "## Stack\n\n- ADR-0007\n\n## Needs" in text
+    assert solution.findings(root) == []
+
+
+def test_a_refresh_keeps_line_ends_and_writes_nothing_without_a_record(tmp_path, capsys):
+    """REQ-079: brief #2665 answer 2: no record, nothing is written; a record with CRLF line ends
+    keeps them; a record with no `## Stack` section is refused and left as it is."""
+    root = project(tmp_path)
+    stack_record(root, "0002")
+    assert refresh(root) == 0
+    assert not (root / solution.RECORD).exists()
+    drafted(root)
+    path = root / solution.RECORD
+    crlf = path.read_bytes().replace(b"- ADR-0002", b"- not chosen yet").replace(b"\n", b"\r\n")
+    path.write_bytes(crlf)
+    assert refresh(root) == 0
+    assert path.read_bytes() == crlf.replace(b"- not chosen yet", b"- ADR-0002")
+    path.write_bytes(path.read_bytes().replace(b"## Stack\r\n", b""))
+    left = path.read_bytes()
+    capsys.readouterr()
+    assert refresh(root) == 1
+    assert "(section: Stack)" in capsys.readouterr().out
+    assert path.read_bytes() == left
+
+
+def test_the_stack_skill_refreshes_the_record_after_the_acceptance():
+    """REQ-079: brief #2665 answer 1: the skill runs `refresh` after `stack-accept`, in the
+    accepting change."""
+    text = (KIT_ROOT / "skills/stack/SKILL.md").read_text(encoding="utf-8")
+    assert 'solution.py" refresh' in text
+    assert text.index("stack-accept --option") < text.index('solution.py" refresh')
