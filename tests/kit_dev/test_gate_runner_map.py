@@ -49,7 +49,8 @@ def fake(tmp_path: Path, files: dict[str, str], tests: str) -> Path:
 
 def test_gate_entry_names_every_runner_test() -> None:
     """REQ-016: a change to any gate step selects every test that runs the gate steps."""
-    assert problems(ROOT) == []
+    entries = check_kit_tests.selection.testing_table(ROOT)["map"]  # `map_dir` too, as governance
+    assert check_kit_tests.runner_problems(ROOT, entries, FOLDERS) == []
 
 
 def test_missing_runner_test_is_named_by_class(tmp_path: Path) -> None:
