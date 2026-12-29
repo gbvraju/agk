@@ -1,0 +1,120 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# The relational engine profile (SPEC-0075 rule 4, ADR-1085): what one store's part of the physical model holds
+# (`physical`), its type rules (`types`), the constraints the store enforces (`held = "store"`) and those a named test
+# proves instead (`held = "test"`), and the migration statements a check reads (`migrations`).
+# `python3 scripts/agk/check_data_patterns.py` checks its form.
+format = 1
+family = "relational"
+
+[[physical]]
+id = "tables"
+text = "One table per stored entity, with a fixed list of named columns"
+source = "https://www.postgresql.org/docs/current/ddl-basics.html (accessed 2026-12-29)"
+
+[[physical]]
+id = "keys"
+text = "Each table's primary key, the form of its identity and the reason for that form"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[physical]]
+id = "fields"
+text = "Each column's type by the type rules, whether it may be null, and its default or none"
+source = "https://www.postgresql.org/docs/current/ddl-default.html (accessed 2026-12-29)"
+
+[[physical]]
+id = "constraints"
+text = "Each constraint with the business rule it enforces, or engineering; a foreign key states its delete rule"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[physical]]
+id = "indexes"
+text = "Each index with the main query or the quality scenario it serves, since every index slows writes"
+source = "https://www.postgresql.org/docs/current/indexes-intro.html (accessed 2026-12-29)"
+
+[[types]]
+id = "money"
+text = "An amount is an exact decimal with its currency beside it, never a floating-point number"
+source = "https://www.postgresql.org/docs/current/datatype-numeric.html (accessed 2026-12-29)"
+
+[[types]]
+id = "instant"
+text = "A moment in time is stored as UTC in a type that knows its time zone, never as a local time"
+source = "https://www.postgresql.org/docs/current/datatype-datetime.html (accessed 2026-12-29)"
+
+[[types]]
+id = "text"
+text = "A text has a length limit only where the business gives one, never a made-up limit"
+source = "https://www.postgresql.org/docs/current/datatype-character.html (accessed 2026-12-29)"
+
+[[types]]
+id = "yes-no"
+text = "A yes or no is the store's true-or-false type where it has one, and not null unless unknown is a real answer"
+source = "https://www.postgresql.org/docs/current/datatype-boolean.html (accessed 2026-12-29)"
+
+[[types]]
+id = "generated-identity"
+text = "A number the store generates as an identity still needs a primary key or unique constraint"
+source = "https://www.postgresql.org/docs/current/ddl-identity-columns.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "primary-key"
+text = "Each row is identified by one value or set of values that is unique and never null"
+held = "store"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "unique"
+text = "No two rows hold the same value in the named columns"
+held = "store"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "foreign-key"
+text = "A reference points at a row that exists, with a stated delete rule"
+held = "store"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "check"
+text = "The values of one row meet a stated condition"
+held = "store"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "not-null"
+text = "A column always holds a value"
+held = "store"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "rule-across-rows"
+text = "A condition over other rows or tables, such as a total or a limit, which a check constraint cannot hold"
+held = "test"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[constraints]]
+id = "foreign-key-index"
+text = "Each foreign key that a main query or a delete reads has an index, which the store may not add by itself"
+held = "test"
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[migrations]]
+id = "create-table"
+text = "A new table with its columns and constraints"
+statement = "CREATE TABLE"
+source = "https://www.postgresql.org/docs/current/sql-createtable.html (accessed 2026-12-29)"
+
+[[migrations]]
+id = "alter-table"
+text = "A change to a table that exists, such as a new column or constraint"
+statement = "ALTER TABLE"
+source = "https://www.postgresql.org/docs/current/sql-altertable.html (accessed 2026-12-29)"
+
+[[migrations]]
+id = "create-index"
+text = "A new index on named columns of a table"
+statement = "CREATE INDEX"
+source = "https://www.postgresql.org/docs/current/sql-createindex.html (accessed 2026-12-29)"

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+# The engine table (SPEC-0075 rule 4, ADR-1085): the only place that maps a database engine to its store family.
+# `name` is the engine as an option's `Parts:` line writes it, in any case; `family` names a profile of this folder. An
+# engine with no row is `not known yet` and is never guessed. `python3 scripts/agk/check_data_patterns.py` checks it.
+
+[[engine]]
+name = "PostgreSQL"
+family = "relational"
+
+[[engine]]
+name = "MySQL"
+family = "relational"
+
+[[engine]]
+name = "MariaDB"
+family = "relational"
+
+[[engine]]
+name = "SQLite"
+family = "relational"
+
+[[engine]]
+name = "SQL Server"
+family = "relational"
+
+[[engine]]
+name = "Oracle Database"
+family = "relational"

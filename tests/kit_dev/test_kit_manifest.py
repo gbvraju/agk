@@ -108,6 +108,8 @@ SINGLES = {
     "config/forms/skeleton/react-native/src/screens/Screen.tsx",
     "config/forms/skeleton/react-native/tsconfig.json",
     "config/core-rules.md",
+    "config/data-engines/engines.toml",  # brief #2673 (ADR-1085)
+    "config/data-engines/relational.toml",
     "config/data-patterns/audit-history.toml",  # brief #2667 (ADR-1083)
     "config/data-patterns/deletion-anonymising.toml",
     "config/data-patterns/idempotency-keys.toml",

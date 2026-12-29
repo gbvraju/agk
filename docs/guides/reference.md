@@ -818,13 +818,30 @@ title and number with the same date) (SPEC-0075 rule 3, brief #2667, ADR-1083). 
 pack's and the project's topics, and a line the data guard flags fails. Each problem is one `rule 3: <path class>: <what>
 (key: <key>)` line, never a value; `check_playbooks.py` reads the kit's folder, then each pack in use's `data-patterns/`
 files, then the project's own folder, and prints the lines as `FAIL playbooks:`. Run alone it reads
-`DIR/config/data-patterns/` only and prints `FAIL data-patterns:` lines or `ok data-patterns (<n> topics, <m> patterns)`.
+`DIR/config/data-patterns/` and `DIR/config/data-engines/` only and prints `FAIL data-patterns:` lines or
+`ok data-patterns (<n> topics, <m> patterns)`.
 The optional `[data]` table: `model` (`required`, `optional` or `off`, default `optional`), `migrations` (a list of globs,
 default none), `patterns` (a list of the project's topics, each `config/data-patterns/<topic>.toml`, default none) and
 `review` (`fresh` or `conductor`, default `fresh`); a refusal is `the [data] table is refused (setting: data.<key>)`,
 which fails the `playbooks` step, and `doctor.py` prints the table as `data-settings`. The values are read and checked
 only: the data model check and the migrations step that act on them come later. Reads files only. Exit 0 ok, 1 a problem,
 2 usage.
+
+It also checks the kit's engine profiles, `config/data-engines/<family>.toml` (`format = 1`, `family` as the file's name,
+and the row lists `physical`, `types`, `constraints` and `migrations`, each row with `id`, `text` and a dated `source`; a
+constraint also has `held` as `store` or `test`, a migration its `statement`), and the engine table
+`config/data-engines/engines.toml` (one `[[engine]]` per engine with `name`, used once in any case, and `family`), each
+problem one `rule 4:` line in the same form (SPEC-0075 rule 4, brief #2673, ADR-1085).
+
+## The store family
+
+    python3 scripts/agk/data_engines.py [--root DIR]
+
+Prints which family of store the project chose, as `data-engines: relational`, read from the accepted stack option's
+`Parts:` line through `config/data-engines/engines.toml` (SPEC-0075 rule 4, brief #2673, ADR-1085): the family of the
+first part whose name has a row, in any case. It prints `not known yet` when no part has a row, and `none` with no work
+type or no accepted stack record. An engine is never guessed, and no setting names it. Reads files only. Exit 0 ok, 1 a
+refused `[kit]` setting, 2 usage.
 
 ## The parts catalogue
 

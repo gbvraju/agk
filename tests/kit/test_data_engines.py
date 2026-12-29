@@ -10,6 +10,7 @@ Fixtures in `tmp_path` only: invented data (`example.com`), no network, no model
 
 from __future__ import annotations
 
+import shutil
 import subprocess  # nosec B404 - the reader and the step run alone, fixed argument lists
 import sys
 import tomllib
@@ -114,8 +115,9 @@ def test_ac1_no_accepted_record_or_no_work_type_is_none(tmp_path, change):
 
 def test_ac1_no_stack_record_is_none(tmp_path):
     """REQ-082 AC1: brief #2673 answer 4."""
-    (tmp_path / "agk.toml").write_text('[delivery]\nwork_type = "web-app"\n', encoding="utf-8")
-    assert data_engines.family(tmp_path) == "none"
+    root = project(tmp_path, "Python 3.12.7 PSF-2.0, PostgreSQL 18.1 PostgreSQL")
+    (root / "docs" / "adr" / "0003-stack-options.md").unlink()
+    assert data_engines.family(root) == "none"
 
 
 def test_ac1_the_reader_prints_the_family(tmp_path):
@@ -194,7 +196,7 @@ def test_ac1_a_profile_and_a_table_in_form_have_no_finding(tmp_path):
         ),
         ("zz_extra = 1\n" + GOOD, "a key is unknown (key: zz_extra)"),
         (HEAD + PHYSICAL + TYPES + CONSTRAINTS, "a key is missing (key: migrations)"),
-        ('types = "zz-wrong"\n' + GOOD.replace(TYPES, ""), "a value has the wrong type (key: types)"),
+        ('types = "zz-wrong"\n' + HEAD, "a value has the wrong type (key: types)"),
         ("types = []\n" + GOOD.replace(TYPES, ""), "a value has the wrong type (key: types)"),
         (GOOD + PHYSICAL, "an id is used twice (key: physical.id)"),
         (
@@ -280,6 +282,7 @@ def test_ac1_a_malformed_table_is_never_read_as_a_family(tmp_path):
     """REQ-082 AC1: SPEC-0075 rule 4 (a table that cannot be read guesses nothing)."""
     root = project(tmp_path, "Python 3.12.7 PSF-2.0, ZzBase 1.0 MIT")
     (root / "agk.toml").write_text('[delivery]\nwork_type = "web-app"\n', encoding="utf-8")
+    shutil.copytree(KIT_ROOT / "config" / "playbooks", root / "config" / "playbooks")
     check(root)
     assert data_engines.family(root) == "relational"
     for table in ("engine = [", 'engine = "zz"\n', ENGINE.replace('"relational"', '"zz-wrong"')):

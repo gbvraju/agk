@@ -545,8 +545,9 @@ def findings(root: Path, files: list[Path] | None = None, domains: bool | None =
 
 def data_patterns(root: Path) -> list[str]:
     """SPEC-0075 rules 3 and 10 (brief #2667, ADR-1083): a refused `[data]` table, then the data
-    pattern catalogue of every layer, kit first. A refused `[packs]` table or plugin root adds
-    nothing, as in `parts_catalogue`."""
+    pattern catalogue of every layer, kit first, and the kit's engine profiles and engine table
+    (rule 4, brief #2673, ADR-1085). A refused `[packs]` table or plugin root adds nothing, as in
+    `parts_catalogue`."""
     import check_data_patterns
     import packs
 
@@ -559,9 +560,10 @@ def data_patterns(root: Path) -> list[str]:
         out.append(f"rule 10: {exc}")
     try:
         files = packs.files(root, "data-patterns")
+        engines = kit_root.kit_file(root, check_data_patterns.ENGINE_FOLDER)
     except (packs.Refused, kit_root.Refused):
         return out
-    return out + check_data_patterns.findings(root, files)
+    return out + check_data_patterns.findings(root, files, engines)
 
 
 def parts_catalogue(root: Path) -> list[str]:
