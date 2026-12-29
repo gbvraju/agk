@@ -32,7 +32,8 @@ joined an entity to its data items, and the source was refused.
 6. **The source needs the yes.** `plan_sources.py data-model` refuses a record whose `Approved by the person:` line is
    missing, empty or the template's, as `architecture` refuses a stack record that is not Accepted.
 7. **The amendments.** Amendments 207 and 250 change SPEC-0072 rule 5 only on the owner's recorded approval of each,
-   207 first (`Q-2677-1`).
+   207 first (`Q-2677-1`). The owner approved both on 2026-12-29 (the two `Maintainer answer:` comments on #2680), so
+   this build applies them word for word.
 
 ## Consequences
 
