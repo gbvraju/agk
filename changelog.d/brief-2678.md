@@ -1,0 +1,1 @@
+- Evals: each run gives its sessions and the product's own tests a temporary folder inside the run's scratch folder and removes it when the run ends, so an evaluation no longer fills the machine's temporary folder; files a still running program keeps there are counted in one `warning:` line (brief #2678, ADR-1087)

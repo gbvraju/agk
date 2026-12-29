@@ -34,6 +34,8 @@ Brief #2364 (ADR-0979): a product may name `modules`, the kit's playbook stems, 
 Brief #2612 (ADR-1063): a run's `objective` holds `lint`, `scan` and `accessibility` of the
 product's head, each `passed` or `failed` with `<key>_findings`, `not-run (<setting, path class or
 tool>)` or `unknown`; `preflight` warns of each product that no accepted record scores.
+Brief #2678 (ADR-1087): a run's temporary files go to `tmp` in its scratch folder, removed at its
+end.
 """
 
 from __future__ import annotations
@@ -46,7 +48,10 @@ import shutil
 import statistics
 import subprocess  # nosec B404 - the person's own adapter and git, argument lists, no shell
 import sys
+import tempfile
 import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -576,11 +581,50 @@ def session(adapter: str, prompt: str, cwd: Path, env: dict, minutes: int) -> bo
     return done.returncode == 0
 
 
+TEMP = "tmp"  # a run's temporary folder, in its scratch folder
+
+
+@contextmanager
+def own_temp(scratch: Path) -> Iterator[None]:
+    """Brief #2678 (ADR-1087): this process and all it starts, so the objective checks too, write
+    temporary files to the run's own folder. However the run ends, the machine's folder is back
+    and the run's is removed; files that a program still running keeps there are counted, and that
+    program is never stopped."""
+    from common import TEMP_VARS
+
+    folder = scratch / TEMP
+    folder.mkdir(exist_ok=True)
+    before, python = {name: os.environ.get(name) for name in TEMP_VARS}, tempfile.tempdir
+    os.environ.update(dict.fromkeys(TEMP_VARS, str(folder)))
+    tempfile.tempdir = str(folder)
+    try:
+        yield
+    finally:
+        tempfile.tempdir = python
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        shutil.rmtree(folder, ignore_errors=True)
+        if left := sum(len(files) for _, _, files in os.walk(folder)):
+            print(
+                f"warning: {left} files left in the run's temporary folder "
+                "(path class: the eval scratch folder)",
+                file=sys.stderr,
+            )
+
+
 def session_env(scratch: Path, kind: str, agent: str, model: str | None) -> dict[str, str]:
     """The environment of a run's session: no GitHub token, an empty GitHub config folder and
-    `AGK_HOME` in the scratch folder, so the session can make no GitHub call."""
+    `AGK_HOME` in the scratch folder, so the session can make no GitHub call, and the temporary
+    folder there too (brief #2678), so a product's tests never fill the machine's."""
+    from common import TEMP_VARS
+
     env = {k: v for k, v in os.environ.items() if k not in NO_GITHUB and k != "AGK_MODEL"}
-    (scratch / "gh").mkdir(exist_ok=True)
+    for name in ("gh", TEMP):
+        (scratch / name).mkdir(exist_ok=True)
+    env.update(dict.fromkeys(TEMP_VARS, str(scratch / TEMP)))
     env.update({"AGK_HOME": str(scratch), "GH_CONFIG_DIR": str(scratch / "gh")})
     env.update({"AGK_KIND": kind, "AGK_TIER": TIER, "AGK_AGENT": agent})
     if model:
@@ -972,17 +1016,17 @@ def run_one(n: int, opts: dict, model: str | None, prices: dict, kit: dict) -> d
     before = docs_of(sidecar)
     start = datetime.now(UTC)
     prompt = BUILD_PROMPT.format(sidecar=sidecar, product=text)
-    built = session(
-        opts["--adapter"], prompt, product, session_env(scratch, "build", "builder", model), minutes
-    )
-    found = objective(product, sidecar)
-    took = (datetime.now(UTC) - start).total_seconds() / 60
     review = None
-    if built:
-        folder = bundle(scratch, pid, product, sidecar, found)
-        env = session_env(scratch, "review", "architect-review", model)
-        if session(opts["--adapter"], REVIEW_PROMPT.format(product=text), folder, env, minutes):
-            review = read_review(folder, ids)
+    with own_temp(scratch):
+        env = session_env(scratch, "build", "builder", model)
+        built = session(opts["--adapter"], prompt, product, env, minutes)
+        found = objective(product, sidecar)
+        took = (datetime.now(UTC) - start).total_seconds() / 60
+        if built:
+            folder = bundle(scratch, pid, product, sidecar, found)
+            env = session_env(scratch, "review", "architect-review", model)
+            if session(opts["--adapter"], REVIEW_PROMPT.format(product=text), folder, env, minutes):
+                review = read_review(folder, ids)
     replies = metrics.read_replies(metrics.records_home(None), [scratch], start)[0]
     models = sorted({r["model"] for r in replies})
     rec: dict[str, Any] = {"product": pid, "run": n, "kit": kit, "tier": TIER, "models": models}
