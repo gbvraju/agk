@@ -44,7 +44,8 @@ VIEWS = ("Business view", "Entities")  # rule 2's section, and ADR-0677's before
 OLD_CLASSES = {"none": "public", "contact": "personal", "sensitive": OPEN}  # rule 12
 OLD_FIELDS = re.compile(r"([^;:]*):\s*`?(none|contact|sensitive)`?(?!\w)")
 OLD_WORD = re.compile(r"(?<!\w)(?:contact|sensitive)(?!\w)", re.I)
-FIELD_NAME = re.compile(r"(?!.*(?<!\w)sensitive(?!\w))[\w -]+", re.I)  # `contact` may be a field
+# `contact` may be in a field's name; a hyphen beside a space separates, so it is in no name
+FIELD_NAME = re.compile(r"(?!.*(?<!\w)sensitive(?!\w))\w+(?:(?: +|-)\w+)*", re.I)
 STORELESS = re.compile(r"^(?:- )?none(?!\s+yet)\b", re.I)
 PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 LEFT = {"one": "||", "many": "}o"}
