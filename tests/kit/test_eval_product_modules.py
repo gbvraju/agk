@@ -3,16 +3,21 @@
 Brief #2364 (ADR-0979; SPEC-0077 rules 7, 9 and 10). `evals/voice-notes-mobile/product.toml` is an
 invented mobile product with on-device summary; `eval_run.PRODUCT` gains an optional `modules`
 list of the kit's playbook stems, checked as `work_type` is, and a run writes the product's
-`[delivery] work_type` and `modules` into its session's `agk.toml`. Invented data only, no network.
+`[delivery] work_type` and `modules` into its session's `agk.toml`. Brief #2678 (ADR-1087): a run's
+temporary files stay in its scratch folder and go when it ends. Invented data only, no network.
 """
 
 from __future__ import annotations
 
+import os
+import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
 import eval_run
 import personal_state
+import pytest
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = KIT_ROOT / "evals" / "voice-notes-mobile" / "product.toml"
@@ -76,3 +81,109 @@ def test_the_evaluation_set_lists_three_products():
     assert eval_run.products() == ["booking-web", "payments-api", "voice-notes-mobile"]
     lines, ok = eval_run.check(KIT_ROOT)
     assert lines == [] and ok == "ok evals: 3 products, 8 layers"
+
+
+# Brief #2678 (ADR-1087): the temporary folder of a run.
+TEMP_VARS = ("TMPDIR", "TMP", "TEMP")
+# A session that leaves a file in the temporary folder, as a product's own tests do, and notes it in
+# the file its first argument names; the second argument is its exit code.
+ADAPTER = """
+import os, pathlib, sys, tempfile
+sys.stdin.read()
+made = pathlib.Path(tempfile.mkdtemp(prefix="payments-pg-")) / "base"
+made.write_text("invented", encoding="utf-8")
+with open(sys.argv[1], "a", encoding="utf-8") as out:
+    print(os.environ["AGK_AGENT"], made, file=out)
+sys.exit(int(sys.argv[2]))
+"""
+
+
+def one_run(tmp_path: Path, monkeypatch, code: int) -> tuple[Path, list[list[str]]]:
+    """(the scratch folder, the [agent, file made] pairs) of one run over the stub adapter."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    (tmp_path / "adapter.py").write_text(ADAPTER, "utf-8")
+    notes = tmp_path / "made.txt"
+    opts = {
+        "--product": "payments-api",
+        "--minutes": "1",
+        "--out": str(tmp_path / "out"),
+        "--adapter": f"{sys.executable} {tmp_path / 'adapter.py'} {notes} {code}",
+        "--at": "2026-12-29T15:00:00Z",
+    }
+    eval_run.run_one(1, opts, None, {}, {"version": "0.0.0", "sha": "unknown"})
+    made = [line.split(" ", 1) for line in notes.read_text("utf-8").splitlines()]
+    return tmp_path / "out" / "payments-api" / "scratch-1", made
+
+
+def machine() -> tuple:
+    return tempfile.gettempdir(), *(os.environ.get(name) for name in TEMP_VARS)
+
+
+@pytest.mark.parametrize("model", [None, "model-a"])
+@pytest.mark.parametrize(("kind", "agent"), [("build", "builder"), ("review", "architect-review")])
+def test_every_folder_a_session_is_given_is_inside_the_scratch_folder(tmp_path, kind, agent, model):
+    """REQ-084 AC1: brief #2678 answers 1 and 8: no session folder is the machine's own."""
+    env = eval_run.session_env(tmp_path, kind, agent, model)
+    for name in (*TEMP_VARS, "AGK_HOME", "GH_CONFIG_DIR"):
+        assert Path(env[name]).is_relative_to(tmp_path) and Path(env[name]).is_dir(), name
+    assert {env[name] for name in TEMP_VARS} == {str(tmp_path / "tmp")}
+
+
+@pytest.mark.parametrize(
+    ("code", "agents"), [(0, ["builder", "architect-review"]), (3, ["builder"])]
+)
+def test_a_run_leaves_no_temporary_file_behind(tmp_path, monkeypatch, capsys, code, agents):
+    """REQ-084 AC1: brief #2678 answer 2: a complete and a failed build remove the run's folder."""
+    scratch, made = one_run(tmp_path, monkeypatch, code)
+    assert [agent for agent, _ in made] == agents
+    assert all(Path(path).is_relative_to(scratch / "tmp") for _, path in made)
+    assert not (scratch / "tmp").exists()
+    assert (scratch / "product").is_dir() and (scratch / "sidecar").is_dir()
+    assert (scratch / "review").is_dir() == (code == 0)
+    assert "left in the run's temporary folder" not in capsys.readouterr().err
+
+
+def test_the_objective_checks_write_to_the_run_folder_too(tmp_path, monkeypatch):
+    """REQ-084 AC1: brief #2678 answer 1: the kit runs the product's own tests in this process."""
+    before, seen = machine(), []
+
+    def objective(product: Path, sidecar: Path) -> dict:
+        seen.extend(machine())
+        return {}
+
+    monkeypatch.setattr(eval_run, "objective", objective)
+    scratch, _ = one_run(tmp_path, monkeypatch, 3)
+    assert set(seen) == {str(scratch / "tmp")}
+    assert machine() == before
+
+
+def test_a_stopped_run_removes_its_folder_and_gives_the_machine_one_back(tmp_path, monkeypatch):
+    """REQ-084 AC1: brief #2678 answer 2: the removal is in a `finally`."""
+    before = machine()
+
+    def stopped(product: Path, sidecar: Path) -> dict:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(eval_run, "objective", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        one_run(tmp_path, monkeypatch, 3)
+    scratch = tmp_path / "out" / "payments-api" / "scratch-1"
+    made = (tmp_path / "made.txt").read_text("utf-8").split(" ", 1)[1].strip()
+    assert Path(made).is_relative_to(scratch / "tmp")
+    assert scratch.is_dir() and not (scratch / "tmp").exists()
+    assert machine() == before
+
+
+def test_files_the_removal_leaves_are_counted_in_one_warning(tmp_path, monkeypatch, capsys):
+    """REQ-084 AC1: brief #2678 answer 3: the count and the path class, never a name."""
+    real = eval_run.shutil.rmtree
+
+    def held(path, *args, **kwargs):  # a program the product's tests left running holds the folder
+        if Path(path).name != "tmp":
+            real(path, *args, **kwargs)
+
+    monkeypatch.setattr(eval_run.shutil, "rmtree", held)
+    one_run(tmp_path, monkeypatch, 3)
+    assert capsys.readouterr().err.splitlines() == [
+        "warning: 1 files left in the run's temporary folder (path class: the eval scratch folder)"
+    ]
