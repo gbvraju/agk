@@ -41,6 +41,8 @@ both count per file, so an adopted project's first run holds them on its baselin
 
 The `architecture-quality` step (SPEC-0073 rule 8, amendment 236; brief #1952, ADR-0808) follows
 `architecture-record`: a record with none of its quality sections prints `not run`, never `ok`.
+The `data-model` step (SPEC-0075 rule 7; brief #2681, ADR-1088) runs last of them where a work type
+is declared: `docs/data-model.md` against its form, `docs/domain/` and the person's yes.
 
 The quality step (`QUALITY_STEPS`: `glossary`; SPEC-0073 rule 8, brief #1951, ADR-0812) runs after
 them only where `docs/glossary.md` exists: one table, one row per term, no term twice, at most
@@ -116,6 +118,7 @@ ARCHITECTURE_STEPS = (
     "architecture-quality",
     "domain-scenarios",  # brief #1955 (ADR-0811): SPEC-0074 rule 8
     "domain-threats",
+    "data-model",  # brief #2681 (ADR-1088): SPEC-0075 rule 7
 )  # ADR-0675, ADR-0808
 # brief #1596 (ADR-0676, amendment 206): the product's bill and licence steps, run the same way
 # only where a stack is chosen and its lock is read; a project without one (the kit's) is unchanged.

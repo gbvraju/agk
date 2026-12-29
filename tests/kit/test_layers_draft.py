@@ -270,6 +270,7 @@ OTHERS = {
     "scripts/agk/gates/architecture_quality.py": "holds a record without its quality sections",
     "scripts/agk/gates/designs.py": "reads the layers' names, for a design line each (brief #2399)",
     "scripts/agk/gates/data_contract.py": "is not run until the record exists (brief #2381)",
+    "scripts/agk/gates/data_model.py": "reads the stores and the scenarios' names (brief #2681)",
     "scripts/agk/gates/injection_set.py": "is not run until the record exists",
     "scripts/agk/gates/agent_contracts.py": "is not run until the record exists (brief #2383)",
     "scripts/agk/gates/node_pack.py": "reads the layer paths as its default scope",

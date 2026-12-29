@@ -1,0 +1,6 @@
+[[signal]]
+id = "data-model-step-and-hold"
+feature = "ADR-1088"
+since = "2026-12-29"
+kind = "none"
+reason = "the step's and the plan check's own lines in the gate run show it; nothing is posted or counted"

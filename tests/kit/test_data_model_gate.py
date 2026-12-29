@@ -1,5 +1,5 @@
-"""Tests of the `data-model` step and the plan's hold (SPEC-0075 rules 7, 10, 11 and 16; REQ-082 AC3;
-brief #2681, ADR-1088).
+"""Tests of the `data-model` step and the plan's hold (SPEC-0075 rules 7, 10, 11 and 16; REQ-082
+AC3; brief #2681, ADR-1088).
 
 `gates/data_model.py` checks `docs/data-model.md` against its five sections, `docs/domain/` and the
 person's yes, which carries the digest of `## Business view`; `check_plan.data_model_problems` holds
@@ -29,7 +29,8 @@ RECORD = "docs/architecture.md"
 SCRIPT = KIT_ROOT / "scripts" / "agk" / "gates" / "data_model.py"
 HEADINGS = ["Business view", "Logical model", "Physical model", "Main queries", "Lifecycle"]
 YES = "Approved by the person:"
-FAILURE = re.compile(r"^SPEC-0075 rule 7: [^()]+ \(path class: (docs/data-model\.md|docs/domain/)\)$")
+CLASSES = r"(docs/data-model\.md|docs/domain/)"
+FAILURE = re.compile(rf"^SPEC-0075 rule 7: [^()]+ \(path class: {CLASSES}\)$")
 
 ENTITIES = """# Entities
 
@@ -45,7 +46,7 @@ A time a person holds.
 """
 RULES = """# Rules
 
-- BR-1: a zzstudio takes no two zzbookings at one time; source: interview, notes; owner: lead; confirmed
+- BR-1: a zzstudio takes no two zzbookings at once; source: interview, notes; owner: lead; confirmed
 - BR-2: a zzbooking is paid within a day; source: interview, notes; owner: lead; confirmed
 - BR-3: the staff speak plainly; source: interview, notes; owner: lead; confirmed
 """
@@ -168,9 +169,7 @@ def rows(root: Path) -> list[tuple]:
 
 def failures(root: Path) -> list[str]:
     """Each failure line, held to the closed form (brief #2681 answers 5 and 11)."""
-    lines = [
-        line.removeprefix("data-model: ") for passed, line in rows(root) if passed is False
-    ]
+    lines = [line.removeprefix("data-model: ") for passed, line in rows(root) if passed is False]
     for line in lines:
         assert FAILURE.match(line), line
         assert "zz" not in line.casefold() and "BR-" not in line and "Q-1" not in line, line
@@ -192,7 +191,7 @@ def test_ac3_a_complete_record_passes(tmp_path):
 def test_ac3_the_shipped_template_is_in_the_steps_form(tmp_path):
     """REQ-082 AC3: what the kit ships as the form passes the check of the form."""
     root = project(tmp_path)
-    write(root, "docs/domain/entities.md", "# Entities\n\n## Studio\n\nOne.\n\n## Booking\n\nTwo.\n")
+    write(root, "docs/domain/entities.md", "# Entities\n\n## Studio\n\n## Booking\n")
     write(root, "docs/domain/data.md", DATA.replace("zz", ""))
     write(root, "docs/domain/rules-zz.md", RULES.replace("zz", ""))
     write(root, RECORD, ARCHITECTURE.replace("zz-main", "bookings-db"))
@@ -408,7 +407,7 @@ def test_ac3_two_stores_have_one_subsection_each_in_their_own_form(tmp_path):
 def test_ac3_a_record_in_the_older_form_warns_once_per_missing_section(tmp_path):
     """REQ-082 AC3: SPEC-0075 rule 11, held until its next edit."""
     root = project(tmp_path)
-    write(root, MODEL, "# Data model\n\n## Entities\n\n| Entity | Keys |\n|---|---|\n| X | `id` |\n")
+    write(root, MODEL, "# Data model\n\n## Entities\n\n| Entity | Keys |\n|---|---|\n| X | x |\n")
     assert data_model.check(root, {}) == []
     assert [re.search(r"## ([\w ]+) section", n)[1] for n in data_model.notes(root, {})] == HEADINGS
 
@@ -440,7 +439,7 @@ def held(key: str) -> str:
 
 
 BRIEFS = {
-    "B1": "Kind: back-end",
+    "B1": "Kind: back-end\nDepends-on: B4",  # held all the same: the brief says `fails` (Q-2681-1)
     "B2": "Kind: front-end\nShow each Zzbooking of the day.",
     "B3": "Kind: front-end\nShow the help page.",
     "B4": "Kind: contract\nDesign the zzbooking store.",

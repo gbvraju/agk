@@ -856,6 +856,31 @@ existing record's keys, retention and readers are kept; in ADR-0677's form `none
 yet` with no entity, and `no data store` when `## Data stores` of `docs/architecture.md` is empty or says `none`. A row
 that names no entity of the domain model is refused by its number. Reads files only. Exit 0 ok, 1 refused, 2 usage.
 
+## The data model's check
+
+    python3 scripts/agk/gates/data_model.py --digest [--root DIR]
+
+The `data-model` step of `run_gates.py` (SPEC-0075 rules 7 and 10, brief #2681, ADR-1088) reads `docs/data-model.md` where
+a work type is declared. It finds a missing section, a store without its one `### <store>` subsection in the form of its
+engine profile, an entity the diagram leaves out, a `BR-<n>` that names an entity and that no constraint and no test
+names, a data class with no `## Lifecycle` line, an index that cites no main query or quality scenario, a main query
+nothing serves, and a person's yes that is missing or void. Each line names the rule and the path class, never a value.
+
+| `[data] model` | The step | The plan check |
+|---|---|---|
+| `required` | each finding fails | a back-end or stored-data brief fails until every store has its physical subsection |
+| `optional` (default) | each finding is a warning | the same line is a warning |
+| `off` | not run | nothing is read |
+
+It is not run, and never `ok`, with no record, with no store named yet in `## Data stores` of `docs/architecture.md`, and
+where that section says `none`. A store whose engine has no profile has only its form left out, with a warning; with
+several stores, each line of `## Data stores` names its engine. A pilot reads `required` as `optional`, and a record in
+the older one-table form only warns.
+
+The person's yes is pinned to what it approved: `--digest` prints the digest of `## Business view`, and the line reads
+`Approved by the person: <date>, "<the words>" (digest: <digest>)`. A later change to that section voids it. Exit 0 ok, 1
+with no such section, 2 usage.
+
 ## The parts catalogue
 
     python3 scripts/agk/check_parts_catalogue.py [--root DIR]

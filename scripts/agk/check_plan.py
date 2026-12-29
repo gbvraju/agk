@@ -119,6 +119,9 @@ working slice.
 Brief #1597 (ADR-0677): with a work type whose `brief_order` holds `contract`, while
 `contracts/openapi.json` or `docs/data-model.md` is missing, a `Kind: back-end` brief file that
 does not name the `Kind: contract` brief on a `Depends-on:` line is refused (`SPEC-0072 rule 5`).
+Brief #2681 (ADR-1088, SPEC-0075 rule 16): with a store named and no physical model for it yet, a
+`Kind: back-end` brief, or one whose text names a stored entity, fails under `[data] model =
+"required"` and prints `warn plan: ...` under `optional`.
 
 `header(text)` and `location_problem(root, location)` are imported by builds (c) and (d): a
 location of rule 1 is `<file>:<line>` or `<file>#<heading>` with the file under `docs/sources/`,
@@ -140,6 +143,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 import playbook_format
 from common import (
     REQ_HEADER,
+    CheckError,
     ac_markers_for,
     agent_apps,
     git,
@@ -847,6 +851,36 @@ def contract_problems(root: Path) -> list[str]:
     return out
 
 
+MODEL_WRITERS = {"contract", "data-model"}  # SPEC-0075 rule 5: the briefs that write the model
+
+
+def data_model_problems(root: Path) -> tuple[list[str], list[str]]:
+    """SPEC-0075 rule 16 (brief #2681, ADR-1088): (failures, warnings). With a work type and a store
+    named in `## Data stores`, while a named store has no subsection under `## Physical model`, one
+    line per brief file that is `Kind: back-end` or whose text names a stored entity, naming its
+    key; a failure under `[data] model = "required"`, a warning under `optional`. `off` reads
+    nothing more, and a refused `[data]` table is its refusal line."""
+    from gates import data_model  # noqa: PLC0415 - read only where a plan is checked
+
+    if not data_model.applies(root):
+        return [], []
+    try:
+        model = data_model.setting(root)
+    except CheckError as exc:
+        return [str(exc)], []
+    if model == "off" or not data_model.stores(root) or data_model.modelled(root):
+        return [], []
+    files = sorted((root / BRIEFS).rglob("*.md"))  # the order `_brief_kinds` reads them in
+    out = [
+        f"SPEC-0075 rule 16: {key}: a stored-data brief before the physical model exists "
+        f"(path class: {data_model.RECORD}; {data_model.NOTED})"
+        for path, (key, _, kinds, _) in zip(files, _brief_kinds(root), strict=True)
+        if "back-end" in kinds
+        or (not kinds & MODEL_WRITERS and data_model.names_entity(root, _read(path) or ""))
+    ]
+    return (out, []) if model == "required" else ([], out)
+
+
 def parts_problems(root: Path) -> list[str]:
     """SPEC-0076 rule 3 (brief #2071, ADR-0867): with a work type, `[parts] record = "required"`
     and a foundation brief file, while the parts record is not confirmed, one line naming the key;
@@ -1470,9 +1504,12 @@ def cmd_check(
         print("\n".join(lines))
     problems += plan.problems() + scope_lock_problems(root) + scope_problems(root, comments, base)
     problems += foundation_problems(root) + contract_problems(root) + slice_brief_problems(root)
-    problems += parts_problems(root)
+    held, warned = data_model_problems(root)
+    problems += parts_problems(root) + held
     for problem in problems:
         print(f"FAIL {NAME}: {problem}")
+    for line in warned:
+        print(f"warn {NAME}: {line}")
     for line in plan.unmatched():
         print(line)
     # brief #1666 (ADR-0697): a declared playbook that cannot be read leaves the work-type rules
