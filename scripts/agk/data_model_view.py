@@ -10,7 +10,8 @@ ADR-1086). Installed: `kit/manifest.json` lists it in `verbatim`.
 that is missing or outside the five is `open`, never guessed. A `docs/data-model.md` is read too:
 its keys, retention and readers are kept, and a class of ADR-0677's three maps by rule 12 (`none`
 to `public`, `contact` to `personal`; `sensitive` stays open until `data.md` classes an item that
-names its field). A row that names no entity of the domain model is refused by its number.
+names its field). A `contact` or `sensitive` outside the `<field>: <class>` form is `open` too. A
+row that names no entity of the domain model is refused by its number.
 
     python3 scripts/agk/data_model_view.py [--root DIR] draft --print
 
@@ -42,6 +43,8 @@ COLUMNS = ("Entity", "Keys", "Personal data", "Kept for", "Who may see it")
 VIEWS = ("Business view", "Entities")  # rule 2's section, and ADR-0677's before it
 OLD_CLASSES = {"none": "public", "contact": "personal", "sensitive": OPEN}  # rule 12
 OLD_FIELDS = re.compile(r"([^;:]*):\s*`?(none|contact|sensitive)`?(?!\w)")
+OLD_WORD = re.compile(r"(?<!\w)(?:contact|sensitive)(?!\w)", re.I)
+FIELD_NAME = re.compile(r"(?!.*(?<!\w)sensitive(?!\w))[\w -]+", re.I)  # `contact` may be a field
 STORELESS = re.compile(r"^(?:- )?none(?!\s+yet)\b", re.I)
 PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 LEFT = {"one": "||", "many": "}o"}
@@ -149,6 +152,16 @@ def _old_classes(cell: str) -> list[tuple[list[str], str]]:
     return out
 
 
+def _unread(cell: str) -> bool:
+    """True when CELL names `contact` or `sensitive` outside the `<field>: <class>` form."""
+    if cell.strip("` ").casefold() in OLD_CLASSES:
+        return False
+    names = [n.strip("` ") for found in OLD_FIELDS.findall(cell) for n in found[0].split(",")]
+    if any(OLD_WORD.search(n) and not FIELD_NAME.fullmatch(n) for n in names):
+        return True
+    return bool(OLD_WORD.search(OLD_FIELDS.sub("", cell)))
+
+
 def _holds(items: list[str], name: str) -> bool:
     return any(re.search(rf"(?<!\w){re.escape(name)}(?!\w)", item) for item in items)
 
@@ -173,7 +186,11 @@ def _merge_record(root: Path, rows: dict[str, Row], items: dict[str, list[str]])
         row.kept = cells.get("Kept for") or OPEN
         row.seen_by = cells.get("Who may see it") or OPEN
         held = items[row.entity]
-        for fields, old in _old_classes(cells.get("Personal data", "")):
+        cell = cells.get("Personal data", "")
+        if _unread(cell):  # no item settles a field this reader cannot name
+            row.classes.append(OPEN)
+            points.append(f"{row.entity}: an old class cannot be read; write `<field>: <class>`")
+        for fields, old in _old_classes(cell):
             settled = all(_holds(held, f) for f in fields) if fields else old == "none" and held
             if settled:  # `docs/domain/data.md` is the one source (rule 12)
                 continue

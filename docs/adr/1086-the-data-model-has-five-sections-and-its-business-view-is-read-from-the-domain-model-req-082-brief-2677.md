@@ -23,8 +23,9 @@ joined an entity to its data items, and the source was refused.
 3. **Nothing is guessed.** A class that is missing or outside the five is `open`, and so is an entity with no item. A
    relation cites the `BR-<n>` whose text names both its entities, or `open`.
 4. **An older record is read, not rewritten.** `none` reads as `public` and `contact` as `personal`. `sensitive` stays
-   open until `docs/domain/data.md` classes an item that names that field. A row whose entity the domain model does not
-   name is refused by its number.
+   open until `docs/domain/data.md` classes an item that names that field. A cell that names `contact` or
+   `sensitive` outside the `<field>: <class>` form is `open`, with an open point, until it is written in that form. A
+   row whose entity the domain model does not name is refused by its number.
 5. **No draft without need.** With no entity in `docs/domain/` the draft says `no domain model yet`. It says `no data
    store` only when `## Data stores` of the architecture record is empty or says `none`. That record is often written
    after this step, so a missing or unfilled section does not stop the draft.
