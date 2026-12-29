@@ -6,7 +6,7 @@
 - Related: brief #2678, SPEC-0077, ADR-0846, ADR-0896, ADR-1063, plan #661
 - Requirements: REQ-084
 
-Protected classes: `scripts/agk/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `config/` (its signal row)
 
 ## Context
 
