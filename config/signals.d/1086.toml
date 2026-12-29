@@ -1,0 +1,6 @@
+[[signal]]
+id = "data-model-business-view"
+feature = "ADR-1086"
+since = "2026-12-29"
+kind = "none"
+reason = "the draft is printed on the machine in planning and writes nothing; no check or post comes from it"

@@ -843,6 +843,19 @@ first part whose name has a row, in any case. It prints `not known yet` when no 
 type or no accepted stack record. An engine is never guessed, and no setting names it. Reads files only. Exit 0 ok, 1 a
 refused `[kit]` setting, 2 usage.
 
+## The data model's business view
+
+    python3 scripts/agk/data_model_view.py [--root DIR] draft --print
+
+Prints the first two sections of `docs/data-model.md` for the steward, `## Business view` and `## Logical model`, and
+writes nothing (SPEC-0075 rules 2, 5 and 12, brief #2677, ADR-1086). Each entity of `docs/domain/entities.md` is one row
+with the classes of the items of `docs/domain/data.md` that name it; a missing class is `open`, never guessed. Each
+relation cites the `BR-<n>` whose text names both its entities, or `open`. The open points follow, outside the record. An
+existing record's keys, retention and readers are kept; in ADR-0677's form `none` reads as `public`, `contact` as
+`personal`, and `sensitive` stays open until `data.md` classes an item that names the field. It prints `no domain model
+yet` with no entity, and `no data store` when `## Data stores` of `docs/architecture.md` is empty or says `none`. A row
+that names no entity of the domain model is refused by its number. Reads files only. Exit 0 ok, 1 refused, 2 usage.
+
 ## The parts catalogue
 
     python3 scripts/agk/check_parts_catalogue.py [--root DIR]
@@ -2010,7 +2023,7 @@ there`. A missing scope prints
 
     python3 scripts/agk/design_import.py source --version i<n> --slug <slug> [--root DIR]
     python3 scripts/agk/design_import.py source --version v<n> --slug <slug> [--root DIR]
-    python3 scripts/agk/plan_sources.py vision|architecture|parts [--root DIR]
+    python3 scripts/agk/plan_sources.py vision|architecture|parts|data-model [--root DIR]
     python3 scripts/agk/parts_record.py draft --proposal FILE [--root DIR] [--today YYYY-MM-DD]
     python3 scripts/agk/check_plan.py [--root DIR] [--trace] [--facts FILE] [--numbers FILE]
 
@@ -2025,7 +2038,9 @@ writes once `docs/sources/vision.md` (`Kind: charter`) from `constitution/vision
 `plan_sources.py architecture` writes once `docs/sources/architecture.md` (`Kind: other`) from the Accepted stack ADR,
 each text unchanged; each refuses an ADR that is not Accepted, a missing file and an existing target. `plan_sources.py
 parts` writes once `docs/sources/parts.md` (`Kind: other`) from `docs/parts.md`, refusing a record whose last `Confirmed
-by:` is missing or `none yet`. `parts_record.py draft` writes `docs/parts.md` once from `config/forms/parts.md` and the
+by:` is missing or `none yet`. `plan_sources.py data-model` writes once `docs/sources/data-model.md` (`Kind: other`) from
+`docs/data-model.md`, refusing a record whose last `Approved by the person:` line holds no yes (SPEC-0075 rule 5, brief
+#2677, ADR-1086). `parts_record.py draft` writes `docs/parts.md` once from `config/forms/parts.md` and the
 steward's TOML proposal (outside `docs/`): one section per runtime of the Accepted stack record, one row per need citing a
 `REQ-…` or `engineering`, `stdlib` with no version, `catalogue: none` with no stack catalogue, and the first candidate
 that meets the floor (the licence list, `[parts]` `max_age_months` and `advisories`, neither deprecated nor archived);
