@@ -1,0 +1,6 @@
+[[signal]]
+id = "engine-profile-and-table"
+feature = "ADR-1085"
+since = "2026-12-29"
+kind = "none"
+reason = "the check adds a playbooks failure only on a defect; the store family is printed on the machine"
