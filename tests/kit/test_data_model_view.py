@@ -201,6 +201,9 @@ def test_ac2_a_class_in_the_domain_model_settles_a_sensitive_field(tmp_path):
         "health_note = sensitive; `email`: contact",
         "health_note (sensitive), `total`: none",
         "phone (contact), `total`: none",
+        "phone - contact, `total`: none",
+        "phone -contact, `total`: none",
+        "phone- contact, `total`: none",
     ],
 )
 def test_ac2_an_old_class_the_reader_cannot_parse_is_open(tmp_path, cell):
