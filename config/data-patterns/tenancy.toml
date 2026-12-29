@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "tenancy"
+
+[[patterns]]
+id = "tenancy-shared-schema"
+text = "All tenants share the tables; every row carries a tenant key and row rules limit each tenant to its own rows"
+when = "many small tenants with the same schema and no contract that asks for a separate store"
+trade_offs = "cheapest to run and change; one missing tenant key or row rule shows a tenant another's data"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/ddl-rowsecurity.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "tenancy-schema-per-tenant"
+text = "One database holds one schema per tenant, kept apart by permissions"
+when = "a moderate number of tenants that need more separation than a key, or small schema differences"
+trade_offs = "one tenant's load can slow the others, and each schema change runs once per tenant"
+engines = ["relational"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/service/postgresql (accessed 2026-12-29)"
+
+[[patterns]]
+id = "tenancy-database-per-tenant"
+text = "Each tenant has its own database"
+when = "a tenant needs strong isolation, its own restore or its own place of storage"
+trade_offs = "the strongest isolation; schema changes, backups and monitoring must be automated across all databases"
+engines = ["relational", "document"]
+source = "https://learn.microsoft.com/en-us/azure/azure-sql/database/saas-tenancy-app-design-patterns (accessed 2026-12-29)"

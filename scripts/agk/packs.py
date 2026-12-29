@@ -59,7 +59,7 @@ KIT = {
     "stack-defaults": "config/stack-defaults.toml",
     "stack-signals": "config/stack-signals.toml",
     "domain-signals": "config/domain-signals.toml",
-    "data-patterns": None,
+    "data-patterns": "config/data-patterns",  # SPEC-0075 rule 3 (brief #2667, ADR-1083)
     "parts": "config/parts",  # SPEC-0076 rules 4 and 5 (brief #2068, ADR-0858)
     "skills": "skills",
 }

@@ -50,6 +50,7 @@ agk.mk text eol=lf
 config/check-gates.txt text eol=lf
 config/ci-tools.txt text eol=lf
 config/core-rules.md text eol=lf
+config/data-patterns/** text eol=lf
 config/domain-signals.toml text eol=lf
 config/domains/** text eol=lf
 config/forms/** text eol=lf

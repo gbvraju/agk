@@ -72,6 +72,31 @@ def parts_date(found: str, root: Path = KIT_ROOT) -> bool:
     return bool(PARTS_DATE.match(line))
 
 
+PATTERN_DATE = re.compile(r'^source = "[^"]+ \(accessed \d{4}-\d{2}-\d{2}\)"$')
+
+
+def pattern_date(found: str, root: Path = KIT_ROOT) -> bool:
+    """ADR-1083: a data pattern's whole `source` line with its access date is the maintainers' data
+    (SPEC-0075 rule 3); no check compares it with the day it runs, so it cannot age into a
+    failure."""
+    rel, number = found.rsplit(":", 1)
+    if not re.fullmatch(r"config/data-patterns/[a-z-]+\.toml", rel):
+        return False
+    line = (root / rel).read_text(encoding="utf-8").splitlines()[int(number) - 1]
+    return bool(PATTERN_DATE.match(line))
+
+
+def test_a_pattern_date_is_only_the_source_line_of_a_data_pattern(tmp_path):
+    """ADR-1083 (brief #2667): any other date of a topic, and the line elsewhere, still fails."""
+    text = 'source = "https://example.com/a (accessed 2026-11-28)"\nwhen = "on 2026-11-28"\n'
+    for folder in ("config/data-patterns", "config/other"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "money.toml").write_text(text, encoding="utf-8")
+    assert pattern_date("config/data-patterns/money.toml:1", tmp_path)
+    assert not pattern_date("config/data-patterns/money.toml:2", tmp_path)
+    assert not pattern_date("config/other/money.toml:1", tmp_path)
+
+
 PLAYBOOK_DATE = re.compile(r"^reviewed = \d{4}-\d{2}-\d{2}$")
 
 
@@ -101,7 +126,7 @@ def test_a_playbook_date_is_only_the_reviewed_line_of_a_playbook(tmp_path):
 def test_no_installed_file_holds_a_literal_date():
     """ADR-0112 (brief #185 answer 3): a role file or a guide cannot age into a failure again."""
     found = literal_dates(KIT_ROOT, installed_files())
-    known = (pack_date, parts_date, playbook_date)
+    known = (pack_date, parts_date, pattern_date, playbook_date)
     assert [f for f in found if not any(is_data(f) for is_data in known)] == []
 
 

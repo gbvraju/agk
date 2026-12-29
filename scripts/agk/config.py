@@ -1381,6 +1381,57 @@ def parts_settings(root: Path) -> dict:
     return found
 
 
+# --- the [data] table (SPEC-0075 rule 10, brief #2667, ADR-1083) --------------------------------
+
+DATA_DEFAULTS: dict = {"model": "optional", "migrations": [], "patterns": [], "review": "fresh"}
+DATA_MODEL = ("required", "optional", "off")
+DATA_REVIEW = ("fresh", "conductor")
+DATA_PATTERN_FILE = re.compile(r"config/data-patterns/[A-Za-z0-9_-]+\.toml")  # never a `..`
+
+
+class DataSettingError(CheckError):
+    """The `[data]` table is refused, naming the setting and never the value."""
+
+
+def _refuse_data(key: str = "") -> DataSettingError:
+    named = f"data.{key}" if key else "data"
+    return DataSettingError(f"the [data] table is refused (setting: {named})")
+
+
+def data_settings(root: Path) -> dict:
+    """SPEC-0075 rule 10: `model` (`required`, `optional` or `off`, `optional`), `migrations` (a
+    list of globs, `[]`; build (f) matches them), `patterns` (the project's catalogue files, each
+    `config/data-patterns/<topic>.toml`, there and passing `check_data_patterns`, `[]`) and
+    `review` (`fresh` or `conductor`, `fresh`). A `bool` is never a word and a string never a
+    list; any other key, `engine` too, is refused naming `data.<key>`, never a value."""
+    import check_data_patterns  # here, as the pack check: agk.mk runs this file for one value
+
+    try:
+        table = config_source(root).get("data", {})
+    except (OSError, ValueError):
+        raise _refuse_data() from None
+    if not isinstance(table, dict):
+        raise _refuse_data()
+    for key in sorted(table):
+        if key not in DATA_DEFAULTS:
+            raise _refuse_data(key)
+    found = {**DATA_DEFAULTS, **table}
+    for key, words in (("model", DATA_MODEL), ("review", DATA_REVIEW)):
+        if not isinstance(found[key], str) or found[key] not in words:
+            raise _refuse_data(key)
+    for key in ("migrations", "patterns"):
+        if not isinstance(found[key], list) or not all(isinstance(v, str) for v in found[key]):
+            raise _refuse_data(key)
+        found[key] = list(found[key])
+    for name in found["patterns"]:
+        path = Path(root) / name
+        if not DATA_PATTERN_FILE.fullmatch(name) or not path.is_file():
+            raise _refuse_data("patterns")
+        if check_data_patterns.findings(root, [("project", path)]):
+            raise _refuse_data("patterns")
+    return found
+
+
 # --- the [autopilot] table (SPEC-0064 rules 7 and 8, brief #1390, ADR-0587) ---------------------
 
 AUTOPILOT_MODES = ("off", "assist", "on")
@@ -1590,9 +1641,19 @@ TABLE_KEYS: dict[str, frozenset[str]] = {
     "domain": frozenset(DOMAIN_DEFAULTS),  # brief #1935 (ADR-0804)
     "packs": frozenset(PACKS_DEFAULTS),  # brief #2031 (ADR-0838)
     "parts": frozenset(PARTS_DEFAULTS),  # brief #2068 (ADR-0858)
+    "data": frozenset(DATA_DEFAULTS),  # brief #2667 (ADR-1083)
     "kit": frozenset({"layout", "plugin_version"}),
 }
 TOP_LEVEL = "top level"
+# Keys of a TABLE_KEYS row that a table with no row reads too, so they are at home there (brief
+# #2667, ADR-1083): the guard's patterns, the review kind, the review engine; a `[proof]` key is
+# the name a project gives an area.
+SHARED_KEYS: dict[str, frozenset[str]] = {
+    "guard": frozenset({"patterns"}),
+    "models": frozenset({"review"}),
+    "engines": frozenset({"review"}),
+    "proof": frozenset(DATA_DEFAULTS),
+}
 
 # --- every setting the kit reads in agk.toml (brief #1892, ADR-0786) ----------------------------
 # The top-level keys a reader takes that DEFAULT_CONFIG does not hold, each with its reader.
@@ -1654,7 +1715,8 @@ def misplaced_settings(source: dict) -> list[tuple[str, str, tuple[str, ...]]]:
     found = []
     for name, value in source.items():
         if isinstance(value, dict):
-            found += [(k, name, homes[k]) for k in value if k in homes and name not in homes[k]]
+            strays = [k for k in value if k not in SHARED_KEYS.get(name, ())]
+            found += [(k, name, homes[k]) for k in strays if k in homes and name not in homes[k]]
             if name in TABLE_KEYS:
                 found += [(k, name, (TOP_LEVEL,)) for k in value if k in top and k not in homes]
         elif name in homes and name not in DEFAULT_CONFIG:

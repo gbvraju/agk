@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "deletion-anonymising"
+
+[[patterns]]
+id = "deletion-hard-with-delete-rule"
+text = "The row is removed, and each foreign key says whether its children go with it or block the delete"
+when = "nobody needs the row again and no rule asks to keep it"
+trade_offs = "nothing is left to leak; a cascade can remove more than expected, so each delete rule is chosen by name"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "deletion-soft-mark"
+text = "The row is marked as deleted, and a partial unique index keeps names unique among the live rows only"
+when = "people must be able to undo a delete for a while"
+trade_offs = "undo is easy; every read must leave marked rows out, and the data is still held, so it is no erasure"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/indexes-partial.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "deletion-expiry-time"
+text = "Each item carries the time it expires, and the store removes it after that time"
+when = "sessions, codes and other data with a short, known life"
+trade_offs = "no clean-up job; removal comes some time after the expiry, so reads still check the time"
+engines = ["key-value", "document"]
+source = "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "anonymise-in-place"
+text = "The fields that point to a person are replaced for good, and the rest of the row stays for totals"
+when = "a person asks to be forgotten but orders or payments must still add up"
+trade_offs = "totals survive; data that can still be linked to a person stays personal data, so check the remaining fields together"
+engines = ["relational", "document"]
+source = "https://learn.microsoft.com/en-us/compliance/regulatory/gdpr (accessed 2026-12-29)"

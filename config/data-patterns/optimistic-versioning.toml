@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "optimistic-versioning"
+
+[[patterns]]
+id = "version-column"
+text = "Each row has a version; an update names the version it read, and an update that matches no row is a conflict"
+when = "two people may edit the same record and conflicts are rare"
+trade_offs = "no lock is held; the product must show the conflict and let the person choose"
+engines = ["relational", "on-device"]
+source = "https://learn.microsoft.com/en-us/ef/core/saving/concurrency (accessed 2026-12-29)"
+
+[[patterns]]
+id = "version-conditional-write"
+text = "A write carries a condition on the stored item and succeeds only while the condition holds"
+when = "a store without multi-row locks, or a rule such as never booking a taken slot"
+trade_offs = "the rule holds in one request; a refused write must be read again and retried"
+engines = ["key-value", "document"]
+source = "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html (accessed 2026-12-29)"

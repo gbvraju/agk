@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "money"
+
+[[patterns]]
+id = "money-exact-decimal"
+text = "An amount is an exact decimal with its currency beside it, never a floating-point number"
+when = "prices, balances and tax in a store with an exact decimal type"
+trade_offs = "sums are exact; slower than floating point, and the number of decimals is chosen per currency"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/datatype-numeric.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "money-minor-units"
+text = "An amount is a whole number of the currency's smallest unit, with the currency beside it"
+when = "a store or a message format with no exact decimal, or a payment provider that asks for it"
+trade_offs = "exact in every language; some currencies have no decimals, so the currency decides how an amount is shown"
+engines = ["document", "key-value", "on-device", "contract"]
+source = "https://docs.stripe.com/currencies (accessed 2026-12-29)"

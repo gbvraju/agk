@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "idempotency-keys"
+
+[[patterns]]
+id = "idempotency-request-key"
+text = "The client makes a key per action; the first result is stored under it and returned for every repeat"
+when = "a payment, booking or order that a person or a network may send twice"
+trade_offs = "a retry is safe; the keys need a unique constraint and a time after which they are removed"
+engines = ["relational", "document", "key-value"]
+source = "https://docs.stripe.com/api/idempotent_requests (accessed 2026-12-29)"
+
+[[patterns]]
+id = "idempotency-event-identity"
+text = "Each event has its own id, so a receiver handles it once and drops a repeat"
+when = "messages from a queue that may deliver the same one more than once"
+trade_offs = "repeats do no harm; each receiver keeps the ids it has handled, in the same transaction as its change"
+engines = ["relational", "document", "key-value"]
+source = "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/multi-container-microservice-net-applications/subscribe-events (accessed 2026-12-29)"

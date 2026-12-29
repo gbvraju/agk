@@ -589,6 +589,14 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
         "remove it to keep the default (a change to agk.toml needs an ADR in the same pull "
         "request)",
     ),
+    "data-settings": (  # brief #2667 (ADR-1083): the [data] table, SPEC-0075 rule 10
+        "warn",
+        "ok ",
+        "agk.toml: ",
+        "set each [data] key (model, migrations, patterns, review) to a value of its form, or "
+        "remove it to keep the default (a change to agk.toml needs an ADR in the same pull "
+        "request)",
+    ),
     "autopilot-settings": (  # brief #1390 (ADR-0587): read for one release, then [autopilot] only
         "warn",
         "no setting that [autopilot] replaces is set",
@@ -2044,6 +2052,17 @@ def parts_settings_result(root: Path) -> Result:
     )
 
 
+def data_settings_result(root: Path) -> Result:
+    """Brief #2667 (ADR-1083): the `[data]` settings, each list by its count when set, or the
+    refusal naming the key, never a value."""
+    try:
+        found = models.data_settings(root)
+    except CheckError as exc:
+        return Result("fail", message=str(exc))
+    lists = "".join(f", {k} {len(found[k])}" for k in ("migrations", "patterns") if found[k])
+    return Result("ok", message=f"(model {found['model']}, review {found['review']}{lists})")
+
+
 def quality_settings_result(root: Path) -> Result:
     """Brief #1933 (ADR-0801): the `[quality]` settings in the kit's own words, or the refusal
     naming the key, never a value."""
@@ -3077,6 +3096,7 @@ def run_checks(
     results["domain-settings"] = domain_settings_result(root)
     results["packs-settings"] = packs_settings_result(root)
     results["parts-settings"] = parts_settings_result(root)
+    results["data-settings"] = data_settings_result(root)
     results["local-mode-switch"] = local_switch_result(reads, config)
     results["merger-variable"] = merger_variable_result(root, reads, config)
     results["actions-setting"] = actions_setting_result(root, reads, config)

@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "identity-keys"
+
+[[patterns]]
+id = "identity-generated-number"
+text = "The store generates a whole-number key for each row"
+when = "one store makes every key and the key is not shown to people outside"
+trade_offs = "small and fast; a key exists only after the insert, and it tells an outsider how many rows there are"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/ddl-identity-columns.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "identity-time-ordered-uuid"
+text = "The key is a version 7 UUID, made by any client and ordered by the time it was made"
+when = "several clients or offline devices make rows, or the key is shown outside"
+trade_offs = "no central counter; larger than a number, and the key shows when the row was made"
+engines = ["relational", "document", "key-value", "on-device"]
+source = "https://www.postgresql.org/docs/current/functions-uuid.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "identity-business-key-unique"
+text = "The number people know a thing by is a unique constraint beside the key, never the key itself"
+when = "an invoice, order or customer number that people read and that may be corrected"
+trade_offs = "a correction changes one field and no reference; one more index to keep"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/ddl-constraints.html (accessed 2026-12-29)"

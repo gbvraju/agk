@@ -1,0 +1,23 @@
+# The testing map entries of brief #2667 (ADR-1083): read after the inline map of agk.toml.
+# A change to the data pattern check, its catalogue or the [data] table runs their tests (REQ-082).
+[[map]]
+code = "scripts/agk/check_data_patterns.py"
+tests = [
+  "tests/kit/test_check_data_patterns.py", "tests/kit/test_data_settings.py",
+  "tests/kit/test_installed_imports.py", "tests/kit_dev/test_kit_manifest.py",
+]
+[[map]]
+code = "config/data-patterns/**"
+tests = ["tests/kit/test_check_data_patterns.py", "tests/kit_dev/test_no_literal_dates.py"]
+[[map]]
+code = "scripts/agk/check_playbooks.py"
+tests = ["tests/kit/test_check_data_patterns.py", "tests/kit/test_data_settings.py"]
+[[map]]
+code = "scripts/agk/config.py"
+tests = ["tests/kit/test_data_settings.py"]
+[[map]]
+code = "scripts/agk/doctor.py"
+tests = ["tests/kit/test_data_settings.py"]
+[[map]]
+code = "scripts/agk/packs.py"
+tests = ["tests/kit/test_check_data_patterns.py"]

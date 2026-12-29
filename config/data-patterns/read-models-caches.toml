@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "read-models-caches"
+
+[[patterns]]
+id = "read-model-separate"
+text = "A second model, shaped for one screen or report, is filled from the model that takes the writes"
+when = "reads and writes need very different shapes or volumes"
+trade_offs = "fast, simple reads; the read model lags behind, so a screen may show a change a moment late"
+engines = ["relational", "document", "key-value"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs (accessed 2026-12-29)"
+
+[[patterns]]
+id = "cache-on-demand"
+text = "A read fills the cache on a miss, an update removes the entry, and every entry expires"
+when = "the same data is read far more often than it changes"
+trade_offs = "less load on the store; a reader may see an old value until the entry is removed or expires"
+engines = ["key-value"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside (accessed 2026-12-29)"
+
+[[patterns]]
+id = "vector-approximate-index"
+text = "Vectors are searched through an approximate index once an exact search is too slow"
+when = "search by meaning over many rows"
+trade_offs = "much faster; some true matches are missed, so measure how many against the exact search"
+engines = ["vector"]
+source = "https://learn.microsoft.com/en-us/azure/postgresql/extensions/how-to-optimize-performance-pgvector (accessed 2026-12-29)"
