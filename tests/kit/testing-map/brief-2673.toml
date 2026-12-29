@@ -1,0 +1,20 @@
+# The testing map entries of brief #2673 (ADR-1085): read after the inline map of agk.toml.
+# A change to the engine reader, the engine profiles or their check runs their tests (REQ-082).
+[[map]]
+code = "scripts/agk/data_engines.py"
+tests = [
+  "tests/kit/test_data_engines.py", "tests/kit/test_installed_imports.py",
+  "tests/kit_dev/test_kit_manifest.py",
+]
+[[map]]
+code = "config/data-engines/**"
+tests = ["tests/kit/test_data_engines.py", "tests/kit_dev/test_no_literal_dates.py"]
+[[map]]
+code = "scripts/agk/check_data_patterns.py"
+tests = ["tests/kit/test_data_engines.py"]
+[[map]]
+code = "scripts/agk/check_playbooks.py"
+tests = ["tests/kit/test_data_engines.py"]
+[[map]]
+code = "scripts/agk/gates/pins.py"
+tests = ["tests/kit/test_data_engines.py"]
