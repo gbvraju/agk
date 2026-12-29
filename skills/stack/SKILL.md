@@ -183,6 +183,24 @@ and in the `## Diagram` (a fenced Mermaid or text block; no image); the foundati
 `stack` or `vision` engine fills the same sections. A front-door design under `docs/design/architecture/` carries one line
 `Architecture: docs/architecture.md` and adds only what its problem changes.
 
+The data model, once an option is accepted and before the planning sources (SPEC-0075 rule 5, brief #2677): the steward
+drafts its first two sections. The command reads `docs/domain/` and writes nothing; when it prints `no domain model yet`
+or `no data store`, stop here and ask nothing:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/data_model_view.py" draft --print
+```
+
+Put the two printed sections in `docs/data-model.md`, in the form of `kit/templates/data-model.md`; a record that exists
+changes only on the person's yes. Ask the person only the business choices still `open`: what is kept, for how long,
+who may see it, and whether a field printed as `sensitive` is health, payment or confidential. Ask each with
+`steward_owner.py ask`, one plain question with its recommendation and the reason, and no engineering word. Record each yes as a
+`Decision:` note with its source (`steward.py record`), write the answer in the entity's row (a class with
+`domain_model.py classify`), and put the date and the words of the last yes on the `Approved by the person:` line. Leave
+the keys and a relation that cites no rule `open`: they are the architect's, who writes the other three sections in the
+`contract` brief.
+
 Next on the path from an idea (`docs/guides/planning.md`, "From an idea"): once an option is accepted, the planning sources:
-`python3 scripts/agk/design_import.py source --version v<n> --slug <slug>`, `python3 scripts/agk/plan_sources.py vision`
-and `python3 scripts/agk/plan_sources.py architecture`, then `/agk:plan-intake <path outside docs/>`.
+`python3 scripts/agk/design_import.py source --version v<n> --slug <slug>`, `python3 scripts/agk/plan_sources.py vision`,
+`python3 scripts/agk/plan_sources.py architecture` and, once the person approved the data model,
+`python3 scripts/agk/plan_sources.py data-model`, then `/agk:plan-intake <path outside docs/>`.

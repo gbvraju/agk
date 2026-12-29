@@ -1,0 +1,20 @@
+# The testing map entries of brief #2677 (ADR-1086): read after the inline map of agk.toml.
+# A change to the data model's reader, its template, its source or the domain model runs their tests.
+[[map]]
+code = "scripts/agk/data_model_view.py"
+tests = [
+  "tests/kit/test_data_model_view.py", "tests/kit/test_installed_imports.py",
+  "tests/kit/test_layers_draft.py", "tests/kit_dev/test_kit_manifest.py",
+]
+[[map]]
+code = "scripts/agk/domain_model.py"
+tests = ["tests/kit/test_data_model_view.py"]
+[[map]]
+code = "scripts/agk/plan_sources.py"
+tests = ["tests/kit/test_data_model_view.py"]
+[[map]]
+code = "kit/templates/data-model.md"
+tests = ["tests/kit/test_data_model_view.py"]
+[[map]]
+code = "skills/stack/SKILL.md"
+tests = ["tests/kit/test_data_model_view.py"]

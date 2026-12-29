@@ -159,6 +159,7 @@
     "scripts/agk/config.py",
     "scripts/agk/conflict_files.py",
     "scripts/agk/data_engines.py",
+    "scripts/agk/data_model_view.py",
     "scripts/agk/day_zero.py",
     "scripts/agk/design_import.py",
     "scripts/agk/design_inspiration.py",

@@ -170,6 +170,10 @@ again. Absent, the setting is `"step"`: each step is its own pull request, as be
    dated health, only candidates that meet the `[parts]` floor kept. You are asked only about a paid licence, a
    licence off your list, an outside service that costs money or sends data out, and a need with no healthy part;
    the architect reviews the rest and sets `Confirmed by: <who> (<date>)` (SPEC-0076 rules 3 and 7).
+4b. **The data model.** For a product that keeps data, the steward runs `python3 scripts/agk/data_model_view.py draft
+   --print`, which reads `docs/domain/` and prints the first two sections of `docs/data-model.md`. You are asked only what
+   is kept, for how long and who may see it, one plain question each; your yes goes on its `Approved by the person:`
+   line. The architect writes the other three sections in the `contract` brief (SPEC-0075 rule 5).
 5. **The design source.** `python3 scripts/agk/design_import.py source --version v<n> --slug <slug>` writes once
    `docs/sources/<slug>-prototype-v<n>.md`, one `## <screen>/<state>` heading per page `<screen>--<state>.html` with its
    visible text. It refuses a version that is not signed off with the digest its folder has now.
@@ -177,8 +181,10 @@ again. Absent, the setting is `"step"`: each step is its own pull request, as be
    `docs/sources/vision.md` (`Kind: charter`) from the vision and the Accepted charter ADR, and
    `python3 scripts/agk/plan_sources.py architecture` writes once `docs/sources/architecture.md` (`Kind: other`) from
    the Accepted stack ADR, each text unchanged with every heading kept, and `python3 scripts/agk/plan_sources.py parts`
-   writes once `docs/sources/parts.md` from the confirmed parts record. Each refuses an ADR that is not Accepted, a
-   parts record not confirmed, and an existing file. Commit the three sources in one pull request (with `"stage"`, the technical design pull request).
+   writes once `docs/sources/parts.md` from the confirmed parts record. For a product that keeps data,
+   `python3 scripts/agk/plan_sources.py data-model` writes once `docs/sources/data-model.md` from the approved data
+   model. Each refuses an ADR that is not Accepted, a parts record not confirmed, a data model without the person's
+   yes, and an existing file. Commit the sources in one pull request (with `"stage"`, the technical design pull request).
 7. **Draft the proposals.** `/agk:plan-intake <path outside docs/>`, as in step 4 of the path above.
 8. **Validate.** `python3 scripts/agk/plan_intake.py validate --proposals FILE`, as in step 5.
 9. **Render.** `python3 scripts/agk/plan_intake.py render --proposals FILE`, as in step 6.

@@ -263,6 +263,7 @@ OTHERS = {
     "scripts/agk/check_brief.py": "checks a brief's `Layer:` line against the layer names",
     "scripts/agk/check_playbooks.py": "composes `[architecture]` for the step and the writers",
     "scripts/agk/config.py": "documents the layer paths as the packs' default scope",
+    "scripts/agk/data_model_view.py": "reads whether a data store is named (brief #2677)",
     "scripts/agk/eval_run.py": "names rule 9's architecture layer and reads no record",
     "scripts/agk/gates/ai_fallbacks.py": "is not run until the record exists (brief #2359)",
     "scripts/agk/gates/ai_feature.py": "is not run until the record exists (brief #2359)",

@@ -1,7 +1,7 @@
 """Tests of the data model's business view (SPEC-0075 rules 2, 5 and 12; REQ-082 AC2; brief #2677,
 ADR-1086).
 
-`kit/templates/data-model.md` holds rule 2's five sections and no other. `data_model_view.view(root)`
+`kit/templates/data-model.md` holds rule 2's five sections and no other. `data_model_view.view`
 reads each entity of `docs/domain/entities.md` with the class of its items in `docs/domain/data.md`:
 a class that is missing or outside the five is `open`, never guessed; a record in ADR-0677's form
 maps `none` to `public` and `contact` to `personal`, and keeps `sensitive` open. `draft --print`
@@ -252,12 +252,12 @@ def test_ac2_no_domain_model_stops_the_draft(tmp_path):
 
 @pytest.mark.parametrize(
     "section, drafted",
-    [("none\n", False), ("", False), ("- orders db: bookings\n", True), ("TODO(architect): x\n", True)],
+    [("none", False), ("", False), ("- main db: bookings", True), ("TODO(architect): x", True)],
 )
 def test_ac2_a_project_with_no_store_gets_no_draft(tmp_path, section, drafted):
     """REQ-082 AC2: brief #2677 answer 6 (a section not filled in yet is not `no store`)."""
     root = project(tmp_path)
-    write(root, "docs/architecture.md", f"# Architecture\n\n## Data stores\n\n{section}\n## Needs\n")
+    write(root, "docs/architecture.md", f"# Record\n\n## Data stores\n\n{section}\n\n## Needs\n")
     proc = draft(root)
     assert proc.returncode == 0
     assert ("## Business view" in proc.stdout) is drafted
