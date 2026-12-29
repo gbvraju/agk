@@ -20,7 +20,8 @@ the data model's reader. `entities.md`: a `## <Entity>` section per entity, its 
 `- BR-<n>: <rule>; source: <customer material|interview|code|recommendation>, <where>; owner:
 <who>; <confirmed|inferred>`, read from the right, at most 200 per file, `BR-<n>` unique across the
 folder. A `recommendation` has no person's words behind it: `rule` writes it only with
-`--inferred`, and `confirm` keeps the kind (ADR-1084). `data.md`: `- <item>: <personal|health|payment|confidential|public>`. `regulations.md`:
+`--inferred`, and `confirm` keeps the kind (ADR-1084). `data.md`:
+`- <item>: <personal|health|payment|confidential|public>`. `regulations.md`:
 `- <pack>.<regulation>: <in scope|out of scope>, <reason>`, a regulation of a pack in `[domain]
 packs`. `findings` gives one line per problem, `rule 7: docs/domain/<file>: <what> (id: <id>)`,
 never a rule's text or a value, only where `docs/domain/` exists. The commands write only under
