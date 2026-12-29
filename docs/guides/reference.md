@@ -807,6 +807,25 @@ the locked version whose files changed is refused and the lock is left as it was
 `rule 6: config/packs/<id>: ...` line naming the key, setting or path class and line number, never a value; `add` says
 `gitleaks: not run` (prepush runs gitleaks).
 
+## The data pattern catalogue
+
+    python3 scripts/agk/check_data_patterns.py [--root DIR]
+
+Checks each topic of database design patterns, `config/data-patterns/<topic>.toml` (`format = 1`, `topic` as the file's
+name, one `[[patterns]]` per pattern with `id`, `text`, `when`, `trade_offs`, `engines` from `relational`, `document`,
+`key-value`, `on-device`, `vector` and `contract`, and `source` as `<URL> (accessed YYYY-MM-DD)`, or a book or standard by
+title and number with the same date) (SPEC-0075 rule 3, brief #2667, ADR-1083). An id is used once across the kit's, each
+pack's and the project's topics, and a line the data guard flags fails. Each problem is one `rule 3: <path class>: <what>
+(key: <key>)` line, never a value; `check_playbooks.py` reads the kit's folder, then each pack in use's `data-patterns/`
+files, then the project's own folder, and prints the lines as `FAIL playbooks:`. Run alone it reads
+`DIR/config/data-patterns/` only and prints `FAIL data-patterns:` lines or `ok data-patterns (<n> topics, <m> patterns)`.
+The optional `[data]` table: `model` (`required`, `optional` or `off`, default `optional`), `migrations` (a list of globs,
+default none), `patterns` (a list of the project's topics, each `config/data-patterns/<topic>.toml`, default none) and
+`review` (`fresh` or `conductor`, default `fresh`); a refusal is `the [data] table is refused (setting: data.<key>)`,
+which fails the `playbooks` step, and `doctor.py` prints the table as `data-settings`. The values are read and checked
+only: the data model check and the migrations step that act on them come later. Reads files only. Exit 0 ok, 1 a problem,
+2 usage.
+
 ## The parts catalogue
 
     python3 scripts/agk/check_parts_catalogue.py [--root DIR]

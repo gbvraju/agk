@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "outbox"
+
+[[patterns]]
+id = "outbox-table"
+text = "A message is written to an outbox table in the same transaction as the change, and a relay sends it after"
+when = "a change must also tell another system, and neither may happen without the other"
+trade_offs = "no message is lost; one may be sent twice, so the receiver must accept a repeat"
+engines = ["relational"]
+source = "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "outbox-change-feed"
+text = "The object and its event are saved in one batch, and a reader of the store's change feed publishes the event"
+when = "a document store that has a change feed"
+trade_offs = "no polling of a table; it depends on the store's own feed, and object and event share one partition"
+engines = ["document"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos (accessed 2026-12-29)"

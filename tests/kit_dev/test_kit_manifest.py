@@ -108,6 +108,18 @@ SINGLES = {
     "config/forms/skeleton/react-native/src/screens/Screen.tsx",
     "config/forms/skeleton/react-native/tsconfig.json",
     "config/core-rules.md",
+    "config/data-patterns/audit-history.toml",  # brief #2667 (ADR-1083)
+    "config/data-patterns/deletion-anonymising.toml",
+    "config/data-patterns/idempotency-keys.toml",
+    "config/data-patterns/identity-keys.toml",
+    "config/data-patterns/money.toml",
+    "config/data-patterns/optimistic-versioning.toml",
+    "config/data-patterns/outbox.toml",
+    "config/data-patterns/partitioning-archiving.toml",
+    "config/data-patterns/personal-data.toml",
+    "config/data-patterns/read-models-caches.toml",
+    "config/data-patterns/tenancy.toml",
+    "config/data-patterns/time-zones.toml",
     "config/parts/needs.toml",  # brief #2068 (ADR-0858)
     "config/parts/node.toml",  # brief #2069 (ADR-0859)
     "config/parts/python-pyproject.toml",  # brief #2069 build (b2) (ADR-0869)

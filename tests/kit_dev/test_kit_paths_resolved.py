@@ -72,6 +72,7 @@ ALLOWED: tuple[tuple[str, ...], ...] = (
     ("scripts/agk/check_domains.py", "folders", OWN),  # a project's own pack, read first (ADR-0804)
     # run alone: the given root's folder; the playbooks step resolves the kit's (ADR-0858)
     ("scripts/agk/check_parts_catalogue.py", "cmd_check", OWN),
+    ("scripts/agk/check_data_patterns.py", "cmd_check", OWN),  # as above (ADR-1083)
     ("scripts/agk/check_licence_notice.py", "annotated", INSTALLED),
     ("scripts/agk/check_runbooks.py", "cmd_check", INSTALLED),
     ("scripts/agk/ci_tools.py", "read_pins", CI),

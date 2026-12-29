@@ -1,0 +1,6 @@
+[[signal]]
+id = "data-table-pattern-catalogue"
+feature = "ADR-1083"
+since = "2026-12-29"
+kind = "none"
+reason = "the catalogue check adds a playbooks failure only on a defect; the doctor line is printed on the machine"

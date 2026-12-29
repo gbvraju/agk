@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "personal-data"
+
+[[patterns]]
+id = "personal-data-apart"
+text = "Personal fields live in their own table or partition with its own access rules, and other data points to it by key"
+when = "most of the product needs the record but not who the person is"
+trade_offs = "fewer people and jobs can read it, and erasure is in one place; showing a name takes one more read"
+engines = ["relational", "document", "key-value"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/best-practices/data-partitioning (accessed 2026-12-29)"
+
+[[patterns]]
+id = "personal-field-encryption"
+text = "The client encrypts the most sensitive fields before they reach the store, which never holds the plain keys"
+when = "health, payment or identity data that even the people who run the store must not read"
+trade_offs = "a copied database is unreadable; the store can search or sort those fields little or not at all, and a lost key loses the data"
+engines = ["relational"]
+source = "https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/always-encrypted-database-engine (accessed 2026-12-29)"

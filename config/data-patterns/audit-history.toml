@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "audit-history"
+
+[[patterns]]
+id = "audit-append-only-log"
+text = "Each change adds one row that says who did what and when; the store allows inserts only"
+when = "someone must be able to prove later who changed or saw something"
+trade_offs = "the past cannot be edited; the log grows without end, and a wrong entry needs a second one beside it"
+engines = ["relational"]
+source = "https://learn.microsoft.com/en-us/sql/relational-databases/security/ledger/ledger-append-only-ledger-tables (accessed 2026-12-29)"
+
+[[patterns]]
+id = "history-temporal-rows"
+text = "The store keeps each earlier version of a row with the period in which it was valid"
+when = "people ask what a record said on a past day"
+trade_offs = "a past state is one query; storage grows with each update, and personal data stays in the history too"
+engines = ["relational"]
+source = "https://learn.microsoft.com/en-us/sql/relational-databases/tables/temporal-tables (accessed 2026-12-29)"

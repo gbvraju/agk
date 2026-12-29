@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "partitioning-archiving"
+
+[[patterns]]
+id = "partition-by-time-range"
+text = "A large table is split by date range, and an old range is detached or dropped as a whole"
+when = "a table of events that grows without end and has a fixed time to keep"
+trade_offs = "removing old data is far faster than a bulk delete; queries should name the date"
+engines = ["relational"]
+source = "https://www.postgresql.org/docs/current/ddl-partitioning.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "partition-key-spreads-load"
+text = "The partition key is chosen so that reads and writes spread evenly over its values"
+when = "a store that places data by a key and limits the traffic of each partition"
+trade_offs = "even load; the key is hard to change later, and a query without it reads every partition"
+engines = ["key-value", "document"]
+source = "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "archive-to-cheaper-store"
+text = "Rows that are old but must be kept move to separate, cheaper storage"
+when = "the law or the business keeps data for years that people rarely read"
+trade_offs = "the live store stays small and cheap; reading the archive is slower, and erasure must reach it too"
+engines = ["relational", "document"]
+source = "https://learn.microsoft.com/en-us/azure/architecture/best-practices/data-partitioning (accessed 2026-12-29)"

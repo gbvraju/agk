@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Balavardhi Raju Gangula
+# SPDX-License-Identifier: LicenseRef-AGK-Proprietary
+# AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
+# written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
+format = 1
+topic = "time-zones"
+
+[[patterns]]
+id = "time-instant-utc"
+text = "A moment that happened is stored as UTC and turned into local time only when shown"
+when = "created, paid, sent and every other past event"
+trade_offs = "moments sort and compare correctly; the zone of the person is not kept unless it is stored too"
+engines = ["relational", "document", "key-value", "on-device", "contract"]
+source = "https://www.postgresql.org/docs/current/datatype-datetime.html (accessed 2026-12-29)"
+
+[[patterns]]
+id = "time-local-with-zone"
+text = "A time people agreed on is stored as the local time with the name of its time zone, not only an offset"
+when = "bookings, opening hours and other future or repeating local times"
+trade_offs = "the time stays right when a zone changes its rules; the moment is worked out again when it is needed"
+engines = ["relational", "document", "on-device"]
+source = "https://learn.microsoft.com/en-us/dotnet/standard/datetime/choosing-between-datetime (accessed 2026-12-29)"
