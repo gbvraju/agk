@@ -123,6 +123,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" stack-check
    hand-written ADR that supersedes the stack names its own classes. Where no builder runs, the prompt below does the
    same by hand.
 
+   After the acceptance, on the same branch, refresh the solution record (brief #2665, ADR-1082): it was drafted before the
+   choice, and governance fails a record whose `## Stack` does not name the Accepted stack record. The command rewrites
+   that section only; when it prints `wrote`, commit `docs/solution.md` alone in one more ordinary commit of the same pull
+   request, and the standard's yes is asked again, since the record it confirmed changed; when it prints `unchanged`, there
+   is nothing to commit:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/solution.py" refresh
+```
+
    The prompt for the accepting change:
 
 ```
@@ -130,10 +140,12 @@ Accept option <X> of the stack ADR ADR-<n> (docs/adr/<n>-stack-options.md). With
 design pull request's branch, which holds the record; with "step" (the default), from a fresh default branch, on a new branch. Change
 only two lines of that file in one ordinary commit: "- Status: Proposed" becomes "- Status: Accepted", and "3. **Chosen**: none
 yet" becomes "3. **Chosen**: Option <X> — <one-line reason>". Then, in a second ordinary commit, copy the [testing] values
-that the ADR's test selection practice gives for option <X> into the [testing] table of agk.toml. Run engines.py stack-check
-and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/kit_root.py" governance` (in an installed project it runs
+that the ADR's test selection practice gives for option <X> into the [testing] table of agk.toml. Then run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/solution.py" refresh` and, when it prints `wrote`, commit docs/solution.md alone in
+a third ordinary commit. Run engines.py stack-check and
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/kit_root.py" governance` (in an installed project it runs
 `make -f agk.mk agk-governance`); both must pass. Then run engines.py stack-next-steps and open one pull request with the
-body it prints, unchanged. Neither commit is a Final commit, and they change nothing else.
+body it prints, unchanged. None of these commits is a Final commit, and they change nothing else.
 ```
 
    The body of its pull request is never written by hand: after the accepting commit, the session runs

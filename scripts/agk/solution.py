@@ -7,6 +7,7 @@ Installed: `kit/manifest.json` lists it and its form in `verbatim`.
 
 Usage: python3 scripts/agk/solution.py draft --answers FILE [--gap ID ...] [--replace] [--root DIR]
        python3 scripts/agk/solution.py check [--root DIR]
+       python3 scripts/agk/solution.py refresh [--root DIR]
 
 `draft` writes `docs/solution.md` from `config/forms/solution.md`, the grill's answers file and
 `agk.toml`: `Grill:` the answers file, `## Shape` (`[delivery] work_type` and the first answer of
@@ -19,10 +20,15 @@ part whose grill holds the id in composition order (`shipped <playbook>`, `domai
 `steward_owner.py research` on the person's permission, never from memory (SPEC-0077 rule 7). It
 refuses to overwrite a record without `--replace` and refuses a project with no work type.
 
+`refresh` (brief #2665, ADR-1082), run once the stack record is Accepted, rewrites only a stale
+`## Stack` to that record's ADR, the newest by number, and keeps every other byte; with no record,
+no Accepted stack record or a section already right it writes nothing.
+
 `check` (and `findings`, which `check_playbooks.findings` adds beside the domain check) fails, each
 line `rule 8: docs/solution.md: <what> (section: <section>)`, never a value: a missing record while
 the foundation is pending (a declared work type, a planned `Kind: foundation` brief file and no
-`docs/architecture.md` yet); a missing section;
+`docs/architecture.md` yet); a missing section; a `## Stack` that does not name the Accepted stack
+record while there is one;
 a missing `Critical:` line or an id on it that is not a critical grill item; a critical answer with
 no row (the ids of `Critical:`, which `draft` writes, and of a committed `Grill:` file inside the
 project; a file outside the checkout is never read); a part that is not shipped,
@@ -64,6 +70,8 @@ SUB = re.compile(r"^\s+- ([A-Za-z-]+): (.*)$")
 PART = re.compile(r"^(shipped|pack|domain) ([a-z0-9][a-z0-9-]*)$")
 SOURCE = re.compile(r"https?://\S+ \(accessed \d{4}-\d{2}-\d{2}\)")
 STACK_ADR = re.compile(r"^(\d{4})-stack-options\.md$")
+ADR_ID = re.compile(r"\bADR-\d{4}\b")
+NOT_CHOSEN = "not chosen yet"
 
 
 def _line(what: str, section: str) -> str:
@@ -76,6 +84,7 @@ NOT_CRITICAL = _line("an id is not a critical grill item of the composed playboo
 UNKNOWN_PART = _line("a part is not shipped, installed or declared", "Needs")
 FEW_OPTIONS = _line("a gap has fewer than two options", "Needs")
 NO_SOURCE = _line("a gap has no source line with an access date", "Needs")
+STALE_STACK = _line("the accepted stack is not the one named; run solution.py refresh", "Stack")
 EXISTS = f"refused: {RECORD} exists; nothing is written (setting: --replace)"
 NO_WORK_TYPE = "refused: no work type is declared; nothing is written (setting: delivery.work_type)"
 
@@ -139,13 +148,47 @@ def _answers_path(root: Path, given: str) -> Path:
 
 
 def _stack(root: Path) -> str:
+    """The `## Stack` line: the newest Accepted stack record by number (brief #2665 answer 2)."""
     folder = Path(root) / "docs" / "adr"
-    for path in sorted(folder.glob("*-stack-options.md")) if folder.is_dir() else []:
+    names = folder.glob("*-stack-options.md") if folder.is_dir() else []
+    for path in sorted(names, reverse=True):
         found = STACK_ADR.match(path.name)
         text = path.read_text(encoding="utf-8", errors="replace")
         if found and re.search(r"^- Status: Accepted\b", text, re.M):
             return f"- ADR-{found.group(1)}"
-    return "- not chosen yet"
+    return f"- {NOT_CHOSEN}"
+
+
+def _stack_stale(root: Path, lines: list[str]) -> bool:
+    """Brief #2665 answer 1: a stack record is Accepted and the section says `not chosen yet` or
+    names any ADR but that one (or none); a note beside the right number is kept."""
+    line, text = _stack(root), "\n".join(lines)
+    if line == f"- {NOT_CHOSEN}":
+        return False
+    return NOT_CHOSEN in text or set(ADR_ID.findall(text)) != {line[2:]}
+
+
+def refresh(root: Path) -> tuple[int, list[str]]:
+    """Brief #2665 answer 1: rewrite only a stale `## Stack` section, every other byte kept."""
+    path = Path(root) / RECORD
+    if not path.is_file():
+        return 0, [f"unchanged: no {RECORD}"]
+    try:
+        lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    except UnicodeDecodeError:
+        return 1, [f"refused: {RECORD} cannot be read as text; nothing is written"]
+    heads = [i for i, line in enumerate(lines) if line.startswith("## ")]
+    start = next((i for i in reversed(heads) if lines[i][3:].strip() == "Stack"), None)
+    if start is None:
+        return 1, [f"refused: {_line('the section is missing', 'Stack')}; nothing is written"]
+    end = next((i for i in heads if i > start), len(lines))
+    if not _stack_stale(root, lines[start + 1 : end]):
+        return 0, [f"unchanged: {RECORD}"]
+    eol = "\r\n" if lines[start].endswith("\r\n") else "\n"
+    body = [lines[start].rstrip("\r\n") + eol, eol, _stack(root) + eol]
+    lines[start:end] = [*body, eol] if end < len(lines) else body
+    path.write_bytes("".join(lines).encode("utf-8"))
+    return 0, [f"wrote {RECORD} (section: Stack)"]
 
 
 def _gap(item: str) -> list[str]:
@@ -311,6 +354,8 @@ def findings(root: Path) -> list[str]:
     if found is None:
         return [MISSING] if foundation_pending(root) else []
     out = [_line("the section is missing", s) for s in SECTIONS if s not in found]
+    if "Stack" in found and _stack_stale(root, found["Stack"]):
+        out.append(STALE_STACK)
     rows = needs(found.get("Needs", []))
     critical = carried(root, found, out)
     left = [i for i in critical if i not in rows]
@@ -408,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--root")
     two = sub.add_parser("check")
     two.add_argument("--root")
+    three = sub.add_parser("refresh")
+    three.add_argument("--root")
     try:
         opts = parser.parse_args(sys.argv[1:] if argv is None else argv)
     except SystemExit as exc:
@@ -415,7 +462,10 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(opts.root) if opts.root else repo_root()
     if opts.command == "check":
         return run(NAME, lambda: cmd_check(root))
-    code, lines = draft(root, opts.answers, opts.gap, opts.replace)
+    if opts.command == "refresh":
+        code, lines = refresh(root)
+    else:
+        code, lines = draft(root, opts.answers, opts.gap, opts.replace)
     for line in lines:
         print(line)
     return code
