@@ -173,7 +173,8 @@ again. Absent, the setting is `"step"`: each step is its own pull request, as be
 4b. **The data model.** For a product that keeps data, the steward runs `python3 scripts/agk/data_model_view.py draft
    --print`, which reads `docs/domain/` and prints the first two sections of `docs/data-model.md`. You are asked only what
    is kept, for how long and who may see it, one plain question each; your yes goes on its `Approved by the person:`
-   line. The architect writes the other three sections in the `contract` brief (SPEC-0075 rule 5).
+   line, with the digest that `python3 scripts/agk/gates/data_model.py --digest` prints, so a later change to that
+   section asks you again. The architect writes the other three sections in the `contract` brief (SPEC-0075 rule 5).
 5. **The design source.** `python3 scripts/agk/design_import.py source --version v<n> --slug <slug>` writes once
    `docs/sources/<slug>-prototype-v<n>.md`, one `## <screen>/<state>` heading per page `<screen>--<state>.html` with its
    visible text. It refuses a version that is not signed off with the digest its folder has now.

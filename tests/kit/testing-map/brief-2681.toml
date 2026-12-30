@@ -1,0 +1,32 @@
+# The testing map entries of brief #2681 (ADR-1088): read after the inline map of agk.toml.
+# A change to the data model's step, its readers, its template or the plan's hold runs its tests.
+[[map]]
+code = "scripts/agk/gates/data_model.py"
+tests = [
+  "tests/kit/test_data_model_gate.py", "tests/kit/test_installed_imports.py",
+  "tests/kit/test_layers_draft.py", "tests/kit/test_run_gates.py", "tests/kit_dev/test_kit_manifest.py",
+]
+[[map]]
+code = "scripts/agk/gates/*.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "scripts/agk/run_gates.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "scripts/agk/check_plan.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "scripts/agk/data_model_view.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "scripts/agk/data_engines.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "scripts/agk/domain_model.py"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "config/data-engines/relational.toml"
+tests = ["tests/kit/test_data_model_gate.py"]
+[[map]]
+code = "kit/templates/data-model.md"
+tests = ["tests/kit/test_data_model_gate.py"]
