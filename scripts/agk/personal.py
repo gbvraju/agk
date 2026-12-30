@@ -334,7 +334,7 @@ def lay_settings(sidecar: Path, tree: Path) -> None:
     """Brief #2686 answers 3 and 4: the sidecar's `agk.toml` and `config/` over the head TREE, as
     the eval's objective does; a tree with its own `agk.toml` (an adopted repository) keeps its own
     settings. A sidecar holds no copy of the kit's playbooks and standards, so an installed layout
-    with none reads this kit's (as `eval_run.lint_of`); a clean one reads the plugin's already."""
+    with none reads this kit's; a clean one reads the plugin's already."""
     if (tree / "agk.toml").exists() or not (sidecar / "agk.toml").is_file():
         return
     kit = Path(__file__).resolve().parents[2]
@@ -376,7 +376,7 @@ def own_repository(tree: Path) -> None:
     """Brief #2686: TREE as a git repository with one commit of all its files. It lies in the
     sidecar's ignored `cache/`, so without one the steps that ask git (`pins`, `secrets`, `bom`)
     read the sidecar's repository. Call inside `no_git_place`."""
-    safe = ("-c", "core.autocrlf=false", "-c", f"core.hooksPath={os.devnull}")
+    safe = ("-c", "core.autocrlf=false")
     name = "agk-floor"
     who = ("-c", f"user.name={name}", "-c", f"user.email={name}@personal.invalid")
     commit = ("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty")
