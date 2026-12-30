@@ -154,7 +154,7 @@ def test_req079_ac1_every_lock_reader_leaves_out_the_project() -> None:
         assert pins.locked(reader, text) == {"examplelib": "1.2.3"}, reader
 
 
-# --- answers 3 and 4: the sidecar's settings over the head tree ------------------------------------
+# --- answers 3 and 4: the sidecar's settings over the head tree -----------------------------------
 
 
 def product(tmp: Path, files: dict[str, str] | None = None) -> tuple[Path, str]:
