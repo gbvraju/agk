@@ -123,7 +123,7 @@ text = "What limits the work: a deadline, a budget, a team's skills, or callers 
 
 [[discovery]]
 id = "success"
-text = "Which calls show that the work succeeded, and how will each be measured?"
+text = "Which business result shows the work succeeded, with a number and a date (for example people served, money taken or time saved), and which calls show it on the way?"
 
 [[discovery]]
 id = "data-rules"

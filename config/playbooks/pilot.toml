@@ -166,7 +166,7 @@ text = "What limits the pilot: its time box in days, a budget, a team's skills, 
 
 [[discovery]]
 id = "success"
-text = "Which results in the demo show that the capability works for the customer, and how will each be measured?"
+text = "Which business result shows the capability works for the customer, with a number and a date (for example people served, money taken or time saved), and which results in the demo show it on the way?"
 
 [[discovery]]
 id = "data-rules"

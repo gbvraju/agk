@@ -103,7 +103,7 @@ text = "What limits the work: a deadline, a budget, a team's skills, or parts th
 
 [[discovery]]
 id = "success"
-text = "Which results after each wave show that the migration succeeded, and how will each be measured?"
+text = "Which business result shows the migration succeeded, with a number and a date (for example people served, money taken or time saved), and which results after each wave show it on the way?"
 
 [[discovery]]
 id = "data-rules"

@@ -45,6 +45,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/engines.py" vision-write --idea-file 
    `DRAFT` is the engine's (or your own) draft of the four sections `## What this is for`, `## Who it serves`, `## How success is
    measured` and `## Out of scope`, drawn only from the idea and the owner's answers. Without a draft the script leaves marked
    placeholders, which the check refuses until they are replaced; do not invent content to fill them.
+   Success is a business result with a number and a date (brief #2685, ADR-1091). When the person gives no success number, recommend
+   one business result with a number, its source (the idea, the product file or a pack) and how it is measured, as the grill's one
+   follow-up. It is never recorded as their answer: only a number in the person's own words goes in the vision, else success stays an
+   open point. Tests passing is a product result, never the success number: when the person answers with a test count, record it as
+   the product result and ask once for the business result, within the grill's budget.
 3. For an existing repository, before any discovery question, show the owner what the kit proposes for its work type and stack:
 
 ```

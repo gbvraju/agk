@@ -1,0 +1,1 @@
+- Discovery: every playbook's success question asks for a business result with a number and a date, and `/agk:vision` recommends one when the person gives none; passing tests are a product result, never the success number (brief #2685, ADR-1091)
