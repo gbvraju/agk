@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-stand-in-named"
+feature = "ADR-1090"
+since = "2026-12-30"
+kind = "none"
+reason = "an evaluation runs on the person's machine, never under CI; the line is in the run's own review folder"
