@@ -1,0 +1,6 @@
+[[signal]]
+id = "gates-read-as-tools-do"
+feature = "ADR-1092"
+since = "2026-12-30"
+kind = "none"
+reason = "the gate counts of an evaluation's objective.json and of a personal floor stay on the person's machine; no comment or run on GitHub shows them"

@@ -261,10 +261,8 @@ def test_req083_ac7_licences_read_both_locks(tmp_path: Path) -> None:
     uv = uv_tree(tmp_path / "uv")
     (reader, text, option, held), *rest = licences.locks_of(uv) or [None]
     assert (reader, held, rest) == ("uv", "uv.lock", [])
-    assert licences.components(reader, text, option) == [
-        ("python", "examplelib", "1.2.3", "MIT"),
-        ("python", "sample", "0.0.0", ""),
-    ]
+    # `sample`, the lock's editable root, is the project itself (brief #2686, ADR-1092)
+    assert licences.components(reader, text, option) == [("python", "examplelib", "1.2.3", "MIT")]
     pnpm = pnpm_tree(tmp_path / "pnpm")
     (reader, text, option, held), *rest = licences.locks_of(pnpm) or [None]
     assert (reader, held, rest) == ("pnpm", "pnpm-lock.yaml", [])

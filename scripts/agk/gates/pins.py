@@ -29,7 +29,9 @@ held to its path from the root; `pick` and `chosen` still read one runtime only.
 lock picks the reader (brief #2075, ADR-0865, SPEC-0076 rule 11): `LOCKS` lists per runtime its
 lock files in order, the first present in the runtime's folder gives the row, so `pyproject.toml`
 with `uv.lock` is read by `uv` and `package.json` with `pnpm-lock.yaml` by `pnpm`; with none, the
-`STACKS` row. Installed; it imports only installed modules.
+`STACKS` row. Versions compare by number (`same_version`: `0.170` is `0.170.0`) and `locked` leaves
+out the project's own entry of its lock (brief #2686, ADR-1092). Installed; it imports only
+installed modules.
 """
 
 from __future__ import annotations
@@ -94,6 +96,7 @@ PEP508 = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*?)\s
 EXACT_PY = re.compile(r"^==\s*([0-9][0-9A-Za-z.+!-]*)$")
 EXACT_NPM = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 LOCKED_PY = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==([^\s;\\]+)")
+RELEASE = re.compile(r"[0-9]+(?:\.[0-9]+)*")  # brief #2686: a version of numbers alone
 UNPINNED = "a direct dependency is not pinned exactly"
 STALE = "a direct dependency differs from the lock"
 NPM_GROUPS = ("dependencies", "devDependencies", "optionalDependencies")
@@ -132,6 +135,16 @@ class Unreadable(Exception):
 
 def norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def same_version(a: str, b: str) -> bool:
+    """Brief #2686 answers 1 and 4: two release numbers are equal with trailing zeros dropped
+    (`0.170`, `0.170.0`); a version with anything but numbers and dots is compared as written."""
+    if not (RELEASE.fullmatch(a) and RELEASE.fullmatch(b)):
+        return a == b
+    one, two = ([int(n) for n in v.split(".")] for v in (a, b))
+    size = max(len(one), len(two))
+    return one + [0] * (size - len(one)) == two + [0] * (size - len(two))
 
 
 def line(rule: str, cls: str) -> str:
@@ -398,8 +411,15 @@ def declared(root: Path, reader: str, build_file: str) -> list[tuple[str, str | 
     return out + [(n, v, rel) for (n, v), rel in pinned.items()]
 
 
+def own_entry(package: dict[str, Any]) -> bool:
+    """Brief #2686 answer 2: a uv `[[package]]` that is the project itself, its source at `.`."""
+    source = package.get("source")
+    return isinstance(source, dict) and "." in (source.get("virtual"), source.get("editable"))
+
+
 def locked(reader: str, text: str) -> dict[str, str]:
-    """name -> version of each entry of the lock, line ends normalised."""
+    """name -> version of each entry of the lock, line ends normalised, the project's own entry
+    left out in every format (npm's `""` key, uv's source at `.`; brief #2686 answer 8)."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if reader == "npm":
         data = json.loads(text)
@@ -420,6 +440,7 @@ def locked(reader: str, text: str) -> dict[str, str]:
             norm(p["name"]): str(p["version"])
             for p in packages
             if isinstance(p, dict) and isinstance(p.get("name"), str) and "version" in p
+            if not own_entry(p)
         }
     if reader == "pnpm":
         return pnpm_locked(text)
@@ -517,10 +538,10 @@ def runtime_findings(root: Path, one: Runtime) -> list[tuple[str, str, str]]:
             out.append((f"{RULE}: {UNPINNED}", "dependency", held))
         elif name not in have:
             out.append((f"{RULE}: a direct dependency is not in the lock", "dependency", lock_file))
-        elif have[name] != version:
+        elif not same_version(have[name], version):
             out.append((f"{RULE}: {STALE}", "dependency", lock_file))
     for name, version, _ in parts:
-        if norm(name) in have and have[norm(name)] != version:
+        if norm(name) in have and not same_version(have[norm(name)], version):
             why = f"{RULE}: a part of the Accepted stack record differs from the lock"
             out.append((why, "stack part", lock_file))
     return out

@@ -57,7 +57,8 @@ Before the foundation brief is filed, the steward shows the standard and applies
 - **CI and local:** the same checks in `governance`, the governance gate (`python3 <plugin>/scripts/agk/kit_root.py governance`;
   `make governance` in an installed project) and `prepush.py` (`docs/guides/local-mode.md`).
 - **Personal:** `python3 scripts/agk/personal.py floor --approve` runs the gate runner on the head tree after its
-  secret scan and before the no-regression step, at every `[personal] level`, with no forge call (rule 11).
+  secret scan and before the no-regression step, at every `[personal] level`, with no forge call (rule 11). The
+  sidecar's `agk.toml` and `config/` are laid over that tree first; a tree with its own `agk.toml` keeps its own (ADR-1092).
 - **Solo and team:** only who confirms changes. No mode changes a workflow, the ruleset or a required check.
 
 ## The settings
