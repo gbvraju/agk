@@ -414,7 +414,7 @@ def test_req079_the_personal_sidecar_runs_the_same_pack_over_the_skeleton(tmp_pa
     sidecar = tmp_path / "sidecar"
     sidecar.mkdir()
     head = git(root, "rev-parse", "HEAD").strip()
-    ok, line = personal.gates_step(root, sidecar, head)
+    ok, line = personal.gates_step(root, sidecar, head, head)
     assert ok, line
     assert line.startswith("floor: gates ok")
     assert len(runs) == 1 and [x for _, lines in runs[0] for x in lines] == []
