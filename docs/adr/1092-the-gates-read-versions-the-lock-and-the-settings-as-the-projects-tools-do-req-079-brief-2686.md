@@ -43,11 +43,12 @@ job and `prepush` are unchanged but for decisions 1 and 2.
 
 - Compare by PEP 440 in full: rejected, the brief keeps a version with letters as written, and npm has other rules.
 - Hide the sidecar's repository from git instead of decision 4: rejected, `bom` needs a commit to read.
-- Lay the sidecar's stack record over the tree too: not in the brief; asked as Q-2686-1.
+- Lay the sidecar's stack record over the tree too: not in the brief; the answer to Q-2686-1 keeps it out and
+  leaves it to a separate brief, for the personal gate and the eval's objective together.
 
 ## Residual
 
 - 2026-12-30: in personal mode the stack record is in the sidecar's `docs/adr/`, so `pins`, `bom` and `licences` print
-  `not run` or do not apply there until Q-2686-1 is answered (due 2027-03-31).
+  `not run` or do not apply there until a separate brief lays the record over the tree (due 2027-03-31).
 - 2026-12-30: `scripts/agk/gates/parts.py` still compares the parts record's versions as text; it is outside the brief
   (due 2027-03-31).
