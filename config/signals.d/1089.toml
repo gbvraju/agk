@@ -1,0 +1,6 @@
+[[signal]]
+id = "data-model-choices-in-one-question"
+feature = "ADR-1089"
+since = "2026-12-30"
+kind = "none"
+reason = "the draft is printed on the machine in planning; the eval run's usability score shows the number of questions asked"
