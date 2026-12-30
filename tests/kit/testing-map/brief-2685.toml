@@ -1,0 +1,8 @@
+# The testing map entries of brief #2685 (ADR-1091): read after the inline map of agk.toml.
+# A change to a playbook or to the vision skill runs the test of the success question.
+[[map]]
+code = "config/playbooks/*.toml"
+tests = ["tests/kit/test_playbooks_success.py"]
+[[map]]
+code = "skills/vision/SKILL.md"
+tests = ["tests/kit/test_playbooks_success.py"]

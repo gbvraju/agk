@@ -1,0 +1,6 @@
+[[signal]]
+id = "success-business-result"
+feature = "ADR-1091"
+since = "2026-12-30"
+kind = "none"
+reason = "the answers live in each project's own discovery record; the eval rubric's problem layer scores them, on the person's machine"
