@@ -850,7 +850,10 @@ refused `[kit]` setting, 2 usage.
 Prints the first two sections of `docs/data-model.md` for the steward, `## Business view` and `## Logical model`, and
 writes nothing (SPEC-0075 rules 2, 5 and 12, brief #2677, ADR-1086). Each entity of `docs/domain/entities.md` is one row
 with the classes of the items of `docs/domain/data.md` that name it; a missing class is `open`, never guessed. Each
-relation cites the `BR-<n>` whose text names both its entities, or `open`. The open points follow, outside the record. An
+relation cites the `BR-<n>` whose text names both its entities, or `open`. The open points follow, outside the record, one
+for each `Kept for` and `Who may see it` still `open` among them, each with `recommend: <value> (source: <where>)` or
+`recommend: none` (brief #2683, ADR-1089): from a business rule about the entity, else the product's one answer for the
+same classes, else a default for its strictest class that cites a pattern of `config/data-patterns/`. An
 existing record's keys, retention and readers are kept; in ADR-0677's form `none` reads as `public`, `contact` as
 `personal`, and `sensitive` stays open until `data.md` classes an item that names the field. It prints `no domain model
 yet` with no entity, and `no data store` when `## Data stores` of `docs/architecture.md` is empty or says `none`. A row

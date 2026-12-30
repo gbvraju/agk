@@ -15,7 +15,11 @@ row that names no entity of the domain model is refused by its number.
 
     python3 scripts/agk/data_model_view.py [--root DIR] draft --print
 
-Prints `## Business view` and `## Logical model` for the steward, then the open points. A relation
+Prints `## Business view` and `## Logical model` for the steward, then the open points: those of the
+view, and one for each `Kept for` and `Who may see it` still `open`. Under each is `recommend:
+<value> (source: <where>)`, from a business rule about the entity, else the product's one answer for
+the same classes, else the strictest class's default (`CLASS_DEFAULTS`, each citing a pattern of
+`config/data-patterns/`), or `recommend: none` (rules 5 and 15, brief #2683, ADR-1089). A relation
 cites each `BR-<n>` whose text names both its entities, or `open`. With no domain model it prints
 `no domain model yet`, and with no store in the architecture record `no data store`. It writes
 nothing. Files only: no network, no model. Exit 0 ok, 1 refused, 2 usage.
@@ -25,6 +29,7 @@ from __future__ import annotations
 
 import re
 import sys
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +56,45 @@ PLAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 LEFT = {"one": "||", "many": "}o"}
 RIGHT = {"one": "||", "many": "o{"}
 USAGE = "usage: data_model_view.py [--root DIR] draft --print"
+PATTERNS = "config/data-patterns"
+# The business choices of a row (rule 5): the point's words, and a rule's verbs about it. The entity
+# is the first one named before a passive verb, or after an active one.
+CHOICES = {
+    "kept": ("how long is it kept?", r"kept|retained", r"keeps?|retains?"),
+    "seen_by": ("who may see it?", r"seen|viewed|read|visible", r"sees?|views?|reads?"),
+}
+PERIOD = re.compile(r"\b(?:until|while|as long as|for ever|forever|days?|weeks?|months?|years?)\b")
+STRICTEST = ("health", "payment", "confidential", "personal", "public")
+# (class, choice): the plain value, and the topic and id of the pattern it rests on (none: the class
+# itself). No period is given for health, payment and confidential: no source of the kit names one.
+CLASS_DEFAULTS = {
+    ("personal", "kept"): (
+        "until the person asks to be forgotten",
+        "deletion-anonymising",
+        "anonymise-in-place",
+    ),
+    ("public", "kept"): (
+        "until nobody needs it any more",
+        "deletion-anonymising",
+        "deletion-hard-with-delete-rule",
+    ),
+    ("health", "seen_by"): (
+        "only the people whose work needs it, never those who run the systems",
+        "personal-data",
+        "personal-field-encryption",
+    ),
+    ("payment", "seen_by"): (
+        "only the people whose work needs it, never those who run the systems",
+        "personal-data",
+        "personal-field-encryption",
+    ),
+    ("personal", "seen_by"): (
+        "only the person it is about and the people whose work needs it",
+        "personal-data",
+        "personal-data-apart",
+    ),
+    ("public", "seen_by"): ("everyone", "", ""),
+}
 
 
 @dataclass
@@ -79,13 +123,17 @@ def _domain(root: Path, name: str) -> str:
     return domain_model.read(domain_model.folder(root) / name) or ""
 
 
-def _named(text: str, entities: list[str]) -> set[str]:
+def _in_order(text: str, entities: list[str]) -> list[str]:
     """The entities TEXT names as whole words, in any case, singular or plural; where one name
     holds another, the longer one only."""
     known = {name.casefold(): name for name in entities}
     words = "|".join(re.escape(name) for name in sorted(known, key=len, reverse=True))
     found = re.finditer(rf"(?<!\w)({words})(?:s|es)?(?!\w)", text.casefold())
-    return {known[m[1]] for m in found}
+    return [known[m[1]] for m in found]
+
+
+def _named(text: str, entities: list[str]) -> set[str]:
+    return set(_in_order(text, entities))
 
 
 def _entities(text: str) -> tuple[list[str], list[tuple[str, str, str, str]], list[str]]:
@@ -242,10 +290,65 @@ def _drawn(entity: str) -> str:
     return entity if PLAIN.match(entity) else '"' + entity.replace('"', "'") + '"'
 
 
+def pattern_exists(root: Path, topic: str, pattern: str) -> bool:
+    """True when the kit's catalogue holds PATTERN in TOPIC; one that cannot be read holds none."""
+    import kit_root  # here: only a draft with an open point needs the kit's folder
+
+    try:
+        path = kit_root.kit_file(root, f"{PATTERNS}/{topic}.toml")
+        rows = tomllib.loads(path.read_text(encoding="utf-8")).get("patterns", [])
+    except (kit_root.Refused, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+    return any(isinstance(r, dict) and r.get("id") == pattern for r in rows)
+
+
+def _about(text: str, choice: str, names: list[str]) -> str | None:
+    """The entity whose CHOICE a rule's TEXT settles, or None."""
+    _, passive, active = CHOICES[choice]
+    said = text.casefold()
+    if choice == "kept" and not PERIOD.search(said):
+        return None
+    if verb := re.search(rf"\b(?:is|are|be)\s+(?:\w+\s+)?(?:{passive})\b", said):
+        found = _in_order(said[: verb.start()], names)
+    elif verb := re.search(rf"\b(?:{active})\b", said):
+        found = _in_order(said[verb.end() :], names)
+    else:
+        return None
+    return found[0] if found else None
+
+
+def recommend(root: Path, found: View, row: Row, choice: str, rules: list) -> str:
+    """`<value> (source: <where>)` for ROW's open CHOICE, or `none`: never a guess (rule 12)."""
+    names = [r.entity for r in found.rows]
+    if mine := [r for r in rules if _about(r.text, choice, names) == row.entity]:
+        where = "; ".join(
+            f"{domain_model.FOLDER}/{r.file}, {r.id}" + ", inferred" * (r.status == "inferred")
+            for r in mine
+        )
+        return f"{'; '.join(r.text for r in mine)} (source: {where})"
+    if OPEN in row.classes or not row.classes:
+        return "none"
+    same = [
+        (getattr(r, choice), r.entity)
+        for r in found.rows
+        if set(r.classes) == set(row.classes) and getattr(r, choice) != OPEN
+    ]
+    if len({value for value, _ in same}) == 1:  # two answers that differ settle nothing
+        return f"{same[0][0]} (source: {RECORD}, {same[0][1]})"
+    strictest = min(row.classes, key=STRICTEST.index)
+    value, topic, pattern = CLASS_DEFAULTS.get((strictest, choice), ("", "", ""))
+    if value and not topic:
+        return f"{value} (source: {domain_model.FOLDER}/{domain_model.DATA}, {strictest})"
+    if value and pattern_exists(root, topic, pattern):
+        return f"{value} (source: {PATTERNS}/{topic}.toml, {pattern})"
+    return "none"
+
+
 def draft_text(root: Path, found: View) -> str:
     """The two sections the steward drafts (rule 5); a citation is found by text, never invented."""
     names = [row.entity for row in found.rows]
-    cited = [(rule.id, _named(rule.text, names)) for rule in domain_model.rules(root)]
+    rules = domain_model.rules(root)
+    cited = [(rule.id, _named(rule.text, names)) for rule in rules]
     out = ["## Business view", "", f"| {' | '.join(COLUMNS)} |", "|---" * len(COLUMNS) + "|"]
     for row in found.rows:
         cells = (row.entity, row.keys, row.data_class, row.kept, row.seen_by)
@@ -254,13 +357,19 @@ def draft_text(root: Path, found: View) -> str:
     drawn = {name for a, _, b, _ in found.relations for name in (a, b)}
     out += [f"    {_drawn(name)}" for name in names if name not in drawn]
     for a, many_a, b, many_b in found.relations:
-        rules = [rid for rid, both in cited if a != b and {a, b} <= both]
+        ids = [rid for rid, both in cited if a != b and {a, b} <= both]
         line = f"{_drawn(a)} {LEFT[many_a]}--{RIGHT[many_b]} {_drawn(b)}"
-        out.append(f'    {line} : "{", ".join(rules) or OPEN}"')
+        out.append(f'    {line} : "{", ".join(ids) or OPEN}"')
     out.append("```")
-    if found.open:
+    points = [(point, "none") for point in found.open]  # a class is the person's word (rule 12)
+    for row in found.rows:
+        for choice, (words, _, _) in CHOICES.items():
+            if getattr(row, choice) == OPEN:
+                said = recommend(root, found, row, choice, rules)
+                points.append((f"{row.entity}: {words}", said))
+    if points:
         out += ["", "Open points (for the steward, not part of the record):", ""]
-        out += [f"- {point}" for point in found.open]
+        out += [line for point, said in points for line in (f"- {point}", f"  recommend: {said}")]
     return "\n".join(out)
 
 

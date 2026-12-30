@@ -193,12 +193,30 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/data_model_view.py" draft --print
 
 Put the two printed sections in `docs/data-model.md`, in the form of `kit/templates/data-model.md`; a record that exists
 changes only on the person's yes. Ask the person only the business choices still `open`: what is kept, for how long,
-who may see it, and whether a field printed as `sensitive` is health, payment or confidential. Ask each with
-`steward_owner.py ask`, one plain question with its recommendation and the reason, and no engineering word. Record each yes as a
-`Decision:` note with its source (`steward.py record`), write the answer in the entity's row (a class with
-`domain_model.py classify`), and put the date and the words of the last yes on the `Approved by the person:` line. Leave
-the keys and a relation that cites no rule `open`: they are the architect's, who writes the other three sections in the
-`contract` brief.
+who may see it, and whether a field printed as `sensitive` is health, payment or confidential. The draft prints each under
+`Open points` with `recommend: <value> (source: <where>)` or `recommend: none`; a point about a file's form is yours to fix,
+not a question. With no open point, ask nothing. A planning conversation asks at most five business questions, the ones
+asked before this step included (SPEC-0075 rule 15, brief #2683):
+
+1. Count the `Decision:` notes of this conversation, one per question asked: `steward.py refresh --session <id> --since <the
+   time of your Started: note>` lists them (in personal mode it lists every note: count those after your `Started:` note).
+   Say in each question how many remain after it.
+2. Show in the chat every point that has a recommendation, with its source, in plain words. Then ask them all in one question,
+   with one `steward_owner.py ask`: a plain yes accepts them all, and the person can change any item by its name. Group the
+   items that share a recommendation; when the line would pass 500 characters, give their number and point to the list shown.
+   On a no to the whole list, ask its items in turn, within the limit.
+3. Then ask each point with `recommend: none` as its own plain question, the ones that hold personal, health or payment data
+   first. `ask` needs a recommendation: give your own with its reason, and say that it is yours and has no source.
+   After each answer run the draft again: an answer gives the other entities of the same class a recommendation, and those go
+   together in the next question.
+4. When five are asked, stop and never ask a sixth. The points left stay `open` in the record, and one `Note:`
+   (`steward.py record`) lists them as open points for the architect.
+
+Use no engineering word. After each question record one `Decision:` note, for a no too, that names each choice and its source
+(`steward.py record`), write the answers in the entities' rows (a class with `domain_model.py classify`), and put the date and
+the words of the last yes on the `Approved by the person:` line. In team mode the same list and question go to a
+`spec_approvers` login (SPEC-0073 rule 12); in personal mode nothing is posted. Leave the keys and a relation that cites no
+rule `open`: they are the architect's, who writes the other three sections in the `contract` brief.
 
 Next on the path from an idea (`docs/guides/planning.md`, "From an idea"): once an option is accepted, the planning sources:
 `python3 scripts/agk/design_import.py source --version v<n> --slug <slug>`, `python3 scripts/agk/plan_sources.py vision`,
