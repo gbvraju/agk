@@ -8,8 +8,9 @@ change touches are those from the merge base of the resolved base to the working
 deletions. With no base outside CI (the personal floor's tree, a repository of one commit with no
 default branch: ADR-1092), or a tree with no `.git`, the touched rule is `not run`; in CI with no
 base it is one failure row. Only the pack's `lint`, `format` and `type` steps are judged: the
-floors and the counted gates of rules 3 and 5 keep no-rise. A stub pack whose tally the test gives stands in for the tools: git repositories in `tmp_path`, invented
-data only (example.com), no network.
+floors and the counted gates of rules 3 and 5 keep no-rise. A stub pack
+whose tally the test gives stands in for the tools: git repositories in `tmp_path`, invented data
+only (example.com), no network.
 """
 
 from __future__ import annotations
