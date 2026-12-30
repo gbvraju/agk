@@ -404,11 +404,14 @@ def base_baselines(before: Path, tree: Path) -> None:
             shutil.copy(file, ours / file.name)
 
 
-def gates_step(clone: Path, sidecar: Path, head: str, base: str) -> tuple[bool, str]:
+def gates_step(
+    clone: Path, sidecar: Path, head: str, base: str | None = None
+) -> tuple[bool, str]:
     """SPEC-0072 rule 11 (brief #1601, ADR-0681): `run_gates.py` on the head tree after the secret
     scan, at every level, with the project's settings over it (brief #2686, ADR-1092); files and
     local git only, no command, no forge call. In `mode = "adopt"` the gates run on the tree of
-    BASE first, whose findings are the baseline (SPEC-0072 rule 7)."""
+    BASE first, whose findings are the baseline (SPEC-0072 rule 7); only that mode needs BASE, and
+    without one it is refused, never held as a first run."""
 
     def ready(sha: str, name: str) -> Path:
         tree = write_tree(clone, sha, sidecar, name)
@@ -419,6 +422,8 @@ def gates_step(clone: Path, sidecar: Path, head: str, base: str) -> tuple[bool, 
     with no_git_place():
         tree = ready(head, "floor-gates")
         if run_gates.baseline.adopted(tree):
+            if base is None:
+                raise CheckError("an adopted project's gates need a merge base (setting: mode)")
             base_baselines(ready(base, "floor-gates-base"), tree)
         rows = run_gates.results(tree)
     failed = [line for ok, line in rows if ok is False]

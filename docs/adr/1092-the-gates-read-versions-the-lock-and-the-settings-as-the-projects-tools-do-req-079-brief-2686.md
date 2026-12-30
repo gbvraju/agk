@@ -35,6 +35,7 @@ repository, not the tree, so with the settings laid over it `pins` missed a `uv.
 5. **In `mode = "adopt"` the base's findings are the baseline.** The tree is new on every run, so a baseline written from
    the head would hold each new finding. The gates run on the merge base's tree first; a baseline it writes is used where
    the head tree has none, and a committed one wins. SPEC-0072 rule 7 then holds: what exists is held, a new finding fails.
+   Only this mode needs a base: `gates_step` without one is refused there (setting: mode), never held as a first run.
 
 ## Consequences
 

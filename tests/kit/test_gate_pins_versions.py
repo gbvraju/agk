@@ -292,6 +292,14 @@ def test_req_048_an_adopt_mode_sidecar_fails_on_a_new_finding(tmp_path: Path, fi
         assert ".env" not in line
 
 
+def test_req_048_an_adopt_mode_sidecar_without_a_base_is_refused(tmp_path: Path) -> None:
+    """REQ-048 AC5: SPEC-0072 rule 7 (a run with no base would hold a new finding as a first run's,
+    so it is refused, naming the setting)."""
+    clone, side, head = adopted(tmp_path, {}, {".env.production": "NAME=value\n"})
+    with pytest.raises(CheckError, match="setting: mode"):
+        personal.gates_step(clone, side, head)
+
+
 def test_req_048_an_adopt_mode_sidecar_holds_what_the_base_has(tmp_path: Path) -> None:
     """REQ-048 AC5: SPEC-0072 rule 7 (nothing existing fails; the sidecar and clone unwritten)."""
     clone, side, head = adopted(tmp_path, {".env": "NAME=value\n"}, {"notes.md": "example.com\n"})
