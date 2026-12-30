@@ -1,0 +1,11 @@
+# The testing map entries of brief #2686 (ADR-1092): read after the inline map of agk.toml.
+# A change to the pins, the licences or the personal gate runs the test of how they read a project.
+[[map]]
+code = "scripts/agk/gates/pins.py"
+tests = ["tests/kit/test_gate_pins_versions.py"]
+[[map]]
+code = "scripts/agk/gates/licences.py"
+tests = ["tests/kit/test_gate_pins_versions.py"]
+[[map]]
+code = "scripts/agk/personal.py"
+tests = ["tests/kit/test_gate_pins_versions.py"]

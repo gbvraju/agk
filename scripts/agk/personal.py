@@ -33,6 +33,9 @@ the floor, or, without `{junit}`, a passing base and a failing head do, and a fa
 `unknown`, never a pass. No setting changes a step; it exits 0 only when both pass. With
 `--approve`, after the secret scan, the gates of `run_gates.py` run on the head tree, files only and
 with no forge call, at every level; a red gate fails the floor (SPEC-0072 rule 11; brief #1601).
+The sidecar's `agk.toml` and `config/` are laid over that tree first, unless it has its own
+`agk.toml`, and the tree is a repository of its own (brief #2686, ADR-1092). With `mode = "adopt"`
+the gates run on the base tree first, and its findings are the baseline of a gate that has none.
 
 Rule 23 (build (k), first part): a floor with `--approve` appends one line `{head, step, result,
 time}` to the sidecar's `metrics/events.jsonl`; `report` counts, for one ISO week, the defects the
@@ -111,12 +114,16 @@ import tarfile
 import tempfile
 import tomllib
 import xml.parsers.expat
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) leaves it off
 
+import check_playbooks  # noqa: E402
 import history_scan  # noqa: E402  # brief #1835: the one whole-history secret scan
+import playbook_format  # noqa: E402
 import run_gates  # noqa: E402  # SPEC-0072 rule 11 (brief #1601): the floor runs the gates
 from common import (  # noqa: E402
     STATUS_LINE,
@@ -324,10 +331,101 @@ GATES_NOT_RUN = (
 )
 
 
-def gates_step(clone: Path, sidecar: Path, head: str) -> tuple[bool, str]:
+def lay_settings(sidecar: Path, tree: Path) -> None:
+    """Brief #2686 answers 3 and 4: the sidecar's `agk.toml` and `config/` over the head TREE, as
+    the eval's objective does; a tree with its own `agk.toml` (an adopted repository) keeps its own
+    settings. A sidecar holds no copy of the kit's playbooks and standards, so an installed layout
+    with none reads this kit's; a clean one reads the plugin's already."""
+    if (tree / "agk.toml").exists() or not (sidecar / "agk.toml").is_file():
+        return
+    kit = Path(__file__).resolve().parents[2]
+    try:
+        shutil.copy(sidecar / "agk.toml", tree / "agk.toml")
+        if (sidecar / "config").is_dir():
+            shutil.copytree(sidecar / "config", tree / "config", dirs_exist_ok=True)
+        if playbook_format.clean(tree):
+            return
+        folder, standards = playbook_format.FOLDER, check_playbooks.STANDARDS
+        if not (tree / folder).is_dir() and (kit / folder).is_dir():
+            shutil.copytree(kit / folder, tree / folder)
+        if not (tree / standards).is_file() and (kit / standards).is_file():
+            shutil.copy(kit / standards, tree / standards)
+    except OSError as exc:
+        raise CheckError(
+            "the sidecar's settings cannot be laid over the head tree (path class: config/)"
+        ) from exc
+
+
+# The variables that point git at one repository; git sets them for a hook (`hook install`).
+GIT_PLACE = (
+    *("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"),
+    *("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"),
+)
+
+
+@contextmanager
+def no_git_place() -> Iterator[None]:
+    """Without a calling hook's `GIT_PLACE`, so git reads and writes the tree, never the clone."""
+    held = {k: os.environ.pop(k) for k in GIT_PLACE if k in os.environ}
+    try:
+        yield
+    finally:
+        os.environ.update(held)
+
+
+def own_repository(tree: Path) -> None:
+    """Brief #2686: TREE as a git repository with one commit of all its files. It lies in the
+    sidecar's ignored `cache/`, so without one the steps that ask git (`pins`, `secrets`, `bom`)
+    read the sidecar's repository. Call inside `no_git_place`."""
+    safe = ("-c", "core.autocrlf=false")
+    name = "agk-floor"
+    who = ("-c", f"user.name={name}", "-c", f"user.email={name}@personal.invalid")
+    commit = ("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty")
+    for args in (
+        ("init", "-q", "--template=", "-b", name),
+        (*safe, "add", "-A", "-f"),
+        (*safe, *who, *commit, "-m", "floor: the head tree"),
+    ):
+        done = subprocess.run(  # nosec B603 B607 - fixed git argument list, no shell
+            ["git", *args], cwd=tree, capture_output=True, check=False
+        )
+        if done.returncode != 0:
+            raise CheckError("the head tree cannot be made a repository (path class: cache/)")
+
+
+def base_baselines(before: Path, tree: Path) -> None:
+    """Brief #2686: the baselines the gate run writes on the BEFORE tree, copied into TREE where it
+    has none. TREE is new on every run, so its own first baseline would hold each new finding."""
+    run_gates.results(before)
+    ours = tree / run_gates.baseline.FOLDER
+    for file in sorted((before / run_gates.baseline.FOLDER).glob("*.txt")):
+        if not (ours / file.name).exists():
+            ours.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, ours / file.name)
+
+
+def gates_step(
+    clone: Path, sidecar: Path, head: str, base: str | None = None
+) -> tuple[bool, str]:
     """SPEC-0072 rule 11 (brief #1601, ADR-0681): `run_gates.py` on the head tree after the secret
-    scan, at every level; files only, no command, no forge call."""
-    rows = run_gates.results(write_tree(clone, head, sidecar, "floor-gates"))
+    scan, at every level, with the project's settings over it (brief #2686, ADR-1092); files and
+    local git only, no command, no forge call. In `mode = "adopt"` the gates run on the tree of
+    BASE first, whose findings are the baseline (SPEC-0072 rule 7); only that mode needs BASE, and
+    without one it is refused, never held as a first run."""
+
+    def ready(sha: str, name: str) -> Path:
+        tree = write_tree(clone, sha, sidecar, name)
+        lay_settings(sidecar, tree)
+        own_repository(tree)
+        return tree
+
+    with no_git_place():
+        tree = ready(head, "floor-gates")
+        if run_gates.baseline.adopted(tree):
+            if base is None:
+                raise CheckError("an adopted project's gates need a merge base (setting: mode)")
+            base_baselines(ready(base, "floor-gates-base"), tree)
+        rows = run_gates.results(tree)
     failed = [line for ok, line in rows if ok is False]
     if failed:
         return False, "floor: gates FAIL: " + "; ".join(failed)
@@ -367,7 +465,7 @@ def floor(clone: Path, sidecar: Path, ref: str | None, approve: bool) -> tuple[b
     lines = [f"floor: level {level}, base {base[:12]}, head {head[:12]}"]
     scanned, line = scan_step(clone, base)
     lines.append(line)
-    gated, line = gates_step(clone, sidecar, head) if approve else (False, GATES_NOT_RUN)
+    gated, line = gates_step(clone, sidecar, head, base) if approve else (False, GATES_NOT_RUN)
     lines.append(line)
     if approve:
         tested, line = regression_step(command, clone, sidecar, base, head)

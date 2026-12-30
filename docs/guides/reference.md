@@ -1175,8 +1175,8 @@ Touched files (brief #1844, ADR-0773, proposed amendment 221): the top-level `to
 (absent: the default, rule 7's no-rise) or `"meet"`: then the pack's `lint`, `format` and `type` read the baseline line
 of a file the change touches (from the merge base of `--base`, `AGK_BASE`, `GITHUB_BASE_REF` or the default branch to the
 working tree, less deletions) as 0, so a finding left in it fails `standards <stack> <step>: SPEC-0072 rule 7: a file this
-change touches must meet the pack (setting: touched_files)`. With no base, or no `.git` (the personal floor), it prints
-`not run standards touched: no base (setting: touched_files)`; the floors and the gates of rules 3 and 5 keep no-rise.
+change touches must meet the pack (setting: touched_files)`. With no base (the personal floor, whose tree is a repository of
+one commit with no default branch), or no `.git`, it prints `not run standards touched: no base (setting: touched_files)`; the floors and the gates of rules 3 and 5 keep no-rise.
 Another value is refused `not an accepted value (setting: touched_files)`.
 
 ## Pausing the kit
