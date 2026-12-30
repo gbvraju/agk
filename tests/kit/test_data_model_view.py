@@ -6,12 +6,15 @@ reads each entity of `docs/domain/entities.md` with the class of its items in `d
 a class that is missing or outside the five is `open`, never guessed; a record in ADR-0677's form
 maps `none` to `public` and `contact` to `personal`, and keeps `sensitive` open. `draft --print`
 prints the two sections and writes nothing. `plan_sources.py data-model` writes its source once.
+Brief #2683 (ADR-1089): each open point carries `recommend: <value> (source: <where>)` or
+`recommend: none`, and the stack skill asks the recommended list as one question, within five.
 Invented data only (example.com), in `tmp_path`; no network.
 """
 
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess  # nosec B404 - fixed argument lists only, no shell
 import sys
 from pathlib import Path
@@ -304,6 +307,121 @@ def test_ac2_a_malformed_command_exits_2(args):
     assert run("data_model_view.py", *args).returncode == 2
 
 
+# --- a recommendation for each open point (rules 5 and 15, brief #2683) ---------------------------
+
+KEPT, SEEN = "how long is it kept?", "who may see it?"
+
+
+def recommended(root: Path) -> dict[str, str]:
+    """Each open point of the draft with the text of its `recommend:` line."""
+    proc = draft(root)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "Open points" in proc.stdout
+    lines = proc.stdout.split("Open points", 1)[1].splitlines()[2:]
+    assert len(lines) % 2 == 0 and all(ln.startswith("  recommend: ") for ln in lines[1::2])
+    return {
+        point.removeprefix("- "): line.removeprefix("  recommend: ")
+        for point, line in zip(lines[::2], lines[1::2], strict=True)
+    }
+
+
+def catalogue(root: Path) -> Path:
+    shutil.copytree(KIT_ROOT / "config/data-patterns", root / "config/data-patterns")
+    return root
+
+
+def add_rule(root: Path, text: str) -> None:
+    line = f"- BR-7: {text}; source: interview, notes; owner: lead; inferred\n"
+    write(root, "docs/domain/rules-booking.md", RULES + line)
+
+
+def test_ac2_a_class_with_a_pattern_prints_its_recommendation_and_source(tmp_path):
+    """REQ-082 AC2: brief #2683 answer 1 (the source is a pattern of the catalogue)."""
+    found = recommended(catalogue(project(tmp_path)))
+    assert found[f"Studio: {KEPT}"] == (
+        "until nobody needs it any more "
+        "(source: config/data-patterns/deletion-anonymising.toml, deletion-hard-with-delete-rule)"
+    )
+    assert "personal-data.toml, personal-data-apart)" in found[f"Booking: {SEEN}"]
+    assert found[f"Studio: {SEEN}"] == "everyone (source: docs/domain/data.md, public)"
+
+
+def test_ac2_every_class_default_names_a_pattern_of_the_catalogue():
+    """REQ-082 AC2: brief #2683 answer 1 (a renamed pattern leaves no source that is gone)."""
+    named = [(topic, pid) for _, topic, pid in dmv.CLASS_DEFAULTS.values() if topic]
+    assert named and all(dmv.pattern_exists(KIT_ROOT, topic, pid) for topic, pid in named)
+
+
+@pytest.mark.parametrize("kind", ["health", "payment", "confidential", "personal"])
+def test_ac2_a_class_with_no_known_period_prints_none(tmp_path, kind):
+    """REQ-082 AC2: brief #2683 answer 1 (no period is invented; the strictest class decides)."""
+    root = catalogue(project(tmp_path, DATA + f"- booking note: {kind}\n"))
+    assert recommended(root)[f"Booking: {KEPT}"] == "none"
+
+
+def test_ac2_no_catalogue_and_no_class_print_none(tmp_path):
+    """REQ-082 AC2: brief #2683 answer 1 (a source that is not there is never cited)."""
+    found = recommended(project(tmp_path, "# Data\n\n- booking email: personal\n"))
+    assert found[f"Booking: {KEPT}"] == found[f"Studio: {SEEN}"] == "none"
+    assert found["Studio: no data item names it"] == "none"
+
+
+@pytest.mark.parametrize(
+    "text, point, other",
+    [
+        ("a booking of a studio is kept for 12 months", f"Booking: {KEPT}", f"Studio: {KEPT}"),
+        ("a studio keeps a booking for 12 months", f"Booking: {KEPT}", f"Studio: {KEPT}"),
+        ("a booking may be seen by its studio's staff", f"Booking: {SEEN}", f"Studio: {SEEN}"),
+        ("the staff of a studio see its bookings", f"Booking: {SEEN}", f"Studio: {SEEN}"),
+    ],
+)
+def test_ac2_a_business_rule_is_the_first_source(tmp_path, text, point, other):
+    """REQ-082 AC2: brief #2683 answer 1 (before the class; only for the entity it is about)."""
+    root = catalogue(project(tmp_path))
+    add_rule(root, text)
+    found = recommended(root)
+    assert found[point] == f"{text} (source: docs/domain/rules-booking.md, BR-7, inferred)"
+    assert "BR-7" not in found[other]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a studio keeps bookings apart",
+        "a studio keeps a booking open until the payment arrives",
+        "a booking is kept open until the payment arrives",
+    ],
+)
+def test_ac2_a_rule_about_something_else_says_nothing_about_how_long(tmp_path, text):
+    """REQ-082 AC2: brief #2683 answer 1 (no period, or the time of another state)."""
+    root = catalogue(project(tmp_path))
+    add_rule(root, text)
+    assert recommended(root)[f"Booking: {KEPT}"] == "none"
+
+
+def test_ac2_the_products_own_answer_serves_the_same_class(tmp_path):
+    """REQ-082 AC2: brief #2683 answer 1 (before the class; not when two answers differ)."""
+    entities = ENTITIES + "\n## Guest\n\nA person.\n\n## Waiver\n\nA form.\n"
+    data = DATA + "- guest name: personal\n- waiver name: personal\n"
+    root = catalogue(project(tmp_path, data, entities))
+    booking = "| Booking | `id` | personal | 12 months | staff |\n"
+    write(root, MODEL, OLD_HEAD + booking)
+    assert recommended(root)[f"Guest: {KEPT}"] == "12 months (source: docs/data-model.md, Booking)"
+    write(root, MODEL, OLD_HEAD + booking + "| Guest | `id` | personal | 1 month | staff |\n")
+    assert recommended(root)[f"Waiver: {KEPT}"] == "none"
+
+
+def test_ac2_a_settled_record_prints_no_open_point(tmp_path):
+    """REQ-082 AC2: brief #2683 answer 5 (no open point, no question)."""
+    root = project(tmp_path)
+    rows = (
+        "| Studio | `id` | public | 12 months | all |\n| Booking | `id` | personal | 1 day | x |\n"
+    )
+    write(root, MODEL, OLD_HEAD + rows)
+    proc = draft(root)
+    assert proc.returncode == 0 and "Open points" not in proc.stdout
+
+
 # --- the planning source (rule 5) -----------------------------------------------------------------
 
 
@@ -354,3 +472,23 @@ def test_ac2_the_stack_skill_names_the_draft_the_ask_and_the_source():
     for part in ("steward_owner.py ask", "for how long", "who may see it", "`Decision:`"):
         assert part in step
     assert "plan_sources.py data-model" in text
+
+
+def test_ac2_the_stack_skill_asks_one_list_within_five_questions():
+    """REQ-082 AC2: brief #2683 answers 2 to 5 and 9 (never again one question per choice)."""
+    text = (KIT_ROOT / "skills/stack/SKILL.md").read_text(encoding="utf-8")
+    start = text.index("The data model, once an option is accepted")
+    step = " ".join(text[start : text.index("Next on the path from an idea", start)].split())
+    for part in (
+        "at most five business questions",
+        "all in one question, with one `steward_owner.py ask`",
+        "with its source and its reason",
+        "a plain yes accepts them all",
+        "`recommend: none`",
+        "never ask a sixth",
+        "how many remain",
+        "steward.py refresh --session",
+        "`spec_approvers`",
+    ):
+        assert part in step, part
+    assert "Ask each with" not in step
