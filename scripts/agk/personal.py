@@ -34,7 +34,8 @@ the floor, or, without `{junit}`, a passing base and a failing head do, and a fa
 `--approve`, after the secret scan, the gates of `run_gates.py` run on the head tree, files only and
 with no forge call, at every level; a red gate fails the floor (SPEC-0072 rule 11; brief #1601).
 The sidecar's `agk.toml` and `config/` are laid over that tree first, unless it has its own
-`agk.toml`, and the tree is a repository of its own (brief #2686, ADR-1092).
+`agk.toml`, and the tree is a repository of its own (brief #2686, ADR-1092). With `mode = "adopt"`
+the gates run on the base tree first, and its findings are the baseline of a gate that has none.
 
 Rule 23 (build (k), first part): a floor with `--approve` appends one line `{head, step, result,
 time}` to the sidecar's `metrics/events.jsonl`; `report` counts, for one ISO week, the defects the
@@ -392,14 +393,33 @@ def own_repository(tree: Path) -> None:
             raise CheckError("the head tree cannot be made a repository (path class: cache/)")
 
 
-def gates_step(clone: Path, sidecar: Path, head: str) -> tuple[bool, str]:
+def base_baselines(before: Path, tree: Path) -> None:
+    """Brief #2686: the baselines the gate run writes on the BEFORE tree, copied into TREE where it
+    has none. TREE is new on every run, so its own first baseline would hold each new finding."""
+    run_gates.results(before)
+    ours = tree / run_gates.baseline.FOLDER
+    for file in sorted((before / run_gates.baseline.FOLDER).glob("*.txt")):
+        if not (ours / file.name).exists():
+            ours.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, ours / file.name)
+
+
+def gates_step(clone: Path, sidecar: Path, head: str, base: str) -> tuple[bool, str]:
     """SPEC-0072 rule 11 (brief #1601, ADR-0681): `run_gates.py` on the head tree after the secret
     scan, at every level, with the project's settings over it (brief #2686, ADR-1092); files and
-    local git only, no command, no forge call."""
-    tree = write_tree(clone, head, sidecar, "floor-gates")
-    with no_git_place():
+    local git only, no command, no forge call. In `mode = "adopt"` the gates run on the tree of
+    BASE first, whose findings are the baseline (SPEC-0072 rule 7)."""
+
+    def ready(sha: str, name: str) -> Path:
+        tree = write_tree(clone, sha, sidecar, name)
         lay_settings(sidecar, tree)
         own_repository(tree)
+        return tree
+
+    with no_git_place():
+        tree = ready(head, "floor-gates")
+        if run_gates.baseline.adopted(tree):
+            base_baselines(ready(base, "floor-gates-base"), tree)
         rows = run_gates.results(tree)
     failed = [line for ok, line in rows if ok is False]
     if failed:
@@ -440,7 +460,7 @@ def floor(clone: Path, sidecar: Path, ref: str | None, approve: bool) -> tuple[b
     lines = [f"floor: level {level}, base {base[:12]}, head {head[:12]}"]
     scanned, line = scan_step(clone, base)
     lines.append(line)
-    gated, line = gates_step(clone, sidecar, head) if approve else (False, GATES_NOT_RUN)
+    gated, line = gates_step(clone, sidecar, head, base) if approve else (False, GATES_NOT_RUN)
     lines.append(line)
     if approve:
         tested, line = regression_step(command, clone, sidecar, base, head)

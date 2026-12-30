@@ -32,8 +32,14 @@ repository, not the tree, so with the settings laid over it `pins` missed a `uv.
    copy; a clean layout reads the plugin's.
 4. **The tree is its own repository.** `gates_step` makes it a git repository with one commit of all its files. A calling
    hook's git variables are left out for the whole gate run, so the clone is never written.
+5. **In `mode = "adopt"` the base's findings are the baseline.** The tree is new on every run, so a baseline written from
+   the head would hold each new finding. The gates run on the merge base's tree first; a baseline it writes is used where
+   the head tree has none, and a committed one wins. SPEC-0072 rule 7 then holds: what exists is held, a new finding fails.
 
 ## Consequences
+
+In `mode = "adopt"` the personal floor runs the gates twice. A gate that first applies on the head (its record is added by
+the change) has no base baseline, so its findings are held as an adopted project's first run holds them.
 
 A personal project's floor and gate can now fail on findings they never reported, a committed secret file first. A
 sidecar with no `[delivery] work_type` runs the default playbook's checks. No setting is added, and the runner, the CI
@@ -43,6 +49,8 @@ job and `prepush` are unchanged but for decisions 1 and 2.
 
 - Compare by PEP 440 in full: rejected, the brief keeps a version with letters as written, and npm has other rules.
 - Hide the sidecar's repository from git instead of decision 4: rejected, `bom` needs a commit to read.
+- Write the first baseline into the sidecar instead of decision 5: rejected, the floor would change the person's
+  committed records.
 - Lay the sidecar's stack record over the tree too: not in the brief; the answer to Q-2686-1 keeps it out and
   leaves it to a separate brief, for the personal gate and the eval's objective together.
 

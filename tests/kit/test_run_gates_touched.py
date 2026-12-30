@@ -5,10 +5,10 @@ An adopted project with `touched_files = "meet"` holds each file its change edit
 pack in full: a baselined file edited with its finding left fails the pack step, naming the setting
 and never the file; with `"hold"` or the key absent the step keeps rule 7's no-rise. The files a
 change touches are those from the merge base of the resolved base to the working tree, less
-deletions. With no base outside CI, or a tree with no `.git` (the personal floor's), the touched
-rule is `not run`; in CI with no base it is one failure row. Only the pack's `lint`, `format` and
-`type` steps are judged: the floors and the counted gates of rules 3 and 5 keep no-rise. A stub
-pack whose tally the test gives stands in for the tools: git repositories in `tmp_path`, invented
+deletions. With no base outside CI (the personal floor's tree, a repository of one commit with no
+default branch: ADR-1092), or a tree with no `.git`, the touched rule is `not run`; in CI with no
+base it is one failure row. Only the pack's `lint`, `format` and `type` steps are judged: the
+floors and the counted gates of rules 3 and 5 keep no-rise. A stub pack whose tally the test gives stands in for the tools: git repositories in `tmp_path`, invented
 data only (example.com), no network.
 """
 
@@ -238,7 +238,7 @@ def test_no_base_outside_ci_is_not_run_and_no_rise_holds(tmp_path, capsys) -> No
 
 
 def test_a_tree_with_no_git_folder_is_not_run(tmp_path, capsys) -> None:
-    """REQ-079: the personal floor's tree from `git archive`."""
+    """REQ-079: a tree that is no repository, such as an unpacked archive."""
     root = project(tmp_path)
     edit(root)
     shutil.rmtree(root / ".git")

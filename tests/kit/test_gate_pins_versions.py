@@ -198,7 +198,7 @@ def test_req_048_a_bare_head_tree_runs_the_projects_steps(tmp_path: Path, monkey
     side = sidecar(tmp_path)
     git(clone, "status", "--porcelain")  # the index is fresh before the snapshot
     before, rows = snapshot(clone), rows_of(monkeypatch)
-    ok, line = personal.gates_step(clone, side, head)
+    ok, line = personal.gates_step(clone, side, head, head)
     assert ok, line
     assert line.startswith("floor: gates ok (") and "(0 check gates)" not in line
     assert (None, "pins: no stack chosen") in rows
@@ -216,7 +216,7 @@ def test_req_048_the_steps_read_the_head_tree_and_not_the_sidecars_repository(
     side = sidecar(tmp_path, DECLARED + PLUGIN, VERSIONED)
     monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(KIT_ROOT))
     rows = rows_of(monkeypatch)
-    personal.gates_step(clone, side, head)
+    personal.gates_step(clone, side, head, head)
     got = {line for ok, line in rows if ok is True}
     assert {"pins", "bom", "licences"} <= got, rows
 
@@ -224,7 +224,7 @@ def test_req_048_the_steps_read_the_head_tree_and_not_the_sidecars_repository(
 def test_req_048_a_secret_in_the_head_tree_fails_the_floor(tmp_path: Path, monkeypatch) -> None:
     """REQ-048 AC5: answer 3 (the `secrets` step reads the tree's files, not an empty list)."""
     clone, head = product(tmp_path, {".env": "NAME=value\n"})
-    ok, line = personal.gates_step(clone, sidecar(tmp_path), head)
+    ok, line = personal.gates_step(clone, sidecar(tmp_path), head, head)
     assert not ok and "secret files (tracked)" in line, line
 
 
@@ -233,7 +233,7 @@ def test_req_048_an_adopted_trees_own_settings_win(tmp_path: Path) -> None:
     own = 'default_branch = "main"\n'
     clone, head = product(tmp_path, {"agk.toml": own})
     side = sidecar(tmp_path)
-    personal.gates_step(clone, side, head)
+    personal.gates_step(clone, side, head, head)
     assert (tree_of(side) / "agk.toml").read_text(encoding="utf-8") == own
     assert not (tree_of(side) / "config").exists()
 
@@ -243,7 +243,7 @@ def test_req_048_a_sidecar_with_no_settings_leaves_the_tree(tmp_path: Path) -> N
     clone, head = product(tmp_path)
     side = tmp_path / "side"
     side.mkdir()
-    assert personal.gates_step(clone, side, head)[0]
+    assert personal.gates_step(clone, side, head, head)[0]
     assert not (tree_of(side) / "agk.toml").exists()
 
 
@@ -251,7 +251,7 @@ def test_req_048_a_product_file_named_config_is_refused_by_class(tmp_path: Path)
     """REQ-048 AC5: the settings cannot be laid over the tree: one line, no traceback."""
     clone, head = product(tmp_path, {"config": "a file\n"})
     with pytest.raises(CheckError, match="path class: config/"):
-        personal.gates_step(clone, sidecar(tmp_path), head)
+        personal.gates_step(clone, sidecar(tmp_path), head, head)
 
 
 def test_req_048_a_hooks_git_environment_never_reaches_the_clone(
@@ -263,15 +263,63 @@ def test_req_048_a_hooks_git_environment_never_reaches_the_clone(
     before = snapshot(clone / ".git")
     monkeypatch.setenv("GIT_DIR", str(clone / ".git"))
     monkeypatch.setenv("GIT_INDEX_FILE", str(clone / ".git" / "index"))
-    personal.gates_step(clone, side, head)
+    personal.gates_step(clone, side, head, head)
     assert snapshot(clone / ".git") == before
     assert (tree_of(side) / ".git").is_dir()
+
+
+def adopted(tmp: Path, first: dict[str, str], second: dict[str, str]) -> tuple[Path, Path, str]:
+    """A clone whose base holds FIRST and whose head adds SECOND, and a `mode = "adopt"` sidecar."""
+    clone, _ = product(tmp, {"backend/shop.py": "TOTAL = 2\n", **first})
+    git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+    for rel, text in second.items():
+        (clone / rel).write_text(text, encoding="utf-8")
+    head = commit(clone, "change")
+    side = sidecar(tmp, top='mode = "adopt"\n')
+    assert personal.run_gates.baseline.adopted(side)
+    return clone, side, head
+
+
+@pytest.mark.parametrize("first", [{}, {".env": "NAME=value\n"}], ids=["clean", "held"])
+def test_req_048_an_adopt_mode_sidecar_fails_on_a_new_finding(tmp_path: Path, first) -> None:
+    """REQ-048 AC5: SPEC-0072 rule 7 (a finding the change adds is never held as the first run's,
+    on this run or the next; the base's own finding stays held beside it)."""
+    clone, side, head = adopted(tmp_path, first, {".env.production": "NAME=value\n"})
+    base = personal.merge_base(clone, "refs/remotes/origin/main")
+    for _ in range(2):
+        ok, line = personal.gates_step(clone, side, head, base)
+        assert not ok and "SPEC-0072 rule 7: a finding is new" in line, line
+        assert ".env" not in line
+
+
+def test_req_048_an_adopt_mode_sidecar_holds_what_the_base_has(tmp_path: Path) -> None:
+    """REQ-048 AC5: SPEC-0072 rule 7 (nothing existing fails; the sidecar and clone unwritten)."""
+    clone, side, head = adopted(tmp_path, {".env": "NAME=value\n"}, {"notes.md": "example.com\n"})
+    before = snapshot(clone / ".git")
+    ok, line = personal.gates_step(
+        clone, side, head, personal.merge_base(clone, "refs/remotes/origin/main")
+    )
+    assert ok, line
+    assert snapshot(clone / ".git") == before
+    assert git(side, "status", "--porcelain") == ""
+
+
+def test_req_048_an_adopt_mode_sidecars_own_baseline_wins(tmp_path: Path) -> None:
+    """REQ-048 AC5: SPEC-0072 rule 7 (a baseline file of the sidecar is kept, never replaced by
+    the base tree's counts)."""
+    clone, side, head = adopted(tmp_path, {".env": "NAME=value\n"}, {"notes.md": "example.com\n"})
+    held = side / "config" / "agk-baseline" / "committed-secrets.txt"
+    held.parent.mkdir(parents=True)
+    held.write_text("", encoding="utf-8")
+    base = personal.merge_base(clone, "refs/remotes/origin/main")
+    ok, line = personal.gates_step(clone, side, head, base)
+    assert not ok and "SPEC-0072 rule 7: a finding is new" in line, line
 
 
 def test_req_048_a_second_run_starts_from_a_new_tree(tmp_path: Path) -> None:
     """REQ-048 AC5: the tree of the last run, its repository too, is removed first."""
     clone, head = product(tmp_path)
     side = sidecar(tmp_path)
-    first = personal.gates_step(clone, side, head)
-    assert personal.gates_step(clone, side, head) == first
+    first = personal.gates_step(clone, side, head, head)
+    assert personal.gates_step(clone, side, head, head) == first
     shutil.rmtree(tree_of(side))

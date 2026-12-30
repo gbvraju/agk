@@ -324,8 +324,9 @@ def no_pack_rows(root: Path, path: Path | None = None) -> list[Row]:
 
 
 def touched(root: Path) -> frozenset[str] | None:
-    """Brief #1844: the paths the change touches, less deletions; None with no base or no `.git`
-    (the personal floor's tree). In CI with no base, `resolve_base` raises its own line."""
+    """Brief #1844: the paths the change touches, less deletions; None with no `.git` or no base
+    (the personal floor's tree is a repository of one commit whose only branch is no default
+    branch; ADR-1092). In CI with no base, `resolve_base` raises its own line."""
     if not (Path(root) / ".git").exists():
         return None
     base = resolve_base(root)
