@@ -377,10 +377,11 @@ def own_repository(tree: Path) -> None:
     sidecar's ignored `cache/`, so without one the steps that ask git (`pins`, `secrets`, `bom`)
     read the sidecar's repository. Call inside `no_git_place`."""
     safe = ("-c", "core.autocrlf=false", "-c", f"core.hooksPath={os.devnull}")
-    who = ("-c", "user.name=agk", "-c", "user.email=agk@personal.invalid")
+    name = "agk-floor"
+    who = ("-c", f"user.name={name}", "-c", f"user.email={name}@personal.invalid")
     commit = ("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty")
     for args in (
-        ("init", "-q", "--template=", "-b", "agk-floor"),
+        ("init", "-q", "--template=", "-b", name),
         (*safe, "add", "-A", "-f"),
         (*safe, *who, *commit, "-m", "floor: the head tree"),
     ):
