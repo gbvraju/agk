@@ -172,7 +172,7 @@ again. Absent, the setting is `"step"`: each step is its own pull request, as be
    the architect reviews the rest and sets `Confirmed by: <who> (<date>)` (SPEC-0076 rules 3 and 7).
 4b. **The data model.** For a product that keeps data, the steward runs `python3 scripts/agk/data_model_view.py draft
    --print`, which reads `docs/domain/` and prints the first two sections of `docs/data-model.md`. You are asked only what
-   is kept, for how long and who may see it: one question lists every choice that has a recommendation, and a plain yes
+   is kept, for how long and who may see it: one question lists every choice that has a recommendation, with its reason, and a plain yes
    accepts them all; the others are asked one at a time, never past five business questions in the conversation, and what
    is left stays `open` for the architect (ADR-1089). Your yes goes on its `Approved by the person:` line, with the digest that `python3 scripts/agk/gates/data_model.py --digest` prints, so a later change to that
    section asks you again. The architect writes the other three sections in the `contract` brief (SPEC-0075 rule 5).

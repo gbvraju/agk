@@ -201,7 +201,8 @@ asked before this step included (SPEC-0075 rule 15, brief #2683):
 1. Count the `Decision:` notes of this conversation, one per question asked: `steward.py refresh --session <id> --since <the
    time of your Started: note>` lists them (in personal mode it lists every note: count those after your `Started:` note).
    Say in each question how many remain after it.
-2. Show in the chat every point that has a recommendation, with its source, in plain words. Then ask them all in one question,
+2. Show in the chat every point that has a recommendation, with its source and its reason (why it fits this product), in plain
+   words (SPEC-0075 rule 5). Then ask them all in one question,
    with one `steward_owner.py ask`: a plain yes accepts them all, and the person can change any item by its name. Group the
    items that share a recommendation; when the line would pass 500 characters, give their number and point to the list shown.
    On a no to the whole list, ask its items in turn, within the limit.

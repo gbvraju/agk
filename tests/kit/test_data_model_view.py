@@ -338,9 +338,9 @@ def add_rule(root: Path, text: str) -> None:
 def test_ac2_a_class_with_a_pattern_prints_its_recommendation_and_source(tmp_path):
     """REQ-082 AC2: brief #2683 answer 1 (the source is a pattern of the catalogue)."""
     found = recommended(catalogue(project(tmp_path)))
-    assert found[f"Booking: {KEPT}"] == (
-        "until the person asks to be forgotten "
-        "(source: config/data-patterns/deletion-anonymising.toml, anonymise-in-place)"
+    assert found[f"Studio: {KEPT}"] == (
+        "until nobody needs it any more "
+        "(source: config/data-patterns/deletion-anonymising.toml, deletion-hard-with-delete-rule)"
     )
     assert "personal-data.toml, personal-data-apart)" in found[f"Booking: {SEEN}"]
     assert found[f"Studio: {SEEN}"] == "everyone (source: docs/domain/data.md, public)"
@@ -352,7 +352,7 @@ def test_ac2_every_class_default_names_a_pattern_of_the_catalogue():
     assert named and all(dmv.pattern_exists(KIT_ROOT, topic, pid) for topic, pid in named)
 
 
-@pytest.mark.parametrize("kind", ["health", "payment", "confidential"])
+@pytest.mark.parametrize("kind", ["health", "payment", "confidential", "personal"])
 def test_ac2_a_class_with_no_known_period_prints_none(tmp_path, kind):
     """REQ-082 AC2: brief #2683 answer 1 (no period is invented; the strictest class decides)."""
     root = catalogue(project(tmp_path, DATA + f"- booking note: {kind}\n"))
@@ -384,10 +384,18 @@ def test_ac2_a_business_rule_is_the_first_source(tmp_path, text, point, other):
     assert "BR-7" not in found[other]
 
 
-def test_ac2_a_rule_with_no_time_says_nothing_about_how_long(tmp_path):
-    """REQ-082 AC2: brief #2683 answer 1 (`keeps bookings apart` is no period)."""
-    root = project(tmp_path)
-    add_rule(root, "a studio keeps bookings apart")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a studio keeps bookings apart",
+        "a studio keeps a booking open until the payment arrives",
+        "a booking is kept open until the payment arrives",
+    ],
+)
+def test_ac2_a_rule_about_something_else_says_nothing_about_how_long(tmp_path, text):
+    """REQ-082 AC2: brief #2683 answer 1 (no period, or the time of another state)."""
+    root = catalogue(project(tmp_path))
+    add_rule(root, text)
     assert recommended(root)[f"Booking: {KEPT}"] == "none"
 
 
@@ -400,7 +408,7 @@ def test_ac2_the_products_own_answer_serves_the_same_class(tmp_path):
     write(root, MODEL, OLD_HEAD + booking)
     assert recommended(root)[f"Guest: {KEPT}"] == "12 months (source: docs/data-model.md, Booking)"
     write(root, MODEL, OLD_HEAD + booking + "| Guest | `id` | personal | 1 month | staff |\n")
-    assert "anonymise-in-place" in recommended(root)[f"Waiver: {KEPT}"]
+    assert recommended(root)[f"Waiver: {KEPT}"] == "none"
 
 
 def test_ac2_a_settled_record_prints_no_open_point(tmp_path):
@@ -474,6 +482,7 @@ def test_ac2_the_stack_skill_asks_one_list_within_five_questions():
     for part in (
         "at most five business questions",
         "all in one question, with one `steward_owner.py ask`",
+        "with its source and its reason",
         "a plain yes accepts them all",
         "`recommend: none`",
         "never ask a sixth",

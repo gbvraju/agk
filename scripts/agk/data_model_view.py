@@ -64,15 +64,12 @@ CHOICES = {
     "seen_by": ("who may see it?", r"seen|viewed|read|visible", r"sees?|views?|reads?"),
 }
 PERIOD = re.compile(r"\b(?:until|while|as long as|for ever|forever|days?|weeks?|months?|years?)\b")
+# A period starts right after `is kept` or `keeps a <entity>`; `keeps a <entity> open until` is not.
+STARTS = r"(?:(?:for|forever|until|while|as long as|at least|at most)\b|\d)"
 STRICTEST = ("health", "payment", "confidential", "personal", "public")
 # (class, choice): the plain value, and the topic and id of the pattern it rests on (none: the class
-# itself). No period is given for health, payment and confidential: no source of the kit names one.
+# itself). A period is given for public data only: no source of the kit names one for the others.
 CLASS_DEFAULTS = {
-    ("personal", "kept"): (
-        "until the person asks to be forgotten",
-        "deletion-anonymising",
-        "anonymise-in-place",
-    ),
     ("public", "kept"): (
         "until nobody needs it any more",
         "deletion-anonymising",
@@ -306,13 +303,17 @@ def _about(text: str, choice: str, names: list[str]) -> str | None:
     """The entity whose CHOICE a rule's TEXT settles, or None."""
     _, passive, active = CHOICES[choice]
     said = text.casefold()
-    if choice == "kept" and not PERIOD.search(said):
-        return None
     if verb := re.search(rf"\b(?:is|are|be)\s+(?:\w+\s+)?(?:{passive})\b", said):
-        found = _in_order(said[: verb.start()], names)
+        found, between = _in_order(said[: verb.start()], names), ""
     elif verb := re.search(rf"\b(?:{active})\b", said):
         found = _in_order(said[verb.end() :], names)
+        between = rf"(?:\w+\s+)?{re.escape(found[0].casefold())}(?:s|es)?\s+" if found else ""
     else:
+        return None
+    after = said[verb.end() :]
+    if choice == "kept" and not (
+        PERIOD.search(after) and re.match(rf"\s+{between}{STARTS}", after)
+    ):
         return None
     return found[0] if found else None
 

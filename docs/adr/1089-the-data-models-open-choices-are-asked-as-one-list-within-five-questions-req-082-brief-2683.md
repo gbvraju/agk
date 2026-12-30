@@ -24,18 +24,20 @@ recommendation. Brief #2683 reports that the reviews of the eval run of 2026-12-
 3. **The class defaults are a closed table in the script** (`CLASS_DEFAULTS`). The catalogue of ADR-1083 holds no default
    per class, and SPEC-0075 rule 3 fixes its keys. Each default is a plain sentence that rests on one named pattern, and
    it is printed only when the catalogue holds that pattern. "Everyone", for `public`, rests on the class itself.
-4. **No period is made up.** The kit has no source for how long health, payment or confidential data is kept, so those
-   print `none`. A missing class and a `sensitive` field print `none` too (rule 12).
-5. **One question for the list.** The stack skill asks all recommended points with one `steward_owner.py ask`, where a
-   plain yes accepts them all and any item can be changed by name. A point with no recommendation is asked alone.
+4. **No period is made up.** The kit has no source for how long health, payment, confidential or personal data is kept, so
+   those print `none`; only `public` has a default period. The pattern `anonymise-in-place` says how to erase when a
+   person asks, not how long to keep. A missing class and a `sensitive` field print `none` too (rule 12).
+5. **One question for the list.** The stack skill shows each recommended point with its source and its reason, and asks
+   them all with one `steward_owner.py ask`, where a plain yes accepts them all and any item can be changed by name. A
+   point with no recommendation is asked alone.
 6. **Five, counted.** The step counts the conversation's `Decision:` notes, one per question, says how many remain and
    never asks a sixth. The points left stay `open`, and a `Note:` lists them for the architect.
 
 ## Consequences
 
 One question can settle most of the model. Each answer also gives the other entities of the same classes a
-recommendation. A product with several entities of health, payment or confidential data may still reach five and leave
-points open.
+recommendation. A product whose entities hold several different sets of non-public classes may still reach five and
+leave points open.
 
 ## Alternatives
 
@@ -50,3 +52,6 @@ points open.
   The next eval run shows whether the steward follows it (due 2027-03-31).
 - 2026-12-30: a rule is matched by its words (`is kept`, `may be seen`), so one worded another way is not found and the
   next source is used (due 2027-03-31).
+- 2026-12-30: a rule can also be matched with another meaning. A period must follow `is kept` or `keeps a <entity>` at
+  once, so `keeps a booking open until the payment arrives` is not taken; `keeps a booking for the desk until noon` or a
+  `sees` about something else still is. The rule's own words are printed, so the person sees them (due 2027-03-31).
