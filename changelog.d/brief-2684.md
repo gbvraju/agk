@@ -1,0 +1,1 @@
+- Evals: the reviewer of an evaluation run is told that the stand-in's acceptance of the stack record, and the missing terminal confirmation, are the run's design and not a finding, and scores each layer only against its criteria (brief #2684, ADR-1090)

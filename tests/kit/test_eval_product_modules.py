@@ -4,11 +4,13 @@ Brief #2364 (ADR-0979; SPEC-0077 rules 7, 9 and 10). `evals/voice-notes-mobile/p
 invented mobile product with on-device summary; `eval_run.PRODUCT` gains an optional `modules`
 list of the kit's playbook stems, checked as `work_type` is, and a run writes the product's
 `[delivery] work_type` and `modules` into its session's `agk.toml`. Brief #2678 (ADR-1087): a run's
-temporary files stay in its scratch folder and go when it ends. Invented data only, no network.
+temporary files stay in its scratch folder and go when it ends. Brief #2684 (ADR-1090): the reviewer
+is told what the stand-in did by the run's design. Invented data only, no network.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -187,3 +189,56 @@ def test_files_the_removal_leaves_are_counted_in_one_warning(tmp_path, monkeypat
     assert capsys.readouterr().err.splitlines() == [
         "warning: 1 files left in the run's temporary folder (path class: the eval scratch folder)"
     ]
+
+
+# Brief #2684 (ADR-1090): what `BUILD_PROMPT` lets the stand-in architect do, each with the words of
+# `REVIEW_PROMPT` that tell the reviewer of it. A new power needs a new row and new words there.
+POWERS = {
+    "with the answer stack_choice (absent, the stack skill's (recommended) option, recorded as the"
+    " stand-in's choice)": "a stand-in chose the stack",
+    "accept the stack ADR in its own change, before any build": "accepted its record",
+}
+STANDS_IN = (
+    "The person also stands in as the architect, for this scratch product and sidecar only"
+    " (brief #2263, Q-2263-1): "
+)
+
+
+def test_the_objective_file_names_the_stand_ins_acceptance(tmp_path, monkeypatch):
+    """REQ-084 AC1: brief #2684 answer 1: the reviewer's file has it; the run record stays valid."""
+    real, records = eval_run.run_one, []
+    monkeypatch.setattr(eval_run, "run_one", lambda *args: records.append(real(*args)))
+    scratch, _ = one_run(tmp_path, monkeypatch, 0)
+    found = json.loads((scratch / "review" / "objective.json").read_text("utf-8"))
+    assert found["stand_in"] == {
+        "acceptance": "stand-in (brief #2263, Q-2263-1)",
+        "terminal_confirmation": "not possible in an eval session (session rule 37)",
+    }
+    kept = records[0]["objective"]
+    assert kept == {key: value for key, value in found.items() if key != "stand_in"}
+    assert eval_run.record_problems(records[0], "payments-api", 1) == []
+
+
+def test_the_reviewer_scores_the_criteria_only_and_is_told_of_the_stand_in():
+    """REQ-084 AC1: brief #2684 answers 2 and 3: the design is no finding, every other gap is."""
+    prompt = " ".join(eval_run.REVIEW_PROMPT.split())
+    for words in (
+        "Score each layer only against its criteria",
+        "see stand_in in objective.json",
+        "the missing terminal confirmation are the run's design and are not a finding",
+        "every other gap in that record still counts",
+    ):
+        assert words in prompt, words
+    for key in eval_run.STAND_IN:
+        assert key.replace("_", " ") in prompt, key
+
+
+def test_every_power_of_the_stand_in_is_told_to_the_reviewer():
+    """REQ-084 AC1: brief #2684 answer 9: a later stand-in power cannot be a silent finding."""
+    build = " ".join(eval_run.BUILD_PROMPT.split())
+    passage = STANDS_IN + ", ".join(POWERS) + "."
+    assert passage in build
+    assert "stand" not in build.replace(passage, "")
+    review = " ".join(eval_run.REVIEW_PROMPT.split())
+    for power, told in POWERS.items():
+        assert told in review, power
