@@ -18,6 +18,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from test_architecture_record import ANSWER, SECTIONS, SLUG, TODAY
 from test_gate_pins_versions import (
     DECLARED,
     STACK,
@@ -149,6 +150,32 @@ def test_req048_a_product_file_named_docs_is_refused_by_class(tmp_path: Path) ->
     side = with_records(tmp_path, {STACK: stack()})
     with pytest.raises(CheckError, match="path class: docs/"):
         personal.gates_step(clone, side, head, head)
+
+
+@pytest.mark.parametrize("quoted", [True, False])
+def test_req079_ac1_the_needs_answer_of_a_discovery_document_is_read(
+    tmp_path: Path, monkeypatch, quoted: bool
+) -> None:
+    """REQ-079 AC1: `architecture-record` matches the `## Needs` numbers with an answer that only
+    the sidecar's discovery document quotes; with no such answer it still fails."""
+    body = "\n".join(f"## {name}\n\n{text}\n" for name, text in SECTIONS.items())
+    files = {
+        STACK: stack(),
+        "docs/architecture.md": f"# Architecture\n\n{body}",
+    }
+    if quoted:
+        files[f"docs/discovery/{SLUG}.md"] = (
+            f"- scale: (given: in session {TODAY})\n<!-- agk:answer sha256={'0' * 64} -->\n"
+            f"{ANSWER}\n<!-- agk:answer-end -->\n"
+        )
+    clone, head = product(tmp_path)
+    side = with_records(tmp_path, files)
+    rows = rows_of(monkeypatch)
+    personal.gates_step(clone, side, head, head)
+    found = [(ok, line) for ok, line in rows if line.startswith("architecture-record")]
+    assert found, rows
+    assert all(ok is quoted for ok, _ in found), found
+    assert quoted or all("no quoted needs answer" in line for _, line in found)
 
 
 # --- answers 2 and 3: the eval scores the same tree and names the gates --------------------------
