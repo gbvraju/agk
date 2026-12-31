@@ -18,8 +18,17 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from test_gate_pins_versions import DECLARED, STACK, commit, git, product, rows_of, sidecar, stack
-from test_gate_pins_versions import tree_of
+from test_gate_pins_versions import (
+    DECLARED,
+    STACK,
+    commit,
+    git,
+    product,
+    rows_of,
+    sidecar,
+    stack,
+    tree_of,
+)
 from test_personal_gate import snapshot
 
 KIT_ROOT = Path(__file__).resolve().parents[2]

@@ -370,8 +370,8 @@ def lay_records(sidecar: Path, tree: Path) -> None:
 def lay_settings(sidecar: Path, tree: Path) -> None:
     """Brief #2686 answers 3 and 4: the sidecar's `agk.toml` and `config/` over the head TREE, and
     its records (`lay_records`); a tree with its own `agk.toml` (an adopted repository) keeps its
-    own settings and records. A sidecar holds no copy of the kit's playbooks and standards, so an installed layout
-    with none reads this kit's; a clean one reads the plugin's already."""
+    own settings and records. A sidecar holds no copy of the kit's playbooks and standards, so an
+    installed layout with none reads this kit's; a clean one reads the plugin's already."""
     if (tree / "agk.toml").exists() or not (sidecar / "agk.toml").is_file():
         return
     kit = Path(__file__).resolve().parents[2]
