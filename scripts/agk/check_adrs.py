@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-AGK-Proprietary
 # AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository named in the owner's
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
-"""ADR format; Accepted ADRs change only their Status line relative to the base.
+"""ADR format; Accepted ADRs change only their Status line relative to the base. The one
+exception (brief #2692, ADR-1094): a line of an Accepted stack record
+(`docs/adr/<n>-stack-options.md`) may lose a `(verify)` mark, and nothing else of it may change.
 
 An ADR that a squash message line `ADR-nnnn Accepted (Final <comment id>)` in the base's history
 records is Accepted too (SPEC-0021 rule 3a, brief 557), whatever its file says until the release
@@ -96,6 +98,7 @@ CHANGE_RE = re.compile(
 NEGATION = re.compile(r"\b(?:no|not|nothing)\b", re.IGNORECASE)
 STANDING_RE = re.compile(r"\bstanding(?: \w+)? rulings?\b", re.IGNORECASE)
 MARK = "ADR-0871 decision 1"
+VERIFY_MARK = re.compile(r" ?\(verify\)")  # brief #2692 (ADR-1094)
 
 
 def status_of(text: str) -> str | None:
@@ -708,6 +711,45 @@ def show_work(root: Path, path: str) -> str | None:
         return None
 
 
+def mark_removed(old: str, new: str) -> bool:
+    """Whether NEW is the line OLD with one or more `(verify)` marks taken out, each with the one
+    space before it, and nothing else changed or moved (brief #2692, ADR-1094)."""
+    at = left = 0
+    while left < len(old):
+        mark = VERIFY_MARK.match(old, left)
+        if mark and not new.startswith(mark.group(), at):
+            left = mark.end()
+        elif new[at : at + 1] == old[left]:
+            at, left = at + 1, left + 1
+        else:
+            return False
+    return at == len(new) and new != old
+
+
+def decides_nothing(root: Path, mb: str, path: str) -> bool:
+    """Whether the change of the ADR at PATH leaves its decision as it was: its Status line alone
+    or, in a stack record, removed `(verify)` marks too (brief #2692, ADR-1094).
+    `check_protected_changes.py` reads it as well, so such an edit is never the ADR of a protected
+    change (principle 1)."""
+    from gates.pins import RECORD  # noqa: PLC0415 - only a changed ADR needs it
+
+    changed = changed_lines(root, mb, path)
+    if all(ln[1:].startswith("- Status:") for ln in changed):
+        return True
+    if not RECORD.match(path):
+        return False
+    before = (show(root, mb, path) or "").split("\n")
+    after = (show_work(root, path) or "").split("\n")
+    pairs = [(a, b) for a, b in zip(before, after, strict=False) if a != b]
+    # as many lines as before, and none that differs in its line ending alone
+    if len(before) != len(after) or len(changed) != 2 * len(pairs):
+        return False
+    return all(
+        (a.startswith("- Status:") and b.startswith("- Status:")) or mark_removed(a, b)
+        for a, b in pairs
+    )
+
+
 def validate(name: str, text: str, known: set[str]) -> list[str]:
     problems: list[str] = []
     fm = FILE_RE.match(name)
@@ -880,9 +922,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if status == "D":
                 problems.append(f"{path}: an Accepted ADR cannot be deleted")
-            elif status == "M" and not all(
-                ln[1:].startswith("- Status:") for ln in changed_lines(root, mb, path)
-            ):
+            elif status == "M" and not decides_nothing(root, mb, path):
                 problems.append(f"{path}: an Accepted ADR may change only its Status line")
         problems += terminal_failures(root, mb, args)
         if added:  # brief #2424, ADR-1018: the kit's signal registry, read by metrics alone

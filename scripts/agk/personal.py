@@ -470,9 +470,12 @@ def gates_step(
             base_baselines(gate_tree(clone, sidecar, base, "floor-gates-base"), tree)
         rows = run_gates.results(tree)
     failed = [line for ok, line in rows if ok is False]
+    # brief #2692 answer 6: a warning is printed here too, and holds nothing
+    warned = [line for ok, line in rows if ok == run_gates.NOTE and line.startswith("warn ")]
     if failed:
-        return False, "floor: gates FAIL: " + "; ".join(failed)
-    return True, f"floor: gates ok ({len([r for r in rows if r[0] != run_gates.NOTE])} check gates)"
+        return False, "floor: gates FAIL: " + "; ".join(failed + warned)
+    count = len([r for r in rows if r[0] != run_gates.NOTE])
+    return True, "; ".join([f"floor: gates ok ({count} check gates)", *warned])
 
 
 def regression_step(

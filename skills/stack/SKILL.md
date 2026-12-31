@@ -55,7 +55,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/solution.py" draft --answers ANSWERS
    three bullets `- Option A — <name>. Trade-offs: Cost: <plain phrase>; Build speed: <plain phrase>; Security: <plain phrase>;
    Uptime: <plain phrase>. Parts: <name> <exact version> <licence id>, ... External services: <service>, <service>. Practices:
    <practice>, <practice>.`, where `Parts:` names the runtime, the framework and the database engine only, libraries going to the parts record
-   `docs/parts.md` chosen per need after the stack is accepted (amendment 258), each with the latest stable version read that day and its SPDX licence id, marked `(verify)`, the four effects in
+   `docs/parts.md` chosen per need after the stack is accepted (amendment 258), each with the latest stable version read that day and its SPDX licence id, marked `(verify)` until the
+   foundation's pull request, where the lock settles it: that pull request removes the mark of each part its lock pins, changes no
+   version of the accepted record, and copies from `pins.py locked`; the four effects in
    words a business person reads, and one option, the default unless the needs in the charter or the discovery document rule
    it out, carries `(recommended)` after its name and `Why: <the need it meets>.` after its trade-offs; an option whose stack
    has no standards pack yet says "code checks for this choice come later" in its `Build speed:` or `Security:` phrase;

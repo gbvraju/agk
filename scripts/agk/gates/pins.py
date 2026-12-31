@@ -4,7 +4,7 @@
 # written grant; no use in any other repository without the owner's permission. See LICENSE-AGK.
 """The `pins` step (brief #1592, ADR-0672; SPEC-0072 rule 4 as amendment 201 proposes; REQ-079).
 
-    python3 scripts/agk/gates/pins.py [--root DIR]
+    python3 scripts/agk/gates/pins.py [locked] [--root DIR]
 
 The chosen option of the one Accepted stack record (`docs/adr/<n>-stack-options.md`) names its
 `Parts:`; the part whose name is a runtime of `STACKS` selects that stack's build file and lock.
@@ -30,8 +30,10 @@ lock picks the reader (brief #2075, ADR-0865, SPEC-0076 rule 11): `LOCKS` lists 
 lock files in order, the first present in the runtime's folder gives the row, so `pyproject.toml`
 with `uv.lock` is read by `uv` and `package.json` with `pnpm-lock.yaml` by `pnpm`; with none, the
 `STACKS` row. Versions compare by number (`same_version`: `0.170` is `0.170.0`) and `locked` leaves
-out the project's own entry of its lock (brief #2686, ADR-1092). Installed; it imports only
-installed modules.
+out the project's own entry of its lock (brief #2686, ADR-1092). A part's `(verify)` mark gives
+way to the locked version (brief #2692, ADR-1094): `notes` warns on a mark left in the stack
+record or in `docs/parts.md` once a lock pins the part, and `pins.py locked` prints each such part
+with its locked version, for the builder to copy. Installed; it imports only installed modules.
 """
 
 from __future__ import annotations
@@ -83,6 +85,13 @@ ACCEPTED = re.compile(r"(?m)^- Status: Accepted\s*$")
 PARTS_KEY = "Parts:"
 PARTS_ENDS = ("Why:", "External services:", "Practices:")
 VERIFY = "(verify)"
+# brief #2692 (ADR-1094): the warning on a mark the lock has overtaken, and its summary's class
+LEFT = f"a part is still marked {VERIFY} after the lock pins it"
+NOTED = "path class: docs/"
+STACK_CLASS = "docs/adr/"
+PARTS = "docs/parts.md"  # `parts_record.RECORD`
+MARKED = ("Part", "Version", "Licence")  # the cells a lock settles, never a health or need cell
+NO_LOCKED = "no lock pins a chosen part"
 # brief #2177 (ADR-0901): a part's version word, a digit or `v` and a digit first; the name is
 # every word before the first one after the name's first word.
 VERSION_WORD = re.compile(r"^v?\d")
@@ -91,7 +100,7 @@ NOT_RUN = f"not run: {NO_STACK}"
 # brief #1909 (ADR-0791, amendment 234): in a project not adopted, before the foundation.
 NO_FOUNDATION = "no foundation yet"
 ARCHITECTURE = "docs/architecture.md"  # `layers.RECORD`: layers imports this module
-USAGE = "usage: python3 scripts/agk/gates/pins.py [--root DIR]"
+USAGE = "usage: python3 scripts/agk/gates/pins.py [locked] [--root DIR]"
 PEP508 = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*(.*?)\s*(;.*)?$")
 EXACT_PY = re.compile(r"^==\s*([0-9][0-9A-Za-z.+!-]*)$")
 EXACT_NPM = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
@@ -151,6 +160,14 @@ def line(rule: str, cls: str) -> str:
     return f"FAIL pins: {rule} (component class: {cls})"
 
 
+def parts_text(body: str) -> str | None:
+    """The text of an option's `Parts:`, up to its next key; None with no `Parts:`."""
+    _, key, tail = body.partition(PARTS_KEY)
+    if not key:
+        return None
+    return tail[: min((tail.find(e) for e in PARTS_ENDS if e in tail), default=len(tail))]
+
+
 def option_parts(body: str) -> list[tuple[str, str, str]] | None:
     """Brief #1592 answer 1: an option's parts as (name, version, licence), None with no `Parts:`.
     A missing version or licence is ''; `(verify)` marks are dropped (versions read that day).
@@ -159,10 +176,9 @@ def option_parts(body: str) -> list[tuple[str, str, str]] | None:
     after it that starts with a digit or `v` and a digit, which is the version, the rest being the
     licence (brief #2177, ADR-0901: `React Native 0.88.1 MIT`); a part with no such word reads its
     first word as the name and its second as the version, as before."""
-    _, key, tail = body.partition(PARTS_KEY)
-    if not key:
+    tail = parts_text(body)
+    if tail is None:
         return None
-    tail = tail[: min((tail.find(e) for e in PARTS_ENDS if e in tail), default=len(tail))]
     out = []
     for raw in tail.replace(VERIFY, " ").strip(" .;").split(","):
         words = raw.split()
@@ -188,8 +204,8 @@ def chosen(root: Path) -> tuple[tuple[str, str, str, str], list[tuple[str, str, 
     return None if texts is None else pick(texts)
 
 
-def chosen_parts(texts: list[str]) -> list[tuple[str, str, str]] | None:
-    """The parts of the one Accepted record's chosen option; None with no such option."""
+def chosen_body(texts: list[str]) -> str | None:
+    """The text of the one Accepted record's chosen option; None with no such option."""
     if len(texts) != 1:
         return None
     text = texts[0]
@@ -197,8 +213,20 @@ def chosen_parts(texts: list[str]) -> list[tuple[str, str, str]] | None:
     if not ACCEPTED.search(text) or not letter:
         return None
     options = [m for ln in text.splitlines() if (m := OPTION.match(ln))]
-    body = next((m.group(2) for m in options if m.group(1) == letter.group(1)), "")
-    return option_parts(body) or []
+    return next((m.group(2) for m in options if m.group(1) == letter.group(1)), "")
+
+
+def chosen_parts(texts: list[str]) -> list[tuple[str, str, str]] | None:
+    """The parts of the one Accepted record's chosen option; None with no such option."""
+    body = chosen_body(texts)
+    return None if body is None else option_parts(body) or []
+
+
+def marked_parts(texts: list[str]) -> set[str]:
+    """Brief #2692: the names of the chosen option's parts that still carry `(verify)`."""
+    written = (parts_text(chosen_body(texts) or "") or "").split(",")
+    found = [option_parts(f"{PARTS_KEY} {raw}") or [] for raw in written if VERIFY in raw]
+    return {part[0] for parts in found for part in parts}
 
 
 def pick(texts: list[str]) -> tuple[tuple[str, str, str, str], list[tuple[str, str, str]]] | None:
@@ -579,13 +607,68 @@ def counts(root: Path, playbook: dict[str, Any]) -> dict[str, int]:
     return out
 
 
+def pinned(root: Path) -> list[tuple[str, str, bool, str]]:
+    """Brief #2692: (name as written, locked version, whether it is still marked, path class) of
+    each part a readable lock pins: the chosen option's, then the rows of the parts record. A
+    runtime is no package of its lock, so it is never one; two runtimes each read their section."""
+    from gates import parts  # noqa: PLC0415 - parts imports this module
+
+    root = Path(root)
+    found = runtimes_of(root) or []
+    marked = marked_parts(records(root) or [])
+    try:
+        rows = (parts.sections((root / PARTS).read_text(encoding="utf-8")) or ({}, {}))[0]
+    except (OSError, UnicodeDecodeError):
+        rows = {}
+    stack: list[tuple[str, str, bool, str]] = []
+    record: list[tuple[str, str, bool, str]] = []
+    for one in found:
+        try:
+            have = locked(one.row[3], (root / one.at(one.row[2])).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError, AttributeError):
+            continue  # `findings` fails a missing or unreadable lock
+        for name, _, _ in one.parts:
+            if name not in STACKS and norm(name) in have:
+                stack.append((name, have[norm(name)], name in marked, STACK_CLASS))
+        for section, lines in rows.items():
+            if len(found) > 1 and RUNTIME_NAMES.get(section.casefold()) != parts._key(one):
+                continue
+            for row in lines:
+                name = row["Part"].replace(VERIFY, "").strip()
+                if norm(name) in have:
+                    left = any(VERIFY in row[c] for c in MARKED)
+                    record.append((name, have[norm(name)], left, PARTS))
+    return stack + record
+
+
+def notes(root: Path, playbook: dict[str, Any]) -> list[str]:
+    """Brief #2692 answer 2: one warning per path class that holds a mark the lock has overtaken;
+    a warning holds nothing and never names a part or a version."""
+    classes = dict.fromkeys(cls for _, _, left, cls in pinned(root) if left)
+    return [f"{LEFT} (path class: {cls})" for cls in classes]
+
+
+def locked_lines(root: Path) -> list[str]:
+    """Brief #2692 answer 3: `<part> <locked version>`, a part of both records once."""
+    out: dict[tuple[str, str], str] = {}
+    for name, version, _, _ in pinned(root):
+        out.setdefault((norm(name), version), f"{name} {version}")
+    return list(out.values())
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_output()
     args = list(sys.argv[1:] if argv is None else argv)
+    show_locked = args[:1] == ["locked"]
+    args = args[1:] if show_locked else args
     if args and not (len(args) == 2 and args[0] == "--root" and args[1]):
         print(USAGE, file=sys.stderr)
         return 2
     root = Path(args[1]) if args else Path.cwd()
+    if show_locked:
+        lines = locked_lines(root)
+        print("\n".join(lines) or f"pins: not run: {skipped(root) or NO_LOCKED}")
+        return 0
     found = problems(root)
     if found is None:
         print(f"pins: not run: {skipped(root) or NO_STACK}")

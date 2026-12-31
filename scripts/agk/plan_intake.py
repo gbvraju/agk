@@ -137,6 +137,14 @@ LAYOUT_SETTING = "[kit] layout"
 # kept here and a test holds the two equal (ADR-0456 decision 4).
 MEASURABLE = re.compile(r"\d|\b(?:all|every|none|zero)\b", re.IGNORECASE)
 VERIFY = "(verify)"
+# brief #2692 answer 1 (ADR-1094): the foundation brief's own item, after its requirements
+LOCKED_VERSIONS = (
+    f"Locked versions: in the same pull request as the lock, clear each {VERIFY} on a chosen part "
+    "that the lock pins. In the Accepted stack record (docs/adr/) remove the mark and change "
+    "nothing else: the lock pins the version the record names. In docs/parts.md replace the mark "
+    "with the locked version. `pins.py locked` prints the versions to copy; a part that no lock "
+    "pins keeps its mark."
+)
 TO_STATE = f"{VERIFY} for the person to state"  # brief_study.PLACEHOLDER (brief #1813 answer 3)
 # Brief #2065 answer 1 (ADR-0857): the four layers the Existing line searches, in this order.
 EXISTING_LAYERS = (
@@ -926,6 +934,8 @@ def brief_text(data: dict, b: dict, version: str = VERIFY) -> str:
     for n, key in enumerate(b["advances"], start=1):
         criteria = "; ".join(_one(c) for c in reqs[key]["criteria"]) or VERIFY
         out.append(f"{n}. {key}: {_one(reqs[key]['title'])}. Criteria: {criteria}")
+    if b.get("foundation") is True:
+        out.append(f"{len(b['advances']) + 1}. {LOCKED_VERSIONS}")
     out += ["", f"Advances: {', '.join(b['advances'])}", f"Touches: {', '.join(b['touches'])}"]
     out += [f"Size: {b['size']}", f"Expected: {b['expected']}", f"Milestone: {b['milestone']}"]
     if b.get("screens"):  # SPEC-0037 rule 10's line, with the signed-off version (`Q-1092-3`)

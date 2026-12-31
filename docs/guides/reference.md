@@ -1752,12 +1752,18 @@ recorded version and nothing else, and prints `wrote <file> from docs/parts.md (
 an inexact version or another `Kind`, an unreadable record, a refused `[parts]` table and `record = "required"` with no
 confirmed record each refuse before any write (amendment 259, ADR-0862).
 
-    python3 scripts/agk/gates/pins.py [--root DIR]
+    python3 scripts/agk/gates/pins.py [locked] [--root DIR]
 
 The `pins` step reads the chosen stack's build file and its lock (`requirements.lock` or `package-lock.json`), offline,
 and fails on a direct dependency not pinned exactly or not in the lock, on a missing lock and on a part of the Accepted
 stack record whose version differs from the lock's, each line naming the rule and the component class, never a name or a
 version. With no `[delivery] work_type` or no Accepted stack record it prints `pins: not run: no stack chosen`.
+A part's `(verify)` mark lasts until the foundation's pull request (brief #2692, ADR-1094). `pins.py locked` prints
+`<part> <version>` for each chosen part and parts-record row the lock pins, and the foundation brief says to clear those
+marks. For one left behind the step prints `warn pins: a part is still marked (verify) after the lock pins it (path class:
+docs/adr/)`, or `docs/parts.md`, which fails nothing. `check_adrs.py` lets a line of an Accepted
+`docs/adr/<n>-stack-options.md` lose its mark and refuses any other change of it. A part no lock pins (a runtime, a
+database engine) keeps its mark with no warning.
 With a Python stack it also reads the root `requirements.txt`, each file its `-r` lines name and the files of
 `[tool.setuptools.dynamic]` (brief #1838, ADR-0768); a range, a bare name, a wildcard, a URL reference or an `-e` line
 other than `-e .` there fails as not pinned exactly, held to that file, and an unreadable or outside `-r` file is the
