@@ -36,7 +36,9 @@ product's head, each `passed` or `failed` with `<key>_findings`, `not-run (<sett
 tool>)` or `unknown`; `preflight` warns of each product that no accepted record scores.
 Brief #2678 (ADR-1087): a run's temporary files go to `tmp` in its scratch folder, removed at its
 end. Brief #2684 (ADR-1090): the reviewer is told that the stand-in's acceptance of the stack record
-is the run's design, in `REVIEW_PROMPT` and in `stand_in` of `objective.json`.
+is the run's design, in `REVIEW_PROMPT` and in `stand_in` of `objective.json`. Brief #2691
+(ADR-1093): the gates run on the tree the person's floor runs them on, and `gates_rows` of
+`objective.json` names each gate that failed or did not run.
 """
 
 from __future__ import annotations
@@ -863,20 +865,32 @@ def access_count(pages: list[Path]) -> tuple[int, bool]:
 WHERE = re.compile(r"\(((?:setting|path class): [^()]+)\)$")
 
 
+GATE_WORDS = {False: "FAIL gates: ", None: "not run "}  # `run_gates.cmd_check`'s own words
+FOR_REVIEW = ("stand_in", "gates_rows")  # told to the reviewer; the run's record holds results
+
+
+def results_only(found: dict) -> dict:
+    """The objective as the run's record keeps it: numbers and words, no text for the reviewer."""
+    return {k: v for k, v in found.items() if k not in FOR_REVIEW}
+
+
 def gates_of(product: Path, sidecar: Path) -> dict:
-    """Brief #2263 answer 4: the gates on the product's head tree with the sidecar's `agk.toml`
-    and `config/` laid over it, as personal mode keeps them; no playbook or no gate is
-    `not-run (<the setting>)`, never three zeros."""
+    """Brief #2263 answer 4: the gates on the product's head tree; no playbook or no gate is
+    `not-run (<the setting>)`, never three zeros. Brief #2691 (ADR-1093): the tree is the floor's
+    own (`personal.gate_tree`), and `gates_rows` holds one line per gate that failed or did not
+    run, as the runner prints it."""
     import tarfile
 
+    import personal
     import playbook_format
     import run_gates
     from common import CheckError
 
     try:
-        tree = head_tree(product, sidecar, "eval-gates")
-        why = run_gates.missing(tree)
-        rows = [] if why else run_gates.results(tree)
+        with personal.no_git_place():
+            tree = personal.gate_tree(product, sidecar, personal.head_of(product), "eval-gates")
+            why = run_gates.missing(tree)
+            rows = [] if why else run_gates.results(tree)
     except (CheckError, OSError, ValueError, tarfile.TarError):
         return {"gates": "unknown"}
     counted = [ok for ok, _ in rows if ok in (True, False, None)]
@@ -889,6 +903,7 @@ def gates_of(product: Path, sidecar: Path) -> dict:
         "gates_passed": counted.count(True),
         "gates_failed": counted.count(False),
         "gates_not_run": counted.count(None),
+        "gates_rows": [f"{GATE_WORDS[ok]}{line}" for ok, line in rows if ok in (False, None)],
     }
 
 
@@ -1052,7 +1067,7 @@ def run_one(n: int, opts: dict, model: str | None, prices: dict, kit: dict) -> d
     rec["status"] = "incomplete" if stage else "complete"
     if stage:
         rec["stage"] = stage
-    rec["objective"] = {k: v for k, v in found.items() if k != "stand_in"}  # results only
+    rec["objective"] = results_only(found)
     rec["process"] = process(sidecar, before, took, opts["--at"])
     rec["cost"] = cost_of(replies, prices)
     rec["review"], rec["accepted"] = review[:2] if review and not stage else ({}, [])

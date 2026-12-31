@@ -1,0 +1,6 @@
+[[signal]]
+id = "gates-read-the-sidecar-records"
+feature = "ADR-1093"
+since = "2026-12-31"
+kind = "none"
+reason = "the gates_rows of an evaluation's objective.json and the lines of a personal floor stay on the person's machine; no comment or run on GitHub shows them"

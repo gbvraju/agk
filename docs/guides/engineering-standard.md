@@ -59,6 +59,8 @@ Before the foundation brief is filed, the steward shows the standard and applies
 - **Personal:** `python3 scripts/agk/personal.py floor --approve` runs the gate runner on the head tree after its
   secret scan and before the no-regression step, at every `[personal] level`, with no forge call (rule 11). The
   sidecar's `agk.toml` and `config/` are laid over that tree first; a tree with its own `agk.toml` keeps its own (ADR-1092).
+  The records the gates read (the stack, architecture, data model, domain, parts and design records) are laid over it too,
+  each only where the product has no file of that path (ADR-1093).
   With `mode = "adopt"` the gates run on the merge base's tree first, and its findings are the baseline of a gate that has
   no baseline file, so a new finding fails.
 - **Solo and team:** only who confirms changes. No mode changes a workflow, the ruleset or a required check.

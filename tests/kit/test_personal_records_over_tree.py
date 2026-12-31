@@ -206,7 +206,6 @@ def test_req079_ac1_the_reviewer_reads_the_rows_and_the_run_record_holds_results
 # A record path in a module the gates import that no gate of the runner reads, with the reason.
 NOT_READ = {
     "docs/discovery": "only the front door and the inventory check read discovery documents",
-    "docs/sources": "only the plan's source check reads them",
 }
 
 
@@ -237,7 +236,8 @@ def read_paths() -> dict[str, str]:
         module = importlib.import_module("gates" if file.stem == "__init__" else name)
         found.update({text: file.name for text in literals(file)})
         for used in vars(module).values():
-            if isinstance(used, ModuleType) and Path(used.__file__ or "").parent == AGK:
+            place = getattr(used, "__file__", None) if isinstance(used, ModuleType) else None
+            if place and Path(place).parent == AGK:
                 found.update(
                     {
                         v: used.__name__
