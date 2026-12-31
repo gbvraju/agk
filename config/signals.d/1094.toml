@@ -1,0 +1,6 @@
+[[signal]]
+id = "verify-marks-give-way"
+feature = "ADR-1094"
+since = "2026-12-31"
+kind = "none"
+reason = "the warning is a line of a gate run's log and of a personal floor, and the reviews that name the marks stay in an evaluation's folder; no comment on GitHub shows them"

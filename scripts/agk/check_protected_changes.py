@@ -261,15 +261,16 @@ def is_adr(path: str, status: str) -> bool:
 
 
 def covering_adrs(root, mb, changed: dict[str, str], classes: list[str]) -> list[str]:
-    """ADRs added or modified (not Status-only) whose text names every changed class."""
+    """ADRs added or modified whose text names every changed class. An edit that decides nothing
+    (Status only, or a stack record's removed mark: brief #2692, ADR-1094) covers nothing."""
+    from check_adrs import decides_nothing  # noqa: PLC0415 - only a covered change needs it
+
     found = []
     for path, status in sorted(changed.items()):
         if not is_adr(path, status):
             continue
-        if status == "M":
-            lines = changed_lines(root, mb, path)
-            if all(ln[1:].startswith("- Status:") for ln in lines):
-                continue
+        if status == "M" and decides_nothing(root, mb, path):
+            continue
         text = (root / path).read_text(encoding="utf-8")
         if all(entry in text for entry in classes):
             found.append(path)

@@ -1,0 +1,26 @@
+# The testing map entries of brief #2692 (ADR-1094): read after the inline map of agk.toml.
+# A change to a step that writes, reads, clears or reports a part's mark runs the test of the marks.
+[[map]]
+code = "scripts/agk/gates/pins.py"
+tests = ["tests/kit/test_pins_verify_marks.py", "tests/kit/test_parts_record.py"]
+[[map]]
+code = "scripts/agk/gates/*.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "scripts/agk/run_gates.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "scripts/agk/check_adrs.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "scripts/agk/check_protected_changes.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "scripts/agk/plan_intake.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "scripts/agk/personal.py"
+tests = ["tests/kit/test_pins_verify_marks.py"]
+[[map]]
+code = "skills/stack/SKILL.md"
+tests = ["tests/kit/test_pins_verify_marks.py"]

@@ -102,8 +102,15 @@ def check(root: Path) -> subprocess.CompletedProcess:
     return run(PINS, "--root", str(root))
 
 
+def settled(a_parts: str = PY_PARTS) -> str:
+    """The Accepted record of a project with a lock, whose foundation removed the marks (brief
+    #2692, ADR-1094); a mark left there is a warning, `test_pins_verify_marks.py`'s own case."""
+    text = record(a_parts=a_parts, status="Accepted", chosen="Option A")
+    return text.replace(" (verify)", "")
+
+
 def python_project(tmp: Path, dep: str = "examplelib==1.2.3", lock: str | None = None) -> Path:
-    root = project(tmp, record(status="Accepted", chosen="Option A"))
+    root = project(tmp, settled())
     (root / "pyproject.toml").write_text(
         f'[project]\nname = "sample"\nversion = "0.0.0"\ndependencies = ["{dep}"]\n',
         encoding="utf-8",
@@ -116,7 +123,7 @@ def python_project(tmp: Path, dep: str = "examplelib==1.2.3", lock: str | None =
 
 
 def node_project(tmp: Path, spec: str = "4.21.1", locked: str = "4.21.1") -> Path:
-    root = project(tmp, record(a_parts=NODE_PARTS, status="Accepted", chosen="Option A"))
+    root = project(tmp, settled(NODE_PARTS))
     pkg = {"name": "sample", "version": "0.0.0", "dependencies": {"example-web": spec}}
     (root / "package.json").write_text(json.dumps(pkg), encoding="utf-8")
     lock = {
