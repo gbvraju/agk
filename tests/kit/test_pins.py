@@ -124,7 +124,7 @@ def python_project(tmp: Path, dep: str = "examplelib==1.2.3", lock: str | None =
 
 def node_project(tmp: Path, spec: str = "4.21.1", locked: str = "4.21.1") -> Path:
     root = project(tmp, settled(NODE_PARTS))
-    pkg ={"name": "sample", "version": "0.0.0", "dependencies": {"example-web": spec}}
+    pkg = {"name": "sample", "version": "0.0.0", "dependencies": {"example-web": spec}}
     (root / "package.json").write_text(json.dumps(pkg), encoding="utf-8")
     lock = {
         "lockfileVersion": 3,

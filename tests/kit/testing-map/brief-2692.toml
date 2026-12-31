@@ -2,7 +2,7 @@
 # A change to a step that writes, reads, clears or reports a part's mark runs the test of the marks.
 [[map]]
 code = "scripts/agk/gates/pins.py"
-tests = ["tests/kit/test_pins_verify_marks.py"]
+tests = ["tests/kit/test_pins_verify_marks.py", "tests/kit/test_parts_record.py"]
 [[map]]
 code = "scripts/agk/gates/*.py"
 tests = ["tests/kit/test_pins_verify_marks.py"]

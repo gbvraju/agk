@@ -50,6 +50,7 @@ from typing import Any, NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # isolated mode (-I) leaves it off
 
 from common import utf8_output  # noqa: E402
+from parts_record import RECORD as PARTS  # noqa: E402 - the record's one writer names its path
 from playbook_format import declaration  # noqa: E402
 
 from gates import baseline  # noqa: E402
@@ -89,7 +90,6 @@ VERIFY = "(verify)"
 LEFT = f"a part is still marked {VERIFY} after the lock pins it"
 NOTED = "path class: docs/"
 STACK_CLASS = "docs/adr/"
-PARTS = "docs/parts.md"  # `parts_record.RECORD`
 MARKED = ("Part", "Version", "Licence")  # the cells a lock settles, never a health or need cell
 NO_LOCKED = "no lock pins a chosen part"
 # brief #2177 (ADR-0901): a part's version word, a digit or `v` and a digit first; the name is
