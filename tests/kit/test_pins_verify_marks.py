@@ -327,7 +327,13 @@ def test_req079_a_record_that_only_lost_a_mark_covers_no_protected_change(repo) 
     assert found == [STACK]
 
 
-def test_req079_the_marked_python_sample_of_the_pins_tests_warns(tmp_path) -> None:
-    """REQ-079 AC1: answer 6 (a `requirements.lock` too, so every stack with a lock)."""
-    assert pins.notes(python_project(tmp_path / "py"), {}) == [IN_STACK]
-    assert pins.notes(node_project(tmp_path / "node"), {}) == [IN_STACK]
+@pytest.mark.parametrize(
+    ("sample", "parts"), [(python_project, PY_PARTS), (node_project, NODE_PARTS)]
+)
+def test_req079_ac1_every_stack_with_a_lock_warns(tmp_path, sample, parts: str) -> None:
+    """REQ-079 AC1: answer 6 (a `requirements.lock` and a `package-lock.json` too)."""
+    root = sample(tmp_path)
+    assert pins.notes(root, {}) == []
+    marked = record(a_parts=parts, status="Accepted", chosen="Option A")
+    (root / STACK).write_text(marked, encoding="utf-8")
+    assert pins.notes(root, {}) == [IN_STACK]

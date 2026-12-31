@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 from test_personal_gate import commit, git, snapshot
-from test_pins import KIT_ROOT, STACK, project, record
+from test_pins import KIT_ROOT, STACK, project, settled
 
 sys.path.insert(0, str(KIT_ROOT / "scripts" / "agk"))
 
@@ -57,7 +57,7 @@ def uv_files(root: Path, pin: str = "1.2.3", locked: str = "1.2.3") -> None:
 
 
 def stack(part: str = "1.2.3") -> str:
-    text = record(status="Accepted", chosen="Option A")
+    text = settled()
     assert "examplelib 1.2.3" in text
     return text.replace("examplelib 1.2.3", f"examplelib {part}")
 
