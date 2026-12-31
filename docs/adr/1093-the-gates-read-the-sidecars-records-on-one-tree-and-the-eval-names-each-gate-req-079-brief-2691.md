@@ -6,7 +6,7 @@
 - Related: brief #2691, SPEC-0072, SPEC-0054, SPEC-0077, ADR-0681, ADR-0933, ADR-1092, plan #661
 - Requirements: REQ-079, REQ-048
 
-Protected classes: `scripts/agk/`, `tests/kit/`, `config/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `tests/kit_dev/`, `config/`
 
 ## Context
 
