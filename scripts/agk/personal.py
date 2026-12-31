@@ -341,6 +341,7 @@ RECORDS = (
     "docs/architecture.md",
     "docs/data-model.md",
     "docs/design",
+    "docs/discovery",
     "docs/domain",
     "docs/glossary.md",
     parts_record.RECORD,

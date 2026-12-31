@@ -21,8 +21,9 @@ found no tracked lock even with the records there. It kept three counts, so a re
    the tree has none of that path, so the product's own record wins. A tree with its own `agk.toml` keeps its own records
    and gets nothing of the sidecar, as for the settings.
 2. **The list is what the gates read.** Beside the brief's paths it holds `docs/domain`, `docs/glossary.md`, `docs/ai`,
-   `docs/test`, and `docs/research` and `docs/runs`, which the check of a project's own playbook reads. Briefs and specs
-   are read by no gate and stay out. A test compares the list with the paths the gate modules name.
+   `docs/test`, `docs/discovery`, where the `architecture-record` step reads the quoted needs answer, and `docs/research`
+   and `docs/runs`, which the check of a project's own playbook reads. Briefs and specs are read by no gate and stay out.
+   A test compares the list with the paths the gate modules name.
 3. **One tree for both.** `personal.gate_tree` makes the tree: the head archive, the settings and records over it, one
    commit of its own. The floor and `eval_run.gates_of` both use it. The eval's `head_tree` still serves the lint and
    accessibility reads.

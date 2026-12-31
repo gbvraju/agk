@@ -239,11 +239,6 @@ def test_req079_ac1_the_reviewer_reads_the_rows_and_the_run_record_holds_results
 
 # --- answer 8: the class stays closed ------------------------------------------------------------
 
-# A record path in a module the gates import that no gate of the runner reads, with the reason.
-NOT_READ = {
-    "docs/discovery": "only the front door and the inventory check read discovery documents",
-}
-
 
 def literals(path: Path) -> set[str]:
     """The string constants of a module that start with `docs/`, docstrings left out."""
@@ -292,9 +287,7 @@ def test_req048_the_records_cover_every_path_a_gate_reads() -> None:
     """REQ-048 AC5: answer 8 (a gate that reads a new record adds its path to `RECORDS`)."""
     found = read_paths()
     assert {"docs/adr/", "docs/data-model.md", "docs/parts.md", "docs/domain"} <= set(found)
-    left = {p: m for p, m in found.items() if not under(p, (*personal.RECORDS, *NOT_READ))}
-    assert left == {}
-    assert all(any(under(p, [rel]) for p in found) for rel in NOT_READ)  # no idle exception
+    assert {p: m for p, m in found.items() if not under(p, personal.RECORDS)} == {}
     assert run_gates.REGISTRY == AGK / "gates"
 
 
