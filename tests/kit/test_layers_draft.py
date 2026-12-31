@@ -278,6 +278,7 @@ OTHERS = {
     "scripts/agk/gates/python_pack.py": "reads the layer paths as its default scope",
     "scripts/agk/gates/tool_contracts.py": "is not run until the record exists (brief #2382)",
     "scripts/agk/gates/tests_floor.py": "reads whether the record exists and the files in a layer",
+    "scripts/agk/personal.py": "copies the record into the gates' scratch tree (brief #2691)",
     "scripts/agk/plan_sources.py": "its `architecture` source is docs/sources/, not the record",
     "scripts/agk/playbook_format.py": "checks the form of `[architecture]`",
     "scripts/agk/run_gates.py": "runs the layers and the two architecture record steps",

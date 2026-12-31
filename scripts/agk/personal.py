@@ -124,6 +124,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import check_playbooks  # noqa: E402
 import history_scan  # noqa: E402  # brief #1835: the one whole-history secret scan
+import parts_record  # noqa: E402
 import playbook_format  # noqa: E402
 import run_gates  # noqa: E402  # SPEC-0072 rule 11 (brief #1601): the floor runs the gates
 from common import (  # noqa: E402
@@ -342,7 +343,7 @@ RECORDS = (
     "docs/design",
     "docs/domain",
     "docs/glossary.md",
-    "docs/parts.md",
+    parts_record.RECORD,
     "docs/requirements.md",
     "docs/research",
     "docs/runs",
