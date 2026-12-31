@@ -1,0 +1,14 @@
+# The testing map entries of brief #2691 (ADR-1093): read after the inline map of agk.toml.
+# A change to the personal gate, the eval or the gate runner runs the test of the records they read.
+[[map]]
+code = "scripts/agk/personal.py"
+tests = ["tests/kit/test_personal_records_over_tree.py"]
+[[map]]
+code = "scripts/agk/eval_run.py"
+tests = ["tests/kit/test_personal_records_over_tree.py"]
+[[map]]
+code = "scripts/agk/run_gates.py"
+tests = ["tests/kit/test_personal_records_over_tree.py"]
+[[map]]
+code = "scripts/agk/gates/*.py"
+tests = ["tests/kit/test_personal_records_over_tree.py"]

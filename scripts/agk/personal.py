@@ -33,8 +33,9 @@ the floor, or, without `{junit}`, a passing base and a failing head do, and a fa
 `unknown`, never a pass. No setting changes a step; it exits 0 only when both pass. With
 `--approve`, after the secret scan, the gates of `run_gates.py` run on the head tree, files only and
 with no forge call, at every level; a red gate fails the floor (SPEC-0072 rule 11; brief #1601).
-The sidecar's `agk.toml` and `config/` are laid over that tree first, unless it has its own
-`agk.toml`, and the tree is a repository of its own (brief #2686, ADR-1092). With `mode = "adopt"`
+The sidecar's `agk.toml`, `config/` and records (`RECORDS`, each file the tree lacks; brief #2691,
+ADR-1093) are laid over that tree first, unless it has its own `agk.toml`, and the tree is a
+repository of its own (brief #2686, ADR-1092). With `mode = "adopt"`
 the gates run on the base tree first, and its findings are the baseline of a gate that has none.
 
 Rule 23 (build (k), first part): a floor with `--approve` appends one line `{head, step, result,
@@ -123,6 +124,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # isolated mode (-I) l
 
 import check_playbooks  # noqa: E402
 import history_scan  # noqa: E402  # brief #1835: the one whole-history secret scan
+import parts_record  # noqa: E402
 import playbook_format  # noqa: E402
 import run_gates  # noqa: E402  # SPEC-0072 rule 11 (brief #1601): the floor runs the gates
 from common import (  # noqa: E402
@@ -331,14 +333,51 @@ GATES_NOT_RUN = (
 )
 
 
+# Brief #2691 (ADR-1093): the records a gate reads that personal mode keeps in the sidecar, files
+# and folders. A gate that reads a new record adds its path here; a test holds the list to them.
+RECORDS = (
+    "docs/adr",
+    "docs/ai",
+    "docs/architecture.md",
+    "docs/data-model.md",
+    "docs/design",
+    "docs/discovery",
+    "docs/domain",
+    "docs/glossary.md",
+    parts_record.RECORD,
+    "docs/requirements.md",
+    "docs/research",
+    "docs/runs",
+    "docs/test",
+)
+
+
+def lay_records(sidecar: Path, tree: Path) -> None:
+    """Brief #2691: each file of the sidecar's `RECORDS` over TREE where it has none of that path,
+    so the product's own record wins; a path the sidecar lacks copies nothing."""
+    try:
+        for rel in RECORDS:
+            ours = sidecar / rel
+            for file in [ours] if ours.is_file() else sorted(ours.rglob("*")):
+                place = tree / file.relative_to(sidecar)
+                if file.is_file() and not place.exists():
+                    place.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(file, place)
+    except OSError as exc:
+        raise CheckError(
+            "the sidecar's records cannot be laid over the head tree (path class: docs/)"
+        ) from exc
+
+
 def lay_settings(sidecar: Path, tree: Path) -> None:
-    """Brief #2686 answers 3 and 4: the sidecar's `agk.toml` and `config/` over the head TREE, as
-    the eval's objective does; a tree with its own `agk.toml` (an adopted repository) keeps its own
-    settings. A sidecar holds no copy of the kit's playbooks and standards, so an installed layout
-    with none reads this kit's; a clean one reads the plugin's already."""
+    """Brief #2686 answers 3 and 4: the sidecar's `agk.toml` and `config/` over the head TREE, and
+    its records (`lay_records`); a tree with its own `agk.toml` (an adopted repository) keeps its
+    own settings and records. A sidecar holds no copy of the kit's playbooks and standards, so an
+    installed layout with none reads this kit's; a clean one reads the plugin's already."""
     if (tree / "agk.toml").exists() or not (sidecar / "agk.toml").is_file():
         return
     kit = Path(__file__).resolve().parents[2]
+    lay_records(sidecar, tree)
     try:
         shutil.copy(sidecar / "agk.toml", tree / "agk.toml")
         if (sidecar / "config").is_dir():
@@ -393,6 +432,17 @@ def own_repository(tree: Path) -> None:
             raise CheckError("the head tree cannot be made a repository (path class: cache/)")
 
 
+def gate_tree(clone: Path, sidecar: Path, sha: str, name: str) -> Path:
+    """Brief #2691: the one tree the gates read, for the floor and for the eval's objective: the
+    tree of SHA with the sidecar's settings and records over it, one commit of its own. Run the
+    gates on it inside `no_git_place`."""
+    with no_git_place():
+        tree = write_tree(clone, sha, sidecar, name)
+        lay_settings(sidecar, tree)
+        own_repository(tree)
+    return tree
+
+
 def base_baselines(before: Path, tree: Path) -> None:
     """Brief #2686: the baselines the gate run writes on the BEFORE tree, copied into TREE where it
     has none. TREE is new on every run, so its own first baseline would hold each new finding."""
@@ -408,23 +458,16 @@ def gates_step(
     clone: Path, sidecar: Path, head: str, base: str | None = None
 ) -> tuple[bool, str]:
     """SPEC-0072 rule 11 (brief #1601, ADR-0681): `run_gates.py` on the head tree after the secret
-    scan, at every level, with the project's settings over it (brief #2686, ADR-1092); files and
+    scan, at every level, with the project's settings and records over it (`gate_tree`); files and
     local git only, no command, no forge call. In `mode = "adopt"` the gates run on the tree of
     BASE first, whose findings are the baseline (SPEC-0072 rule 7); only that mode needs BASE, and
     without one it is refused, never held as a first run."""
-
-    def ready(sha: str, name: str) -> Path:
-        tree = write_tree(clone, sha, sidecar, name)
-        lay_settings(sidecar, tree)
-        own_repository(tree)
-        return tree
-
     with no_git_place():
-        tree = ready(head, "floor-gates")
+        tree = gate_tree(clone, sidecar, head, "floor-gates")
         if run_gates.baseline.adopted(tree):
             if base is None:
                 raise CheckError("an adopted project's gates need a merge base (setting: mode)")
-            base_baselines(ready(base, "floor-gates-base"), tree)
+            base_baselines(gate_tree(clone, sidecar, base, "floor-gates-base"), tree)
         rows = run_gates.results(tree)
     failed = [line for ok, line in rows if ok is False]
     if failed:

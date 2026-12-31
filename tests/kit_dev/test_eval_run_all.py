@@ -399,8 +399,9 @@ def test_ac8_the_gates_read_the_sidecar_and_no_playbook_records_not_run(tmp_path
     import run_gates
 
     product, sidecar = gated(tmp_path)
-    found = eval_run.gates_of(product, sidecar)
-    assert found == {"gates": "not-run (setting: work_type)"}
+    found = eval_run.gates_of(product, sidecar)  # brief #2691: the floor's default checks, named
+    assert found["gates_passed"] > 0 and found["gates_failed"] == 0
+    assert found["gates_rows"] == ["not run tests-first: no work type"]
     seen = {}
 
     def results(root: Path, write: bool = False):
@@ -411,7 +412,12 @@ def test_ac8_the_gates_read_the_sidecar_and_no_playbook_records_not_run(tmp_path
     monkeypatch.setattr(run_gates, "missing", lambda root: None)
     monkeypatch.setattr(run_gates, "results", results)
     found = eval_run.gates_of(product, sidecar)
-    assert found == {"gates_passed": 1, "gates_failed": 1, "gates_not_run": 1}
+    assert found == {
+        "gates_passed": 1,
+        "gates_failed": 1,
+        "gates_not_run": 1,
+        "gates_rows": ["FAIL gates: b", "not run c"],
+    }
     assert seen == {"toml": (sidecar / "agk.toml").read_text("utf-8"), "readme": True}
 
 
