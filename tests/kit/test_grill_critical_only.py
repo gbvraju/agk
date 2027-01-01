@@ -13,11 +13,10 @@ import json
 import re
 import shlex
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
-from test_grill import KIT_ROOT, SCRIPT, SOLO, answers_file, grill, project, ready, record, words
+from test_grill import KIT_ROOT, SOLO, answers_file, grill, project, ready, record, words
 from test_grill_checkpoint_choice import (
     GO_ON,
     NO_CHOICE,
@@ -27,10 +26,6 @@ from test_grill_checkpoint_choice import (
     choose,
     settled_line,
 )
-
-sys.path.insert(0, str(SCRIPT.parent))
-
-import playbook_format  # noqa: E402
 
 NOBODY = "nobody present"
 CRITICAL_ONLY = "; past budget: critical items only (nobody present)"
@@ -178,7 +173,7 @@ def test_the_skill_settles_a_critical_item_as_a_tested_assumption_never_as_state
 
 
 def skill_form(flag: str) -> list[str]:
-    """The arguments of the skill's first `record` command that holds FLAG, as written."""
+    """The arguments of the skill's first command that holds FLAG, as written."""
     lines = SKILL.read_text(encoding="utf-8").splitlines()
     return shlex.split(next(x for x in lines if x.startswith("python3 ") and flag in x))[2:]
 
@@ -194,7 +189,7 @@ def test_the_skill_s_own_commands_reach_every_critical_item(tmp_path, domain, de
     put = {"ANSWERS": str(path), "FILE": words(root, "An invented assumption"), "TEXT": "A trial"}
     args = [put.get(a, a) for a in skill_form("critical-only")]
     assert grill(root, *args).returncode == 0
-    printed = grill(root, "questions", "--answers", str(path), "--depth", depth).stdout
+    printed = grill(root, *[put.get(a, a) for a in skill_form("--depth deep")]).stdout
     critical = re.findall(r"(?m)^(\S+) \(critical\) ", printed)
     assert "success" in critical
     for item in critical:
@@ -205,13 +200,3 @@ def test_the_skill_s_own_commands_reach_every_critical_item(tmp_path, domain, de
     total = len(critical)
     assert found.returncode == 0, found.stdout + found.stderr
     assert found.stdout.startswith(f"critical {total}/{total}; risk accepted: none;")
-
-
-def test_every_shipped_work_type_s_critical_items_are_asked_at_every_depth():
-    """REQ-080: brief #2702 answer 8 (an item the depth never prints could not be settled)."""
-    found = {}
-    for path in sorted((KIT_ROOT / playbook_format.FOLDER).glob("*.toml")):
-        for item, _, depth, critical in playbook_format.grill_items(path):
-            if critical and depth != playbook_format.GRILL_DEPTHS[0]:
-                found[f"{path.stem}: {item}"] = depth
-    assert found == {}

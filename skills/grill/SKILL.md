@@ -68,13 +68,28 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --
 
    On go on, keep asking; on stop, record each one left `--open` and list them in one line (amendment 278). When no
    person can answer the checkpoint question (a stand-in with no mandate for it, or no answer within
-   `[flow] owner_wait_minutes`, 30 when unset), the grill stops: record this, then each one left `--open`:
+   `[flow] owner_wait_minutes`, 30 when unset) and a critical item is open (`ready` prints `critical <s>/<t>`, not
+   full), record this and go on for the open critical items only (ADR-1098). The second command prints those of every
+   depth, since `ready` counts them all; take the ones marked `(critical)` and any recorded `open` in the answers file:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --id checkpoint --choice critical-only --who "nobody present"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" questions --answers ANSWERS --depth deep
+```
+
+   Settle each of them with `--assumption` and its test, never `--stated`: for a choice, your recommendation; for a fact,
+   which prints none, the answer that what you read in step 1 best supports, worded as an assumption, its test being how
+   the person or the first slice will confirm it. One already recorded open takes `--replace`. Only one with nothing to
+   test is recorded `--open`; it stays a `D-<n>` point. Then record `--open` each non-critical one that
+   step 2's command still prints, and ask no more.
+   With nobody present and no critical item open, the grill stops: record this, then each one left `--open`:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --id checkpoint --choice stop --who "nobody present"
 ```
 
-   Past the budget the `settled` line says who chose to go on, or `no recorded choice`; show it as printed:
+   Past the budget the `settled` line says who chose to go on, `critical items only`, or `no recorded choice`; show it as
+   printed:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" ready --answers ANSWERS
