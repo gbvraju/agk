@@ -1,0 +1,6 @@
+[[signal]]
+id = "grill-checkpoint-choice"
+feature = "ADR-1096"
+since = "2027-01-01"
+kind = "none"
+reason = "the choice is a row of the grill's answers file, kept outside the repository, and a line the grill prints in its session; no comment on GitHub shows it"

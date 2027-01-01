@@ -1,0 +1,11 @@
+# The testing map entries of brief #2697 (ADR-1096): read after the inline map of agk.toml.
+# A change to the grill, its skill or the reader of its answers file runs the test of the choice.
+[[map]]
+code = "scripts/agk/grill.py"
+tests = ["tests/kit/test_grill_checkpoint_choice.py"]
+[[map]]
+code = "scripts/agk/front_door.py"
+tests = ["tests/kit/test_grill_checkpoint_choice.py"]
+[[map]]
+code = "skills/grill/SKILL.md"
+tests = ["tests/kit/test_grill_checkpoint_choice.py"]

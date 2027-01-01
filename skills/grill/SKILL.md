@@ -58,8 +58,23 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --
 6. Show the readiness line. The grill ends when `settled <s>/<t>` is full, not at a count; it exits 1 while a critical
    item is open with no accepted risk; say which, in plain words. When `questions` prints `CHECKPOINT: <n> still open`,
    ask one plain question: "We've covered the main points. Shall we go on with the <n> still open (recommended while a
-   critical one is open), or stop here and keep them as open points?" On go on, keep asking; on stop, record each
-   one left `--open` and list them in one line (amendment 278):
+   critical one is open), or stop here and keep them as open points?" Record the answer before the next question, WHO
+   being the person, or the role that stood in with a mandate for this choice; never choose go on for the person:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --id checkpoint --choice go-on --who WHO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --id checkpoint --choice stop --who WHO
+```
+
+   On go on, keep asking; on stop, record each one left `--open` and list them in one line (amendment 278). When no
+   person can answer the checkpoint question (a stand-in with no mandate for it, or no answer within
+   `[flow] owner_wait_minutes`, 30 when unset), the grill stops: record this, then each one left `--open`:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" record --answers ANSWERS --id checkpoint --choice stop --who "nobody present"
+```
+
+   Past the budget the `settled` line says who chose to go on, or `no recorded choice`; show it as printed:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/grill.py" ready --answers ANSWERS
