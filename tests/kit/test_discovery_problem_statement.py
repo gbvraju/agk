@@ -43,7 +43,7 @@ def check(root: Path) -> str:
     return proc.stdout if proc.returncode else ""
 
 
-# --- answers 1 and 4: the line ---------------------------------------------------------------------
+# --- answers 1 and 4: the line ---
 
 
 @pytest.mark.parametrize("row", [ASSUMED, STATED], ids=["assumption", "stated"])
@@ -71,7 +71,7 @@ def test_req080_the_quoted_words_and_their_digest_stay_as_they_were(tmp_path):
     assert f"<!-- agk:problem sha256={digest} -->\n{WORDS}\n{END}\n{NAME}" in text
 
 
-# --- answer 3: no line -------------------------------------------------------------------------------
+# --- answer 3: no line ---
 
 
 @pytest.mark.parametrize(
@@ -99,7 +99,7 @@ def test_req080_no_grill_writes_no_line(tmp_path):
     assert check(tmp_path) == ""
 
 
-# --- answer 2: the check -----------------------------------------------------------------------------
+# --- answer 2: the check ---
 
 
 def test_req080_a_record_written_before_the_line_passes(tmp_path):
@@ -177,7 +177,7 @@ def test_req080_the_same_words_quoted_from_the_person_are_data(tmp_path):
     assert check(tmp_path) == ""
 
 
-# --- answer 8: the class stays closed ----------------------------------------------------------------
+# --- answer 8: the class stays closed ---
 
 # The rubric's word for each record field, and the critical grill item that settles it.
 FIELDS = {
