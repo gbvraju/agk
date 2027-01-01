@@ -1,0 +1,5 @@
+# The testing map entry of brief #2696 (ADR-1095): read after the inline map of agk.toml.
+# A change to the domain model's commands runs the tests of a rule's status.
+[[map]]
+code = "scripts/agk/domain_model.py"
+tests = ["tests/kit/test_domain_rule_status.py"]

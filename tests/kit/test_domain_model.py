@@ -321,16 +321,13 @@ def test_ac4_an_inferred_recommendation_is_a_sound_rule(tmp_path):
     assert found == ["rule 7: docs/domain/rules-stock.md: the source names no place (id: BR-3)"]
 
 
-def test_ac4_a_recommendation_is_never_written_confirmed(tmp_path, capsys):
-    """REQ-081 AC4: rule 7, amendment 331 (without `--inferred` the writer refuses, naming
-    `--source`, and writes nothing)."""
+def test_ac4_a_recommendation_is_never_written_confirmed(tmp_path):
+    """REQ-081 AC4: rule 7, amendment 331 (without `--inferred` the writer writes it `inferred`
+    too, as every source: ADR-1095)."""
     model(tmp_path)
-    path = tmp_path / "docs" / "domain" / "rules-stock.md"
-    before = path.read_text(encoding="utf-8")
-    assert run(tmp_path, "rule", "--area", "stock", *ADVISED, "--owner", "ops") == 1
-    out = capsys.readouterr().out
-    assert "(setting: --source)" in out and "--inferred" in out and "a guest may book" not in out
-    assert path.read_text(encoding="utf-8") == before
+    assert run(tmp_path, "rule", "--area", "stock", *ADVISED, "--owner", "ops") == 0
+    written = [(r.source, r.status) for r in domain_model.rules(tmp_path) if r.id == "BR-3"]
+    assert written == [("recommendation", "inferred")]
 
 
 def test_ac4_only_the_persons_yes_confirms_a_recommendation_and_its_kind_stays(tmp_path):
