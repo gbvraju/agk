@@ -3,10 +3,10 @@
 - Status: Proposed
 - Date: 2027-01-01
 - Deciders: maintainers (brief #2702, filed on the owner's word of 2027-01-01T22:20Z: "yes")
-- Related: brief #2702, brief #2697, SPEC-0073, ADR-0802, ADR-0941, ADR-1096, amendment 278, plan #661
+- Related: brief #2702, brief #2697, SPEC-0073 rules 5, 12 and 14, ADR-0802, ADR-0941, ADR-1096, amendment 278, amendment 333, plan #661
 - Requirements: REQ-080
 
-Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `config/`
+Protected classes: `scripts/agk/`, `skills/`, `tests/kit/`, `config/`, `docs/specs/`, `docs/runs/`
 
 ## Context
 
@@ -30,11 +30,17 @@ problem from 6 to 4, with no success number.
 4. **The settled line.** Past the budget it ends `; past budget: critical items only (<who>)`. The choice covers critical
    items alone: a non-critical one answered past the budget, with no go on before it, still reads `no recorded choice`.
    The last row wins, so a person who answers later decides what follows.
+5. **SPEC-0073 rules 5, 12 and 14 change** by amendment 333 (`docs/runs/proposed-spec-amendments-333.md`), applied word
+   for word, with their two lines under Tests. Rule 5 gains one exception to "nothing is marked settled by evidence in
+   planning without the person's yes"; rules 12 and 14 point to it. In team mode it holds too: the posted question stays
+   open, and the first answer by a reviewer of the item's area replaces the assumption.
 
 ## Consequences
 
-With nobody present every critical item reaches the design settled, and each settled so is marked an assumption with a
-test. A few more rows are written. The exit code of `ready`, rule 7's line and the settings are unchanged.
+With nobody present every critical item with something to test reaches the design settled, and each settled so is marked an
+assumption with a test. An assumption counts as settled (SPEC-0073 rule 6), so such an item no longer holds the design,
+although no person has answered it. A few more rows are written. The exit code of `ready`, rule 7's line and the settings
+are unchanged.
 
 ## Alternatives
 
