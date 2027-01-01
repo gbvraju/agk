@@ -7,7 +7,7 @@
 - Amends: ADR-1084 (decision 2)
 - Requirements: REQ-081
 
-Protected classes: `scripts/agk/`, `tests/kit/`
+Protected classes: `scripts/agk/`, `tests/kit/`, `config/` (its signal row)
 
 ## Context
 

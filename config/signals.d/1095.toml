@@ -1,0 +1,6 @@
+[[signal]]
+id = "domain-rule-born-inferred"
+feature = "ADR-1095"
+since = "2027-01-01"
+kind = "none"
+reason = "a word in a project's own docs/domain/ files, not in a log or comment line; the reasons of an evaluation's domain-rules reviews are its measure"
