@@ -1,0 +1,1 @@
+- Planning: `domain_model.py rule` writes every business rule `inferred`, whatever its source; only `confirm`, run after the person's recorded yes, makes it `confirmed`. `--inferred` is still accepted and changes nothing, a `recommendation` is no longer refused without it, and rules already written are not touched (brief #2696, ADR-1095)
