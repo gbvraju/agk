@@ -1,0 +1,1 @@
+- Planning: the grill records who chose to go on past its question budget, or to stop (`grill.py record --id checkpoint --choice go-on|stop --who WHO`), and the `settled` line of `grill.py ready` says who chose, or `no recorded choice`; with nobody present the grill stops at the budget and keeps the rest as open points (brief #2697, ADR-1096)

@@ -12,6 +12,8 @@ Usage: python3 scripts/agk/grill.py questions [--depth light|standard|deep] [--p
            [--source TEXT] [--replace] [--playbook KIND] [--root DIR]
        python3 scripts/agk/grill.py record --answers FILE --id ID --risk TEXT --sign TEXT
            --owner WHO [--playbook KIND] [--root DIR]
+       python3 scripts/agk/grill.py record --answers FILE --id checkpoint --choice go-on|stop
+           --who WHO [--root DIR]
        python3 scripts/agk/grill.py ready --answers FILE [--depth D] [--playbook KIND] [--root DIR]
 
 Prints the grill items to ask, in order: the items of `config/playbooks/default.toml` at or below
@@ -36,9 +38,12 @@ second row for one id without `--replace` and the person's words (the earlier ro
 answer the data guard flags, and `--accepted` on a fact item (setting: ask). A plain yes
 (`--accepted`) and `--risk-accepted` are refused in team mode, naming `review_mode`. `record --risk
 --sign --owner` appends one pre-mortem risk `{id, risk, sign, owner}` to the answers file's `risks`
-list instead (brief #1938, ADR-0803), each value one non-empty line the data guard passes. `ready`
-prints the readiness line of rule 7, then `settled <s>/<t>` for the depth's items, and exits 1 while
-a critical item is open with no accepted risk.
+list instead (brief #1938, ADR-0803), each value one non-empty line the data guard passes. `record
+--id checkpoint --choice --who` appends the answer to the checkpoint question, `{id, choice, who,
+asked, at}`, to the `checkpoints` list (brief #2697, ADR-1096); a go on by `nobody present` is
+refused. `ready` prints the readiness line of rule 7, then `settled <s>/<t>` for the depth's items,
+and exits 1 while a critical item is open with no accepted risk. Once questions were asked past the
+budget the settled line ends `; past budget: go on (<who>)` or `; past budget: no recorded choice`.
 """
 
 from __future__ import annotations
@@ -61,11 +66,15 @@ USAGE = __doc__.split("\n\n", 2)[1]
 FLAGS = ("--depth", "--playbook", "--answers", "--root")
 RECORD_FLAGS = (
     *("--answers", "--id", "--stated", "--assumption", "--test", "--accepted", "--source"),
-    *("--playbook", "--root", "--risk", "--sign", "--owner"),
+    *("--playbook", "--root", "--risk", "--sign", "--owner", "--choice", "--who"),
 )
 RISK_FLAGS = ("--risk", "--sign", "--owner")  # brief #1938: one pre-mortem risk, all three
 SWITCHES = ("--open", "--risk-accepted", "--replace")
-KINDS = ("--stated", "--assumption", "--open", "--risk-accepted", "--risk")
+KINDS = ("--stated", "--assumption", "--open", "--risk-accepted", "--risk", "--choice")
+CHECKPOINT = "checkpoint"  # brief #2697, ADR-1096: the id of the choice at the budget, no item's
+CHOICES = ("go-on", "stop")
+CHOICE_FLAGS = {"--answers", "--id", "--choice", "--who"}  # all four, and `--root` at most
+NOBODY = "nobody present"
 READY_FLAGS = ("--answers", "--depth", "--playbook", "--root")
 BUDGET = {"light": 5, "standard": 12, "deep": 20}  # SPEC-0073 rule 11
 RECOMMENDED = "Recommended: <steward fills>"
@@ -327,6 +336,61 @@ def risk_row(root: Path, opts: dict[str, str]) -> dict[str, str]:
     return row
 
 
+def _asked(kept: list[dict]) -> list[str]:
+    """The ids with a recorded answer, each once, in the order they were first recorded."""
+    return list(dict.fromkeys(r["id"] for r in kept if "status" in r))
+
+
+def _choices(data: dict) -> list[dict]:
+    """The `checkpoints` rows; a list out of form is refused, never read as no choice."""
+    found = data.get("checkpoints", [])
+    if not isinstance(found, list) or not all(
+        isinstance(r, dict)
+        and r.get("choice") in CHOICES
+        and isinstance(r.get("who"), str)
+        and type(r.get("asked")) is int
+        for r in found
+    ):
+        raise CheckError("rule 6: a checkpoint row is out of form (setting: --answers)")
+    return found
+
+
+def choice_row(opts: dict[str, str]) -> dict[str, str | int]:
+    """Brief #2697: the answer to the checkpoint question, who gave it and after how many items."""
+    data = _load(opts["--answers"])
+    _choices(data)
+    who = opts["--who"].strip()
+    if not who or "\n" in who or "\r" in who:
+        raise CheckError("rule 6: who chose is one line of words (setting: --who)")
+    if opts["--choice"] == "go-on" and " ".join(who.lower().split()) == NOBODY:
+        raise CheckError("rule 6: with nobody present the grill stops (setting: --who)")
+    return {
+        "id": CHECKPOINT,
+        "choice": opts["--choice"],
+        "who": _guarded(who, "the value of --who"),
+        "asked": len(_asked(data.get("grill", []))),
+        "at": _now(),
+    }
+
+
+def past_budget(data: dict, budget: int) -> str:
+    """Brief #2697: who chose the questions past BUDGET, or that nobody did; empty with none. A go
+    on covers the questions until a stop; an item left open after a stop was never asked."""
+    kept = data.get("grill", [])
+    rows, asked = _choices(data), _asked(kept)
+    going = [r["who"] for r in rows if r["choice"] == "go-on"]
+    if len(asked) <= budget:
+        return ""
+    if rows and rows[-1]["choice"] == "stop":
+        status = {r["id"]: r["status"] for r in kept if "status" in r}
+        stopped = rows[-1]["asked"]
+        if any(status[i] != "open" for i in asked[max(stopped, budget) :]):
+            going = []
+        elif stopped <= budget:
+            return ""
+    return f"; past budget: go on ({going[-1]})" if going else "; past budget: no recorded choice"
+
+
 def append(path: str, row: dict, key: str = "grill") -> None:
     data = _load(path)
     if not isinstance(data.get(key, []), list):
@@ -345,7 +409,8 @@ def readiness_full(
     root: Path, path: str, depth: str | None, kind: str | None
 ) -> tuple[str, bool, str]:
     """`readiness`, and `settled <s>/<t>` for the depth's items (amendment 278, brief #2275),
-    a line of its own so rule 7's line keeps its form."""
+    a line of its own so rule 7's line keeps its form, with who chose to pass the budget
+    (`past_budget`, brief #2697)."""
     depth = depth or quality_settings(root)["grill"]
     data = _load(path)
     kept = data.get("grill", [])
@@ -369,13 +434,14 @@ def readiness_full(
     mine = [i[0] for i in items if playbook_format.GRILL_DEPTHS.index(i[2]) <= rank]
     closed = sum(1 for i in mine if settled(i, True))  # amendment 278: open by the person settles
     accepted = sum(1 for r in kept if "accepted" in r)
-    asked = len({r.get("id") for r in kept if "status" in r})
+    asked = len(_asked(kept))
     shown = ", ".join(dict.fromkeys(risks)) or "none"
     line = (
         f"critical {done}/{len(critical)}; risk accepted: {shown}; "
         f"questions {asked}/{BUDGET[depth]}; accepted recommendations {accepted}"
     )
-    return line, done == len(critical), f"settled {closed}/{len(mine)}"
+    past = past_budget(data, BUDGET[depth])
+    return line, done == len(critical), f"settled {closed}/{len(mine)}{past}"
 
 
 def parse(args: list[str], flags: tuple[str, ...], switches: tuple[str, ...]):
@@ -412,6 +478,10 @@ def main(argv: list[str] | None = None) -> int:
                 found = None
             elif given and ({"--test", "--source", "--accepted"} & set(opts) or seen):
                 found = None
+            elif "--choice" in opts or "--who" in opts:
+                formed = set(opts) - {"--root"} == CHOICE_FLAGS and not seen
+                if not formed or opts["--id"] != CHECKPOINT or opts["--choice"] not in CHOICES:
+                    found = None
     elif command == "ready":
         found = parse(args[1:], READY_FLAGS, ())
         if found is not None and "--answers" not in found[0]:
@@ -427,6 +497,10 @@ def main(argv: list[str] | None = None) -> int:
         if command == "record" and "--risk" in opts:
             append(opts["--answers"], risk_row(root, opts), "risks")
             print(f"recorded: {opts['--id']} risk")
+            return 0
+        if command == "record" and "--choice" in opts:
+            append(opts["--answers"], choice_row(opts), "checkpoints")
+            print(f"recorded: {CHECKPOINT} {opts['--choice']}")
             return 0
         if command == "record":
             row = record(root, opts, seen)
