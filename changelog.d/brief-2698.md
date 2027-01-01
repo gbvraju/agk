@@ -1,0 +1,1 @@
+- Planning: the report of `/agk:scope-review` gains a `## Product review` section that marks the problem statement, the success number, the non-goals, the threat list and the cost as present with their location, missing, or not yet before the design, and its count line ends `<m> of 5 missing` (brief #2698, ADR-1097)

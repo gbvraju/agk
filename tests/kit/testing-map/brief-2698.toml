@@ -1,0 +1,8 @@
+# The testing map entries of brief #2698 (ADR-1097): read after the inline map of agk.toml.
+# A change to the scope review skill or to the rubric runs the test of the product review.
+[[map]]
+code = "skills/scope-review/SKILL.md"
+tests = ["tests/kit/test_scope_review_product.py", "tests/kit_dev/test_scope_review_skill.py"]
+[[map]]
+code = "evals/rubric.toml"
+tests = ["tests/kit/test_scope_review_product.py"]

@@ -1,0 +1,6 @@
+[[signal]]
+id = "scope-review-product"
+feature = "ADR-1097"
+since = "2027-01-01"
+kind = "none"
+reason = "the product review is five lines of a report the person keeps outside the repository; no comment on GitHub shows it"
