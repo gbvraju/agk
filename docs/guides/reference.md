@@ -933,8 +933,9 @@ The project's domain model, `docs/domain/` (SPEC-0074 rules 7 and 9, brief #1954
 (numbered business rules, each with a source, an owner and `confirmed` or `inferred`, at most 200 per file), `data.md` (each
 data item `personal`, `health`, `payment`, `confidential` or `public`) and `regulations.md` (each regulation of `[domain]
 packs` in or out of scope). `rule --source` takes `customer material`, `interview`, `code` or `recommendation`; a rule with no
-person's words behind it is a `recommendation`, refused without `--inferred`, and `confirm` after the person's recorded yes
-keeps that source (brief #2668, ADR-1084). The steward or the architect writes it in planning, never a builder; each value passes the data
+person's words behind it is a `recommendation` (brief #2668, ADR-1084). Every rule is written `inferred`, whatever its source
+(`--inferred` is accepted and changes nothing); only `confirm`, run after the person's recorded yes, makes it `confirmed`, and
+it keeps the source (brief #2696, ADR-1095). The steward or the architect writes it in planning, never a builder; each value passes the data
 guard first. `check_domains.py` fails each breach of the forms as `rule 7: docs/domain/<file>: <what> (id: <id>)`, only where
 the folder exists; the steward's harvest reads confirmed rules and classes as decisions and inferred rules as questions.
 Exit 0 written, 1 refused, 2 usage.

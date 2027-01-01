@@ -19,8 +19,10 @@ the data model's reader. `entities.md`: a `## <Entity>` section per entity, its 
 `- relates to <Entity>: <one|many> to <one|many>, <reason>` lines. `rules-<area>.md`: lines
 `- BR-<n>: <rule>; source: <customer material|interview|code|recommendation>, <where>; owner:
 <who>; <confirmed|inferred>`, read from the right, at most 200 per file, `BR-<n>` unique across the
-folder. A `recommendation` has no person's words behind it: `rule` writes it only with
-`--inferred`, and `confirm` keeps the kind (ADR-1084). `data.md`:
+folder. `rule` writes every rule `inferred`, whatever its source (`--inferred` is accepted and
+changes nothing); only `confirm`, after the person's recorded yes, makes it `confirmed`
+(ADR-1095). A `recommendation` has no person's words behind it, and `confirm` keeps the kind
+(ADR-1084). `data.md`:
 `- <item>: <personal|health|payment|confidential|public>`. `regulations.md`:
 `- <pack>.<regulation>: <in scope|out of scope>, <reason>`, a regulation of a pack in `[domain]
 packs`. `findings` gives one line per problem, `rule 7: docs/domain/<file>: <what> (id: <id>)`,
@@ -370,11 +372,6 @@ def cmd_rule(root: Path, opts: argparse.Namespace) -> str:
     _scan(root, opts.text, opts.where, opts.owner)
     if opts.source not in SOURCES:
         raise Refused(f"{NO_SOURCE_KIND} (setting: --source)")
-    if opts.source == RECOMMENDATION and not opts.inferred:
-        raise Refused(
-            "a recommendation stays inferred until the person's recorded yes: add --inferred "
-            "(setting: --source)"
-        )
     if ";" in opts.where + opts.owner or not (
         opts.text.strip() and opts.where.strip() and opts.owner.strip()
     ):
@@ -393,9 +390,9 @@ def cmd_rule(root: Path, opts: argparse.Namespace) -> str:
     if path.is_file() and sum(1 for _ in _items(read(path) or "", {})) >= MAX_RULES:
         raise Refused(f"{FOLDER}/{name} holds {MAX_RULES} rules: split by area (setting: --area)")
     rid = f"BR-{max(numbers, default=0) + 1}"
-    status = "inferred" if opts.inferred else "confirmed"
     source = f"source: {opts.source}, {opts.where.strip()}"
-    line = f"- {rid}: {opts.text.strip()}; {source}; owner: {opts.owner.strip()}; {status}\n"
+    # Always inferred: only `cmd_confirm` records the person's yes (ADR-1095).
+    line = f"- {rid}: {opts.text.strip()}; {source}; owner: {opts.owner.strip()}; inferred\n"
     _append(root, name, "domain-rules.md", line)
     return f"wrote {rid} to {FOLDER}/{name}"
 
@@ -472,7 +469,7 @@ def parser() -> argparse.ArgumentParser:
     rule = sub.add_parser("rule")
     for key in ("--area", "--text", "--source", "--where", "--owner"):
         rule.add_argument(key, required=True)
-    rule.add_argument("--inferred", action="store_true")
+    rule.add_argument("--inferred", action="store_true", help="changes nothing: always inferred")
     classify = sub.add_parser("classify")
     classify.add_argument("--item", required=True)
     classify.add_argument("--class", dest="kind", required=True)
