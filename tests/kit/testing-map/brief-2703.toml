@@ -1,0 +1,11 @@
+# The testing map entries of brief #2703 (ADR-1099): read after the inline map of agk.toml.
+# A change to the discovery record's writer, to the grill items or to the rubric runs the test.
+[[map]]
+code = "scripts/agk/front_door.py"
+tests = ["tests/kit/test_discovery_problem_statement.py"]
+[[map]]
+code = "config/playbooks/default.toml"
+tests = ["tests/kit/test_discovery_problem_statement.py"]
+[[map]]
+code = "evals/rubric.toml"
+tests = ["tests/kit/test_discovery_problem_statement.py"]

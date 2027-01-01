@@ -1,0 +1,1 @@
+- Planning: once the grill settles its `problem` item, the discovery record names that problem under the person's quoted words, `- Problem statement: "<claim>" (A-<n>)`, and `front_door.py check-discovery` fails a line that differs from its assumption; a record written before this has no such line and still passes (brief #2703, ADR-1099, amendment 332)

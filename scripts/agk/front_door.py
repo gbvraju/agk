@@ -16,10 +16,12 @@ repository's head commit by `git`.
         never over an existing one, and refuses a write in which the guard finds anything (rules 5
         and 14); with a non-empty `grill` list it appends `## Assumptions`, `## Risks` (from the
         `risks` list) and `## Readiness` (the line `grill.py ready` prints), and each open critical
-        grill item is a `D-<n>` point (SPEC-0073 rule 7, brief #1938)
+        grill item is a `D-<n>` point (SPEC-0073 rule 7, brief #1938); a settled `problem` item is
+        also named under the quoted words, `- Problem statement: "<claim>" (A-<n>)` (brief #2703)
     front_door.py check-discovery [FILE ...] [--root DIR]
         checks each discovery document (by default every `docs/discovery/*.md`) (rules 5 and 14),
-        and the three grill sections only when one is present (`quality_problems`, SPEC-0073 rule 7)
+        the `- Problem statement:` line where there is one (`statement_problems`), and the three
+        grill sections only when one is present (`quality_problems`, SPEC-0073 rule 7)
     front_door.py check-research --date YYYY-MM-DD [FILE ...] [--root DIR]
         checks each research record (by default every `docs/research/*.md`): at least two
         `## Option: <name>` sections each with a `- Source: <URL> (accessed YYYY-MM-DD)` line, a
@@ -165,6 +167,9 @@ A_MORE = re.compile(
     r"^  (?:(?:Test|Source): \S.*|accepted recommendation \(.+\)"
     r"|Risk accepted: ([a-z0-9-]+) \(.+\))$"
 )
+# SPEC-0048 rule 5 (amendment 332, ADR-1099): the settled problem, under the quoted words.
+STATEMENT = "- Problem statement:"
+STATEMENT_LINE = re.compile(rf'^{STATEMENT} "(.+)" \(A-(\d+)\)$')
 R_LINE = re.compile(r"^- R-(\d+): \S.*; first sign: \S.*; owner: \S.*$")
 READY = re.compile(
     r"^critical (\d+)/(\d+); risk accepted: (none|[a-z0-9-]+(?:, [a-z0-9-]+)*);"
@@ -382,6 +387,7 @@ def discovery_write(args: dict[str, str], root: Path) -> int:
             f"<!-- agk:problem sha256={digest(words)} -->",
             words,
             END,
+            *(f'{STATEMENT} "{claim}" (A-{n})' for n, claim in settled_problem(grilled)[:1]),
             f"- Work type: {work_type} (proposed)",
             f"- Screens: {screens}",
             "",
@@ -507,6 +513,7 @@ def check_discovery(files: list[str], root: Path) -> int:
             problems.append(f"rule 5: {rel}: not readable")
             continue
         problems += document_problems(rel, text)
+        problems += statement_problems(rel, text)
         problems += quality_problems(rel, text, root)
     if problems:
         raise Refusal(problems)
@@ -619,16 +626,46 @@ def grill_sections(path: Path, data: dict, root: Path) -> tuple[list[str], list[
     return lines, held
 
 
-def body_sections(text: str) -> dict[str, list[str]]:
-    """The `## ` sections of a discovery document, the quoted problem left out."""
+def settled_problem(rows: list[str]) -> list[tuple[str, str]]:
+    """The number and claim of the `problem` item's `A-<n>` line, when `stated` or `assumption`."""
+    found = [m for ln in rows if (m := A_LINE.match(ln))]
+    return [(m[1], m[3]) for m in found if m[2] == "problem" and m[3] and m[4] != "open"]
+
+
+def statement_problems(rel: str, text: str) -> list[str]:
+    """SPEC-0048 rule 5's `- Problem statement:` line (amendment 332), checked where the header has
+    one; a record without it is no finding, and a look-alike in quoted words is never read."""
+    lines = unquoted_lines(text)
+    header = lines[: next((i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines))]
+    told = [ln for ln in header if ln.startswith(STATEMENT)]
+    if not told:
+        return []
+    line = f"rule 5: {rel}: the `{STATEMENT}` line"
+    if len(told) > 1:
+        return [f"{line} is repeated"]
+    m = STATEMENT_LINE.match(told[0])
+    if not m:
+        return [f'{line} is not `"<claim>" (A-<n>)`']
+    if (m[2], m[1]) not in settled_problem(body_sections(text).get("Assumptions", [])):
+        return [f"{line} differs from the settled `problem` item's A-<n> line"]
+    return []
+
+
+def unquoted_lines(text: str) -> list[str]:
+    """The lines of a discovery document, the quoted problem left out."""
     lines = text.split("\n")
     starts = [i for i, ln in enumerate(lines) if START.match(ln)]
     ends = [i for i, ln in enumerate(lines) if ln == END]
     if len(starts) == 1 and len(ends) == 1 and ends[0] > starts[0]:
         lines = lines[: starts[0]] + lines[ends[0] + 1 :]
+    return lines
+
+
+def body_sections(text: str) -> dict[str, list[str]]:
+    """The `## ` sections of a discovery document, the quoted problem left out."""
     sections: dict[str, list[str]] = {}
     current = None
-    for ln in lines:
+    for ln in unquoted_lines(text):
         if ln.startswith("## "):
             current = ln[3:].strip()
             sections.setdefault(current, [])
