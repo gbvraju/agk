@@ -14,7 +14,8 @@ AGK is built and owned by Balavardhi Raju Gangula. Use only in the repository na
 
 An independent check of a drafted plan's scope, run by the person before `Approve: plan` (`docs/guides/planning.md`,
 ADR-0517). It reads the sources as they are and the plan only through its requirements and briefs, so a gap the plan's
-own scope files hide still shows. Run it from the repository root.
+own scope files hide still shows. It also says whether the problem, success number, non-goals, threat list and cost are
+recorded (ADR-1097). Run it from the repository root.
 
 ## Step 1: the report
 
@@ -50,11 +51,29 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/agk/plan_intake.py" states
    source and a requirement, or a source and a brief), with both sides, each with its location. Never settle a conflict
    and never guess a value: a point no location states is not a finding.
 
+5a. **The product review.** Check the five items of SPEC-0073 rule 16. For this step only, also read every discovery
+   record (`docs/discovery/*.md`), `docs/architecture.md` and the Accepted stack record (`docs/adr/*-stack-options.md`).
+   - **problem statement**: the quoted problem of the discovery record.
+   - **success number**: its `success` answer, with a number in it.
+   - **non-goals**: its `non-goals` line.
+   - **threat list**: `## Threats` of the architecture record.
+   - **cost**: the `- Cost:` line of the architecture record's `## Needs`, or the cost of the stack record's chosen option.
+
+   Mark each `present (<location>)` or `missing`; an item its record leaves open or empty is `missing`. Never copy a value.
+   - A success number its record marks as a recommendation, not the person's own, is
+     `present (recommendation) (<location>)`.
+   - A threat list or a cost not found while the architecture record or an Accepted stack record does not exist yet is
+     `not yet: no design`.
+   - With more than one discovery record, read each and keep one line per item that gives each record's mark; the item
+     counts as missing when any of them lacks it.
+
 6. **The report.** It goes to the path the person names, outside `docs/` (best outside the repository), never committed.
-   One `## <source file>` section per source, then a `## Conflicts` section, then one count line:
-   `<g> uncovered, <c> conflicts, <s> sources read`. Each finding is one line: its kind (screen, state, field, rule,
-   role or requirement), what it is in a few words, and its location. Step 1 changes no file in the repository: it
-   writes the report and nothing else. Tell the person where the report is, and that step 2 runs only when they ask.
+   One `## <source file>` section per source, then a `## Product review` section (five lines, `- <item>: <mark>`, in the
+   order of step 5a), then a `## Conflicts` section, then one count line:
+   `<g> uncovered, <c> conflicts, <s> sources read, <m> of 5 missing`; `not yet: no design` is not counted. Each finding
+   is one line: its kind (screen, state, field, rule, role or requirement), what it is in a few words, and its location.
+   A line of the product review is not a finding and step 2 does not triage it: the person settles a missing item in its
+   own record before approving the plan. Step 1 changes no file in the repository: it writes the report and nothing else. Tell the person where the report is, and that step 2 runs only when they ask.
 
 ## Step 2: the triage
 
