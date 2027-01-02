@@ -1,0 +1,6 @@
+[[signal]]
+id = "eval-scope-critical-only"
+feature = "ADR-1100"
+since = "2027-01-02"
+kind = "none"
+reason = "a rubric line and its tests; no runtime line, and the eval's scope reasons stay on the person's machine"

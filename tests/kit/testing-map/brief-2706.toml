@@ -1,0 +1,5 @@
+# The testing map entries of brief #2706 (ADR-1100): read after the inline map of agk.toml.
+# A change to the rubric runs the test of its scope line against SPEC-0073's checkpoint rule.
+[[map]]
+code = "evals/rubric.toml"
+tests = ["tests/kit/test_eval_rubric_scope.py"]
