@@ -1,0 +1,6 @@
+[[signal]]
+id = "discovery-problem-statement"
+feature = "ADR-1099"
+since = "2027-01-01"
+kind = "none"
+reason = "the line is one header line of a discovery record, a file of the project or of its sidecar; no comment on GitHub shows it, and the evaluation's problem reasons are read by a person"
