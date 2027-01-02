@@ -1,0 +1,1 @@
+- Evals: the scope criterion accepts the grill going on for the open critical items only when nobody is present, each a marked assumption with its test, as SPEC-0073 rule 5 now allows; a go on past them is still a fault (brief #2706, ADR-1100)

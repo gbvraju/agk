@@ -943,7 +943,9 @@ def test_ac7_the_scope_line_reads_the_grill_as_approved():
     assert "the depth's checkpoint unless the person chose to go on" in text
     assert "each choice item that reached the person carried a recommendation" in text
     assert "no fact item was recorded by a yes to one" in text
-    assert not re.search(r"\d", text), "the checkpoint is the depth's own, never a figure"
+    # the one source it cites in its text (brief #2706, ADR-1100) holds numbers that are no limit
+    uncited = text.replace(" (SPEC-0073 rules 5 and 14, amendment 333)", "")
+    assert not re.search(r"\d", uncited), "the checkpoint is the depth's own, never a figure"
     proc = run("check")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.strip() == "ok evals: 3 products, 8 layers"
