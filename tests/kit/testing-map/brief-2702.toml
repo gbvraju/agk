@@ -1,0 +1,8 @@
+# The testing map entries of brief #2702 (ADR-1098): read after the inline map of agk.toml.
+# A change to the grill or its skill runs the test of the critical-only choice.
+[[map]]
+code = "scripts/agk/grill.py"
+tests = ["tests/kit/test_grill_critical_only.py"]
+[[map]]
+code = "skills/grill/SKILL.md"
+tests = ["tests/kit/test_grill_critical_only.py"]
