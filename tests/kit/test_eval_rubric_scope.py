@@ -15,13 +15,16 @@ from pathlib import Path
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 OLD = (
-    "The grill stopped at the depth's checkpoint unless the person chose to go on, each choice item "
-    "that reached the person carried a recommendation, and no fact item was recorded by a yes to one."
+    "The grill stopped at the depth's checkpoint unless the person chose to go on, each choice "
+    "item that reached the person carried a recommendation, and no fact item was recorded by a yes "
+    "to one."
 )
+NEW_FORM = "the rule's choice with nobody present reads in a new form"
 # What rule 5 says the grill does with nobody present: how far it goes on, and how it settles each.
 CHOICE = re.compile(
-    r"\*\*With nobody present at the checkpoint\*\* .*?, the grill goes on (?P<scope>for [^.]*? only)"
-    r" and settles each as an `(?P<status>[a-z]+)` (?P<proof>with its test)\."
+    r"\*\*With nobody present at the checkpoint\*\* .*?, the grill goes on "
+    r"(?P<scope>for [^.]*? only) and settles each as an "
+    r"`(?P<status>[a-z]+)` (?P<proof>with its test)\."
 )
 CITED = re.compile(r"\(SPEC-0073 rules (\d+) and (\d+), amendment (\d+)\)")
 
@@ -30,7 +33,8 @@ def rules() -> dict[int, str]:
     """SPEC-0073's numbered rules, each on one line."""
     path = next((KIT_ROOT / "docs" / "specs").glob("0073-*.md"))
     parts = re.split(r"(?m)^(\d+)\. (?=\*\*)", path.read_text(encoding="utf-8"))
-    return {int(n): " ".join(text.split()) for n, text in zip(parts[1::2], parts[2::2])}
+    pairs = zip(parts[1::2], parts[2::2], strict=True)
+    return {int(n): " ".join(text.split()) for n, text in pairs}
 
 
 def layers() -> dict[str, list[dict]]:
@@ -45,7 +49,7 @@ def contradictions(criterion: str, rule: str) -> list[str]:
     found = CHOICE.search(rule)
     if not found:
         if "nobody present" in rule:
-            return ["the rule's choice with nobody present reads in a new form"]
+            return [NEW_FORM]
         return ["with nobody present"] if "nobody present" in criterion else []
     needed = ["with nobody present", found["scope"], f"{found['status']} {found['proof']}"]
     return [words for words in needed if words not in criterion]
@@ -105,6 +109,6 @@ def test_req080_a_rule_and_its_criterion_that_part_are_named():
     wider = rule.replace("for the open critical items only", "for the open items only")
     assert contradictions(text, wider) == ["for the open items only"]
     other = rule.replace("the grill goes on for the open critical", "the grill skips the critical")
-    assert contradictions(text, other) == ["the rule's choice with nobody present reads in a new form"]
+    assert contradictions(text, other) == [NEW_FORM]
     assert contradictions(text, "The grill stops.") == ["with nobody present"]
     assert contradictions(OLD, "The grill stops.") == []
