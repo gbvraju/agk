@@ -257,6 +257,7 @@ def test_the_skill_s_record_forms_run_as_written(root):
     assert [(r["choice"], r["who"]) for r in rows] == [
         ("go-on", "person"),
         ("stop", "person"),
+        ("critical-only", "nobody present"),  # brief #2702, ADR-1098
         ("stop", "nobody present"),
     ]
 

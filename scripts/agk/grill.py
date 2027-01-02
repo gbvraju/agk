@@ -12,8 +12,8 @@ Usage: python3 scripts/agk/grill.py questions [--depth light|standard|deep] [--p
            [--source TEXT] [--replace] [--playbook KIND] [--root DIR]
        python3 scripts/agk/grill.py record --answers FILE --id ID --risk TEXT --sign TEXT
            --owner WHO [--playbook KIND] [--root DIR]
-       python3 scripts/agk/grill.py record --answers FILE --id checkpoint --choice go-on|stop
-           --who WHO [--root DIR]
+       python3 scripts/agk/grill.py record --answers FILE --id checkpoint
+           --choice go-on|critical-only|stop --who WHO [--root DIR]
        python3 scripts/agk/grill.py ready --answers FILE [--depth D] [--playbook KIND] [--root DIR]
 
 Prints the grill items to ask, in order: the items of `config/playbooks/default.toml` at or below
@@ -41,9 +41,11 @@ answer the data guard flags, and `--accepted` on a fact item (setting: ask). A p
 list instead (brief #1938, ADR-0803), each value one non-empty line the data guard passes. `record
 --id checkpoint --choice --who` appends the answer to the checkpoint question, `{id, choice, who,
 asked, at}`, to the `checkpoints` list (brief #2697, ADR-1096); a go on by `nobody present` is
-refused. `ready` prints the readiness line of rule 7, then `settled <s>/<t>` for the depth's items,
-and exits 1 while a critical item is open with no accepted risk. Once questions were asked past the
-budget the settled line ends `; past budget: go on (<who>)` or `; past budget: no recorded choice`.
+refused, and `critical-only`, a go on for the open critical items only, is not (brief #2702,
+ADR-1098). `ready` prints the readiness line of rule 7, then `settled <s>/<t>` for the depth's
+items, and exits 1 while a critical item is open with no accepted risk. Once questions were asked
+past the budget the settled line ends `; past budget: go on (<who>)`, `; past budget: critical items
+only (<who>)` or `; past budget: no recorded choice`.
 """
 
 from __future__ import annotations
@@ -72,7 +74,8 @@ RISK_FLAGS = ("--risk", "--sign", "--owner")  # brief #1938: one pre-mortem risk
 SWITCHES = ("--open", "--risk-accepted", "--replace")
 KINDS = ("--stated", "--assumption", "--open", "--risk-accepted", "--risk", "--choice")
 CHECKPOINT = "checkpoint"  # brief #2697, ADR-1096: the id of the choice at the budget, no item's
-CHOICES = ("go-on", "stop")
+CRITICAL_ONLY = "critical-only"  # brief #2702, ADR-1098: go on for the open critical items only
+CHOICES = ("go-on", CRITICAL_ONLY, "stop")
 CHOICE_FLAGS = {"--answers", "--id", "--choice", "--who"}  # all four, and `--root` at most
 NOBODY = "nobody present"
 READY_FLAGS = ("--answers", "--depth", "--playbook", "--root")
@@ -363,7 +366,10 @@ def choice_row(opts: dict[str, str]) -> dict[str, str | int]:
     if not who or "\n" in who or "\r" in who:
         raise CheckError("rule 6: who chose is one line of words (setting: --who)")
     if opts["--choice"] == "go-on" and " ".join(who.lower().split()) == NOBODY:
-        raise CheckError("rule 6: with nobody present the grill stops (setting: --who)")
+        raise CheckError(
+            "rule 6: with nobody present the grill goes on for the critical items only,"
+            f" --choice {CRITICAL_ONLY} (setting: --who)"
+        )
     return {
         "id": CHECKPOINT,
         "choice": opts["--choice"],
@@ -373,22 +379,35 @@ def choice_row(opts: dict[str, str]) -> dict[str, str | int]:
     }
 
 
-def past_budget(data: dict, budget: int) -> str:
+def past_budget(data: dict, budget: int, critical: list[str]) -> str:
     """Brief #2697: who chose the questions past BUDGET, or that nobody did; empty with none. A go
-    on covers the questions until a stop; an item left open after a stop was never asked."""
+    on covers the questions until a stop; an item left open after a stop was never asked. Brief
+    #2702: `critical-only` covers the CRITICAL ids alone, and a go on before it keeps its own."""
     kept = data.get("grill", [])
     rows, asked = _choices(data), _asked(kept)
-    going = [r["who"] for r in rows if r["choice"] == "go-on"]
+    unchosen = "; past budget: no recorded choice"
+    status = {r["id"]: r["status"] for r in kept if "status" in r}
+
+    def given(after: int) -> set[str]:
+        return {i for i in asked[max(after, budget) :] if status[i] != "open"}
+
     if len(asked) <= budget:
         return ""
     if rows and rows[-1]["choice"] == "stop":
-        status = {r["id"]: r["status"] for r in kept if "status" in r}
-        stopped = rows[-1]["asked"]
-        if any(status[i] != "open" for i in asked[max(stopped, budget) :]):
-            going = []
-        elif stopped <= budget:
+        if given(rows[-1]["asked"]):
+            return unchosen
+        if rows[-1]["asked"] <= budget:
             return ""
-    return f"; past budget: go on ({going[-1]})" if going else "; past budget: no recorded choice"
+    going = [r for r in rows if r["choice"] != "stop"]
+    if not going:
+        return unchosen
+    last = going[-1]
+    if last["choice"] == "go-on":
+        return f"; past budget: go on ({last['who']})"
+    went_on = any(r["choice"] == "go-on" for r in going)
+    if given(last["asked"] if went_on else 0) - set(critical):
+        return unchosen
+    return f"; past budget: critical items only ({last['who']})"
 
 
 def append(path: str, row: dict, key: str = "grill") -> None:
@@ -440,7 +459,7 @@ def readiness_full(
         f"critical {done}/{len(critical)}; risk accepted: {shown}; "
         f"questions {asked}/{BUDGET[depth]}; accepted recommendations {accepted}"
     )
-    past = past_budget(data, BUDGET[depth])
+    past = past_budget(data, BUDGET[depth], critical)
     return line, done == len(critical), f"settled {closed}/{len(mine)}{past}"
 
 
